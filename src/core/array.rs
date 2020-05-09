@@ -1,112 +1,147 @@
+use generic_array::typenum::{U2, U3, U4};
+use generic_array::{ArrayLength, GenericArray};
+
+use num::Float;
+use std::array::IntoIter;
+use std::default::Default;
 use std::fmt::Display;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-extern crate num;
-
-use num::{Float, NumCast, ToPrimitive};
-
-#[derive(Debug, PartialEq)]
-pub struct Vector3<T> {
-    // array: [T; 3],
-    x: T,
-    y: T,
-    z: T,
+#[derive(Debug, PartialEq, Clone)]
+pub struct Array<T, N: ArrayLength<T>> {
+    data: GenericArray<T, N>,
 }
 
-/// General Methods available for any Vector3<T>
+/// General Methods available for any Array<T,N>
 
-impl<T: Copy> Vector3<T> {
-    // Constructs a new Vector3 with values x,y,z
-    pub fn new(x: T, y: T, z: T) -> Vector3<T> {
-        Vector3 { x, y, z }
-    }
+impl<T, N: ArrayLength<T>> Array<T, N>
+where
+    T: Mul<Output = T> + Default + Copy,
+{
+    pub fn dot(&self, other: &Array<T, N>) -> Array<T, N> {
+        let mut result: GenericArray<T, N> = GenericArray::default();
 
-    // Constructs a new Vector3 with all members equal to value
-    pub fn same(value: T) -> Vector3<T> {
-        Vector3 {
-            x: value,
-            y: value,
-            z: value,
+        for ((res, &a), &b) in result.iter_mut().zip(&self.data).zip(&other.data) {
+            *res = a * b;
         }
+        Array { data: result }
+    }
+
+    pub fn len(&self) -> usize {
+        self.data.len()
     }
 }
 
-/// IntoIterator for Vector3<T>
+// IntoIterator for Array<T,N>
 
-impl<'a, T: Copy> IntoIterator for &'a Vector3<T> {
+impl<'a, T, N> IntoIterator for &'a Array<T, N>
+where
+    T: Copy + Default,
+    N: ArrayLength<T>,
+{
     type Item = T;
-    type IntoIter = Vector3Iterator<'a, T>;
+    type IntoIter = ArrayIterator<'a, T, N>;
 
     fn into_iter(self) -> Self::IntoIter {
-        Vector3Iterator {
+        ArrayIterator {
             vector: self,
             index: 0,
         }
     }
 }
 
-pub struct Vector3Iterator<'a, T: Copy> {
-    vector: &'a Vector3<T>,
+pub struct ArrayIterator<'a, T: Copy, N: ArrayLength<T>> {
+    vector: &'a Array<T, N>,
     index: usize,
 }
 
-impl<'a, T: Copy> Iterator for Vector3Iterator<'a, T> {
+impl<'a, T, N> Iterator for ArrayIterator<'a, T, N>
+where
+    T: Copy + Default,
+    N: ArrayLength<T>,
+{
     type Item = T;
     fn next(&mut self) -> Option<T> {
-        let result = match self.index {
-            0 => self.vector.x,
-            1 => self.vector.y,
-            2 => self.vector.z,
-            _ => return None,
-        };
+        if self.index == self.vector.data.len() {
+            return None;
+        }
+        let result = self.vector.data[self.index];
         self.index += 1;
         Some(result)
     }
 }
 
-impl<T: Copy> IntoIterator for Vector3<T> {
+impl<T, N> IntoIterator for Array<T, N>
+where
+    T: Copy + Default,
+    N: ArrayLength<T>,
+{
     type Item = T;
-    type IntoIter = Vector3IntoIterator<T>;
+    type IntoIter = ArrayIntoIterator<T, N>;
 
     fn into_iter(self) -> Self::IntoIter {
-        Vector3IntoIterator {
+        ArrayIntoIterator {
             vector: self,
             index: 0,
         }
     }
 }
 
-pub struct Vector3IntoIterator<T> {
-    vector: Vector3<T>,
+pub struct ArrayIntoIterator<T, N>
+where
+    N: ArrayLength<T>,
+{
+    vector: Array<T, N>,
     index: usize,
 }
 
-impl<T: Copy> Iterator for Vector3IntoIterator<T> {
+impl<T, N> Iterator for ArrayIntoIterator<T, N>
+where
+    T: Copy + Default,
+    N: ArrayLength<T>,
+{
     type Item = T;
     fn next(&mut self) -> Option<T> {
-        let result = match self.index {
-            0 => self.vector.x,
-            1 => self.vector.y,
-            2 => self.vector.z,
-            _ => return None,
-        };
+        if self.index == self.vector.data.len() {
+            return None;
+        }
+        let result = self.vector.data[self.index];
         self.index += 1;
         Some(result)
     }
 }
 
-impl<T: Display> Display for Vector3<T> {
+impl<T, N> Display for Array<T, N>
+where
+    T: Display + Copy + Default,
+    N: ArrayLength<T>,
+{
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "[{},{},{}]", self.x, self.y, self.z)
+        let iterator = self.data.iter();
+        let mut string = String::from("[");
+        let mut first = true;
+        for elem in iterator {
+            if first {
+                string.push_str(&format!("{}", elem));
+                first = false;
+            } else {
+                string.push_str(&format!(", {}", elem));
+            }
+        }
+        write!(fmt, "{}]", string)
     }
 }
 
-/// Implementations of public methods available for Vector3<T>
+/// Implementations of public methods available for Array<T : Float,N>
 
-impl<T: Float> Vector3<T> {
-    fn all_close(&self, other: &Vector3<T>) -> bool {
+impl<T: Float, N: ArrayLength<T>> Array<T, N>
+where
+    T: Float + Default,
+    N: ArrayLength<T>,
+{
+    pub fn all_close(&self, other: &Array<T, N>) -> bool {
         // check if close x components
-        for (a, b) in self.into_iter().zip(other.into_iter()) {
+        for (&a, &b) in self.data.iter().zip(other.data.iter()) {
             let abs_a = a.abs();
             let abs_b = b.abs();
             let diff = (a - b).abs();
@@ -130,438 +165,795 @@ impl<T: Float> Vector3<T> {
                 return false;
             }
         }
-        true
+        return true;
     }
 }
 
-/// ## Addition operators for Vector3<T>
+/// ## Addition operators for Array<T,N>
 
-/// Adds a Vector3<T> to a Vector3<T>
-impl<T> Add<Vector3<T>> for Vector3<T>
+/// Adds a Array<T,N> to a Array<T> (ref version)
+impl<'a, T, N> Add<&'a Array<T, N>> for Array<T, N>
 where
-    T: Add<Output = T>,
+    T: Add<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
-    // Means : will return a Vector3 that has been parameterized by whatever the result type of adding T is:
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn add(self, other: Vector3<T>) -> Vector3<T> {
-        Vector3 {
-            x: self.x + other.x,
-            y: self.y + other.y,
-            z: self.z + other.z,
+    fn add(self, other: &'a Array<T, N>) -> Array<T, N> {
+        let mut data = GenericArray::default();
+
+        for ((res, &a), &b) in data.iter_mut().zip(&self.data).zip(&other.data) {
+            *res = a + b;
         }
+
+        Array { data }
     }
 }
 
-/// Adds a T to each component of a Vector3<T>
-impl<T> Add<T> for Vector3<T>
+/// Adds a Array<T,N> to a Array<T> (move version)
+impl<T, N> Add<Array<T, N>> for Array<T, N>
 where
-    T: Add<Output = T> + Copy,
+    T: Add<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn add(self, other: T) -> Vector3<T> {
-        Vector3 {
-            x: self.x + other,
-            y: self.y + other,
-            z: self.z + other,
+    fn add(self, other: Array<T, N>) -> Array<T, N> {
+        let mut data = GenericArray::default();
+
+        for ((res, &a), &b) in data.iter_mut().zip(&self.data).zip(&other.data) {
+            *res = a + b;
         }
+
+        Array { data }
     }
 }
 
-/// Adds a f32 to each component of a Vector3<f32>.
+/// Adds a T to each component of a Array<T,N>
+impl<T, N> Add<T> for Array<T, N>
+where
+    T: Add<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn add(self, other: T) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = self_iter.next() {
+                *elem = a + other;
+            }
+        }
+        Array { data }
+    }
+}
+
+/// Adds a f32 to each component of a Array<f32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Add<Vector3<f32>> for f32 {
-    type Output = Vector3<f32>;
+impl<N: ArrayLength<f32> + Default> Add<Array<f32, N>> for f32 {
+    type Output = Array<f32, N>;
 
-    fn add(self, other: Vector3<f32>) -> Vector3<f32> {
-        Vector3 {
-            x: self + other.x,
-            y: self + other.y,
-            z: self + other.z,
+    fn add(self, other: Array<f32, N>) -> Array<f32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self + a
+            }
         }
+        Array { data }
     }
 }
 
-/// Adds a f64 to each component of a Vector3<f32>.
+/// Adds a f64 to each component of a Array<f32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Add<Vector3<f64>> for f64 {
-    type Output = Vector3<f64>;
+impl<N: ArrayLength<f64>> Add<Array<f64, N>> for f64 {
+    type Output = Array<f64, N>;
 
-    fn add(self, other: Vector3<f64>) -> Vector3<f64> {
-        Vector3 {
-            x: self + other.x,
-            y: self + other.y,
-            z: self + other.z,
+    fn add(self, other: Array<f64, N>) -> Array<f64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self + a
+            }
         }
+        Array { data }
     }
 }
 
-/// Adds a i32 to each component of a Vector3<i32>.
+/// Adds a i32 to each component of a Array<i32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Add<Vector3<i32>> for i32 {
-    type Output = Vector3<i32>;
+impl<N: ArrayLength<i32>> Add<Array<i32, N>> for i32 {
+    type Output = Array<i32, N>;
 
-    fn add(self, other: Vector3<i32>) -> Vector3<i32> {
-        Vector3 {
-            x: self + other.x,
-            y: self + other.y,
-            z: self + other.z,
+    fn add(self, other: Array<i32, N>) -> Array<i32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self + a
+            }
         }
+        Array { data }
     }
 }
 
-/// Adds a i64 to each component of a Vector3<i64>.
+/// Adds a i64 to each component of a Array<i64,N>.
 /// Note that this is less generic than the other way arround for now
-impl Add<Vector3<i64>> for i64 {
-    type Output = Vector3<i64>;
+impl<N: ArrayLength<i64>> Add<Array<i64, N>> for i64 {
+    type Output = Array<i64, N>;
 
-    fn add(self, other: Vector3<i64>) -> Vector3<i64> {
-        Vector3 {
-            x: self + other.x,
-            y: self + other.y,
-            z: self + other.z,
+    fn add(self, other: Array<i64, N>) -> Array<i64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self + a
+            }
         }
+        Array { data }
     }
 }
 
-/// Adds T to Vector3<T> (mutable assign)
-impl<T> AddAssign<T> for Vector3<T>
+/// Adds T to Array<T,N> (mutable assign)
+impl<T, N: ArrayLength<T>> AddAssign<T> for Array<T, N>
 where
     T: AddAssign + Copy,
 {
     fn add_assign(&mut self, value: T) {
-        self.x += value;
-        self.y += value;
-        self.z += value;
+        self.data[0] += value;
+        self.data[1] += value;
+        self.data[2] += value;
     }
 }
 
-/// ## Subtraction operators for Vector3<T>
+/// ## Subtraction operators for Array<T,N>
 
-/// Subtracts a Vector3<T> to a Vector3<T>
-impl<T> Sub<Vector3<T>> for Vector3<T>
+/// Subtracts a Array<T,N> to a Array<T,N>
+impl<T, N: ArrayLength<T>> Sub<Array<T, N>> for Array<T, N>
 where
-    T: Sub<Output = T>,
+    T: Sub<Output = T> + Copy + Default + Display,
 {
-    // Means : will return a Vector3 that has been parameterized by whatever the result type of adding T is:
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn sub(self, other: Vector3<T>) -> Vector3<T> {
-        Vector3 {
-            x: self.x - other.x,
-            y: self.y - other.y,
-            z: self.z - other.z,
+    fn sub(self, other: Array<T, N>) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let (Some(a), Some(b)) = (self_iter.next(), other_iter.next()) {
+                *elem = a - b;
+            }
         }
+        Array { data }
     }
 }
 
-/// Subs a T to each component of a Vector3<T>
-impl<T> Sub<T> for Vector3<T>
+/// Subs a T to each component of a Array<T,N>
+impl<T, N: ArrayLength<T>> Sub<T> for Array<T, N>
 where
-    T: Sub<Output = T> + Copy,
+    T: Sub<Output = T> + Copy + Default,
 {
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn sub(self, other: T) -> Vector3<T> {
-        Vector3 {
-            x: self.x - other,
-            y: self.y - other,
-            z: self.z - other,
+    fn sub(self, other: T) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = self_iter.next() {
+                *elem = a - other;
+            }
         }
+        Array { data }
     }
 }
 
-/// Subtracts a f32 to each component of a Vector3<f32>.
+/// Subtracts a f32 to each component of a Array<f32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Sub<Vector3<f32>> for f32 {
-    type Output = Vector3<f32>;
+impl<N: ArrayLength<f32>> Sub<Array<f32, N>> for f32 {
+    type Output = Array<f32, N>;
 
-    fn sub(self, other: Vector3<f32>) -> Vector3<f32> {
-        Vector3 {
-            x: self - other.x,
-            y: self - other.y,
-            z: self - other.z,
+    fn sub(self, other: Array<f32, N>) -> Array<f32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self - a
+            }
         }
+        Array { data }
     }
 }
 
-/// Subtracts a f64 to each component of a Vector3<f32>.
+/// Subtracts a f64 to each component of a Array<f32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Sub<Vector3<f64>> for f64 {
-    type Output = Vector3<f64>;
+impl<N: ArrayLength<f64>> Sub<Array<f64, N>> for f64 {
+    type Output = Array<f64, N>;
 
-    fn sub(self, other: Vector3<f64>) -> Vector3<f64> {
-        Vector3 {
-            x: self - other.x,
-            y: self - other.y,
-            z: self - other.z,
+    fn sub(self, other: Array<f64, N>) -> Array<f64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self - a
+            }
         }
+        Array { data }
     }
 }
 
-/// Subtracts a i32 to each component of a Vector3<i32>.
+/// Subtracts a i32 to each component of a Array<i32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Sub<Vector3<i32>> for i32 {
-    type Output = Vector3<i32>;
+impl<N: ArrayLength<i32>> Sub<Array<i32, N>> for i32 {
+    type Output = Array<i32, N>;
 
-    fn sub(self, other: Vector3<i32>) -> Vector3<i32> {
-        Vector3 {
-            x: self - other.x,
-            y: self - other.y,
-            z: self - other.z,
+    fn sub(self, other: Array<i32, N>) -> Array<i32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self - a
+            }
         }
+        Array { data }
     }
 }
 
-/// Subtracts a i64 to each component of a Vector3<i64>.
+/// Subtracts a i64 to each component of a Array<i64,N>.
 /// Note that this is less generic than the other way arround for now
-impl Sub<Vector3<i64>> for i64 {
-    type Output = Vector3<i64>;
+impl<N: ArrayLength<i64>> Sub<Array<i64, N>> for i64 {
+    type Output = Array<i64, N>;
 
-    fn sub(self, other: Vector3<i64>) -> Vector3<i64> {
-        Vector3 {
-            x: self - other.x,
-            y: self - other.y,
-            z: self - other.z,
+    fn sub(self, other: Array<i64, N>) -> Array<i64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self - a
+            }
         }
+        Array { data }
     }
 }
 
-/// Subtracts T to Vector3<T> (mutable assign)
-impl<T> SubAssign<T> for Vector3<T>
+/// Subtracts T to Array<T,N> (mutable assign)
+impl<T, N: ArrayLength<T>> SubAssign<T> for Array<T, N>
 where
     T: SubAssign + Copy,
 {
     fn sub_assign(&mut self, value: T) {
-        self.x -= value;
-        self.y -= value;
-        self.z -= value;
+        self.data[0] -= value;
+        self.data[1] -= value;
+        self.data[2] -= value;
     }
 }
 
-/// ## Multiplication operators for Vector3<T>
+/// ## Multiplication operators for Array<T,N>
 
-/// Multiplies a Vector3<T> component wise with a Vector3<T>
-impl<T> Mul<Vector3<T>> for Vector3<T>
+/// Multiplies a Array<T,N> component wise with a Array<T,N>
+impl<T, N: ArrayLength<T>> Mul<Array<T, N>> for Array<T, N>
 where
-    T: Mul<Output = T>,
+    T: Mul<Output = T> + Copy + Default,
 {
-    // Means : will return a Vector3 that has been parameterized by whatever the result type of adding T is:
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn mul(self, other: Vector3<T>) -> Vector3<T> {
-        Vector3 {
-            x: self.x * other.x,
-            y: self.y * other.y,
-            z: self.z * other.z,
+    fn mul(self, other: Array<T, N>) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let (Some(a), Some(b)) = (self_iter.next(), other_iter.next()) {
+                *elem = a * b;
+            }
         }
+        Array { data }
     }
 }
 
-/// Multiplies by T each component of a Vector3<T>
-impl<T> Mul<T> for Vector3<T>
+/// Multiplies by T each component of a Array<T,N>
+impl<T, N: ArrayLength<T>> Mul<T> for Array<T, N>
 where
-    T: Mul<Output = T> + Copy,
+    T: Mul<Output = T> + Copy + Default,
 {
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn mul(self, other: T) -> Vector3<T> {
-        Vector3 {
-            x: self.x * other,
-            y: self.y * other,
-            z: self.z * other,
+    fn mul(self, other: T) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = self_iter.next() {
+                *elem = a * other;
+            }
         }
+        Array { data }
     }
 }
 
-/// Multiplies by a f32 each component of a Vector3<f32>.
+/// Multiplies by a f32 each component of a Array<f32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Mul<Vector3<f32>> for f32 {
-    type Output = Vector3<f32>;
+impl<N: ArrayLength<f32>> Mul<Array<f32, N>> for f32 {
+    type Output = Array<f32, N>;
 
-    fn mul(self, other: Vector3<f32>) -> Vector3<f32> {
-        Vector3 {
-            x: self * other.x,
-            y: self * other.y,
-            z: self * other.z,
+    fn mul(self, other: Array<f32, N>) -> Array<f32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self * a
+            }
         }
+        Array { data }
     }
 }
 
-/// Multiplies by a f64 each component of a Vector3<f64>.
+/// Multiplies by a f64 each component of a Array<f64,N>.
 /// Note that this is less generic than the other way arround for now
-impl Mul<Vector3<f64>> for f64 {
-    type Output = Vector3<f64>;
+impl<N: ArrayLength<f64>> Mul<Array<f64, N>> for f64 {
+    type Output = Array<f64, N>;
 
-    fn mul(self, other: Vector3<f64>) -> Vector3<f64> {
-        Vector3 {
-            x: self * other.x,
-            y: self * other.y,
-            z: self * other.z,
+    fn mul(self, other: Array<f64, N>) -> Array<f64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self * a
+            }
         }
+        Array { data }
     }
 }
 
-/// Multiplies by a i32 each component of a Vector3<i32>.
+/// Multiplies by a i32 each component of a Array<i32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Mul<Vector3<i32>> for i32 {
-    type Output = Vector3<i32>;
+impl<N: ArrayLength<i32>> Mul<Array<i32, N>> for i32 {
+    type Output = Array<i32, N>;
 
-    fn mul(self, other: Vector3<i32>) -> Vector3<i32> {
-        Vector3 {
-            x: self * other.x,
-            y: self * other.y,
-            z: self * other.z,
+    fn mul(self, other: Array<i32, N>) -> Array<i32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self * a
+            }
         }
+        Array { data }
     }
 }
 
-/// Multiplies by a i64 each component of a Vector3<i64>.
+/// Multiplies by a i64 each component of a Array<i64,N>.
 /// Note that this is less generic than the other way arround for now
-impl Mul<Vector3<i64>> for i64 {
-    type Output = Vector3<i64>;
+impl<N: ArrayLength<i64>> Mul<Array<i64, N>> for i64 {
+    type Output = Array<i64, N>;
 
-    fn mul(self, other: Vector3<i64>) -> Vector3<i64> {
-        Vector3 {
-            x: self * other.x,
-            y: self * other.y,
-            z: self * other.z,
+    fn mul(self, other: Array<i64, N>) -> Array<i64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self * a
+            }
         }
+        Array { data }
     }
 }
 
-/// Multiplies a Vector3<T> by T (mutable assign)
-impl<T> MulAssign<T> for Vector3<T>
+/// Multiplies a Array<T,N> by T (mutable assign)
+impl<T, N: ArrayLength<T>> MulAssign<T> for Array<T, N>
 where
     T: MulAssign + Copy,
 {
     fn mul_assign(&mut self, value: T) {
-        self.x *= value;
-        self.y *= value;
-        self.z *= value;
+        self.data[0] *= value;
+        self.data[1] *= value;
+        self.data[2] *= value;
     }
 }
 
-/// ## Division operators for Vector3<T>
+/// ## Division operators for Array<T,N>
 
-/// Divides a Vector3<T> component wise with a Vector3<T>
-impl<T> Div<Vector3<T>> for Vector3<T>
+/// Divides a Array<T,N> component wise with a Array<T,N>
+impl<T, N: ArrayLength<T>> Div<Array<T, N>> for Array<T, N>
 where
-    T: Div<Output = T>,
+    T: Div<Output = T> + Copy + Default,
 {
-    // Means : will return a Vector3 that has been parameterized by whatever the result type of adding T is:
-    type Output = Vector3<T>;
+    // Means : will return a Array that has been parameterized by whatever the result type of adding T is:
+    type Output = Array<T, N>;
 
-    fn div(self, other: Vector3<T>) -> Vector3<T> {
-        Vector3 {
-            x: self.x / other.x,
-            y: self.y / other.y,
-            z: self.z / other.z,
+    fn div(self, other: Array<T, N>) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let (Some(a), Some(b)) = (self_iter.next(), other_iter.next()) {
+                *elem = a / b;
+            }
         }
+        Array { data }
     }
 }
 
-/// Divides by T each component of a Vector3<T>
-impl<T> Div<T> for Vector3<T>
+/// Divides by T each component of a Array<T,N>
+impl<T, N: ArrayLength<T>> Div<T> for Array<T, N>
 where
-    T: Div<Output = T> + Copy,
+    T: Div<Output = T> + Copy + Default,
 {
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn div(self, other: T) -> Vector3<T> {
-        Vector3 {
-            x: self.x / other,
-            y: self.y / other,
-            z: self.z / other,
+    fn div(self, other: T) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = self_iter.next() {
+                *elem = a / other;
+            }
         }
+        Array { data }
     }
 }
 
-/// Divides by a f32 each component of a Vector3<f32>.
+/// Divides by a f32 each component of a Array<f32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Div<Vector3<f32>> for f32 {
-    type Output = Vector3<f32>;
+impl<N: ArrayLength<f32>> Div<Array<f32, N>> for f32 {
+    type Output = Array<f32, N>;
 
-    fn div(self, other: Vector3<f32>) -> Vector3<f32> {
-        Vector3 {
-            x: self / other.x,
-            y: self / other.y,
-            z: self / other.z,
+    fn div(self, other: Array<f32, N>) -> Array<f32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self / a
+            }
         }
+        Array { data }
     }
 }
 
-/// Divides by a f64 each component of a Vector3<f64>.
+/// Divides by a f64 each component of a Array<f64,N>.
 /// Note that this is less generic than the other way arround for now
-impl Div<Vector3<f64>> for f64 {
-    type Output = Vector3<f64>;
+impl<N: ArrayLength<f64>> Div<Array<f64, N>> for f64 {
+    type Output = Array<f64, N>;
 
-    fn div(self, other: Vector3<f64>) -> Vector3<f64> {
-        Vector3 {
-            x: self / other.x,
-            y: self / other.y,
-            z: self / other.z,
+    fn div(self, other: Array<f64, N>) -> Array<f64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self / a
+            }
         }
+        Array { data }
     }
 }
 
-/// Divides by a i32 each component of a Vector3<i32>.
+/// Divides by a i32 each component of a Array<i32,N>.
 /// Note that this is less generic than the other way arround for now
-impl Div<Vector3<i32>> for i32 {
-    type Output = Vector3<i32>;
+impl<N: ArrayLength<i32>> Div<Array<i32, N>> for i32 {
+    type Output = Array<i32, N>;
 
-    fn div(self, other: Vector3<i32>) -> Vector3<i32> {
-        Vector3 {
-            x: self / other.x,
-            y: self / other.y,
-            z: self / other.z,
+    fn div(self, other: Array<i32, N>) -> Array<i32, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self / a
+            }
         }
+        Array { data }
     }
 }
 
-/// Divides by a i64 each component of a Vector3<i64>.
+/// Divides by a i64 each component of a Array<i64,N>.
 /// Note that this is less generic than the other way arround for now
-impl Div<Vector3<i64>> for i64 {
-    type Output = Vector3<i64>;
+impl<N: ArrayLength<i64>> Div<Array<i64, N>> for i64 {
+    type Output = Array<i64, N>;
 
-    fn div(self, other: Vector3<i64>) -> Vector3<i64> {
-        Vector3 {
-            x: self / other.x,
-            y: self / other.y,
-            z: self / other.z,
+    fn div(self, other: Array<i64, N>) -> Array<i64, N> {
+        let mut data = GenericArray::default();
+        let mut other_iter = other.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = other_iter.next() {
+                *elem = self / a
+            }
         }
+        Array { data }
     }
 }
 
-/// Divides a Vector3<T> by T (mutable assign)
-impl<T> DivAssign<T> for Vector3<T>
+/// Divides a Array<T,N> by T (mutable assign)
+impl<T, N: ArrayLength<T>> DivAssign<T> for Array<T, N>
 where
     T: DivAssign + Copy,
 {
     fn div_assign(&mut self, value: T) {
-        self.x /= value;
-        self.y /= value;
-        self.z /= value;
+        self.data[0] /= value;
+        self.data[1] /= value;
+        self.data[2] /= value;
     }
 }
 
-impl<T> Neg for Vector3<T>
+impl<T, N> Neg for Array<T, N>
 where
-    T: Neg<Output = T>,
+    T: Neg<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
-    type Output = Vector3<T>;
+    type Output = Array<T, N>;
 
-    fn neg(self) -> Vector3<T> {
-        Vector3 {
-            x: -self.x,
-            y: -self.y,
-            z: -self.z,
+    fn neg(self) -> Array<T, N> {
+        let mut data = GenericArray::default();
+        let mut self_iter = self.data.into_iter();
+
+        for elem in data.iter_mut() {
+            if let Some(a) = self_iter.next() {
+                *elem = -a;
+            }
+        }
+        Array { data }
+    }
+}
+
+//////////// Implementations for Array<T, U2> /////////////////////////////////////////////
+
+impl<T> From<[T; 2]> for Array<T, U2>
+where
+    T: Default,
+{
+    fn from(array: [T; 2]) -> Array<T, U2> {
+        let mut data = GenericArray::default();
+        for (elem, content) in IntoIter::new(array).zip(data.iter_mut()) {
+            *content = elem;
+        }
+        Array { data }
+    }
+}
+
+impl<T> From<T> for Array<T, U2>
+where
+    T: Default + Clone,
+{
+    fn from(value: T) -> Array<T, U2> {
+        let mut data = GenericArray::default();
+        for content in data.iter_mut() {
+            *content = value.clone();
+        }
+        Array { data }
+    }
+}
+
+impl<T> Array<T, U2>
+where
+    T: Default + Clone,
+{
+    // Constructs a new Array with values x,y,z
+    pub fn new(x: T, y: T) -> Array<T, U2> {
+        let mut data = GenericArray::default();
+        data[0] = x;
+        data[1] = y;
+
+        Array { data }
+    }
+
+    pub fn zero() -> Array<T, U2> {
+        Array {
+            data: GenericArray::default(),
         }
     }
+
+    // x component accessor
+    pub fn x(&self) -> &T {
+        &self.data[0]
+    }
+
+    // y component accessor
+    pub fn y(&self) -> &T {
+        &self.data[1]
+    }
+
+    // r component accessor
+    pub fn u(&self) -> &T {
+        &self.data[0]
+    }
+
+    // g component accessor
+    pub fn v(&self) -> &T {
+        &self.data[1]
+    }
 }
 
-/// Tests for Vector3
+//////////// Implementations for Array<T, U3> /////////////////////////////////////////////
+
+impl<T> From<[T; 3]> for Array<T, U3>
+where
+    T: Default,
+{
+    fn from(array: [T; 3]) -> Array<T, U3> {
+        let mut data = GenericArray::default();
+        for (elem, content) in IntoIter::new(array).zip(data.iter_mut()) {
+            *content = elem;
+        }
+        Array { data }
+    }
+}
+
+impl<T> From<T> for Array<T, U3>
+where
+    T: Default + Clone,
+{
+    fn from(value: T) -> Array<T, U3> {
+        let mut data = GenericArray::default();
+        for content in data.iter_mut() {
+            *content = value.clone();
+        }
+        Array { data }
+    }
+}
+
+impl<T> Array<T, U3>
+where
+    T: Default + Clone,
+{
+    // Constructs a new Array with values x,y,z
+    pub fn new(x: T, y: T, z: T) -> Array<T, U3> {
+        let mut data = GenericArray::default();
+        data[0] = x;
+        data[1] = y;
+        data[2] = z;
+
+        Array { data }
+    }
+
+    pub fn zero() -> Array<T, U3> {
+        Array {
+            data: GenericArray::default(),
+        }
+    }
+
+    // x component accessor
+    pub fn x(&self) -> &T {
+        &self.data[0]
+    }
+
+    // y component accessor
+    pub fn y(&self) -> &T {
+        &self.data[1]
+    }
+
+    // z component accessor
+    pub fn z(&self) -> &T {
+        &self.data[2]
+    }
+
+    // r component accessor
+    pub fn r(&self) -> &T {
+        &self.data[0]
+    }
+
+    // g component accessor
+    pub fn g(&self) -> &T {
+        &self.data[1]
+    }
+
+    // b component accessor
+    pub fn b(&self) -> &T {
+        &self.data[2]
+    }
+}
+
+//////////// Implementations for Array<T, U4> /////////////////////////////////////////////
+
+impl<T> From<[T; 4]> for Array<T, U4>
+where
+    T: Default,
+{
+    fn from(array: [T; 4]) -> Array<T, U4> {
+        let mut data = GenericArray::default();
+        for (elem, content) in IntoIter::new(array).zip(data.iter_mut()) {
+            *content = elem;
+        }
+        Array { data }
+    }
+}
+
+impl<T> From<T> for Array<T, U4>
+where
+    T: Default + Clone,
+{
+    fn from(value: T) -> Array<T, U4> {
+        let mut data = GenericArray::default();
+        for content in data.iter_mut() {
+            *content = value.clone();
+        }
+        Array { data }
+    }
+}
+
+impl<T> Array<T, U4>
+where
+    T: Default + Clone,
+{
+    // Constructs a new Array with values x,y,z
+    pub fn new(x: T, y: T, z: T, w: T) -> Array<T, U4> {
+        let mut data = GenericArray::default();
+        data[0] = x;
+        data[1] = y;
+        data[2] = z;
+        data[3] = w;
+
+        Array { data }
+    }
+
+    pub fn zero() -> Array<T, U4> {
+        Array {
+            data: GenericArray::default(),
+        }
+    }
+
+    // x component accessor
+    pub fn x(&self) -> &T {
+        &self.data[0]
+    }
+
+    // y component accessor
+    pub fn y(&self) -> &T {
+        &self.data[1]
+    }
+
+    // z component accessor
+    pub fn z(&self) -> &T {
+        &self.data[2]
+    }
+
+    // z component accessor
+    pub fn w(&self) -> &T {
+        &self.data[3]
+    }
+
+    // r component accessor
+    pub fn r(&self) -> &T {
+        &self.data[0]
+    }
+
+    // g component accessor
+    pub fn g(&self) -> &T {
+        &self.data[1]
+    }
+
+    // b component accessor
+    pub fn b(&self) -> &T {
+        &self.data[2]
+    }
+
+    // b component accessor
+    pub fn a(&self) -> &T {
+        &self.data[3]
+    }
+}
+
+//////////// Tests for Array /////////////////////////////////////////////
 
 #[cfg(test)]
 mod tests {
@@ -591,10 +983,13 @@ mod tests {
     }
 
     #[test]
-    fn vector3f_add_assign() {}
+    fn vector3f_mul() {
+        let v1 = Vector3f::new(0.1, 0.2, 0.3);
+        let v2 = Vector3f::new(0.1, 0.3, 0.1);
+        let v3 = Vector3f::new(0.01, 0.06, 0.03);
 
-    #[test]
-    fn vector3f_mul_assign() {
+        assert!((v1 * v2).all_close(&v3));
+
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
         v1 *= 2.0;
         let v2 = Vector3f::new(0.2, 0.4, 0.6);
@@ -602,24 +997,13 @@ mod tests {
     }
 
     #[test]
-    fn vector3f_mul() {
+    fn vector3f_div() {
         let v1 = Vector3f::new(0.1, 0.2, 0.3);
-        let v2 = Vector3f::new(0.1, 0.3, 0.1);
-        let v3 = Vector3f::new(0.01, 0.06, 0.03);
+        let v2 = Vector3f::new(2.0, 4.0, 3.0);
+        let v3 = Vector3f::new(0.05, 0.05, 0.1);
 
-        assert!((v1 * v2).all_close(&v3));
-    }
+        assert!((v1 / v2).all_close(&v3));
 
-    #[test]
-    fn vector3f_neg() {
-        let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
-        v1 = -v1;
-        let v2 = Vector3f::new(-0.1, -0.2, -0.3);
-        assert_eq!(v1, v2);
-    }
-
-    #[test]
-    fn vector3f_div_assign() {
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
         v1 /= 2.0;
         let v2 = Vector3f::new(0.05, 0.1, 0.15);
@@ -627,10 +1011,16 @@ mod tests {
     }
 
     #[test]
-    fn vector3f_sub_all_close() {
+    fn vector3f_sub() {
         let v1 = Vector3f::new(0.1, 0.2, 0.3);
         let v2 = Vector3f::new(0.1, 0.3, 0.1);
         let v3 = Vector3f::new(0.0, -0.1, 0.2);
+
+        assert!((v1 - v2).all_close(&v3));
+
+        let v1 = Vector3f::new(0.1, 0.2, 0.1);
+        let v2 = Vector3f::new(-0.1, -0.3, -0.1);
+        let v3 = Vector3f::new(0.2, 0.5, 0.2);
 
         assert!((v1 - v2).all_close(&v3));
 
@@ -646,20 +1036,18 @@ mod tests {
         let v3 = Vector3i::new(0, -1, 2);
 
         assert_eq!(v1 - v2, v3);
+
+        let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
+        let v3 = Vector3f::new(-0.1, 0.0, 0.1);
+        v1 -= 0.2;
+        assert!(v1.all_close(&v3));
     }
 
     #[test]
-    fn vector3f_into_iter() {
-        let v1 = Vector3f::new(0.1, 0.2, 0.3);
-
-        // Non destructive iterator over the reference
-        for component in &v1 {
-            println!("{}", component);
-        }
-
-        // Consumes v1
-        for component in v1 {
-            println!("{}", component);
-        }
+    fn vector3f_neg() {
+        let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
+        v1 = -v1;
+        let v2 = Vector3f::new(-0.1, -0.2, -0.3);
+        assert_eq!(v1, v2);
     }
 }
