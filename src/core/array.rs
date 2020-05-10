@@ -1,7 +1,7 @@
 use generic_array::typenum::{U2, U3, U4};
 use generic_array::{ArrayLength, GenericArray};
 
-use num::Float;
+use num::Float as FloatTrait;
 use std::array::IntoIter;
 use std::default::Default;
 use std::fmt::Display;
@@ -13,6 +13,23 @@ use std::ops::{
 pub struct Array<T, N: ArrayLength<T>> {
     data: GenericArray<T, N>,
 }
+/// Generally T + Array<T, N> is not supported so we introduce a newtypes Scalar
+/// To have Scalar<T> + Array<T,N>
+struct Scalar<T>(T);
+
+// impl<T> Deref for Scalar<T> {
+//     type Target = T;
+
+//     fn deref(&self) -> &Self::Target {
+//         &self.0
+//     }
+// }
+
+// impl<T> DerefMut for Scalar<T> {
+//     fn deref_mut(&self) -> &mut Self::Target {
+//         &self.0
+//     }
+// }
 
 /// General Methods available for any Array<T,N>
 
@@ -78,9 +95,9 @@ where
 
 /// Implementations of public methods available for Array<T : Float,N>
 
-impl<T: Float, N: ArrayLength<T>> Array<T, N>
+impl<T: FloatTrait, N: ArrayLength<T>> Array<T, N>
 where
-    T: Float + Default,
+    T: FloatTrait,
     N: ArrayLength<T>,
 {
     pub fn all_close(&self, other: &Array<T, N>) -> bool {
@@ -95,15 +112,15 @@ where
             if a == b {
                 // shortcut, handles infinities
                 near = true;
-            } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < Float::min_value()) {
+            } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < FloatTrait::min_value()) {
                 // a or b is zero or both are extremely close to it
                 // relative error is less meaningful here
-                let eps_val: T = Float::epsilon();
-                near = diff < (eps_val * Float::min_value());
+                let eps_val: T = FloatTrait::epsilon();
+                near = diff < (eps_val * FloatTrait::min_value());
             } else {
                 // use relative error
-                let max_val: T = Float::max_value();
-                near = diff / max_val.min(abs_a + abs_b) < Float::epsilon();
+                let max_val: T = FloatTrait::max_value();
+                near = diff / max_val.min(abs_a + abs_b) < FloatTrait::epsilon();
             }
             if !near {
                 return false;
@@ -114,563 +131,651 @@ where
 }
 
 /// ## Addition operators for Array<T,N>
+/// for unsafe refer to https://stackoverflow.com/questions/49348654/method-for-safely-moving-all-elements-out-of-a-generic-array-into-a-tuple-with-m
 
-/// Adds a Array<T,N> to a Array<T> (copy from ref version)
-impl<'a, T, N> Add<&'a Array<T, N>> for Array<T, N>
+/// &Array<T,N> + &Array<T,N>
+impl<'a, 'b, T, N> Add<&'b Array<T, N>> for &'a Array<T, N>
 where
-    T: Add<Output = T> + Copy + Default,
+    T: Add<Output = T> + Default + Clone, // Clone needed for arbitrary nested type
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
-    fn add(self, other: &'a Array<T, N>) -> Array<T, N> {
-        let mut data = GenericArray::default();
-
-        for ((res, &a), &b) in data.iter_mut().zip(&self.data).zip(&other.data) {
-            *res = a + b;
+    fn add(self, other: &'b Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        for (i, res) in new_array.iter_mut().enumerate() {
+            // note the clone indicating inner values implicitely cloned
+            // when T is a nested type this can be more costly than using a move
+            *res = self.data[i].clone() + other.data[i].clone();
         }
-
-        Array { data }
+        new_array
     }
 }
 
-/// Adds a Array<T,N> to a Array<T> (move version)
+/// Array<T,N> + Array<T,N> , N.B: no Clone trait is needed in this case
 impl<T, N> Add<Array<T, N>> for Array<T, N>
 where
-    T: Add<Output = T> + Clone + Default,
+    T: Add<Output = T> + Default,
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
     fn add(self, other: Array<T, N>) -> Array<T, N> {
-        let mut data = GenericArray::default();
+        let mut new_array: Array<T, N> = Array::zero();
+        // this should be changed for IntoIter::new eventually
+        unsafe {
+            for (i, res) in new_array.iter_mut().enumerate() {
+                // ok because we move the value in *res here and never touch it again
+                let a = std::ptr::read(&self.data[i]);
+                let b = std::ptr::read(&other.data[i]);
 
-        for (i, res) in data.iter_mut().enumerate() {
-            // ok because we move the value here and never touch it again
-            let b = unsafe { std::ptr::read(&other.data[i]) };
-            *res = self.data[i].clone() + b;
+                *res = a + b;
+            }
+            std::mem::forget(self);
+            std::mem::forget(other);
         }
 
-        Array { data }
+        new_array
     }
 }
 
-/// Adds a T to each component of a Array<T,N>  (move version)
-impl<T, N> Add<T> for Array<T, N>
+/// &Array<T,N> + Array<T,N>
+impl<'a, T, N> Add<Array<T, N>> for &'a Array<T, N>
+where
+    T: Add<Output = T> + Default + Clone, // Copy needed for copying values from other
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn add(self, other: Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        unsafe {
+            for (i, res) in new_array.iter_mut().enumerate() {
+                let b = std::ptr::read(&other.data[i]);
+                *res = self.data[i].clone() + b;
+            }
+            std::mem::forget(other);
+        }
+        new_array
+    }
+}
+
+/// Array<T,N> + &Array<T,N>
+impl<'b, T, N> Add<&'b Array<T, N>> for Array<T, N>
+where
+    T: Add<Output = T> + Default + Clone, // Copy needed for copying values from other
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn add(self, other: &'b Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        unsafe {
+            for (i, res) in new_array.iter_mut().enumerate() {
+                let a = std::ptr::read(&self.data[i]);
+                *res = a + other.data[i].clone();
+            }
+            std::mem::forget(self);
+        }
+        new_array
+    }
+}
+
+/// ## Subtraction operators for Array<T,N>
+
+/// &Array<T,N> - &Array<T,N>
+impl<'a, 'b, T, N> Sub<&'b Array<T, N>> for &'a Array<T, N>
+where
+    T: Sub<Output = T> + Default + Clone, // Clone needed for arbitrary nested type
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn sub(self, other: &'b Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        for (i, res) in new_array.iter_mut().enumerate() {
+            *res = self.data[i].clone() - other.data[i].clone();
+        }
+        new_array
+    }
+}
+
+/// Array<T,N> - Array<T,N> , N.B: no Clone trait is needed in this case
+impl<T, N> Sub<Array<T, N>> for Array<T, N>
+where
+    T: Sub<Output = T> + Default,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn sub(self, other: Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // this should be changed for IntoIter::new eventually
+        unsafe {
+            for (i, res) in new_array.iter_mut().enumerate() {
+                // ok because we move the value in *res here and never touch it again
+                let a = std::ptr::read(&self.data[i]);
+                let b = std::ptr::read(&other.data[i]);
+
+                *res = a - b;
+            }
+            std::mem::forget(self);
+            std::mem::forget(other);
+        }
+
+        new_array
+    }
+}
+
+/// &Array<T,N> - Array<T,N>
+impl<'a, T, N> Sub<Array<T, N>> for &'a Array<T, N>
+where
+    T: Sub<Output = T> + Default + Clone, // Copy needed for copying values from other
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn sub(self, other: Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        unsafe {
+            for (i, res) in new_array.iter_mut().enumerate() {
+                let b = std::ptr::read(&other.data[i]);
+                *res = self.data[i].clone() - b;
+            }
+            std::mem::forget(other);
+        }
+        new_array
+    }
+}
+
+/// Array<T,N> - &Array<T,N>
+impl<'b, T, N> Sub<&'b Array<T, N>> for Array<T, N>
+where
+    T: Sub<Output = T> + Default + Clone, // Copy needed for copying values from other
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn sub(self, other: &'b Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        unsafe {
+            for (i, res) in new_array.iter_mut().enumerate() {
+                let a = std::ptr::read(&self.data[i]);
+                *res = a - other.data[i].clone();
+            }
+            std::mem::forget(self);
+        }
+        new_array
+    }
+}
+
+/// ## Array<T,N> +*/- Scalar<T>  
+
+///  Array<T, N> + Scalar<T> , broadcast
+impl<T, N> Add<Scalar<T>> for Array<T, N>
 where
     T: Add<Output = T> + Copy + Default,
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
-    fn add(self, other: T) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = self_iter.next() {
-                *elem = a + other;
-            }
+    fn add(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = unsafe { std::ptr::read(&self.data[i]) };
+            *res = a + other.0;
         }
-        Array { data }
+        std::mem::forget(self);
+        new_array
     }
 }
 
-/// Adds a f32 to each component of a Array<f32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f32> + Default> Add<Array<f32, N>> for f32 {
-    type Output = Array<f32, N>;
-
-    fn add(self, other: Array<f32, N>) -> Array<f32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self + a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Adds a f64 to each component of a Array<f32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f64>> Add<Array<f64, N>> for f64 {
-    type Output = Array<f64, N>;
-
-    fn add(self, other: Array<f64, N>) -> Array<f64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self + a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Adds a i32 to each component of a Array<i32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i32>> Add<Array<i32, N>> for i32 {
-    type Output = Array<i32, N>;
-
-    fn add(self, other: Array<i32, N>) -> Array<i32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self + a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Adds a i64 to each component of a Array<i64,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i64>> Add<Array<i64, N>> for i64 {
-    type Output = Array<i64, N>;
-
-    fn add(self, other: Array<i64, N>) -> Array<i64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self + a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Adds T to Array<T,N> (mutable assign)
-impl<T, N: ArrayLength<T>> AddAssign<T> for Array<T, N>
+///  &Array<T, N> + Scalar<T> , broadcast
+impl<T, N> Add<Scalar<T>> for &Array<T, N>
 where
-    T: AddAssign + Copy,
-{
-    fn add_assign(&mut self, value: T) {
-        self.data[0] += value;
-        self.data[1] += value;
-        self.data[2] += value;
-    }
-}
-
-/// Adds Array<T,N> to Array<T,N> (mutable assign)
-impl<T, N: ArrayLength<T>> AddAssign<&Array<T, N>> for Array<T, N>
-where
-    T: AddAssign + Copy,
-{
-    fn add_assign(&mut self, other: &Array<T, N>) {
-        for (i, elem) in self.data.iter_mut().enumerate() {
-            *elem += other.data[i];
-        }
-    }
-}
-
-/// ## Subtraction operators for Array<T,N>
-
-/// Subtracts a Array<T,N> to a Array<T,N>
-impl<T, N: ArrayLength<T>> Sub<Array<T, N>> for Array<T, N>
-where
-    T: Sub<Output = T> + Copy + Default + Display,
+    T: Add<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
-    fn sub(self, other: Array<T, N>) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let (Some(a), Some(b)) = (self_iter.next(), other_iter.next()) {
-                *elem = a - b;
-            }
+    fn add(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = self.data[i];
+            *res = a + other.0;
         }
-        Array { data }
+        new_array
     }
 }
 
-/// Subs a T to each component of a Array<T,N>
-impl<T, N: ArrayLength<T>> Sub<T> for Array<T, N>
+///  Array<T, N> - Scalar<T> , broadcast
+impl<T, N> Sub<Scalar<T>> for Array<T, N>
 where
     T: Sub<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
-    fn sub(self, other: T) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = self_iter.next() {
-                *elem = a - other;
-            }
+    fn sub(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = unsafe { std::ptr::read(&self.data[i]) };
+            *res = a - other.0;
         }
-        Array { data }
+        std::mem::forget(self);
+        new_array
     }
 }
 
-/// Subtracts a f32 to each component of a Array<f32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f32>> Sub<Array<f32, N>> for f32 {
-    type Output = Array<f32, N>;
-
-    fn sub(self, other: Array<f32, N>) -> Array<f32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self - a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Subtracts a f64 to each component of a Array<f32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f64>> Sub<Array<f64, N>> for f64 {
-    type Output = Array<f64, N>;
-
-    fn sub(self, other: Array<f64, N>) -> Array<f64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self - a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Subtracts a i32 to each component of a Array<i32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i32>> Sub<Array<i32, N>> for i32 {
-    type Output = Array<i32, N>;
-
-    fn sub(self, other: Array<i32, N>) -> Array<i32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self - a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Subtracts a i64 to each component of a Array<i64,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i64>> Sub<Array<i64, N>> for i64 {
-    type Output = Array<i64, N>;
-
-    fn sub(self, other: Array<i64, N>) -> Array<i64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self - a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Subtracts T to Array<T,N> (mutable assign)
-impl<T, N: ArrayLength<T>> SubAssign<T> for Array<T, N>
+///  &Array<T, N> - Scalar<T> , broadcast
+impl<T, N> Sub<Scalar<T>> for &Array<T, N>
 where
-    T: SubAssign + Copy,
+    T: Sub<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
-    fn sub_assign(&mut self, value: T) {
-        self.data[0] -= value;
-        self.data[1] -= value;
-        self.data[2] -= value;
+    type Output = Array<T, N>;
+
+    fn sub(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = self.data[i];
+            *res = a - other.0;
+        }
+        new_array
     }
 }
 
-/// ## Multiplication operators for Array<T,N>
-
-/// Multiplies a Array<T,N> component wise with a Array<T,N>
-impl<T, N: ArrayLength<T>> Mul<Array<T, N>> for Array<T, N>
+///  Array<T, N> * Scalar<T> , broadcast
+impl<T, N> Mul<Scalar<T>> for Array<T, N>
 where
     T: Mul<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
 {
+    type Output = Array<T, N>;
+
+    fn mul(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = unsafe { std::ptr::read(&self.data[i]) };
+            *res = a * other.0;
+        }
+        std::mem::forget(self);
+        new_array
+    }
+}
+
+///  &Array<T, N> * Scalar<T> , broadcast
+impl<T, N> Mul<Scalar<T>> for &Array<T, N>
+where
+    T: Mul<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn mul(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = self.data[i];
+            *res = a * other.0;
+        }
+        new_array
+    }
+}
+
+///  Array<T, N> / Scalar<T> , broadcast
+impl<T, N> Div<Scalar<T>> for Array<T, N>
+where
+    T: Div<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn div(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = unsafe { std::ptr::read(&self.data[i]) };
+            *res = a / other.0;
+        }
+        std::mem::forget(self);
+        new_array
+    }
+}
+
+///  &Array<T, N> / Scalar<T> , broadcast
+impl<T, N> Div<Scalar<T>> for &Array<T, N>
+where
+    T: Div<Output = T> + Copy + Default,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn div(self, other: Scalar<T>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = self.data[i];
+            *res = a / other.0;
+        }
+        new_array
+    }
+}
+
+/// ## Array<T,N> +*/-  Array<Array<T,N>,N>
+
+///  Array<T, N> + Array<Array<T, N>, N> (move) // broadcasting operation
+impl<T, N> Add<Array<Array<T, N>, N>> for Array<T, N>
+where
+    T: Add<Output = Array<T, N>> + Default + Clone,
+    N: ArrayLength<Array<T, N>> + ArrayLength<T>,
+{
+    type Output = Array<Array<T, N>, N>;
+
+    fn add(self, other: Array<Array<T, N>, N>) -> Array<Array<T, N>, N> {
+        let mut new_array = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        // let size = new_array.data.len();
+        // unsafe {
+        // let a = std::ptr::read(&self);
+        for (i, res) in new_array.data.iter_mut().enumerate() {
+            *res = unsafe { std::ptr::read(&other.data[i]) };
+            // let inner = b;
+            // if i == size - 1 {
+            // break;
+            // }
+            // ok because we move the value in *res here and never touch it again
+
+            // inner = self.clone() + b;
+            //  inner;
+        }
+        // let b = std::ptr::read(&other.data[size - 1]);
+        // new_array.data[size - 1] = a + b;
+        // std::mem::forget(other);
+        // std::mem::forget(self);
+        // }
+
+        new_array
+    }
+}
+
+/// ## Scalar<T> +* Array<T,N>
+
+// Scalar<T> + Array<T,N>
+impl<T: Default + Add<Output = T> + Clone, N: ArrayLength<T>> Add<Array<T, N>> for Scalar<T> {
+    type Output = Array<T, N>;
+
+    fn add(self, other: Array<T, N>) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        unsafe {
+            let a = std::ptr::read(&self.0);
+            let size = new_array.len();
+            for (i, res) in new_array.iter_mut().enumerate() {
+                if i == size - 1 {
+                    break;
+                }
+                // ok because we move the value in *res here and never touch it again
+                let b = std::ptr::read(&other.data[i]);
+
+                *res = a.clone() + b;
+            }
+            let b = std::ptr::read(&other.data[size - 1]);
+            new_array[size - 1] = a + b;
+            std::mem::forget(other);
+            std::mem::forget(self);
+        }
+
+        new_array
+    }
+}
+
+// Scalar<T> * Array<T,N>
+impl<T: Default + Mul<Output = T> + Clone, N: ArrayLength<T>> Mul<Array<T, N>> for Scalar<T> {
     type Output = Array<T, N>;
 
     fn mul(self, other: Array<T, N>) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-        let mut self_iter = self.data.into_iter();
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        unsafe {
+            let a = std::ptr::read(&self.0);
+            let size = new_array.len();
+            for (i, res) in new_array.iter_mut().enumerate() {
+                if i == size - 1 {
+                    break;
+                }
+                // ok because we move the value in *res here and never touch it again
+                let b = std::ptr::read(&other.data[i]);
 
-        for elem in data.iter_mut() {
-            if let (Some(a), Some(b)) = (self_iter.next(), other_iter.next()) {
-                *elem = a * b;
+                *res = a.clone() * b;
             }
+            let b = std::ptr::read(&other.data[size - 1]);
+            new_array[size - 1] = a * b;
+            std::mem::forget(other);
+            std::mem::forget(self);
         }
-        Array { data }
+
+        new_array
     }
 }
 
-/// Multiplies by T each component of a Array<T,N>
-impl<T, N: ArrayLength<T>> Mul<T> for Array<T, N>
+/// ## Array<T,N> +-*/= Array<T,N>
+
+/// Array<T,N> += &Array<T,N>
+impl<T, N> AddAssign<&Array<T, N>> for Array<T, N>
 where
-    T: Mul<Output = T> + Copy + Default,
+    T: AddAssign + Clone,
+    N: ArrayLength<T>,
 {
-    type Output = Array<T, N>;
-
-    fn mul(self, other: T) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = self_iter.next() {
-                *elem = a * other;
-            }
+    fn add_assign(&mut self, other: &Array<T, N>) {
+        for (i, elem) in self.iter_mut().enumerate() {
+            *elem += other.data[i].clone();
         }
-        Array { data }
     }
 }
 
-/// Multiplies by a f32 each component of a Array<f32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f32>> Mul<Array<f32, N>> for f32 {
-    type Output = Array<f32, N>;
-
-    fn mul(self, other: Array<f32, N>) -> Array<f32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self * a
-            }
+/// Array<T,N> -= &Array<T,N>
+impl<T, N: ArrayLength<T>> SubAssign<&Array<T, N>> for Array<T, N>
+where
+    T: SubAssign + Clone,
+    N: ArrayLength<T>,
+{
+    fn sub_assign(&mut self, other: &Array<T, N>) {
+        for (i, elem) in self.iter_mut().enumerate() {
+            *elem -= other.data[i].clone();
         }
-        Array { data }
     }
 }
 
-/// Multiplies by a f64 each component of a Array<f64,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f64>> Mul<Array<f64, N>> for f64 {
-    type Output = Array<f64, N>;
-
-    fn mul(self, other: Array<f64, N>) -> Array<f64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self * a
-            }
+/// Array<T,N> += Array<T,N>
+impl<T, N> AddAssign<Array<T, N>> for Array<T, N>
+where
+    T: AddAssign + Clone,
+    N: ArrayLength<T>,
+{
+    fn add_assign(&mut self, other: Array<T, N>) {
+        for (i, elem) in self.iter_mut().enumerate() {
+            *elem += unsafe { std::ptr::read(&other.data[i]) };
         }
-        Array { data }
+        std::mem::forget(other)
     }
 }
 
-/// Multiplies by a i32 each component of a Array<i32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i32>> Mul<Array<i32, N>> for i32 {
-    type Output = Array<i32, N>;
-
-    fn mul(self, other: Array<i32, N>) -> Array<i32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self * a
-            }
+/// Array<T,N> -= Array<T,N>
+impl<T, N: ArrayLength<T>> SubAssign<Array<T, N>> for Array<T, N>
+where
+    T: SubAssign + Clone,
+    N: ArrayLength<T>,
+{
+    fn sub_assign(&mut self, other: Array<T, N>) {
+        for (i, elem) in self.iter_mut().enumerate() {
+            *elem -= unsafe { std::ptr::read(&other.data[i]) };
         }
-        Array { data }
+        std::mem::forget(other)
     }
 }
 
-/// Multiplies by a i64 each component of a Array<i64,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i64>> Mul<Array<i64, N>> for i64 {
-    type Output = Array<i64, N>;
-
-    fn mul(self, other: Array<i64, N>) -> Array<i64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self * a
-            }
+//  Array<T,N> += Scalar<T>
+//  we assume a primitive type T this just copy and bound T with Copy
+impl<T, N> AddAssign<Scalar<T>> for Array<T, N>
+where
+    T: AddAssign + Copy,
+    N: ArrayLength<T>,
+{
+    fn add_assign(&mut self, other: Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem += other.0;
         }
-        Array { data }
     }
 }
 
-/// Multiplies a Array<T,N> by T (mutable assign)
-impl<T, N: ArrayLength<T>> MulAssign<T> for Array<T, N>
+//  Array<T,N> += &Scalar<T>
+impl<T, N> AddAssign<&Scalar<T>> for Array<T, N>
+where
+    T: AddAssign + Copy,
+    N: ArrayLength<T>,
+{
+    fn add_assign(&mut self, other: &Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem += other.0;
+        }
+    }
+}
+
+//  Array<T,N> -= Scalar<T>
+//  we assume a primitive type T this just copy and bound T with Copy
+impl<T, N> SubAssign<Scalar<T>> for Array<T, N>
+where
+    T: SubAssign + Copy,
+    N: ArrayLength<T>,
+{
+    fn sub_assign(&mut self, other: Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem -= other.0;
+        }
+    }
+}
+
+//  Array<T,N> -= &Scalar<T>
+impl<T, N> SubAssign<&Scalar<T>> for Array<T, N>
+where
+    T: SubAssign + Copy,
+    N: ArrayLength<T>,
+{
+    fn sub_assign(&mut self, other: &Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem -= other.0;
+        }
+    }
+}
+
+//  Array<T,N> *= Scalar<T>
+//  we assume a primitive type T this just copy and bound T with Copy
+impl<T, N> MulAssign<Scalar<T>> for Array<T, N>
 where
     T: MulAssign + Copy,
+    N: ArrayLength<T>,
 {
-    fn mul_assign(&mut self, value: T) {
-        self.data[0] *= value;
-        self.data[1] *= value;
-        self.data[2] *= value;
+    fn mul_assign(&mut self, other: Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem *= other.0;
+        }
     }
 }
 
-/// ## Division operators for Array<T,N>
-
-/// Divides a Array<T,N> component wise with a Array<T,N>
-impl<T, N: ArrayLength<T>> Div<Array<T, N>> for Array<T, N>
+//  Array<T,N> *= &Scalar<T>
+impl<T, N> MulAssign<&Scalar<T>> for Array<T, N>
 where
-    T: Div<Output = T> + Copy + Default,
+    T: MulAssign + Copy,
+    N: ArrayLength<T>,
 {
-    // Means : will return a Array that has been parameterized by whatever the result type of adding T is:
-    type Output = Array<T, N>;
-
-    fn div(self, other: Array<T, N>) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let (Some(a), Some(b)) = (self_iter.next(), other_iter.next()) {
-                *elem = a / b;
-            }
+    fn mul_assign(&mut self, other: &Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem *= other.0;
         }
-        Array { data }
     }
 }
 
-/// Divides by T each component of a Array<T,N>
-impl<T, N: ArrayLength<T>> Div<T> for Array<T, N>
-where
-    T: Div<Output = T> + Copy + Default,
-{
-    type Output = Array<T, N>;
-
-    fn div(self, other: T) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = self_iter.next() {
-                *elem = a / other;
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Divides by a f32 each component of a Array<f32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f32>> Div<Array<f32, N>> for f32 {
-    type Output = Array<f32, N>;
-
-    fn div(self, other: Array<f32, N>) -> Array<f32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self / a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Divides by a f64 each component of a Array<f64,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<f64>> Div<Array<f64, N>> for f64 {
-    type Output = Array<f64, N>;
-
-    fn div(self, other: Array<f64, N>) -> Array<f64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self / a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Divides by a i32 each component of a Array<i32,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i32>> Div<Array<i32, N>> for i32 {
-    type Output = Array<i32, N>;
-
-    fn div(self, other: Array<i32, N>) -> Array<i32, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self / a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Divides by a i64 each component of a Array<i64,N>.
-/// Note that this is less generic than the other way arround for now
-impl<N: ArrayLength<i64>> Div<Array<i64, N>> for i64 {
-    type Output = Array<i64, N>;
-
-    fn div(self, other: Array<i64, N>) -> Array<i64, N> {
-        let mut data = GenericArray::default();
-        let mut other_iter = other.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = other_iter.next() {
-                *elem = self / a
-            }
-        }
-        Array { data }
-    }
-}
-
-/// Divides a Array<T,N> by T (mutable assign)
-impl<T, N: ArrayLength<T>> DivAssign<T> for Array<T, N>
+//  Array<T,N> /= Scalar<T>
+//  we assume a primitive type T this just copy and bound T with Copy
+impl<T, N> DivAssign<Scalar<T>> for Array<T, N>
 where
     T: DivAssign + Copy,
+    N: ArrayLength<T>,
 {
-    fn div_assign(&mut self, value: T) {
-        self.data[0] /= value;
-        self.data[1] /= value;
-        self.data[2] /= value;
+    fn div_assign(&mut self, other: Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem /= other.0;
+        }
     }
 }
 
+//  Array<T,N> /= &Scalar<T>
+impl<T, N> DivAssign<&Scalar<T>> for Array<T, N>
+where
+    T: DivAssign + Copy,
+    N: ArrayLength<T>,
+{
+    fn div_assign(&mut self, other: &Scalar<T>) {
+        for elem in self.iter_mut() {
+            *elem /= other.0;
+        }
+    }
+}
+
+//  -Array<T,N>
 impl<T, N> Neg for Array<T, N>
 where
-    T: Neg<Output = T> + Copy + Default,
+    T: Neg<Output = T> + Default,
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
     fn neg(self) -> Array<T, N> {
-        let mut data = GenericArray::default();
-        let mut self_iter = self.data.into_iter();
-
-        for elem in data.iter_mut() {
-            if let Some(a) = self_iter.next() {
-                *elem = -a;
-            }
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            let a = unsafe { std::ptr::read(&self.data[i]) };
+            *res = -a;
         }
-        Array { data }
+        std::mem::forget(self);
+        new_array
+    }
+}
+
+//  -&Array<T,N>
+impl<T, N> Neg for &Array<T, N>
+where
+    T: Neg<Output = T> + Default + Clone,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn neg(self) -> Array<T, N> {
+        let mut new_array: Array<T, N> = Array::zero();
+        // treating the last case separately avoids an unecessary clone call
+        for (i, res) in new_array.iter_mut().enumerate() {
+            *res = -self.data[i].clone();
+        }
+        new_array
+    }
+}
+
+//////////// Implementations for Array<T, N> /////////////////////////////////////////////
+impl<T, N> Array<T, N>
+where
+    T: Default,
+    N: ArrayLength<T>,
+{
+    pub fn zero() -> Array<T, N> {
+        Array {
+            data: GenericArray::default(),
+        }
     }
 }
 
@@ -678,14 +783,14 @@ where
 
 impl<T> From<[T; 2]> for Array<T, U2>
 where
-    T: Default,
+    T: Default + Clone,
 {
     fn from(array: [T; 2]) -> Array<T, U2> {
-        let mut data = GenericArray::default();
-        for (elem, content) in IntoIter::new(array).zip(data.iter_mut()) {
+        let mut new_array = Array::zero();
+        for (elem, content) in IntoIter::new(array).zip(new_array.iter_mut()) {
             *content = elem;
         }
-        Array { data }
+        new_array
     }
 }
 
@@ -694,11 +799,7 @@ where
     T: Default + Clone,
 {
     fn from(value: T) -> Array<T, U2> {
-        let mut data = GenericArray::default();
-        for content in data.iter_mut() {
-            *content = value.clone();
-        }
-        Array { data }
+        Array::from([value.clone(), value])
     }
 }
 
@@ -708,17 +809,7 @@ where
 {
     // Constructs a new Array with values x,y,z
     pub fn new(x: T, y: T) -> Array<T, U2> {
-        let mut data = GenericArray::default();
-        data[0] = x;
-        data[1] = y;
-
-        Array { data }
-    }
-
-    pub fn zero() -> Array<T, U2> {
-        Array {
-            data: GenericArray::default(),
-        }
+        Array::from([x, y])
     }
 
     // x component accessor
@@ -749,11 +840,11 @@ where
     T: Default,
 {
     fn from(array: [T; 3]) -> Array<T, U3> {
-        let mut data = GenericArray::default();
-        for (elem, content) in IntoIter::new(array).zip(data.iter_mut()) {
+        let mut new_array = Array::zero();
+        for (elem, content) in IntoIter::new(array).zip(new_array.iter_mut()) {
             *content = elem;
         }
-        Array { data }
+        new_array
     }
 }
 
@@ -762,11 +853,7 @@ where
     T: Default + Clone,
 {
     fn from(value: T) -> Array<T, U3> {
-        let mut data = GenericArray::default();
-        for content in data.iter_mut() {
-            *content = value.clone();
-        }
-        Array { data }
+        Array::from([value.clone(), value.clone(), value])
     }
 }
 
@@ -776,28 +863,15 @@ where
 {
     // Constructs a new Array with values x,y,z
     pub fn new(x: T, y: T, z: T) -> Array<T, U3> {
-        let mut data = GenericArray::default();
-        data[0] = x;
-        data[1] = y;
-        data[2] = z;
-
-        Array { data }
-    }
-
-    pub fn zero() -> Array<T, U3> {
-        Array {
-            data: GenericArray::default(),
-        }
+        Array::from([x, y, z])
     }
 
     pub fn cross(&self, other: &Array<T, U3>) -> Array<T, U3> {
-        let mut result: GenericArray<T, U3> = GenericArray::default();
-
-        result[0] = self.data[1] * other.data[2] - self.data[2] * other.data[1];
-        result[1] = self.data[2] * other.data[0] - self.data[0] * other.data[2];
-        result[2] = self.data[0] * other.data[1] - self.data[1] * other.data[0];
-
-        Array { data: result }
+        Array::from([
+            self.data[1] * other.data[2] - self.data[2] * other.data[1],
+            self.data[2] * other.data[0] - self.data[0] * other.data[2],
+            self.data[0] * other.data[1] - self.data[1] * other.data[0],
+        ])
     }
 
     // x component accessor
@@ -838,11 +912,11 @@ where
     T: Default,
 {
     fn from(array: [T; 4]) -> Array<T, U4> {
-        let mut data = GenericArray::default();
-        for (elem, content) in IntoIter::new(array).zip(data.iter_mut()) {
+        let mut new_array = Array::zero();
+        for (elem, content) in IntoIter::new(array).zip(new_array.iter_mut()) {
             *content = elem;
         }
-        Array { data }
+        new_array
     }
 }
 
@@ -851,11 +925,7 @@ where
     T: Default + Clone,
 {
     fn from(value: T) -> Array<T, U4> {
-        let mut data = GenericArray::default();
-        for content in data.iter_mut() {
-            *content = value.clone();
-        }
-        Array { data }
+        Array::from([value.clone(), value.clone(), value.clone(), value])
     }
 }
 
@@ -863,21 +933,9 @@ impl<T> Array<T, U4>
 where
     T: Default + Clone,
 {
-    // Constructs a new Array with values x,y,z
+    // Constructs a new Array with values x,y,z,w
     pub fn new(x: T, y: T, z: T, w: T) -> Array<T, U4> {
-        let mut data = GenericArray::default();
-        data[0] = x;
-        data[1] = y;
-        data[2] = z;
-        data[3] = w;
-
-        Array { data }
-    }
-
-    pub fn zero() -> Array<T, U4> {
-        Array {
-            data: GenericArray::default(),
-        }
+        Array::from([x, y, z, w])
     }
 
     // x component accessor
@@ -925,8 +983,8 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::core::array::Array;
-    use crate::core::{Matrix2f, Vector2f, Vector3f, Vector3i, Vector4f};
+    use crate::core::array::Scalar;
+    use crate::core::*;
     #[test]
     fn vector3f_add() {
         // vector + vector
@@ -938,13 +996,13 @@ mod tests {
 
         // vector + T (mutable)
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
-        v1 += 0.2;
+        v1 += Scalar(0.2);
         let v2 = Vector3f::new(0.3, 0.4, 0.5);
         assert_eq!(v1, v2);
 
-        // vector + T (moved)
-        let v1 = 0.2 + Vector3f::new(0.1, 0.2, 0.3);
-        let v1_bis = Vector3f::new(0.1, 0.2, 0.3) + 0.2;
+        // Scalar<T> + Array<T,N> (moved)
+        let v1 = Scalar(0.2) + Vector3f::new(0.1, 0.2, 0.3);
+        let v1_bis = Vector3f::new(0.1, 0.2, 0.3) + Scalar(0.2);
         let v2 = Vector3f::new(0.3, 0.4, 0.5);
         assert_eq!(v1, v2);
         assert_eq!(v1_bis, v2);
@@ -952,30 +1010,33 @@ mod tests {
 
     #[test]
     fn vector3f_mul() {
-        let v1 = Vector3f::new(0.1, 0.2, 0.3);
-        let v2 = Vector3f::new(0.1, 0.3, 0.1);
-        let v3 = Vector3f::new(0.01, 0.06, 0.03);
-
-        assert!((v1 * v2).all_close(&v3));
-
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
-        v1 *= 2.0;
+        v1 *= Scalar(2.0);
+        let v2 = Vector3f::new(0.2, 0.4, 0.6);
+        assert!(v1.all_close(&v2));
+
+        // Scalar<T> * Array<T,N> (moved)
+        let v1 = Scalar(2.0) * Vector3f::new(0.1, 0.2, 0.3);
+        let v2 = Vector3f::new(0.2, 0.4, 0.6);
+        assert!(v1.all_close(&v2));
+
+        // Array<T,N> * Scalar<T>  (moved)
+        let v1 = Vector3f::new(0.1, 0.2, 0.3) * Scalar(2.0);
         let v2 = Vector3f::new(0.2, 0.4, 0.6);
         assert!(v1.all_close(&v2));
     }
 
     #[test]
     fn vector3f_div() {
-        let v1 = Vector3f::new(0.1, 0.2, 0.3);
-        let v2 = Vector3f::new(2.0, 4.0, 3.0);
-        let v3 = Vector3f::new(0.05, 0.05, 0.1);
-
-        assert!((v1 / v2).all_close(&v3));
-
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
-        v1 /= 2.0;
+        v1 /= Scalar(2.0);
         let v2 = Vector3f::new(0.05, 0.1, 0.15);
         assert_eq!(v1, v2);
+
+        // Scalar<T> + Array<T,N> (moved)
+        let v1 = Vector3f::new(0.1, 0.2, 0.3) / Scalar(2.0);
+        let v2 = Vector3f::new(0.2, 0.4, 0.6);
+        assert!(v1.all_close(&v2));
     }
 
     #[test]
@@ -1007,7 +1068,7 @@ mod tests {
 
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
         let v3 = Vector3f::new(-0.1, 0.0, 0.1);
-        v1 -= 0.2;
+        v1 -= Scalar(0.2);
         assert!(v1.all_close(&v3));
     }
 
@@ -1072,7 +1133,7 @@ mod tests {
     }
 
     #[test]
-    fn test_iter() {
+    fn test_deref_with_iter() {
         let test = Vector3f::from([1.0, 2.0, 3.0]);
         let mut test2 = Vector3f::from(1.0f32);
 
@@ -1082,5 +1143,50 @@ mod tests {
             *target_elem = original_elem;
         }
         println!("{} {}", test, test2);
+    }
+
+    #[test]
+    fn move_variants() {
+        let v1 = Vector3f::from([0.1, 0.2, 0.3]);
+        let v2 = Vector3f::from([0.1, 0.2, 0.3]);
+        let res = &v1 + &v2;
+
+        println!("{} {} {}", v1, v2, res); // all ok v1 and v2 are copied
+
+        let v1 = Vector3f::from([0.1, 0.2, 0.3]);
+        let v2 = Vector3f::from([0.1, 0.2, 0.3]);
+        let res = v1 + v2;
+
+        // println!("{} {} {}", v1, v2, res); // Error: v1 and v2 moved don't exist anymore
+        println!("{}", res);
+
+        let v1 = Vector2d::from([0.1, -0.2]);
+        let v2 = Vector2d::from([0.4, 0.1]);
+        let m1 = Matrix2d::from([v1, v2]);
+
+        let v3 = Vector2d::from([0.2, 0.1]);
+        let v4 = Vector2d::from([-0.3, 0.5]);
+        let m2 = Matrix2d::from([v3, v4]);
+
+        // println!("{} {}", v1 , v2 , v3, v4); // Error: v1..v4 moved don't exist anymore
+
+        let res = m1 + m2;
+
+        //println!("{} {} {}", res, m1, m2); // Error: m1 and m2 moved don't exist anymore
+        println!("{}", res);
+
+        let v1 = Vector3f::from([0.1, 0.2, 0.3]);
+        let v2 = Vector3f::from([0.1, 0.2, 0.3]);
+        let res = &v1 + v2;
+
+        // println!("{} {} {}", v1, v2, res); // Error: v2 moved doesn't exist anymore
+        println!("{} {}", v1, res);
+
+        let v1 = Vector3f::from([0.1, 0.2, 0.3]);
+        let v2 = Vector3f::from([0.1, 0.2, 0.3]);
+        let res = v1 + &v2;
+
+        // println!("{} {} {}", v1, v2, res);  // Error: v1 moved doesn't exist anymore
+        println!("{} {}", v2, res); // v2 is copied ok to reuse
     }
 }

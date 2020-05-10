@@ -28,6 +28,7 @@ pub type Color3f = Array<f32, U3>;
 /// Matrices
 
 pub type Matrix2f = Array<Array<f32, U2>, U2>;
+pub type Matrix2d = Array<Array<f64, U2>, U2>;
 
 /// Convenience function wrapper
 
