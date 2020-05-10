@@ -1034,8 +1034,8 @@ mod tests {
         assert_eq!(v1, v2);
 
         // Scalar<T> + Array<T,N> (moved)
-        let v1 = Vector3f::new(0.1, 0.2, 0.3) / Scalar(2.0);
-        let v2 = Vector3f::new(0.2, 0.4, 0.6);
+        let v1 = Vector3f::new(0.4, 0.8, 0.6) / Scalar(2.0);
+        let v2 = Vector3f::new(0.2, 0.4, 0.3);
         assert!(v1.all_close(&v2));
     }
 
