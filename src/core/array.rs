@@ -1,7 +1,8 @@
 use generic_array::typenum::{U2, U3, U4};
 use generic_array::{ArrayLength, GenericArray};
 
-use num::Float as FloatTrait;
+use num::Float;
+use num::Num;
 use std::array::IntoIter;
 use std::default::Default;
 use std::fmt::Display;
@@ -95,9 +96,9 @@ where
 
 /// Implementations of public methods available for Array<T : Float,N>
 
-impl<T: FloatTrait, N: ArrayLength<T>> Array<T, N>
+impl<T: Float, N: ArrayLength<T>> Array<T, N>
 where
-    T: FloatTrait,
+    T: Float,
     N: ArrayLength<T>,
 {
     pub fn all_close(&self, other: &Array<T, N>) -> bool {
@@ -112,15 +113,15 @@ where
             if a == b {
                 // shortcut, handles infinities
                 near = true;
-            } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < FloatTrait::min_value()) {
+            } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < Float::min_value()) {
                 // a or b is zero or both are extremely close to it
                 // relative error is less meaningful here
-                let eps_val: T = FloatTrait::epsilon();
-                near = diff < (eps_val * FloatTrait::min_value());
+                let eps_val: T = Float::epsilon();
+                near = diff < (eps_val * Float::min_value());
             } else {
                 // use relative error
-                let max_val: T = FloatTrait::max_value();
-                near = diff / max_val.min(abs_a + abs_b) < FloatTrait::epsilon();
+                let max_val: T = Float::max_value();
+                near = diff / max_val.min(abs_a + abs_b) < Float::epsilon();
             }
             if !near {
                 return false;
@@ -144,8 +145,6 @@ where
     fn add(self, other: &'b Array<T, N>) -> Array<T, N> {
         let mut new_array: Array<T, N> = Array::zero();
         for (i, res) in new_array.iter_mut().enumerate() {
-            // note the clone indicating inner values implicitely cloned
-            // when T is a nested type this can be more costly than using a move
             *res = self.data[i].clone() + other.data[i].clone();
         }
         new_array
@@ -469,37 +468,47 @@ where
 
 /// ## Array<T,N> +*/-  Array<Array<T,N>,N>
 
-///  Array<T, N> + Array<Array<T, N>, N> (move) // broadcasting operation
-impl<T, N> Add<Array<Array<T, N>, N>> for Array<T, N>
+///  Array<Array<T, N>, N> + Array<T, N> (move) // broadcasting operation
+impl<T, N> Add<Array<T, N>> for Array<Array<T, N>, N>
 where
-    T: Add<Output = Array<T, N>> + Default + Clone,
+    T: Add<Output = T> + Default + Clone,
     N: ArrayLength<Array<T, N>> + ArrayLength<T>,
 {
     type Output = Array<Array<T, N>, N>;
 
-    fn add(self, other: Array<Array<T, N>, N>) -> Array<Array<T, N>, N> {
+    fn add(self, other: Array<T, N>) -> Array<Array<T, N>, N> {
         let mut new_array = Array::zero();
         // treating the last case separately avoids an unecessary clone call
-        // let size = new_array.data.len();
-        // unsafe {
-        // let a = std::ptr::read(&self);
+        let size = new_array.data.len();
         for (i, res) in new_array.data.iter_mut().enumerate() {
-            *res = unsafe { std::ptr::read(&other.data[i]) };
-            // let inner = b;
-            // if i == size - 1 {
-            // break;
-            // }
-            // ok because we move the value in *res here and never touch it again
-
-            // inner = self.clone() + b;
-            //  inner;
+            if i == size - 1 {
+                break;
+            }
+            let a = unsafe { std::ptr::read(&self[i]) };
+            *res = a + other.clone();
         }
-        // let b = std::ptr::read(&other.data[size - 1]);
-        // new_array.data[size - 1] = a + b;
-        // std::mem::forget(other);
-        // std::mem::forget(self);
-        // }
+        let a = unsafe { std::ptr::read(&self[size - 1]) };
+        new_array.data[size - 1] = a + other;
+        std::mem::forget(self);
+        new_array
+    }
+}
 
+/// Array<Array<T, N>, N> + &Array<T, N> (move) // broadcasting operation
+impl<T, N> Add<&Array<T, N>> for Array<Array<T, N>, N>
+where
+    T: Add<Output = T> + Default + Clone,
+    N: ArrayLength<Array<T, N>> + ArrayLength<T>,
+{
+    type Output = Array<Array<T, N>, N>;
+
+    fn add(self, other: &Array<T, N>) -> Array<Array<T, N>, N> {
+        let mut new_array = Array::zero();
+        for (i, res) in new_array.data.iter_mut().enumerate() {
+            let a = unsafe { std::ptr::read(&self[i]) };
+            *res = a + other.clone();
+        }
+        std::mem::forget(self);
         new_array
     }
 }
@@ -507,15 +516,16 @@ where
 /// ## Scalar<T> +* Array<T,N>
 
 // Scalar<T> + Array<T,N>
-impl<T: Default + Add<Output = T> + Clone, N: ArrayLength<T>> Add<Array<T, N>> for Scalar<T> {
+impl<T: Default + Add<Output = T> + Copy, N: ArrayLength<T>> Add<Array<T, N>> for Scalar<T> {
     type Output = Array<T, N>;
 
     fn add(self, other: Array<T, N>) -> Array<T, N> {
         let mut new_array: Array<T, N> = Array::zero();
         // treating the last case separately avoids an unecessary clone call
+
+        let a = self.0;
+        let size = new_array.len();
         unsafe {
-            let a = std::ptr::read(&self.0);
-            let size = new_array.len();
             for (i, res) in new_array.iter_mut().enumerate() {
                 if i == size - 1 {
                     break;
@@ -523,12 +533,11 @@ impl<T: Default + Add<Output = T> + Clone, N: ArrayLength<T>> Add<Array<T, N>> f
                 // ok because we move the value in *res here and never touch it again
                 let b = std::ptr::read(&other.data[i]);
 
-                *res = a.clone() + b;
+                *res = a + b;
             }
             let b = std::ptr::read(&other.data[size - 1]);
             new_array[size - 1] = a + b;
             std::mem::forget(other);
-            std::mem::forget(self);
         }
 
         new_array
@@ -536,28 +545,27 @@ impl<T: Default + Add<Output = T> + Clone, N: ArrayLength<T>> Add<Array<T, N>> f
 }
 
 // Scalar<T> * Array<T,N>
-impl<T: Default + Mul<Output = T> + Clone, N: ArrayLength<T>> Mul<Array<T, N>> for Scalar<T> {
+impl<T: Default + Mul<Output = T> + Copy, N: ArrayLength<T>> Mul<Array<T, N>> for Scalar<T> {
     type Output = Array<T, N>;
 
     fn mul(self, other: Array<T, N>) -> Array<T, N> {
         let mut new_array: Array<T, N> = Array::zero();
         // treating the last case separately avoids an unecessary clone call
+
+        let a = self.0;
+        let size = new_array.len();
         unsafe {
-            let a = std::ptr::read(&self.0);
-            let size = new_array.len();
             for (i, res) in new_array.iter_mut().enumerate() {
                 if i == size - 1 {
                     break;
                 }
                 // ok because we move the value in *res here and never touch it again
                 let b = std::ptr::read(&other.data[i]);
-
-                *res = a.clone() * b;
+                *res = a * b;
             }
             let b = std::ptr::read(&other.data[size - 1]);
             new_array[size - 1] = a * b;
             std::mem::forget(other);
-            std::mem::forget(self);
         }
 
         new_array
@@ -776,6 +784,56 @@ where
         Array {
             data: GenericArray::default(),
         }
+    }
+}
+
+//////////// Implementations for Array<T, N> where T is a Scalar ////////////////////////////
+
+impl<T, N> Array<T, N>
+where
+    T: Default + Num + AddAssign + Copy,
+    N: ArrayLength<T>,
+{
+    pub fn sum(&self) -> T {
+        let mut sum = T::zero();
+        for &elem in self.iter() {
+            sum += elem;
+        }
+        sum
+    }
+}
+
+impl<T, N> Array<T, N>
+where
+    T: Default + Float + AddAssign + DivAssign,
+    N: ArrayLength<T>,
+{
+    pub fn norm_squared(&self) -> T {
+        let mut norm_squared = T::zero();
+        for &elem in self.iter() {
+            norm_squared += elem * elem;
+        }
+        norm_squared
+    }
+
+    /// Returns the norm of this vector
+    pub fn norm(&self) -> T {
+        Float::sqrt(self.norm_squared())
+    }
+
+    /// Returns the mean of this vector
+    pub fn mean(&self) -> T {
+        self.sum() / T::from(self.len()).unwrap()
+    }
+
+    /// Retruns a new normalized vector
+    pub fn normalized(&self) -> Array<T, N> {
+        self.clone() / Scalar(self.norm())
+    }
+
+    /// Normalizes the vector
+    pub fn normalize(&mut self) {
+        *self /= Scalar(self.norm());
     }
 }
 
@@ -1127,7 +1185,7 @@ mod tests {
 
         println!("{} + {} = {}", m1.clone(), m2.clone(), m1 + m2);
 
-        let v = Vector3f(0.0, 0.0, 1.0);
+        let v = Vector3f::new(0.0, 0.0, 1.0);
 
         println!("{}", v);
     }
@@ -1188,5 +1246,38 @@ mod tests {
 
         // println!("{} {} {}", v1, v2, res);  // Error: v1 moved doesn't exist anymore
         println!("{} {}", v2, res); // v2 is copied ok to reuse
+    }
+
+    #[test]
+    fn broadcast() {
+        let v1 = Vector2f::from([0.2, 0.1]);
+        let v2 = Vector2f::from([-0.3, 0.5]);
+        let m1 = Matrix2f::from([v1, v2]);
+
+        //  Array<Array<T, N>, N> + Array<T, N>
+        let v3 = Vector2f::from([0.6, -0.1]);
+        let m2 = m1 + &v3;
+
+        println!("{}", m2);
+    }
+
+    #[test]
+    fn array_utilities() {
+        let v1 = Vector3f::from([2.0, 1.0, 3.0]);
+
+        assert_eq!(14.0, v1.norm_squared());
+        assert_eq!(num::Float::sqrt(14.0), v1.norm());
+        assert_eq!(6.0, v1.sum());
+
+        let mut v1 = Vector3f::from([2.0, 1.0, 2.0]);
+        let v2 = Vector3f::from([2.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0]);
+
+        assert!(v1.normalized().all_close(&v2));
+        v1.normalize();
+        assert!(v1.all_close(&v2));
+
+        let v1 = Vector3f::from([1.0, 2.0, 3.0]);
+
+        assert_eq!(v1.mean(), 2.0);
     }
 }

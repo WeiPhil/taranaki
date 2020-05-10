@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::prelude::*;
 
-use riowir::core::{Matrix2f, Vector2f, Vector3f, Vector4f};
+// use riowir::core::*;
 
 fn main() {
     render_ppm_image(256, 256)
