@@ -5,9 +5,11 @@ use num::Float;
 use std::array::IntoIter;
 use std::default::Default;
 use std::fmt::Display;
-use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use std::ops::{
+    Add, AddAssign, Deref, DerefMut, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign,
+};
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, Default, PartialEq, Clone)]
 pub struct Array<T, N: ArrayLength<T>> {
     data: GenericArray<T, N>,
 }
@@ -16,15 +18,15 @@ pub struct Array<T, N: ArrayLength<T>> {
 
 impl<T, N: ArrayLength<T>> Array<T, N>
 where
-    T: Mul<Output = T> + Default + Copy,
+    T: Mul<Output = T> + Add<Output = T> + AddAssign + Default + Copy,
 {
-    pub fn dot(&self, other: &Array<T, N>) -> Array<T, N> {
-        let mut result: GenericArray<T, N> = GenericArray::default();
-
-        for ((res, &a), &b) in result.iter_mut().zip(&self.data).zip(&other.data) {
-            *res = a * b;
+    // dot product between two vectors
+    pub fn dot(&self, other: &Array<T, N>) -> T {
+        let mut result = T::default();
+        for (&a, &b) in self.data.iter().zip(&other.data) {
+            result += a * b;
         }
-        Array { data: result }
+        result
     }
 
     pub fn len(&self) -> usize {
@@ -32,88 +34,30 @@ where
     }
 }
 
-// IntoIterator for Array<T,N>
-
-impl<'a, T, N> IntoIterator for &'a Array<T, N>
+impl<T, N> Deref for Array<T, N>
 where
-    T: Copy + Default,
     N: ArrayLength<T>,
 {
-    type Item = T;
-    type IntoIter = ArrayIterator<'a, T, N>;
+    type Target = GenericArray<T, N>;
 
-    fn into_iter(self) -> Self::IntoIter {
-        ArrayIterator {
-            vector: self,
-            index: 0,
-        }
+    fn deref(&self) -> &Self::Target {
+        &self.data
     }
 }
 
-pub struct ArrayIterator<'a, T: Copy, N: ArrayLength<T>> {
-    vector: &'a Array<T, N>,
-    index: usize,
-}
-
-impl<'a, T, N> Iterator for ArrayIterator<'a, T, N>
+impl<T, N> DerefMut for Array<T, N>
 where
-    T: Copy + Default,
     N: ArrayLength<T>,
 {
-    type Item = T;
-    fn next(&mut self) -> Option<T> {
-        if self.index == self.vector.data.len() {
-            return None;
-        }
-        let result = self.vector.data[self.index];
-        self.index += 1;
-        Some(result)
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.data
     }
 }
 
-impl<T, N> IntoIterator for Array<T, N>
-where
-    T: Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Item = T;
-    type IntoIter = ArrayIntoIterator<T, N>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        ArrayIntoIterator {
-            vector: self,
-            index: 0,
-        }
-    }
-}
-
-pub struct ArrayIntoIterator<T, N>
-where
-    N: ArrayLength<T>,
-{
-    vector: Array<T, N>,
-    index: usize,
-}
-
-impl<T, N> Iterator for ArrayIntoIterator<T, N>
-where
-    T: Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Item = T;
-    fn next(&mut self) -> Option<T> {
-        if self.index == self.vector.data.len() {
-            return None;
-        }
-        let result = self.vector.data[self.index];
-        self.index += 1;
-        Some(result)
-    }
-}
-
+/// Printing arbitrary vectors
 impl<T, N> Display for Array<T, N>
 where
-    T: Display + Copy + Default,
+    T: Display + Default,
     N: ArrayLength<T>,
 {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
@@ -171,7 +115,7 @@ where
 
 /// ## Addition operators for Array<T,N>
 
-/// Adds a Array<T,N> to a Array<T> (ref version)
+/// Adds a Array<T,N> to a Array<T> (copy from ref version)
 impl<'a, T, N> Add<&'a Array<T, N>> for Array<T, N>
 where
     T: Add<Output = T> + Copy + Default,
@@ -193,7 +137,7 @@ where
 /// Adds a Array<T,N> to a Array<T> (move version)
 impl<T, N> Add<Array<T, N>> for Array<T, N>
 where
-    T: Add<Output = T> + Copy + Default,
+    T: Add<Output = T> + Clone + Default,
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
@@ -201,15 +145,17 @@ where
     fn add(self, other: Array<T, N>) -> Array<T, N> {
         let mut data = GenericArray::default();
 
-        for ((res, &a), &b) in data.iter_mut().zip(&self.data).zip(&other.data) {
-            *res = a + b;
+        for (i, res) in data.iter_mut().enumerate() {
+            // ok because we move the value here and never touch it again
+            let b = unsafe { std::ptr::read(&other.data[i]) };
+            *res = self.data[i].clone() + b;
         }
 
         Array { data }
     }
 }
 
-/// Adds a T to each component of a Array<T,N>
+/// Adds a T to each component of a Array<T,N>  (move version)
 impl<T, N> Add<T> for Array<T, N>
 where
     T: Add<Output = T> + Copy + Default,
@@ -311,6 +257,18 @@ where
         self.data[0] += value;
         self.data[1] += value;
         self.data[2] += value;
+    }
+}
+
+/// Adds Array<T,N> to Array<T,N> (mutable assign)
+impl<T, N: ArrayLength<T>> AddAssign<&Array<T, N>> for Array<T, N>
+where
+    T: AddAssign + Copy,
+{
+    fn add_assign(&mut self, other: &Array<T, N>) {
+        for (i, elem) in self.data.iter_mut().enumerate() {
+            *elem += other.data[i];
+        }
     }
 }
 
@@ -814,7 +772,7 @@ where
 
 impl<T> Array<T, U3>
 where
-    T: Default + Clone,
+    T: Default + Copy + Mul<Output = T> + Sub<Output = T>,
 {
     // Constructs a new Array with values x,y,z
     pub fn new(x: T, y: T, z: T) -> Array<T, U3> {
@@ -830,6 +788,16 @@ where
         Array {
             data: GenericArray::default(),
         }
+    }
+
+    pub fn cross(&self, other: &Array<T, U3>) -> Array<T, U3> {
+        let mut result: GenericArray<T, U3> = GenericArray::default();
+
+        result[0] = self.data[1] * other.data[2] - self.data[2] * other.data[1];
+        result[1] = self.data[2] * other.data[0] - self.data[0] * other.data[2];
+        result[2] = self.data[0] * other.data[1] - self.data[1] * other.data[0];
+
+        Array { data: result }
     }
 
     // x component accessor
@@ -957,8 +925,8 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::core::{Vector3f, Vector3i};
-
+    use crate::core::array::Array;
+    use crate::core::{Matrix2f, Vector2f, Vector3f, Vector3i, Vector4f};
     #[test]
     fn vector3f_add() {
         // vector + vector
@@ -1048,6 +1016,71 @@ mod tests {
         let mut v1 = Vector3f::new(0.1, 0.2, 0.3);
         v1 = -v1;
         let v2 = Vector3f::new(-0.1, -0.2, -0.3);
-        assert_eq!(v1, v2);
+        assert!(v1.all_close(&v2));
+    }
+
+    #[test]
+    fn vector3f_cross() {
+        let v1 = Vector3f::from([1.2, 2.3, 1.5]);
+        let v2 = Vector3f::from([-0.1, 0.3, -2.4]);
+        let res = Vector3f::from([-5.97, 2.73, 0.59]);
+
+        assert!((v1.cross(&v2)).all_close(&res));
+        println!("{} x {} = {}", v1, v2, v1.cross(&v2));
+    }
+
+    #[test]
+    fn vector3f_dot() {
+        let v1 = Vector3f::from([1.2, 2.3, 1.5]);
+        let v2 = Vector3f::from([-0.1, 0.3, -2.4]);
+        let res = -3.03;
+
+        // little conversion to vector to check with all_close
+        assert!(Vector3f::from(v1.dot(&v2)).all_close(&Vector3f::from(res)));
+
+        println!("{} dot {} = {}", v1, v2, v1.dot(&v2));
+    }
+
+    #[test]
+    fn vector_construction() {
+        let vec1 = Vector2f::from([0.1, 0.2]);
+        let vec2 = Vector2f::from(0.5);
+        let vec3 = Vector2f::zero();
+
+        println!("{}\n{}\n{}", vec1, vec2, vec3);
+
+        let vec4 = Vector3f::from([0.1, 0.2, 0.3]);
+        let vec5 = Vector3f::from(0.5);
+        let vec6 = Vector3f::zero();
+
+        println!("{}\n{}\n{}", vec4, vec5, vec6);
+
+        let vec4 = Vector4f::from([0.1, 0.2, 0.3, 0.4]);
+        let vec5 = Vector4f::from(0.5);
+        let vec6 = Vector4f::zero();
+
+        println!("{}\n{}\n{}", vec4, vec5, vec6);
+
+        let m1 = Matrix2f::from([Vector2f::from([1.1, 1.2]), Vector2f::from([0.1, 0.1])]);
+        let m2 = Matrix2f::from([Vector2f::from([-1.1, 0.2]), Vector2f::from([0.3, 0.2])]);
+
+        println!("{} + {} = {}", m1.clone(), m2.clone(), m1 + m2);
+
+        let v = Vector3f(0.0, 0.0, 1.0);
+
+        println!("{}", v);
+    }
+
+    #[test]
+    fn test_iter() {
+        let test = Vector3f::from([1.0, 2.0, 3.0]);
+        let mut test2 = Vector3f::from(1.0f32);
+
+        println!("{}", test2);
+
+        for (&original_elem, target_elem) in test.iter().zip(test2.iter_mut()) {
+            *target_elem = original_elem;
+        }
+        println!("{} {}", test, test2);
     }
 }

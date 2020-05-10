@@ -1,30 +1,9 @@
 use std::fs::File;
 use std::io::prelude::*;
 
-use riowir::core::{Vector2f, Vector3f, Vector4f};
+use riowir::core::{Matrix2f, Vector2f, Vector3f, Vector4f};
 
 fn main() {
-    let vec1 = Vector2f::from([0.1, 0.2]);
-    let vec2 = Vector2f::from(0.5);
-    let vec3 = Vector2f::zero();
-
-    println!("{}\n{}\n{}", vec1, vec2, vec3);
-
-    let vec1 = Vector3f::from([0.1, 0.2, 0.3]);
-    let vec2 = Vector3f::from(0.5);
-    let vec3 = Vector3f::zero();
-
-    println!("{}\n{}\n{}", vec1, vec2, vec3);
-
-    let vec1 = Vector4f::from([0.1, 0.2, 0.3, 0.4]);
-    let vec2 = Vector4f::from(0.5);
-    let vec3 = Vector4f::zero();
-
-    println!("{}\n{}\n{}", vec1, vec2, vec3);
-
-    println!("{}", vec1.y());
-    println!("{}", vec1 + vec2);
-
     render_ppm_image(256, 256)
 }
 
