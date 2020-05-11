@@ -17,7 +17,7 @@ impl Ray {
     }
 
     /// Ray's o accessor
-    pub fn direction(&self) -> &Vector3f {
+    pub fn dir(&self) -> &Vector3f {
         &self.dir
     }
 
