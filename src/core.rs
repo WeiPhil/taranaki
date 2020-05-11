@@ -1,7 +1,6 @@
 extern crate num;
 
 pub mod array;
-pub mod matrix;
 
 use array::Array;
 use generic_array::typenum::{U2, U3, U4};

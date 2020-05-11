@@ -52,10 +52,7 @@ where
     }
 }
 
-impl<T, N> Deref for Array<T, N>
-where
-    N: ArrayLength<T>,
-{
+impl<T, N: ArrayLength<T>> Deref for Array<T, N> {
     type Target = GenericArray<T, N>;
 
     fn deref(&self) -> &Self::Target {
@@ -63,10 +60,7 @@ where
     }
 }
 
-impl<T, N> DerefMut for Array<T, N>
-where
-    N: ArrayLength<T>,
-{
+impl<T, N: ArrayLength<T>> DerefMut for Array<T, N> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.data
     }
@@ -96,11 +90,7 @@ where
 
 /// Implementations of public methods available for Array<T : Float,N>
 
-impl<T: Float, N: ArrayLength<T>> Array<T, N>
-where
-    T: Float,
-    N: ArrayLength<T>,
-{
+impl<T: Float, N: ArrayLength<T>> Array<T, N> {
     pub fn all_close(&self, other: &Array<T, N>) -> bool {
         // check if close x components
         for (&a, &b) in self.data.iter().zip(other.data.iter()) {
@@ -108,26 +98,31 @@ where
             let abs_b = b.abs();
             let diff = (a - b).abs();
 
-            let near;
+            let near = {
+                let zero = Float::neg_zero();
+                if (b < zero && zero < a) || (a < zero && zero < b) {
+                    // different signs
+                    false
+                } else if a == b {
+                    // shortcut, handles infinities
+                    true
+                } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < Float::min_value()) {
+                    // a or b is zero or both are extremely close to it
+                    // relative error is less meaningful here
+                    let eps_val: T = Float::epsilon();
+                    diff < (eps_val * Float::min_value())
+                } else {
+                    // use relative error
+                    let max_val: T = Float::max_value();
+                    diff / max_val.min(abs_a + abs_b) < Float::epsilon()
+                }
+            };
 
-            if a == b {
-                // shortcut, handles infinities
-                near = true;
-            } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < Float::min_value()) {
-                // a or b is zero or both are extremely close to it
-                // relative error is less meaningful here
-                let eps_val: T = Float::epsilon();
-                near = diff < (eps_val * Float::min_value());
-            } else {
-                // use relative error
-                let max_val: T = Float::max_value();
-                near = diff / max_val.min(abs_a + abs_b) < Float::epsilon();
-            }
             if !near {
                 return false;
             }
         }
-        return true;
+        true
     }
 }
 
@@ -181,7 +176,7 @@ where
 /// &Array<T,N> + Array<T,N>
 impl<'a, T, N> Add<Array<T, N>> for &'a Array<T, N>
 where
-    T: Add<Output = T> + Default + Clone, // Copy needed for copying values from other
+    T: Add<Output = T> + Default + Clone, // Clone needed for cloning values from other
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
@@ -202,7 +197,7 @@ where
 /// Array<T,N> + &Array<T,N>
 impl<'b, T, N> Add<&'b Array<T, N>> for Array<T, N>
 where
-    T: Add<Output = T> + Default + Clone, // Copy needed for copying values from other
+    T: Add<Output = T> + Default + Clone, // Clone needed for cloning values from other
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
@@ -269,7 +264,7 @@ where
 /// &Array<T,N> - Array<T,N>
 impl<'a, T, N> Sub<Array<T, N>> for &'a Array<T, N>
 where
-    T: Sub<Output = T> + Default + Clone, // Copy needed for copying values from other
+    T: Sub<Output = T> + Default + Clone, // Clone needed for cloning values from other
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
@@ -290,7 +285,7 @@ where
 /// Array<T,N> - &Array<T,N>
 impl<'b, T, N> Sub<&'b Array<T, N>> for Array<T, N>
 where
-    T: Sub<Output = T> + Default + Clone, // Copy needed for copying values from other
+    T: Sub<Output = T> + Default + Clone, // Clone needed for cloning values from other
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
@@ -545,7 +540,11 @@ impl<T: Default + Add<Output = T> + Copy, N: ArrayLength<T>> Add<Array<T, N>> fo
 }
 
 // Scalar<T> * Array<T,N>
-impl<T: Default + Mul<Output = T> + Copy, N: ArrayLength<T>> Mul<Array<T, N>> for Scalar<T> {
+impl<T, N> Mul<Array<T, N>> for Scalar<T>
+where
+    T: Default + Mul<Output = T> + Copy,
+    N: ArrayLength<T>,
+{
     type Output = Array<T, N>;
 
     fn mul(self, other: Array<T, N>) -> Array<T, N> {
@@ -775,11 +774,7 @@ where
 }
 
 //////////// Implementations for Array<T, N> /////////////////////////////////////////////
-impl<T, N> Array<T, N>
-where
-    T: Default,
-    N: ArrayLength<T>,
-{
+impl<T: Default, N: ArrayLength<T>> Array<T, N> {
     pub fn zero() -> Array<T, N> {
         Array {
             data: GenericArray::default(),
@@ -893,10 +888,7 @@ where
 
 //////////// Implementations for Array<T, U3> /////////////////////////////////////////////
 
-impl<T> From<[T; 3]> for Array<T, U3>
-where
-    T: Default,
-{
+impl<T: Default> From<[T; 3]> for Array<T, U3> {
     fn from(array: [T; 3]) -> Array<T, U3> {
         let mut new_array = Array::zero();
         for (elem, content) in IntoIter::new(array).zip(new_array.iter_mut()) {
@@ -965,10 +957,7 @@ where
 
 //////////// Implementations for Array<T, U4> /////////////////////////////////////////////
 
-impl<T> From<[T; 4]> for Array<T, U4>
-where
-    T: Default,
-{
+impl<T: Default> From<[T; 4]> for Array<T, U4> {
     fn from(array: [T; 4]) -> Array<T, U4> {
         let mut new_array = Array::zero();
         for (elem, content) in IntoIter::new(array).zip(new_array.iter_mut()) {
