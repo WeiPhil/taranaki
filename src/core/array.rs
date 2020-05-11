@@ -16,22 +16,8 @@ pub struct Array<T, N: ArrayLength<T>> {
 }
 /// Generally T + Array<T, N> is not supported so we introduce a newtypes Scalar
 /// To have Scalar<T> + Array<T,N>
-struct Scalar<T>(T);
 
-// impl<T> Deref for Scalar<T> {
-//     type Target = T;
-
-//     fn deref(&self) -> &Self::Target {
-//         &self.0
-//     }
-// }
-
-// impl<T> DerefMut for Scalar<T> {
-//     fn deref_mut(&self) -> &mut Self::Target {
-//         &self.0
-//     }
-// }
-
+pub struct Scalar<T>(pub T);
 /// General Methods available for any Array<T,N>
 
 impl<T, N: ArrayLength<T>> Array<T, N>
@@ -511,30 +497,31 @@ where
 /// ## Scalar<T> +* Array<T,N>
 
 // Scalar<T> + Array<T,N>
-impl<T: Default + Add<Output = T> + Copy, N: ArrayLength<T>> Add<Array<T, N>> for Scalar<T> {
+impl<T, N> Add<Array<T, N>> for Scalar<T>
+where
+    T: Default + Add<Output = T> + Copy,
+    N: ArrayLength<T>,
+{
     type Output = Array<T, N>;
 
     fn add(self, other: Array<T, N>) -> Array<T, N> {
+        self + &other
+    }
+}
+
+// Scalar<T> + &Array<T,N>
+impl<T, N> Add<&Array<T, N>> for Scalar<T>
+where
+    T: Default + Add<Output = T> + Copy,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn add(self, other: &Array<T, N>) -> Array<T, N> {
         let mut new_array: Array<T, N> = Array::zero();
-        // treating the last case separately avoids an unecessary clone call
-
-        let a = self.0;
-        let size = new_array.len();
-        unsafe {
-            for (i, res) in new_array.iter_mut().enumerate() {
-                if i == size - 1 {
-                    break;
-                }
-                // ok because we move the value in *res here and never touch it again
-                let b = std::ptr::read(&other.data[i]);
-
-                *res = a + b;
-            }
-            let b = std::ptr::read(&other.data[size - 1]);
-            new_array[size - 1] = a + b;
-            std::mem::forget(other);
+        for (i, res) in new_array.iter_mut().enumerate() {
+            *res = self.0 + other[i];
         }
-
         new_array
     }
 }
@@ -548,25 +535,23 @@ where
     type Output = Array<T, N>;
 
     fn mul(self, other: Array<T, N>) -> Array<T, N> {
+        self * &other
+    }
+}
+
+// Scalar<T> * &Array<T,N>
+impl<T, N> Mul<&Array<T, N>> for Scalar<T>
+where
+    T: Default + Mul<Output = T> + Copy,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    fn mul(self, other: &Array<T, N>) -> Array<T, N> {
         let mut new_array: Array<T, N> = Array::zero();
-        // treating the last case separately avoids an unecessary clone call
-
-        let a = self.0;
-        let size = new_array.len();
-        unsafe {
-            for (i, res) in new_array.iter_mut().enumerate() {
-                if i == size - 1 {
-                    break;
-                }
-                // ok because we move the value in *res here and never touch it again
-                let b = std::ptr::read(&other.data[i]);
-                *res = a * b;
-            }
-            let b = std::ptr::read(&other.data[size - 1]);
-            new_array[size - 1] = a * b;
-            std::mem::forget(other);
+        for (i, res) in new_array.iter_mut().enumerate() {
+            *res = self.0 * other[i];
         }
-
         new_array
     }
 }
@@ -858,7 +843,7 @@ where
 
 impl<T> Array<T, U2>
 where
-    T: Default + Clone,
+    T: Default + Copy,
 {
     // Constructs a new Array with values x,y,z
     pub fn new(x: T, y: T) -> Array<T, U2> {
@@ -888,6 +873,16 @@ where
 
 //////////// Implementations for Array<T, U3> /////////////////////////////////////////////
 
+impl<T> Array<T, U3>
+where
+    T: Default + Copy,
+{
+    // Constructs a new Array with values x,y,z
+    pub fn new(x: T, y: T, z: T) -> Array<T, U3> {
+        Array::from([x, y, z])
+    }
+}
+
 impl<T: Default> From<[T; 3]> for Array<T, U3> {
     fn from(array: [T; 3]) -> Array<T, U3> {
         let mut new_array = Array::zero();
@@ -911,11 +906,6 @@ impl<T> Array<T, U3>
 where
     T: Default + Copy + Mul<Output = T> + Sub<Output = T>,
 {
-    // Constructs a new Array with values x,y,z
-    pub fn new(x: T, y: T, z: T) -> Array<T, U3> {
-        Array::from([x, y, z])
-    }
-
     pub fn cross(&self, other: &Array<T, U3>) -> Array<T, U3> {
         Array::from([
             self.data[1] * other.data[2] - self.data[2] * other.data[1],
@@ -1182,7 +1172,7 @@ mod tests {
     #[test]
     fn test_deref_with_iter() {
         let test = Vector3f::from([1.0, 2.0, 3.0]);
-        let mut test2 = Vector3f::from(1.0f32);
+        let mut test2 = Vector3f::from(1.0);
 
         println!("{}", test2);
 
@@ -1207,13 +1197,13 @@ mod tests {
         // println!("{} {} {}", v1, v2, res); // Error: v1 and v2 moved don't exist anymore
         println!("{}", res);
 
-        let v1 = Vector2d::from([0.1, -0.2]);
-        let v2 = Vector2d::from([0.4, 0.1]);
-        let m1 = Matrix2d::from([v1, v2]);
+        let v1 = Vector2f::from([0.1, -0.2]);
+        let v2 = Vector2f::from([0.4, 0.1]);
+        let m1 = Matrix2f::from([v1, v2]);
 
-        let v3 = Vector2d::from([0.2, 0.1]);
-        let v4 = Vector2d::from([-0.3, 0.5]);
-        let m2 = Matrix2d::from([v3, v4]);
+        let v3 = Vector2f::from([0.2, 0.1]);
+        let v4 = Vector2f::from([-0.3, 0.5]);
+        let m2 = Matrix2f::from([v3, v4]);
 
         // println!("{} {}", v1 , v2 , v3, v4); // Error: v1..v4 moved don't exist anymore
 
