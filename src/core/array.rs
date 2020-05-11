@@ -98,26 +98,31 @@ impl<T: Float, N: ArrayLength<T>> Array<T, N> {
             let abs_b = b.abs();
             let diff = (a - b).abs();
 
-            let near;
+            let near = {
+                let zero = Float::neg_zero();
+                if (b < zero && zero < a) || (a < zero && zero < b) {
+                    // different signs
+                    false
+                } else if a == b {
+                    // shortcut, handles infinities
+                    true
+                } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < Float::min_value()) {
+                    // a or b is zero or both are extremely close to it
+                    // relative error is less meaningful here
+                    let eps_val: T = Float::epsilon();
+                    diff < (eps_val * Float::min_value())
+                } else {
+                    // use relative error
+                    let max_val: T = Float::max_value();
+                    diff / max_val.min(abs_a + abs_b) < Float::epsilon()
+                }
+            };
 
-            if a == b {
-                // shortcut, handles infinities
-                near = true;
-            } else if a.is_zero() || b.is_zero() || (abs_a + abs_b < Float::min_value()) {
-                // a or b is zero or both are extremely close to it
-                // relative error is less meaningful here
-                let eps_val: T = Float::epsilon();
-                near = diff < (eps_val * Float::min_value());
-            } else {
-                // use relative error
-                let max_val: T = Float::max_value();
-                near = diff / max_val.min(abs_a + abs_b) < Float::epsilon();
-            }
             if !near {
                 return false;
             }
         }
-        return true;
+        true
     }
 }
 
@@ -952,8 +957,7 @@ where
 
 //////////// Implementations for Array<T, U4> /////////////////////////////////////////////
 
-impl<T: Default> From<[T; 4]> for Array<T, U4>
-{
+impl<T: Default> From<[T; 4]> for Array<T, U4> {
     fn from(array: [T; 4]) -> Array<T, U4> {
         let mut new_array = Array::zero();
         for (elem, content) in IntoIter::new(array).zip(new_array.iter_mut()) {
