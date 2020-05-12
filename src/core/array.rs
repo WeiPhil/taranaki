@@ -183,10 +183,9 @@ where
     N: ArrayLength<T>,
 {
     fn add_assign(&mut self, other: Array<T, N>) {
-        for (i, elem) in self.iter_mut().enumerate() {
-            *elem += unsafe { std::ptr::read(&other.data[i]) };
-        }
-        std::mem::forget(other)
+        self.iter_mut()
+            .zip(other.data.into_iter())
+            .for_each(|(res, a)| *res += a);
     }
 }
 
@@ -204,89 +203,89 @@ where
 
 /// ## Subtraction operators for Array<T,N>
 
-/// &Array<T,N> - &Array<T,N>
-impl<'a, 'b, T, N> Sub<&'b Array<T, N>> for &'a Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone, // Clone needed for arbitrary nested type
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn sub(self, other: &'b Array<T, N>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        for (i, res) in new_array.iter_mut().enumerate() {
-            *res = self.data[i].clone() - other.data[i].clone();
-        }
-        new_array
-    }
-}
-
 /// Array<T,N> - Array<T,N> , N.B: no Clone trait is needed in this case
-impl<T, N> Sub<Array<T, N>> for Array<T, N>
+impl<T, N> Sub for Array<T, N>
 where
     T: Sub<Output = T> + Default,
     N: ArrayLength<T>,
 {
-    type Output = Array<T, N>;
+    type Output = Self;
 
-    fn sub(self, other: Array<T, N>) -> Array<T, N> {
+    fn sub(self, other: Array<T, N>) -> Self::Output {
         let mut new_array: Array<T, N> = Array::zero();
         // this should be changed for IntoIter::new eventually
-        unsafe {
-            for (i, res) in new_array.iter_mut().enumerate() {
-                // ok because we move the value in *res here and never touch it again
-                let a = std::ptr::read(&self.data[i]);
-                let b = std::ptr::read(&other.data[i]);
-
-                *res = a - b;
-            }
-            std::mem::forget(self);
-            std::mem::forget(other);
-        }
-
         new_array
+            .iter_mut()
+            .zip(self.data.into_iter().zip(other.data.into_iter()))
+            .for_each(|(res, (a, b))| *res = a - b);
+        new_array
+    }
+}
+
+/// &Array<T,N> - &Array<T,N>
+impl<'a, 'b, T, N> Sub<&'b Array<T, N>> for &'a Array<T, N>
+where
+    T: Sub<Output = T> + Default + Clone,
+    N: ArrayLength<T>,
+{
+    type Output = Array<T, N>;
+
+    #[inline]
+    fn sub(self, other: &'b Array<T, N>) -> Self::Output {
+        self.clone() - other.clone()
     }
 }
 
 /// &Array<T,N> - Array<T,N>
-impl<'a, T, N> Sub<Array<T, N>> for &'a Array<T, N>
+impl<T, N> Sub<Array<T, N>> for &Array<T, N>
 where
-    T: Sub<Output = T> + Default + Clone, // Clone needed for cloning values from other
+    T: Sub<Output = T> + Default + Clone,
     N: ArrayLength<T>,
 {
     type Output = Array<T, N>;
 
-    fn sub(self, other: Array<T, N>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        unsafe {
-            for (i, res) in new_array.iter_mut().enumerate() {
-                let b = std::ptr::read(&other.data[i]);
-                *res = self.data[i].clone() - b;
-            }
-            std::mem::forget(other);
-        }
-        new_array
+    #[inline]
+    fn sub(self, other: Array<T, N>) -> Self::Output {
+        self.clone() - other
     }
 }
 
 /// Array<T,N> - &Array<T,N>
-impl<'b, T, N> Sub<&'b Array<T, N>> for Array<T, N>
+impl<T, N> Sub<&Array<T, N>> for Array<T, N>
 where
-    T: Sub<Output = T> + Default + Clone, // Clone needed for cloning values from other
+    T: Sub<Output = T> + Default + Clone,
     N: ArrayLength<T>,
 {
-    type Output = Array<T, N>;
+    type Output = Self;
 
-    fn sub(self, other: &'b Array<T, N>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        unsafe {
-            for (i, res) in new_array.iter_mut().enumerate() {
-                let a = std::ptr::read(&self.data[i]);
-                *res = a - other.data[i].clone();
-            }
-            std::mem::forget(self);
-        }
-        new_array
+    #[inline]
+    fn sub(self, other: &Array<T, N>) -> Self::Output {
+        self - other.clone()
+    }
+}
+
+/// Array<T,N> -= Array<T,N>
+impl<T, N> SubAssign for Array<T, N>
+where
+    T: SubAssign + Clone,
+    N: ArrayLength<T>,
+{
+    fn sub_assign(&mut self, other: Array<T, N>) {
+        self.iter_mut()
+            .zip(other.data.into_iter())
+            .for_each(|(res, a)| *res -= a);
+    }
+}
+
+/// Array<T,N> -= &Array<T,N>
+impl<T, N> SubAssign<&Array<T, N>> for Array<T, N>
+where
+    T: SubAssign + Clone,
+    N: ArrayLength<T>,
+{
+    #[inline]
+    fn sub_assign(&mut self, other: &Array<T, N>) {
+        *self -= other.clone()
     }
 }
 
@@ -554,35 +553,6 @@ where
             *res = self.0 * other[i];
         }
         new_array
-    }
-}
-
-/// ## Array<T,N> +-*/= Array<T,N>
-
-/// Array<T,N> -= &Array<T,N>
-impl<T, N: ArrayLength<T>> SubAssign<&Array<T, N>> for Array<T, N>
-where
-    T: SubAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: &Array<T, N>) {
-        for (i, elem) in self.iter_mut().enumerate() {
-            *elem -= other.data[i].clone();
-        }
-    }
-}
-
-/// Array<T,N> -= Array<T,N>
-impl<T, N: ArrayLength<T>> SubAssign<Array<T, N>> for Array<T, N>
-where
-    T: SubAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: Array<T, N>) {
-        for (i, elem) in self.iter_mut().enumerate() {
-            *elem -= unsafe { std::ptr::read(&other.data[i]) };
-        }
-        std::mem::forget(other)
     }
 }
 
@@ -1251,6 +1221,26 @@ mod tests {
         v1 += v2.clone();
         assert!(sum.all_close(&v1));
         v1_orig += &v2;
+        assert!(sum.all_close(&v1_orig));
+    }
+
+    #[test]
+    fn sub_variants() {
+        let sum = Vector3f::from([0.5, -0.4, -1.5]);
+        let mut v1 = Vector3f::from([0.2, 0.1, -0.5]);
+        let v2 = Vector3f::from([-0.3, 0.5, 1.0]);
+
+        // Test Add trait variants
+        assert!(sum.all_close(&(v1.clone() - v2.clone())));
+        assert!(sum.all_close(&(&v1 - &v2)));
+        assert!(sum.all_close(&(v1.clone() - &v2)));
+        assert!(sum.all_close(&(&v1 - v2.clone())));
+
+        // Test AddAssign trait variants
+        let mut v1_orig = v1.clone();
+        v1 -= v2.clone();
+        assert!(sum.all_close(&v1));
+        v1_orig -= &v2;
         assert!(sum.all_close(&v1_orig));
     }
 }
