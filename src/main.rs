@@ -1,12 +1,13 @@
 use std::fs::File;
-use std::io::prelude::*;
 use std::io::Error as IOError;
 
 use riowir::core::ray::*;
 use riowir::core::*;
 
+use std::io::{BufWriter, Write};
+
 fn main() {
-    render(200, 100)
+    render(1920, 1080)
 }
 
 fn ray_color(ray: &Ray) -> Color3f {
@@ -16,9 +17,11 @@ fn ray_color(ray: &Ray) -> Color3f {
 }
 
 fn render(im_width: UInt, im_height: UInt) {
-    let mut file = File::create("image.ppm").expect("Problem creating the file");
+    let file = File::create("image.ppm").expect("Problem creating the file");
+    // Using a BufWriter is ESSENTIAL, this speeds up the writting process to the file by 10 easilly
+    let mut buf = BufWriter::new(file);
 
-    file.write_all(format!("P3\n{} {}\n255\n", im_width, im_height).as_bytes())
+    buf.write_all(format!("P3\n{} {}\n255\n", im_width, im_height).as_bytes())
         .unwrap();
 
     let origin = Point3f::from([0.0, 0.0, 0.0]);
@@ -32,7 +35,7 @@ fn render(im_width: UInt, im_height: UInt) {
 
     for j in (0..im_height).rev() {
         let processed = (((im_height - j) as Float / im_height as Float) * 100.0) as UInt;
-        print!("\rRendering... {} %", processed);
+        eprint!("\rRendering... {} %", processed);
         for i in 0..im_width {
             let (u, v) = (
                 i as Float / (im_width - 1) as Float,
@@ -43,15 +46,15 @@ fn render(im_width: UInt, im_height: UInt) {
                 &lower_left_corner + Scalar(u) * &horizontal + Scalar(v) * &vertical,
             );
             let pixel_color = ray_color(&ray);
-            write_color(&mut file, &pixel_color)
+            write_color(&mut buf, &pixel_color)
                 .expect("An error occured while writting to the file");
         }
     }
-    println!("\nDone!");
+    eprintln!("\nDone!");
 }
 
-fn write_color(file: &mut File, color: &Color3f) -> Result<(), IOError> {
-    file.write_all(
+fn write_color<W: Write>(buf: &mut BufWriter<W>, color: &Color3f) -> Result<(), IOError> {
+    buf.write_all(
         format!(
             "{} {} {}\n",
             (255.999 as Float * color.r()) as UInt,
