@@ -126,17 +126,10 @@ where
     fn add(self, other: Array<T, N>) -> Self::Output {
         let mut new_array: Array<T, N> = Array::zero();
         // this should be changed for IntoIter::new eventually
-        for (i, res) in new_array.iter_mut().enumerate() {
-            // ok because we move the value in *res here and never touch it again
-            *res = unsafe {
-                let a = std::ptr::read(&self.data[i]);
-                let b = std::ptr::read(&other.data[i]);
-                a + b
-            }
-        }
-        std::mem::forget(self);
-        std::mem::forget(other);
-
+        new_array
+            .iter_mut()
+            .zip(self.data.into_iter().zip(other.data.into_iter()))
+            .for_each(|(res, (a, b))| *res = a + b);
         new_array
     }
 }
