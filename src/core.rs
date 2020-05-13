@@ -5,7 +5,7 @@ mod op_macros;
 
 pub mod array;
 pub mod ray;
-pub mod scalar;
+pub mod broadcast_exp;
 
 
 use array::Array;

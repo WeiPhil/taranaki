@@ -46,7 +46,7 @@ macro_rules! op_both_refs {
     (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
         op_both_refs!(impl $imp<$rhs> ($method) for $lhs, $lhs);
     };
-    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty, $output:ty) => {        
+    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty, $output:ty) => {
         impl<'a, 'b, T, N> $imp<&'b $rhs> for &'a $lhs
         where
             T: $imp<Output = T> + Clone + Default,
@@ -67,7 +67,7 @@ macro_rules! op_all_ref_variants {
     (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
         op_all_ref_variants!(impl $imp<$rhs> ($method) for $lhs, $lhs);
     };
-    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty, $output:ty) => {        
+    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty, $output:ty) => {
         op_lhs_ref!(impl $imp<$rhs> ($method) for $lhs, $output);
         op_rhs_ref!(impl $imp<$rhs> ($method) for $lhs, $output);
         op_both_refs!(impl $imp<$rhs> ($method) for $lhs, $output);
@@ -156,4 +156,3 @@ macro_rules! implement_opassign {
         }
     };
 }
-
