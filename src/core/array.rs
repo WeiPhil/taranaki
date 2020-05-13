@@ -131,7 +131,7 @@ where
     }
 }
 
-/// ### Definition of operators on Array<T,N>
+/// ### Wide operators
 
 fn array_wide_op<T, N>(
     lhs: Array<T, N>,
@@ -160,149 +160,73 @@ where
         .for_each(|(a, b)| op(a, b));
 }
 
-// Addition operators for Array<T,N>
+// Addition operators for Array<T,N> (6 implementations)
 
-implement_op! (impl Add<Array<T,N>> (add) for Array<T,N>);
+implement_op! (impl Add<Array<T,N>> (add) for Array<T,N>, array_wide_op);
 op_all_ref_variants! {impl Add<Array<T,N>> (add) for Array<T,N>}
-implement_opassign! (impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>);
+implement_opassign! (impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>, array_wide_opassign);
 opassign_rhs_ref!(impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>);
 
-// Subtraction operators for Array<T,N>
+// Subtraction operators for Array<T,N> (6 implementations)
 
-implement_op! (impl Sub<Array<T,N>> (sub) for Array<T,N>);
+implement_op! (impl Sub<Array<T,N>> (sub) for Array<T,N>, array_wide_op);
 op_all_ref_variants! {impl Sub<Array<T,N>> (sub) for Array<T,N>}
-implement_opassign! (impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>);
+implement_opassign! (impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>, array_wide_opassign);
 opassign_rhs_ref!(impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>);
 
-/// ## Broadcasting addition operators for Array<T,N> and Scalar<T>
+// Broadcasting operators
 
-impl<T, N> Add<Scalar<T>> for Array<T, N>
+fn array_broadcast_op<T, N>(
+    lhs: Array<T, N>,
+    rhs: Scalar<T>,
+    op: impl Fn(T, T) -> T,
+) -> Array<T, N>
 where
-    T: Add<Output = T> + Clone + Default,
+    T: Default + Clone,
     N: ArrayLength<T>,
 {
-    type Output = Self;
-
-    fn add(self, other: Scalar<T>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a + other.0.clone());
-        new_array
-    }
+    let mut new_array: Array<T, N> = Array::zero();
+    new_array
+        .iter_mut()
+        .zip(lhs.data.into_iter())
+        .for_each(|(res, a)| *res = op(a, rhs.0.clone()));
+    new_array
 }
 
+fn array_broadcast_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Scalar<T>, op: impl Fn(&mut T, T))
+where
+    T: Clone,
+    N: ArrayLength<T>,
+{
+    lhs.iter_mut().for_each(|a| op(a, rhs.0.clone()));
+}
+
+// Addition operators between Array<T,N> and Scalar<T> (10 implementations)
+
+implement_op! (impl Add<Scalar<T>> (add) for Array<T,N>, array_broadcast_op);
 op_commute_all_ref_variants! {impl Add<Scalar<T>> (add) for Array<T,N>}
-
-impl<T, N> AddAssign<Scalar<T>> for Array<T, N>
-where
-    T: AddAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn add_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res += other.0.clone())
-    }
-}
-
+implement_opassign! (impl AddAssign<Scalar<T>> (add_assign) for Array<T,N>, array_broadcast_opassign);
 opassign_rhs_ref!(impl AddAssign<Scalar<T>> (add_assign) for Array<T,N>);
 
-/// ## Broadcasting subtraction operators for Array<T,N> and Scalar<T>
+// Subtraction operators between Array<T,N> and Scalar<T> (6 implementations)
 
-impl<T, N> Sub<Scalar<T>> for Array<T, N>
-where
-    T: Sub<Output = T> + Clone + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    fn sub(self, other: Scalar<T>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a - other.0.clone());
-        new_array
-    }
-}
-
+implement_op! (impl Sub<Scalar<T>> (sub) for Array<T,N>, array_broadcast_op);
 op_all_ref_variants! {impl Sub<Scalar<T>> (sub) for Array<T,N>}
-
-impl<T, N> SubAssign<Scalar<T>> for Array<T, N>
-where
-    T: SubAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res -= other.0.clone())
-    }
-}
-
+implement_opassign! (impl SubAssign<Scalar<T>> (sub_assign) for Array<T,N>, array_broadcast_opassign);
 opassign_rhs_ref!(impl SubAssign<Scalar<T>> (sub_assign) for Array<T,N>);
 
-/// ## Broadcasting multiplication operators for Array<T,N> and Scalar<T>
+// Multiplication operators between Array<T,N> and Scalar<T> (10 implementations)
 
-impl<T, N> Mul<Scalar<T>> for Array<T, N>
-where
-    T: Mul<Output = T> + Clone + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    fn mul(self, other: Scalar<T>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a * other.0.clone());
-        new_array
-    }
-}
-
+implement_op! (impl Mul<Scalar<T>> (mul) for Array<T,N>, array_broadcast_op);
 op_commute_all_ref_variants! {impl Mul<Scalar<T>> (mul) for Array<T,N>}
-
-impl<T, N> MulAssign<Scalar<T>> for Array<T, N>
-where
-    T: MulAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn mul_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res *= other.0.clone())
-    }
-}
-
+implement_opassign! (impl MulAssign<Scalar<T>> (mul_assign) for Array<T,N>, array_broadcast_opassign);
 opassign_rhs_ref!(impl MulAssign<Scalar<T>> (mul_assign) for Array<T,N>);
 
-/// ## Broadcasting division operator for Array<T,N> and Scalar<T>
+// Division operators between Array<T,N> and Scalar<T> (6 implementations)
 
-impl<T, N> Div<Scalar<T>> for Array<T, N>
-where
-    T: Div<Output = T> + Clone + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    fn div(self, other: Scalar<T>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a / other.0.clone());
-        new_array
-    }
-}
+implement_op! (impl Div<Scalar<T>> (div) for Array<T,N>, array_broadcast_op);
 op_all_ref_variants! {impl Div<Scalar<T>> (div) for Array<T,N>}
-
-impl<T, N> DivAssign<Scalar<T>> for Array<T, N>
-where
-    T: DivAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn div_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res /= other.0.clone())
-    }
-}
-
+implement_opassign! (impl DivAssign<Scalar<T>> (div_assign) for Array<T,N>, array_broadcast_opassign);
 opassign_rhs_ref!(impl DivAssign<Scalar<T>> (div_assign) for Array<T,N>);
 
 /// ## Array<T,N> +*/-  Array<Array<T,N>,N>

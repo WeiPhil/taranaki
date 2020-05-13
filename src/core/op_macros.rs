@@ -124,7 +124,7 @@ macro_rules! op_commute_all_ref_variants {
 /// ## Implement an operator's trait
 
 macro_rules! implement_op {
-    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
+    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty, $fun:ident) => {
         impl<T, N> $imp<$rhs> for $lhs
         where
             T: $imp<Output = T> + Clone + Default,
@@ -134,7 +134,7 @@ macro_rules! implement_op {
 
             #[inline]
             fn $method(self, other: $rhs) -> Self::Output {
-                array_wide_op(self, other, $imp::$method)
+                $fun(self, other, $imp::$method)
             }
         }
     };
@@ -143,7 +143,7 @@ macro_rules! implement_op {
 /// ## Implement an assign-operator's trait
 
 macro_rules! implement_opassign {
-    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
+    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty, $fun:ident) => {
         impl<T, N> $imp<$rhs> for $lhs
         where
             T: $imp + Clone,
@@ -151,7 +151,7 @@ macro_rules! implement_opassign {
         {
             #[inline]
             fn $method(&mut self, other: $rhs) {
-                array_wide_opassign(self, other, $imp::$method)
+                $fun(self, other, $imp::$method)
             }
         }
     };
