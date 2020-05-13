@@ -133,74 +133,45 @@ where
 
 /// ### Definition of operators on Array<T,N>
 
-/// ## Addition operators for Array<T,N>
-
-impl<T, N> Add for Array<T, N>
+fn array_wide_op<T, N>(
+    lhs: Array<T, N>,
+    rhs: Array<T, N>,
+    op: impl Fn(T, T) -> T,
+) -> Array<T, N>
 where
-    T: Add<Output = T> + Default,
+    T: Default + Clone,
     N: ArrayLength<T>,
 {
-    type Output = Self;
-
-    fn add(self, other: Array<T, N>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter().zip(other.data.into_iter()))
-            .for_each(|(res, (a, b))| *res = a + b);
-        new_array
-    }
+    let mut new_array: Array<T, N> = Array::zero();
+    new_array
+        .iter_mut()
+        .zip(lhs.data.into_iter().zip(rhs.data.into_iter()))
+        .for_each(|(res, (a, b))| *res = op(a, b));
+    new_array
 }
 
+fn array_wide_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Array<T, N>, op: impl Fn(&mut T, T))
+where
+    T: Clone,
+    N: ArrayLength<T>,
+{
+    lhs.iter_mut()
+        .zip(rhs.data.into_iter())
+        .for_each(|(a, b)| op(a, b));
+}
+
+// Addition operators for Array<T,N>
+
+implement_op! (impl Add<Array<T,N>> (add) for Array<T,N>);
 op_all_ref_variants! {impl Add<Array<T,N>> (add) for Array<T,N>}
-
-impl<T, N> AddAssign for Array<T, N>
-where
-    T: AddAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn add_assign(&mut self, other: Array<T, N>) {
-        self.iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(a, b)| *a += b);
-    }
-}
-
+implement_opassign! (impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>);
 opassign_rhs_ref!(impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>);
 
-/// ## Subtraction operators for Array<T,N>
+// Subtraction operators for Array<T,N>
 
-impl<T, N> Sub for Array<T, N>
-where
-    T: Sub<Output = T> + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    fn sub(self, other: Array<T, N>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter().zip(other.data.into_iter()))
-            .for_each(|(res, (a, b))| *res = a - b);
-        new_array
-    }
-}
-
+implement_op! (impl Sub<Array<T,N>> (sub) for Array<T,N>);
 op_all_ref_variants! {impl Sub<Array<T,N>> (sub) for Array<T,N>}
-
-impl<T, N> SubAssign for Array<T, N>
-where
-    T: SubAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: Array<T, N>) {
-        self.iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(a, b)| *a -= b);
-    }
-}
-
+implement_opassign! (impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>);
 opassign_rhs_ref!(impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>);
 
 /// ## Broadcasting addition operators for Array<T,N> and Scalar<T>

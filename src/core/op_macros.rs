@@ -1,5 +1,7 @@
 /// ## Borrowed versions of operators
 
+// @TODO: macros must include documentation
+
 macro_rules! op_lhs_ref {
     (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
         op_lhs_ref!(impl $imp<$rhs> ($method) for $lhs, $lhs);
@@ -14,7 +16,7 @@ macro_rules! op_lhs_ref {
 
             #[inline]
             fn $method(self, other: $rhs) -> Self::Output {
-                $imp::<$rhs>::$method(self.clone(), other)
+                $imp::$method(self.clone(), other)
             }
         }
     };
@@ -118,3 +120,40 @@ macro_rules! op_commute_all_ref_variants {
         op_all_ref_variants!(impl $imp<$lhs> ($method) for $rhs, $lhs);
     };
 }
+
+/// ## Implement an operator's trait
+
+macro_rules! implement_op {
+    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
+        impl<T, N> $imp<$rhs> for $lhs
+        where
+            T: $imp<Output = T> + Clone + Default,
+            N: ArrayLength<T>,
+        {
+            type Output = $lhs;
+
+            #[inline]
+            fn $method(self, other: $rhs) -> Self::Output {
+                array_wide_op(self, other, $imp::$method)
+            }
+        }
+    };
+}
+
+/// ## Implement an assign-operator's trait
+
+macro_rules! implement_opassign {
+    (impl $imp:ident<$rhs:ty> ($method:ident) for $lhs:ty) => {
+        impl<T, N> $imp<$rhs> for $lhs
+        where
+            T: $imp + Clone,
+            N: ArrayLength<T>,
+        {
+            #[inline]
+            fn $method(&mut self, other: $rhs) {
+                array_wide_opassign(self, other, $imp::$method)
+            }
+        }
+    };
+}
+

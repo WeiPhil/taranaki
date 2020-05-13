@@ -1,7 +1,12 @@
 extern crate num;
 
+#[macro_use]
+mod op_macros;
+
 pub mod array;
 pub mod ray;
+pub mod scalar;
+
 
 use array::Array;
 
