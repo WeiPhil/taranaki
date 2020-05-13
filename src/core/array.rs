@@ -162,17 +162,13 @@ where
 
 // Addition operators for Array<T,N> (6 implementations)
 
-implement_op! (impl Add<Array<T,N>> (add) for Array<T,N>, array_wide_op);
-op_all_ref_variants! {impl Add<Array<T,N>> (add) for Array<T,N>}
-implement_opassign! (impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>, array_wide_opassign);
-opassign_rhs_ref!(impl AddAssign<Array<T,N>> (add_assign) for Array<T,N>);
+implement_op! (Add<Array<T,N>> (add) for Array<T,N>, array_wide_op);
+implement_opassign! (AddAssign<Array<T,N>> (add_assign) for Array<T,N>, array_wide_opassign);
 
 // Subtraction operators for Array<T,N> (6 implementations)
 
-implement_op! (impl Sub<Array<T,N>> (sub) for Array<T,N>, array_wide_op);
-op_all_ref_variants! {impl Sub<Array<T,N>> (sub) for Array<T,N>}
-implement_opassign! (impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>, array_wide_opassign);
-opassign_rhs_ref!(impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>);
+implement_op! (Sub<Array<T,N>> (sub) for Array<T,N>, array_wide_op);
+implement_opassign! (SubAssign<Array<T,N>> (sub_assign) for Array<T,N>, array_wide_opassign);
 
 // Broadcasting operators
 
@@ -203,31 +199,23 @@ where
 
 // Addition operators between Array<T,N> and Scalar<T> (10 implementations)
 
-implement_op! (impl Add<Scalar<T>> (add) for Array<T,N>, array_broadcast_op);
-op_commute_all_ref_variants! {impl Add<Scalar<T>> (add) for Array<T,N>}
-implement_opassign! (impl AddAssign<Scalar<T>> (add_assign) for Array<T,N>, array_broadcast_opassign);
-opassign_rhs_ref!(impl AddAssign<Scalar<T>> (add_assign) for Array<T,N>);
+implement_op! (commutative Add<Scalar<T>> (add) for Array<T,N>, array_broadcast_op);
+implement_opassign! (AddAssign<Scalar<T>> (add_assign) for Array<T,N>, array_broadcast_opassign);
 
 // Subtraction operators between Array<T,N> and Scalar<T> (6 implementations)
 
-implement_op! (impl Sub<Scalar<T>> (sub) for Array<T,N>, array_broadcast_op);
-op_all_ref_variants! {impl Sub<Scalar<T>> (sub) for Array<T,N>}
-implement_opassign! (impl SubAssign<Scalar<T>> (sub_assign) for Array<T,N>, array_broadcast_opassign);
-opassign_rhs_ref!(impl SubAssign<Scalar<T>> (sub_assign) for Array<T,N>);
+implement_op! (Sub<Scalar<T>> (sub) for Array<T,N>, array_broadcast_op);
+implement_opassign! (SubAssign<Scalar<T>> (sub_assign) for Array<T,N>, array_broadcast_opassign);
 
 // Multiplication operators between Array<T,N> and Scalar<T> (10 implementations)
 
-implement_op! (impl Mul<Scalar<T>> (mul) for Array<T,N>, array_broadcast_op);
-op_commute_all_ref_variants! {impl Mul<Scalar<T>> (mul) for Array<T,N>}
-implement_opassign! (impl MulAssign<Scalar<T>> (mul_assign) for Array<T,N>, array_broadcast_opassign);
-opassign_rhs_ref!(impl MulAssign<Scalar<T>> (mul_assign) for Array<T,N>);
+implement_op! (commutative Mul<Scalar<T>> (mul) for Array<T,N>, array_broadcast_op);
+implement_opassign! (MulAssign<Scalar<T>> (mul_assign) for Array<T,N>, array_broadcast_opassign);
 
 // Division operators between Array<T,N> and Scalar<T> (6 implementations)
 
-implement_op! (impl Div<Scalar<T>> (div) for Array<T,N>, array_broadcast_op);
-op_all_ref_variants! {impl Div<Scalar<T>> (div) for Array<T,N>}
-implement_opassign! (impl DivAssign<Scalar<T>> (div_assign) for Array<T,N>, array_broadcast_opassign);
-opassign_rhs_ref!(impl DivAssign<Scalar<T>> (div_assign) for Array<T,N>);
+implement_op! (Div<Scalar<T>> (div) for Array<T,N>, array_broadcast_op);
+implement_opassign! (DivAssign<Scalar<T>> (div_assign) for Array<T,N>, array_broadcast_opassign);
 
 /// ## Array<T,N> +*/-  Array<Array<T,N>,N>
 

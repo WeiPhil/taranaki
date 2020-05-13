@@ -3,21 +3,21 @@ use generic_array::ArrayLength;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Sub, SubAssign};
 
 macro_rules! implement_op_exp {
-    (commutative impl $imp:ident<$($explicit:ty),+> ($method:ident), $fun:ident) => {
+    (commutative $imp:ident<$($explicit:ty),+> ($method:ident), $fun:ident) => {
         $(
-            implement_op_exp!(__impl impl $imp<$explicit> ($method), $fun);
-            implement_op_exp!(__impl commute impl $imp<$explicit> ($method));
-            implement_op_exp!(__impl ref impl $imp<$explicit> ($method));
-            implement_op_exp!(__impl commute ref impl $imp<$explicit> ($method));
+            implement_op_exp!(__impl $imp<$explicit> ($method), $fun);
+            implement_op_exp!(__impl commute $imp<$explicit> ($method));
+            implement_op_exp!(__impl ref $imp<$explicit> ($method));
+            implement_op_exp!(__impl commute ref $imp<$explicit> ($method));
         )+
     };
-    (impl $imp:ident<$($explicit:ty),+> ($method:ident), $fun:ident) => {
+    ($imp:ident<$($explicit:ty),+> ($method:ident), $fun:ident) => {
         $(
-            implement_op_exp!(__impl impl $imp<$explicit> ($method), $fun);
-            implement_op_exp!(__impl ref impl $imp<$explicit> ($method));
+            implement_op_exp!(__impl $imp<$explicit> ($method), $fun);
+            implement_op_exp!(__impl ref $imp<$explicit> ($method));
         )+
     };
-    (__impl impl $imp:ident<$explicit:ty> ($method:ident), $fun:ident) => {
+    (__impl $imp:ident<$explicit:ty> ($method:ident), $fun:ident) => {
         impl<N> $imp<$explicit> for Array<$explicit, N> where N: ArrayLength<$explicit> {
             type Output = Array<$explicit, N>;
 
@@ -27,7 +27,7 @@ macro_rules! implement_op_exp {
             }
         }
     };
-    (__impl ref impl $imp:ident<$explicit:ty> ($method:ident)) => {
+    (__impl ref $imp:ident<$explicit:ty> ($method:ident)) => {
         impl<N> $imp<$explicit> for &Array<$explicit, N> where N: ArrayLength<$explicit> {
             type Output = Array<$explicit, N>;
 
@@ -37,7 +37,7 @@ macro_rules! implement_op_exp {
             }
         }
     };
-    (__impl commute impl $imp:ident<$explicit:ty> ($method:ident)) => {
+    (__impl commute $imp:ident<$explicit:ty> ($method:ident)) => {
         impl<N> $imp<Array<$explicit, N>> for $explicit where N: ArrayLength<$explicit> {
             type Output = Array<$explicit, N>;
 
@@ -47,7 +47,7 @@ macro_rules! implement_op_exp {
             }
         }
     };
-    (__impl commute ref impl $imp:ident<$explicit:ty> ($method:ident)) => {
+    (__impl commute ref $imp:ident<$explicit:ty> ($method:ident)) => {
         impl<N> $imp<&Array<$explicit, N>> for $explicit where N: ArrayLength<$explicit> {
             type Output = Array<$explicit, N>;
 
@@ -61,7 +61,7 @@ macro_rules! implement_op_exp {
 
 // Generate 1 implementation per explicit type
 macro_rules! implement_opassign_exp {
-    (impl $imp:ident<$($explicit:ty),+> ($method:ident), $fun:ident) => {
+    ($imp:ident<$($explicit:ty),+> ($method:ident), $fun:ident) => {
         $(
             impl<N> $imp<$explicit> for Array<$explicit, N> where N: ArrayLength<$explicit> {
                 #[inline]
@@ -91,11 +91,11 @@ where
     array_broadcast_opassign(lhs, Scalar(rhs), op);
 }
 
-implement_op_exp!(commutative impl Add<f32,f64,u32,u64,i32,i64> (add), array_broadcast_op_exp);
-implement_opassign_exp!(impl AddAssign<f32,f64,u32,u64,i32,i64> (add_assign), array_broadcast_opassign_exp);
-implement_op_exp!(impl Sub<f32,f64,u32,u64,i32,i64> (sub), array_broadcast_op_exp);
-implement_opassign_exp!(impl SubAssign<f32,f64,u32,u64,i32,i64> (sub_assign), array_broadcast_opassign_exp);
-implement_op_exp!(commutative impl Mul<f32,f64,u32,u64,i32,i64> (mul), array_broadcast_op_exp);
-implement_opassign_exp!(impl MulAssign<f32,f64,u32,u64,i32,i64> (mul_assign), array_broadcast_opassign_exp);
-implement_op_exp!(impl Div<f32,f64,u32,u64,i32,i64> (div), array_broadcast_op_exp);
-implement_opassign_exp!(impl DivAssign<f32,f64,u32,u64,i32,i64> (div_assign), array_broadcast_opassign_exp);
+implement_op_exp!(commutative Add<f32,f64,u32,u64,i32,i64> (add), array_broadcast_op_exp);
+implement_opassign_exp!(AddAssign<f32,f64,u32,u64,i32,i64> (add_assign), array_broadcast_opassign_exp);
+implement_op_exp!(Sub<f32,f64,u32,u64,i32,i64> (sub), array_broadcast_op_exp);
+implement_opassign_exp!(SubAssign<f32,f64,u32,u64,i32,i64> (sub_assign), array_broadcast_opassign_exp);
+implement_op_exp!(commutative Mul<f32,f64,u32,u64,i32,i64> (mul), array_broadcast_op_exp);
+implement_opassign_exp!(MulAssign<f32,f64,u32,u64,i32,i64> (mul_assign), array_broadcast_opassign_exp);
+implement_op_exp!(Div<f32,f64,u32,u64,i32,i64> (div), array_broadcast_op_exp);
+implement_opassign_exp!(DivAssign<f32,f64,u32,u64,i32,i64> (div_assign), array_broadcast_opassign_exp);
