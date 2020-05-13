@@ -9,6 +9,8 @@ use std::ops::{
     Add, AddAssign, Deref, DerefMut, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign,
 };
 
+use super::op_macros;
+
 #[derive(Debug, Default, PartialEq, Clone)]
 pub struct Array<T, N: ArrayLength<T>> {
     data: GenericArray<T, N>,
@@ -131,8 +133,9 @@ where
     }
 }
 
+/// ### Definition of operators on Array<T,N>
+
 /// ## Addition operators for Array<T,N>
-/// for unsafe refer to https://stackoverflow.com/questions/49348654/method-for-safely-moving-all-elements-out-of-a-generic-array-into-a-tuple-with-m
 
 /// Array<T,N> + Array<T,N> , N.B: no Clone trait is needed in this case
 impl<T, N> Add for Array<T, N>
@@ -152,47 +155,7 @@ where
     }
 }
 
-/// &Array<T,N> + &Array<T,N>
-impl<'a, 'b, T, N> Add<&'b Array<T, N>> for &'a Array<T, N>
-where
-    T: Add<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn add(self, other: &'b Array<T, N>) -> Self::Output {
-        self.clone() + other.clone()
-    }
-}
-
-/// &Array<T,N> + Array<T,N>
-impl<T, N> Add<Array<T, N>> for &Array<T, N>
-where
-    T: Add<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn add(self, other: Array<T, N>) -> Self::Output {
-        self.clone() + other
-    }
-}
-
-/// Array<T,N> + &Array<T,N>
-impl<T, N> Add<&Array<T, N>> for Array<T, N>
-where
-    T: Add<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    #[inline]
-    fn add(self, other: &Array<T, N>) -> Self::Output {
-        self + other.clone()
-    }
-}
+op_all_ref_variants! {impl Add<Array<T,N>> (add) for Array<T,N>}
 
 /// Array<T,N> += Array<T,N>
 impl<T, N> AddAssign for Array<T, N>
@@ -203,11 +166,7 @@ where
     fn add_assign(&mut self, other: Array<T, N>) {
         self.iter_mut()
             .zip(other.data.into_iter())
-<<<<<<< HEAD
-            .for_each(|(res, a)| *res += a);
-=======
             .for_each(|(a, b)| *a += b);
->>>>>>> upstream/master
     }
 }
 
@@ -261,10 +220,6 @@ where
 
     fn sub(self, other: Array<T, N>) -> Self::Output {
         let mut new_array: Array<T, N> = Array::zero();
-<<<<<<< HEAD
-        // this should be changed for IntoIter::new eventually
-=======
->>>>>>> upstream/master
         new_array
             .iter_mut()
             .zip(self.data.into_iter().zip(other.data.into_iter()))
@@ -273,47 +228,7 @@ where
     }
 }
 
-/// &Array<T,N> - &Array<T,N>
-impl<'a, 'b, T, N> Sub<&'b Array<T, N>> for &'a Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn sub(self, other: &'b Array<T, N>) -> Self::Output {
-        self.clone() - other.clone()
-    }
-}
-
-/// &Array<T,N> - Array<T,N>
-impl<T, N> Sub<Array<T, N>> for &Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn sub(self, other: Array<T, N>) -> Self::Output {
-        self.clone() - other
-    }
-}
-
-/// Array<T,N> - &Array<T,N>
-impl<T, N> Sub<&Array<T, N>> for Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    #[inline]
-    fn sub(self, other: &Array<T, N>) -> Self::Output {
-        self - other.clone()
-    }
-}
+op_all_ref_variants! {impl Sub<Array<T,N>> (sub) for Array<T,N>}
 
 /// Array<T,N> -= Array<T,N>
 impl<T, N> SubAssign for Array<T, N>
@@ -324,11 +239,7 @@ where
     fn sub_assign(&mut self, other: Array<T, N>) {
         self.iter_mut()
             .zip(other.data.into_iter())
-<<<<<<< HEAD
-            .for_each(|(res, a)| *res -= a);
-=======
             .for_each(|(a, b)| *a -= b);
->>>>>>> upstream/master
     }
 }
 
@@ -620,8 +531,6 @@ where
     }
 }
 
-<<<<<<< HEAD
-=======
 // &Scalar<T> * Array<T,N>
 impl<T, N> Mul<Array<T, N>> for &Scalar<T>
 where
@@ -650,7 +559,6 @@ where
 
 /// ## &/ Array<T,N> +-*/=  &/ Scalar<T>
 
->>>>>>> upstream/master
 //  Array<T,N> += Scalar<T>
 impl<T, N> AddAssign<Scalar<T>> for Array<T, N>
 where
@@ -1367,9 +1275,9 @@ mod tests {
 
     #[test]
     fn sub_variants() {
-        let sum = Vector3f::from([0.5, -0.4, -1.5]);
-        let mut v1 = Vector3f::from([0.2, 0.1, -0.5]);
-        let v2 = Vector3f::from([-0.3, 0.5, 1.0]);
+        let sum = Vector3f::from(&[0.5, -0.4, -1.5]);
+        let mut v1 = Vector3f::from(&[0.2, 0.1, -0.5]);
+        let v2 = Vector3f::from(&[-0.3, 0.5, 1.0]);
 
         // Test Add trait variants
         assert!(sum.all_close(&(v1.clone() - v2.clone())));
