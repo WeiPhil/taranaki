@@ -133,7 +133,7 @@ where
 
 /// ### Wide operators
 
-fn array_wide_op<T, N>(
+pub fn array_wide_op<T, N>(
     lhs: Array<T, N>,
     rhs: Array<T, N>,
     op: impl Fn(T, T) -> T,
@@ -150,7 +150,7 @@ where
     new_array
 }
 
-fn array_wide_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Array<T, N>, op: impl Fn(&mut T, T))
+pub fn array_wide_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Array<T, N>, op: impl Fn(&mut T, T))
 where
     T: Clone,
     N: ArrayLength<T>,
@@ -176,7 +176,7 @@ opassign_rhs_ref!(impl SubAssign<Array<T,N>> (sub_assign) for Array<T,N>);
 
 // Broadcasting operators
 
-fn array_broadcast_op<T, N>(
+pub fn array_broadcast_op<T, N>(
     lhs: Array<T, N>,
     rhs: Scalar<T>,
     op: impl Fn(T, T) -> T,
@@ -193,7 +193,7 @@ where
     new_array
 }
 
-fn array_broadcast_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Scalar<T>, op: impl Fn(&mut T, T))
+pub fn array_broadcast_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Scalar<T>, op: impl Fn(&mut T, T))
 where
     T: Clone,
     N: ArrayLength<T>,
