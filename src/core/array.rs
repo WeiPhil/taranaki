@@ -131,332 +131,91 @@ where
     }
 }
 
-/// ## Addition operators for Array<T,N>
-/// for unsafe refer to https://stackoverflow.com/questions/49348654/method-for-safely-moving-all-elements-out-of-a-generic-array-into-a-tuple-with-m
+/// ### Wide operators
 
-/// Array<T,N> + Array<T,N> , N.B: no Clone trait is needed in this case
-impl<T, N> Add for Array<T, N>
+pub fn array_wide_op<T, N>(
+    lhs: Array<T, N>,
+    rhs: Array<T, N>,
+    op: impl Fn(T, T) -> T,
+) -> Array<T, N>
 where
-    T: Add<Output = T> + Default,
+    T: Default + Clone,
     N: ArrayLength<T>,
 {
-    type Output = Self;
-
-    fn add(self, other: Array<T, N>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter().zip(other.data.into_iter()))
-            .for_each(|(res, (a, b))| *res = a + b);
-        new_array
-    }
+    let mut new_array: Array<T, N> = Array::zero();
+    new_array
+        .iter_mut()
+        .zip(lhs.data.into_iter().zip(rhs.data.into_iter()))
+        .for_each(|(res, (a, b))| *res = op(a, b));
+    new_array
 }
 
-/// &Array<T,N> + &Array<T,N>
-impl<'a, 'b, T, N> Add<&'b Array<T, N>> for &'a Array<T, N>
+pub fn array_wide_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Array<T, N>, op: impl Fn(&mut T, T))
 where
-    T: Add<Output = T> + Default + Clone,
+    T: Clone,
     N: ArrayLength<T>,
 {
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn add(self, other: &'b Array<T, N>) -> Self::Output {
-        self.clone() + other.clone()
-    }
+    lhs.iter_mut()
+        .zip(rhs.data.into_iter())
+        .for_each(|(a, b)| op(a, b));
 }
 
-/// &Array<T,N> + Array<T,N>
-impl<T, N> Add<Array<T, N>> for &Array<T, N>
+// Addition operators for Array<T,N> (6 implementations)
+
+implement_op! (Add<Array<T,N>> (add) for Array<T,N>, array_wide_op);
+implement_opassign! (AddAssign<Array<T,N>> (add_assign) for Array<T,N>, array_wide_opassign);
+
+// Subtraction operators for Array<T,N> (6 implementations)
+
+implement_op! (Sub<Array<T,N>> (sub) for Array<T,N>, array_wide_op);
+implement_opassign! (SubAssign<Array<T,N>> (sub_assign) for Array<T,N>, array_wide_opassign);
+
+// Broadcasting operators
+
+pub fn array_broadcast_op<T, N>(
+    lhs: Array<T, N>,
+    rhs: Scalar<T>,
+    op: impl Fn(T, T) -> T,
+) -> Array<T, N>
 where
-    T: Add<Output = T> + Default + Clone,
+    T: Default + Clone,
     N: ArrayLength<T>,
 {
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn add(self, other: Array<T, N>) -> Self::Output {
-        self.clone() + other
-    }
+    let mut new_array: Array<T, N> = Array::zero();
+    new_array
+        .iter_mut()
+        .zip(lhs.data.into_iter())
+        .for_each(|(res, a)| *res = op(a, rhs.0.clone()));
+    new_array
 }
 
-/// Array<T,N> + &Array<T,N>
-impl<T, N> Add<&Array<T, N>> for Array<T, N>
+pub fn array_broadcast_opassign<T, N>(lhs: &mut Array<T, N>, rhs: Scalar<T>, op: impl Fn(&mut T, T))
 where
-    T: Add<Output = T> + Default + Clone,
+    T: Clone,
     N: ArrayLength<T>,
 {
-    type Output = Self;
-
-    #[inline]
-    fn add(self, other: &Array<T, N>) -> Self::Output {
-        self + other.clone()
-    }
+    lhs.iter_mut().for_each(|a| op(a, rhs.0.clone()));
 }
 
-/// Array<T,N> += Array<T,N>
-impl<T, N> AddAssign for Array<T, N>
-where
-    T: AddAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn add_assign(&mut self, other: Array<T, N>) {
-        self.iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(a, b)| *a += b);
-    }
-}
+// Addition operators between Array<T,N> and Scalar<T> (10 implementations)
 
-/// Array<T,N> += &Array<T,N>
-impl<T, N> AddAssign<&Array<T, N>> for Array<T, N>
-where
-    T: AddAssign + Clone,
-    N: ArrayLength<T>,
-{
-    #[inline]
-    fn add_assign(&mut self, other: &Array<T, N>) {
-        *self += other.clone()
-    }
-}
+implement_op! (commutative Add<Scalar<T>> (add) for Array<T,N>, array_broadcast_op);
+implement_opassign! (AddAssign<Scalar<T>> (add_assign) for Array<T,N>, array_broadcast_opassign);
 
-/// &Array<T,N> += Array<T,N>
-impl<T, N> AddAssign<Array<T, N>> for &Array<T, N>
-where
-    T: AddAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn add_assign(&mut self, other: Array<T, N>) {
-        self.clone()
-            .iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(a, b)| *a += b);
-    }
-}
+// Subtraction operators between Array<T,N> and Scalar<T> (6 implementations)
 
-/// &Array<T,N> += &Array<T,N>
-impl<T, N> AddAssign<&Array<T, N>> for &Array<T, N>
-where
-    T: AddAssign + Clone,
-    N: ArrayLength<T>,
-{
-    #[inline]
-    fn add_assign(&mut self, other: &Array<T, N>) {
-        *self += other.clone()
-    }
-}
+implement_op! (Sub<Scalar<T>> (sub) for Array<T,N>, array_broadcast_op);
+implement_opassign! (SubAssign<Scalar<T>> (sub_assign) for Array<T,N>, array_broadcast_opassign);
 
-/// ## Subtraction operators for Array<T,N>
+// Multiplication operators between Array<T,N> and Scalar<T> (10 implementations)
 
-/// Array<T,N> - Array<T,N> , N.B: no Clone trait is needed in this case
-impl<T, N> Sub for Array<T, N>
-where
-    T: Sub<Output = T> + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
+implement_op! (commutative Mul<Scalar<T>> (mul) for Array<T,N>, array_broadcast_op);
+implement_opassign! (MulAssign<Scalar<T>> (mul_assign) for Array<T,N>, array_broadcast_opassign);
 
-    fn sub(self, other: Array<T, N>) -> Self::Output {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter().zip(other.data.into_iter()))
-            .for_each(|(res, (a, b))| *res = a - b);
-        new_array
-    }
-}
+// Division operators between Array<T,N> and Scalar<T> (6 implementations)
 
-/// &Array<T,N> - &Array<T,N>
-impl<'a, 'b, T, N> Sub<&'b Array<T, N>> for &'a Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn sub(self, other: &'b Array<T, N>) -> Self::Output {
-        self.clone() - other.clone()
-    }
-}
-
-/// &Array<T,N> - Array<T,N>
-impl<T, N> Sub<Array<T, N>> for &Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    #[inline]
-    fn sub(self, other: Array<T, N>) -> Self::Output {
-        self.clone() - other
-    }
-}
-
-/// Array<T,N> - &Array<T,N>
-impl<T, N> Sub<&Array<T, N>> for Array<T, N>
-where
-    T: Sub<Output = T> + Default + Clone,
-    N: ArrayLength<T>,
-{
-    type Output = Self;
-
-    #[inline]
-    fn sub(self, other: &Array<T, N>) -> Self::Output {
-        self - other.clone()
-    }
-}
-
-/// Array<T,N> -= Array<T,N>
-impl<T, N> SubAssign for Array<T, N>
-where
-    T: SubAssign + Clone,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: Array<T, N>) {
-        self.iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(a, b)| *a -= b);
-    }
-}
-
-/// Array<T,N> -= &Array<T,N>
-impl<T, N> SubAssign<&Array<T, N>> for Array<T, N>
-where
-    T: SubAssign + Clone,
-    N: ArrayLength<T>,
-{
-    #[inline]
-    fn sub_assign(&mut self, other: &Array<T, N>) {
-        *self -= other.clone()
-    }
-}
-
-/// ## Array<T,N> +*/- Scalar<T>  
-
-///  Array<T, N> + Scalar<T> , broadcast
-impl<T, N> Add<Scalar<T>> for Array<T, N>
-where
-    T: Add<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn add(self, other: Scalar<T>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a + other.0);
-        new_array
-    }
-}
-
-///  &Array<T, N> + Scalar<T> , broadcast
-impl<T, N> Add<Scalar<T>> for &Array<T, N>
-where
-    T: Add<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn add(self, other: Scalar<T>) -> Array<T, N> {
-        self.clone() + other
-    }
-}
-
-///  Array<T, N> - Scalar<T> , broadcast
-impl<T, N> Sub<Scalar<T>> for Array<T, N>
-where
-    T: Sub<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn sub(self, other: Scalar<T>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a - other.0);
-        new_array
-    }
-}
-
-///  &Array<T, N> - Scalar<T> , broadcast
-impl<T, N> Sub<Scalar<T>> for &Array<T, N>
-where
-    T: Sub<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn sub(self, other: Scalar<T>) -> Array<T, N> {
-        self.clone() - other
-    }
-}
-
-///  Array<T, N> * Scalar<T> , broadcast
-impl<T, N> Mul<Scalar<T>> for Array<T, N>
-where
-    T: Mul<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn mul(self, other: Scalar<T>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a * other.0);
-        new_array
-    }
-}
-
-///  &Array<T, N> * Scalar<T> , broadcast
-impl<T, N> Mul<Scalar<T>> for &Array<T, N>
-where
-    T: Mul<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn mul(self, other: Scalar<T>) -> Array<T, N> {
-        self.clone() * other
-    }
-}
-
-///  Array<T, N> / Scalar<T> , broadcast
-impl<T, N> Div<Scalar<T>> for Array<T, N>
-where
-    T: Div<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn div(self, other: Scalar<T>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(self.data.into_iter())
-            .for_each(|(res, a)| *res = a / other.0);
-        new_array
-    }
-}
-
-///  &Array<T, N> / Scalar<T> , broadcast
-impl<T, N> Div<Scalar<T>> for &Array<T, N>
-where
-    T: Div<Output = T> + Copy + Default,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn div(self, other: Scalar<T>) -> Array<T, N> {
-        self.clone() / other
-    }
-}
+implement_op! (Div<Scalar<T>> (div) for Array<T,N>, array_broadcast_op);
+implement_opassign! (DivAssign<Scalar<T>> (div_assign) for Array<T,N>, array_broadcast_opassign);
 
 /// ## Array<T,N> +*/-  Array<Array<T,N>,N>
 
@@ -515,213 +274,6 @@ where
 
     fn add(self, other: &Array<T, N>) -> Array<Array<T, N>, N> {
         self.clone() + other.clone()
-    }
-}
-
-/// ## Scalar<T> +* Array<T,N>
-
-// Scalar<T> + Array<T,N>
-impl<T, N> Add<Array<T, N>> for Scalar<T>
-where
-    T: Default + Add<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn add(self, other: Array<T, N>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(res, b)| *res = self.0 + b);
-        new_array
-    }
-}
-
-// Scalar<T> + &Array<T,N>
-impl<T, N> Add<&Array<T, N>> for Scalar<T>
-where
-    T: Default + Add<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn add(self, other: &Array<T, N>) -> Array<T, N> {
-        self + other.clone()
-    }
-}
-
-// &Scalar<T> + Array<T,N>
-impl<T, N> Add<Array<T, N>> for &Scalar<T>
-where
-    T: Default + Add<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn add(self, other: Array<T, N>) -> Array<T, N> {
-        self.clone() + other
-    }
-}
-
-// &Scalar<T> + &Array<T,N>
-impl<T, N> Add<&Array<T, N>> for &Scalar<T>
-where
-    T: Default + Add<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn add(self, other: &Array<T, N>) -> Array<T, N> {
-        self.clone() + other.clone()
-    }
-}
-
-// Scalar<T> * Array<T,N>
-impl<T, N> Mul<Array<T, N>> for Scalar<T>
-where
-    T: Default + Mul<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn mul(self, other: Array<T, N>) -> Array<T, N> {
-        let mut new_array: Array<T, N> = Array::zero();
-        new_array
-            .iter_mut()
-            .zip(other.data.into_iter())
-            .for_each(|(res, b)| *res = self.0 * b);
-        new_array
-    }
-}
-
-// Scalar<T> * &Array<T,N>
-impl<T, N> Mul<&Array<T, N>> for Scalar<T>
-where
-    T: Default + Mul<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn mul(self, other: &Array<T, N>) -> Array<T, N> {
-        self * other.clone()
-    }
-}
-
-// &Scalar<T> * Array<T,N>
-impl<T, N> Mul<Array<T, N>> for &Scalar<T>
-where
-    T: Default + Mul<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn mul(self, other: Array<T, N>) -> Array<T, N> {
-        self.clone() * other
-    }
-}
-
-// &Scalar<T> + &Array<T,N>
-impl<T, N> Mul<&Array<T, N>> for &Scalar<T>
-where
-    T: Default + Mul<Output = T> + Copy,
-    N: ArrayLength<T>,
-{
-    type Output = Array<T, N>;
-
-    fn mul(self, other: &Array<T, N>) -> Array<T, N> {
-        self.clone() * other.clone()
-    }
-}
-
-/// ## &/ Array<T,N> +-*/=  &/ Scalar<T>
-
-//  Array<T,N> += Scalar<T>
-impl<T, N> AddAssign<Scalar<T>> for Array<T, N>
-where
-    T: AddAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn add_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res += other.0)
-    }
-}
-
-//  Array<T,N> += &Scalar<T>
-impl<T, N> AddAssign<&Scalar<T>> for Array<T, N>
-where
-    T: AddAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn add_assign(&mut self, other: &Scalar<T>) {
-        *self += other.clone()
-    }
-}
-
-//  Array<T,N> -= Scalar<T>
-impl<T, N> SubAssign<Scalar<T>> for Array<T, N>
-where
-    T: SubAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res -= other.0)
-    }
-}
-
-//  Array<T,N> -= &Scalar<T>
-impl<T, N> SubAssign<&Scalar<T>> for Array<T, N>
-where
-    T: SubAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn sub_assign(&mut self, other: &Scalar<T>) {
-        *self -= other.clone()
-    }
-}
-
-//  Array<T,N> *= Scalar<T>
-//  we assume a primitive type T this just copy and bound T with Copy
-impl<T, N> MulAssign<Scalar<T>> for Array<T, N>
-where
-    T: MulAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn mul_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res *= other.0)
-    }
-}
-
-//  Array<T,N> *= &Scalar<T>
-impl<T, N> MulAssign<&Scalar<T>> for Array<T, N>
-where
-    T: MulAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn mul_assign(&mut self, other: &Scalar<T>) {
-        *self *= other.clone()
-    }
-}
-
-//  Array<T,N> /= Scalar<T>
-impl<T, N> DivAssign<Scalar<T>> for Array<T, N>
-where
-    T: DivAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn div_assign(&mut self, other: Scalar<T>) {
-        self.iter_mut().for_each(|res| *res /= other.0)
-    }
-}
-
-//  Array<T,N> /= &Scalar<T>
-impl<T, N> DivAssign<&Scalar<T>> for Array<T, N>
-where
-    T: DivAssign + Copy,
-    N: ArrayLength<T>,
-{
-    fn div_assign(&mut self, other: &Scalar<T>) {
-        *self /= other.clone()
     }
 }
 
@@ -1307,26 +859,6 @@ mod tests {
     }
 
     #[test]
-    fn add_variants() {
-        let sum = Vector3f::from(&[-0.1, 0.6, 0.5]);
-        let mut v1 = Vector3f::from(&[0.2, 0.1, -0.5]);
-        let v2 = Vector3f::from(&[-0.3, 0.5, 1.0]);
-
-        // Test Add trait variants
-        assert!(sum.all_close(&(v1.clone() + v2.clone())));
-        assert!(sum.all_close(&(&v1 + &v2)));
-        assert!(sum.all_close(&(v1.clone() + &v2)));
-        assert!(sum.all_close(&(&v1 + v2.clone())));
-
-        // Test AddAssign trait variants
-        let mut v1_orig = v1.clone();
-        v1 += v2.clone();
-        assert!(sum.all_close(&v1));
-        v1_orig += &v2;
-        assert!(sum.all_close(&v1_orig));
-    }
-
-    #[test]
     fn from_slice() {
         let sum = Vector3f::from(&[-0.1, 0.6, 0.5]);
         let mut v1 = Vector3f::from(&[0.2, 0.1, -0.5]);
@@ -1348,5 +880,146 @@ mod tests {
 
         let m1 = Matrix2f::from_matrix(&[&[1.1, 1.2], &[0.1, 0.1]]);
         println!("{}", m1);
+    }
+
+    #[test]
+    fn add_variants() {
+        let v1 = [0.2, 0.1, -0.5];
+        let v2 = [-0.3, 0.5, 1.0];
+        let res = [v1[0] + v2[0], v1[1] + v2[1], v1[2] + v2[2]];
+        let mut v1 = Vector3f::from(&v1);
+        let v2 = Vector3f::from(&v2);
+        let res = Vector3f::from(&res);
+
+        // Test Add trait variants
+        assert!(res.all_close(&(v1.clone() + v2.clone())));
+        assert!(res.all_close(&(&v1 + &v2)));
+        assert!(res.all_close(&(v1.clone() + &v2)));
+        assert!(res.all_close(&(&v1 + v2.clone())));
+
+        // Test AddAssign trait variants
+        let mut v1_orig = v1.clone();
+        v1 += v2.clone();
+        assert!(res.all_close(&v1));
+        v1_orig += &v2;
+        assert!(res.all_close(&v1_orig));
+    }
+    #[test]
+    fn sub_variants() {
+        let v1 = [0.2, 0.1, -0.5];
+        let v2 = [-0.3, 0.5, 1.0];
+        let res = [v1[0] - v2[0], v1[1] - v2[1], v1[2] - v2[2]];
+        let mut v1 = Vector3f::from(&v1);
+        let v2 = Vector3f::from(&v2);
+        let res = Vector3f::from(&res);
+
+        // Test Add trait variants
+        assert!(res.all_close(&(v1.clone() - v2.clone())));
+        assert!(res.all_close(&(&v1 - &v2)));
+        assert!(res.all_close(&(v1.clone() - &v2)));
+        assert!(res.all_close(&(&v1 - v2.clone())));
+
+        // Test AddAssign trait variants
+        let mut v1_orig = v1.clone();
+        v1 -= v2.clone();
+        assert!(res.all_close(&v1));
+        v1_orig -= &v2;
+        assert!(res.all_close(&v1_orig));
+    }
+
+    #[test]
+    fn add_scalar_variants() {
+        let s = Scalar(1.5);
+        let v = [0.2, 0.1, -0.5];
+        let res = [v[0] + s.0, v[1] + s.0, v[2] + s.0];
+        let mut v = Vector3f::from(&v);
+        let res = Vector3f::from(&res);
+
+        // Test Add trait variants
+        assert!(res.all_close(&(v.clone() + s.clone())));
+        assert!(res.all_close(&(&v + &s)));
+        assert!(res.all_close(&(v.clone() + &s)));
+        assert!(res.all_close(&(&v + s.clone())));
+        assert!(res.all_close(&(s.clone() + v.clone())));
+        assert!(res.all_close(&(&s + &v)));
+        assert!(res.all_close(&(s.clone() + &v)));
+        assert!(res.all_close(&(&s + v.clone())));
+
+        // Test AddAssign trait variants
+        let mut v_orig = v.clone();
+        v += s.clone();
+        assert!(res.all_close(&v));
+        v_orig += &s;
+        assert!(res.all_close(&v_orig));
+    }
+
+    #[test]
+    fn sub_scalar_variants() {
+        let s = Scalar(1.5);
+        let v = [0.2, 0.1, -0.5];
+        let res = [v[0] - s.0, v[1] - s.0, v[2] - s.0];
+        let mut v = Vector3f::from(&v);
+        let res = Vector3f::from(&res);
+
+        // Test Sub trait variants
+        assert!(res.all_close(&(v.clone() - s.clone())));
+        assert!(res.all_close(&(&v - &s)));
+        assert!(res.all_close(&(v.clone() - &s)));
+        assert!(res.all_close(&(&v - s.clone())));
+
+        // Test SubAssign trait variants
+        let mut v_orig = v.clone();
+        v -= s.clone();
+        assert!(res.all_close(&v));
+        v_orig -= &s;
+        assert!(res.all_close(&v_orig));
+    }
+
+    #[test]
+    fn mul_scalar_variants() {
+        let s = Scalar(1.5);
+        let v = [0.2, 0.1, -0.5];
+        let res = [v[0] * s.0, v[1] * s.0, v[2] * s.0];
+        let mut v = Vector3f::from(&v);
+        let res = Vector3f::from(&res);
+
+        // Test Add trait variants
+        assert!(res.all_close(&(v.clone() * s.clone())));
+        assert!(res.all_close(&(&v * &s)));
+        assert!(res.all_close(&(v.clone() * &s)));
+        assert!(res.all_close(&(&v * s.clone())));
+        assert!(res.all_close(&(s.clone() * v.clone())));
+        assert!(res.all_close(&(&s * &v)));
+        assert!(res.all_close(&(s.clone() * &v)));
+        assert!(res.all_close(&(&s * v.clone())));
+
+        // Test AddAssign trait variants
+        let mut v_orig = v.clone();
+        v *= s.clone();
+        assert!(res.all_close(&v));
+        v_orig *= &s;
+        assert!(res.all_close(&v_orig));
+    }
+
+    #[test]
+    fn div_scalar_variants() {
+        let s = Scalar(1.5);
+        let v = [0.2, 0.1, -0.5];
+        let res = [v[0] / s.0, v[1] / s.0, v[2] / s.0];
+        let mut v = Vector3f::from(&v);
+        let res = Vector3f::from(&res);
+
+        // Test Sub trait variants
+        assert!(res.all_close(&(v.clone() / s.clone())));
+        assert!(res.all_close(&(&v / &s)));
+        assert!(res.all_close(&(v.clone() / &s)));
+        assert!(res.all_close(&(&v / s.clone())));
+
+        // Test SubAssign trait variants
+        let mut v_orig = v.clone();
+        v /= s.clone();
+        assert!(res.all_close(&v));
+        v_orig /= &s;
+        assert!(res.all_close(&v_orig));
     }
 }
