@@ -1,0 +1,76 @@
+use super::ray::Ray;
+use super::*;
+
+use std::fmt::Display;
+
+pub struct HitRecord {
+    t: Float,
+    p: Point3f,
+    n: Normal3f,
+    front_face: bool,
+}
+
+impl HitRecord {
+    pub fn new(t: Float, p: Point3f, n: Normal3f, front_face: bool) -> HitRecord {
+        HitRecord {
+            t,
+            p,
+            n,
+            front_face,
+        }
+    }
+
+    pub fn n(&self) -> &Point3f {
+        &self.n
+    }
+    pub fn p(&self) -> &Point3f {
+        &self.n
+    }
+
+    pub fn front_face(&self) -> bool {
+        self.front_face
+    }
+
+    #[inline(always)]
+    fn _set_face_normal(&mut self, ray: &Ray, outward_normal: Normal3f) {
+        self.front_face = ray.dir().dot(&outward_normal) < 0.0;
+        self.n = if self.front_face {
+            outward_normal
+        } else {
+            -outward_normal
+        };
+    }
+}
+
+/// Printing HitRecord
+impl Display for HitRecord {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "HitRecord [ t = {}
+            p = {} 
+            n = {} ]",
+            self.t, self.p, self.n
+        )
+    }
+}
+
+pub trait Hittable {
+    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord>;
+}
+
+pub struct HittableList(pub Vec<Box<dyn Hittable>>);
+
+impl Hittable for HittableList {
+    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        let mut intersection = None;
+        let mut t_max = t_max;
+        for object in self.0.iter() {
+            if let Some(rec) = object.ray_intersect(&ray, t_min, t_max) {
+                t_max = rec.t;
+                intersection = Some(rec);
+            }
+        }
+        intersection
+    }
+}

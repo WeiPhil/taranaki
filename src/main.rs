@@ -1,45 +1,27 @@
 use std::fs::File;
 use std::io::Error as IOError;
+use std::io::{BufWriter, Write};
 
+use num::Float as math;
+use riowir::core::geometry::sphere::Sphere;
+use riowir::core::hittable::{Hittable, HittableList};
 use riowir::core::ray::*;
 use riowir::core::*;
 
-use num::Float as math;
-
-use std::io::{BufWriter, Write};
-
 fn main() {
     let ratio = 16.0 / 9.0;
-    let width = 1024.0;
+    let width = 800.0;
     render(width as UInt, (width / ratio) as UInt)
 }
 
-fn hit_sphere(center: &Point3f, radius: Float, ray: &Ray) -> Float {
-    let oc = ray.origin() - center;
-    let a = ray.dir().dot(&ray.dir());
-    // introducing 2h = b for optimization
-    let half_b = oc.dot(&ray.dir());
-    let c = oc.dot(&oc) - radius * radius;
-    let delta = half_b * half_b - a * c;
-    if delta < 0.0 {
-        -1.0
-    } else {
-        (-half_b - math::sqrt(delta)) / a
-    }
-}
+fn ray_color(ray: &Ray, world: &HittableList) -> Color3f {
+    let intersection = world.ray_intersect(&ray, 0.0, math::infinity());
 
-fn ray_color(ray: &Ray) -> Color3f {
-    let sphere_center = &Vector3f::from(&[0.0, 0.0, -1.0]);
-    let t = hit_sphere(&sphere_center, 0.5, &ray);
-    if t > 0.0 {
-        let sph_normal = (ray.at(t) - sphere_center).normalized();
-        // calculate normal color given unit normal [-1,1] -> [0,1]
-        return Color3f::from(&[
-            sph_normal.x() + 1.0,
-            sph_normal.y() + 1.0,
-            sph_normal.z() + 1.0,
-        ]) * 0.5;
+    if let Some(rec) = intersection {
+        let normal = rec.n();
+        return Color3f::from(&[normal.x() + 1.0, normal.y() + 1.0, normal.z() + 1.0]) * 0.5;
     }
+
     let dir = ray.dir().normalized();
     let t = 0.5 * (dir.y() + 1.0);
     (1.0 - t) * Color3f::fill(1.0) + t * Color3f::from(&[0.5, 0.7, 1.0])
@@ -60,6 +42,13 @@ fn render(im_width: UInt, im_height: UInt) {
     let lower_left_corner =
         &origin - &horizontal / 2.0 - &vertical / 2.0 - Vector3f::from(&[0.0, 0.0, 1.0]);
 
+    let world: HittableList = HittableList(vec![
+        Box::new(Sphere::new(Vector3f::from(&[0.0, 0.0, -1.0]), 0.5)),
+        Box::new(Sphere::new(Vector3f::from(&[-1.0, 0.0, -1.0]), 0.5)),
+        Box::new(Sphere::new(Vector3f::from(&[1.0, 0.0, -1.0]), 0.5)),
+        Box::new(Sphere::new(Vector3f::from(&[0.0, -100.5, -1.0]), 100.0)),
+    ]);
+
     for j in (0..im_height).rev() {
         let processed = (((im_height - j) as Float / im_height as Float) * 100.0) as UInt;
         eprint!("\rRendering... {} %", processed);
@@ -72,7 +61,7 @@ fn render(im_width: UInt, im_height: UInt) {
                 origin.clone(),
                 &lower_left_corner + u * &horizontal + v * &vertical,
             );
-            let pixel_color = ray_color(&ray);
+            let pixel_color = ray_color(&ray, &world);
             write_color(&mut buf, &pixel_color)
                 .expect("An error occured while writting to the file");
         }

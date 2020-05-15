@@ -1,12 +1,9 @@
 extern crate num;
 
-#[macro_use]
-mod op_macros;
-
 pub mod array;
+pub mod geometry;
+pub mod hittable;
 pub mod ray;
-pub mod broadcast_exp;
-
 
 use array::Array;
 
@@ -18,6 +15,10 @@ pub use array::Scalar;
 pub type Float = f32;
 pub type Int = i32;
 pub type UInt = u32;
+
+use std::f32;
+const PI: Float = f32::consts::PI;
+const PI_2: Float = f32::consts::PI / 2.0;
 
 /// Vectors
 

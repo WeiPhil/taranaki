@@ -1,4 +1,4 @@
-use super::array::{array_broadcast_op, array_broadcast_opassign, Array, Scalar};
+use super::{array_broadcast_op, array_broadcast_opassign, Array, Scalar};
 use generic_array::ArrayLength;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Sub, SubAssign};
 
@@ -92,10 +92,58 @@ where
 }
 
 implement_op_exp!(commutative Add<f32,f64,u32,u64,i32,i64> (add), array_broadcast_op_exp);
-implement_opassign_exp!(AddAssign<f32,f64,u32,u64,i32,i64> (add_assign), array_broadcast_opassign_exp);
-implement_op_exp!(Sub<f32,f64,u32,u64,i32,i64> (sub), array_broadcast_op_exp);
-implement_opassign_exp!(SubAssign<f32,f64,u32,u64,i32,i64> (sub_assign), array_broadcast_opassign_exp);
+implement_opassign_exp!(
+    AddAssign < f32,
+    f64,
+    u32,
+    u64,
+    i32,
+    i64 > (add_assign),
+    array_broadcast_opassign_exp
+);
+implement_op_exp!(
+    Sub < f32,
+    f64,
+    u32,
+    u64,
+    i32,
+    i64 > (sub),
+    array_broadcast_op_exp
+);
+implement_opassign_exp!(
+    SubAssign < f32,
+    f64,
+    u32,
+    u64,
+    i32,
+    i64 > (sub_assign),
+    array_broadcast_opassign_exp
+);
 implement_op_exp!(commutative Mul<f32,f64,u32,u64,i32,i64> (mul), array_broadcast_op_exp);
-implement_opassign_exp!(MulAssign<f32,f64,u32,u64,i32,i64> (mul_assign), array_broadcast_opassign_exp);
-implement_op_exp!(Div<f32,f64,u32,u64,i32,i64> (div), array_broadcast_op_exp);
-implement_opassign_exp!(DivAssign<f32,f64,u32,u64,i32,i64> (div_assign), array_broadcast_opassign_exp);
+implement_opassign_exp!(
+    MulAssign < f32,
+    f64,
+    u32,
+    u64,
+    i32,
+    i64 > (mul_assign),
+    array_broadcast_opassign_exp
+);
+implement_op_exp!(
+    Div < f32,
+    f64,
+    u32,
+    u64,
+    i32,
+    i64 > (div),
+    array_broadcast_op_exp
+);
+implement_opassign_exp!(
+    DivAssign < f32,
+    f64,
+    u32,
+    u64,
+    i32,
+    i64 > (div_assign),
+    array_broadcast_opassign_exp
+);

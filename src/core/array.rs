@@ -1,3 +1,8 @@
+#[macro_use]
+mod op_macros;
+
+pub mod broadcast_exp;
+
 use generic_array::typenum::{U2, U3, U4};
 use generic_array::{ArrayLength, GenericArray};
 

@@ -26,7 +26,7 @@ impl Ray {
     }
 }
 
-/// Printing arbitrary vectors
+/// Printing rays
 impl Display for Ray {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
