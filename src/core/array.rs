@@ -7,7 +7,7 @@ use generic_array::typenum::{U2, U3, U4};
 use generic_array::{ArrayLength, GenericArray};
 
 use num::Float;
-use num::Num;
+use num::{Num, NumCast};
 use std::default::Default;
 use std::fmt::Display;
 use std::ops::{
@@ -23,25 +23,6 @@ pub struct Array<T, N: ArrayLength<T>> {
 
 #[derive(Clone)]
 pub struct Scalar<T>(pub T);
-/// General Methods available for any Array<T,N>
-
-impl<T, N: ArrayLength<T>> Array<T, N>
-where
-    T: Mul<Output = T> + Add<Output = T> + AddAssign + Default + Copy,
-{
-    // dot product between two vectors
-    pub fn dot(&self, other: &Array<T, N>) -> T {
-        let mut result = T::default();
-        for (&a, &b) in self.data.iter().zip(&other.data) {
-            result += a * b;
-        }
-        result
-    }
-
-    pub fn len(&self) -> usize {
-        self.data.len()
-    }
-}
 
 impl<T, N: ArrayLength<T>> Deref for Array<T, N> {
     type Target = GenericArray<T, N>;
@@ -378,6 +359,27 @@ where
         } + Scalar(value)
     }
 }
+
+/// General Methods available for any Array<T,N>
+
+impl<T, N: ArrayLength<T>> Array<T, N>
+where
+    T: Mul<Output = T> + Add<Output = T> + AddAssign + Default + Copy,
+{
+    // dot product between two vectors
+    pub fn dot(&self, other: &Array<T, N>) -> T {
+        let mut result = T::default();
+        for (&a, &b) in self.data.iter().zip(&other.data) {
+            result += a * b;
+        }
+        result
+    }
+
+    pub fn len(&self) -> usize {
+        self.data.len()
+    }
+}
+
 //////////// Implementations for Array<T, N> where T is a Scalar ////////////////////////////
 
 impl<T, N> Array<T, N>

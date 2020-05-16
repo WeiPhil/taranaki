@@ -1,5 +1,5 @@
-use super::ray::Ray;
 use super::*;
+use ray::Ray;
 
 pub struct Camera {
     origin: Point3f,

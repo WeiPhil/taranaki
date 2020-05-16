@@ -1,21 +1,30 @@
-use super::ray::Ray;
 use super::*;
+use bsdfs::Bsdf;
+use ray::Ray;
 
-use std::fmt::Display;
+use std::{fmt::Display, rc::Rc};
 
 pub struct HitRecord {
     t: Float,
     p: Point3f,
     n: Normal3f,
+    bsdf: Rc<dyn Bsdf>,
     front_face: bool,
 }
 
 impl HitRecord {
-    pub fn new(t: Float, p: Point3f, n: Normal3f, front_face: bool) -> HitRecord {
+    pub fn new(
+        t: Float,
+        p: Point3f,
+        n: Normal3f,
+        bsdf: Rc<dyn Bsdf>,
+        front_face: bool,
+    ) -> HitRecord {
         HitRecord {
             t,
             p,
             n,
+            bsdf,
             front_face,
         }
     }
@@ -29,6 +38,10 @@ impl HitRecord {
 
     pub fn front_face(&self) -> bool {
         self.front_face
+    }
+
+    pub fn bsdf(&self) -> &Rc<dyn Bsdf> {
+        &self.bsdf
     }
 
     #[inline(always)]

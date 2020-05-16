@@ -1,14 +1,17 @@
 use std::fs::File;
 use std::io::Error as IOError;
-use std::io::{BufWriter, Write};
+use std::{
+    io::{BufWriter, Write},
+    rc::Rc,
+};
 
+use bsdfs::{diffuse::Lambertian, mirror::Mirror};
 use num::Float as math;
 use riowir::core::camera::*;
 use riowir::core::geometry::sphere::Sphere;
 use riowir::core::hittable::{Hittable, HittableList};
 use riowir::core::random::*;
 use riowir::core::ray::*;
-use riowir::core::warp;
 use riowir::core::*;
 
 fn main() {
@@ -25,14 +28,18 @@ fn ray_color(ray: &Ray, world: &HittableList, depth: UInt, rng: &mut PCG32) -> C
         return Color3f::fill(0.0);
     }
 
-    let intersection = world.ray_intersect(&ray, 0.001, math::infinity());
+    let intersection = world.ray_intersect(&ray, 1e-5, math::infinity());
 
     if let Some(rec) = intersection {
         let sample = rng.next();
-        let target = rec.p() + rec.n() + warp::square_to_random_unit_vector(sample);
-        let new_ray = Ray::new(rec.p().clone(), target - rec.p());
+        // let target = rec.p() + rec.n() + warp::square_to_random_unit_vector(sample);
+        let (some_ray, attenuation) = rec.bsdf().scatter(&ray, &rec, sample);
 
-        return Color3f::from(&[0.5, 0.5, 0.5]) * ray_color(&new_ray, world, depth - 1, rng);
+        if let Some(scattered_ray) = some_ray {
+            return attenuation * ray_color(&scattered_ray, world, depth - 1, rng);
+        } else {
+            return Color3f::fill(0.0);
+        }
     }
 
     let dir = ray.dir().normalized();
@@ -52,13 +59,34 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
     let camera = Camera::new();
     // Mutable Random Number Generator
     let mut rng = PCG32::new();
-    let max_depth = 50;
+    let max_depth = 20;
+
+    let diffuse_redish = Lambertian::new(Color3f::from(&[0.9, 0.3, 0.1]));
+    let diffuse_blueish = Lambertian::new(Color3f::from(&[0.2, 0.7, 0.6]));
+    let mirror_goldish = Mirror::new(Color3f::from(&[0.9, 0.6, 0.2]));
+    let mirror = Mirror::new(Color3f::fill(0.8));
 
     let world: HittableList = HittableList(vec![
-        Box::new(Sphere::new(Vector3f::from(&[0.0, 0.0, -1.0]), 0.5)),
-        // Box::new(Sphere::new(Vector3f::from(&[-1.0, 0.0, -1.0]), 0.5)),
-        // Box::new(Sphere::new(Vector3f::from(&[1.0, 0.0, -1.0]), 0.5)),
-        Box::new(Sphere::new(Vector3f::from(&[0.0, -100.5, -1.0]), 100.0)),
+        Box::new(Sphere::new(
+            Vector3f::from(&[0.0, 0.0, -1.0]),
+            0.5,
+            Rc::new(diffuse_blueish),
+        )),
+        Box::new(Sphere::new(
+            Vector3f::from(&[-1.0, 0.0, -1.0]),
+            0.5,
+            Rc::new(mirror_goldish),
+        )),
+        Box::new(Sphere::new(
+            Vector3f::from(&[1.0, 0.0, -1.0]),
+            0.5,
+            Rc::new(mirror),
+        )),
+        Box::new(Sphere::new(
+            Vector3f::from(&[0.0, -100.5, -1.0]),
+            100.0,
+            Rc::new(diffuse_redish),
+        )),
     ]);
 
     for j in (0..im_height).rev() {

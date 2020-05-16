@@ -2,15 +2,22 @@ use super::hittable::*;
 use super::ray::Ray;
 use super::*;
 
+use bsdfs::Bsdf;
 use num::Float as math;
+use std::rc::Rc;
 pub struct Sphere {
     center: Point3f,
     radius: Float,
+    bsdf: Rc<dyn Bsdf>,
 }
 
 impl Sphere {
-    pub fn new(center: Point3f, radius: Float) -> Sphere {
-        Sphere { center, radius }
+    pub fn new(center: Point3f, radius: Float, bsdf: Rc<dyn Bsdf>) -> Sphere {
+        Sphere {
+            center,
+            radius,
+            bsdf,
+        }
     }
 }
 
@@ -37,6 +44,7 @@ impl Hittable for Sphere {
                     t,
                     p,
                     if front_face { n } else { -n },
+                    self.bsdf.clone(),
                     front_face,
                 ));
             }
@@ -51,6 +59,7 @@ impl Hittable for Sphere {
                     t,
                     p,
                     if front_face { n } else { -n },
+                    self.bsdf.clone(),
                     front_face,
                 ));
             }

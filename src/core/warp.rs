@@ -1,6 +1,6 @@
-use super::random::PCG32;
 use super::*;
 use num::Float as math;
+use random::PCG32;
 
 pub fn square_to_random_unit_vector(sample: Point2f) -> Vector3f {
     let a = 2.0 * PI * sample.x();
