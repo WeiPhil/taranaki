@@ -24,7 +24,7 @@ impl HitRecord {
         &self.n
     }
     pub fn p(&self) -> &Point3f {
-        &self.n
+        &self.p
     }
 
     pub fn front_face(&self) -> bool {
@@ -64,11 +64,11 @@ pub struct HittableList(pub Vec<Box<dyn Hittable>>);
 impl Hittable for HittableList {
     fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
         let mut intersection = None;
-        let mut t_max = t_max;
+        let mut closest_so_far = t_max;
         for object in self.0.iter() {
-            if let Some(rec) = object.ray_intersect(&ray, t_min, t_max) {
-                t_max = rec.t;
-                intersection = Some(rec);
+            if let Some(temp_rec) = object.ray_intersect(&ray, t_min, closest_so_far) {
+                closest_so_far = temp_rec.t;
+                intersection = Some(temp_rec);
             }
         }
         intersection

@@ -175,6 +175,16 @@ implement_opassign! (AddAssign<Array<T,N>> (add_assign) for Array<T,N>, array_wi
 implement_op! (Sub<Array<T,N>> (sub) for Array<T,N>, array_wide_op);
 implement_opassign! (SubAssign<Array<T,N>> (sub_assign) for Array<T,N>, array_wide_opassign);
 
+// (component-wise) Multiplication operators for Array<T,N> (6 implementations)
+
+implement_op! (Mul<Array<T,N>> (mul) for Array<T,N>, array_wide_op);
+implement_opassign! (MulAssign<Array<T,N>> (mul_assign) for Array<T,N>, array_wide_opassign);
+
+// (component-wise) Division operators for Array<T,N> (6 implementations)
+
+implement_op! (Div<Array<T,N>> (div) for Array<T,N>, array_wide_op);
+implement_opassign! (DivAssign<Array<T,N>> (div_assign) for Array<T,N>, array_wide_opassign);
+
 // Broadcasting operators
 
 pub fn array_broadcast_op<T, N>(
@@ -359,7 +369,7 @@ where
 
 impl<T, N> Array<T, N>
 where
-    T: Default + Add<Output = T> + Copy,
+    T: Default + Add<Output = T> + Clone,
     N: ArrayLength<T>,
 {
     pub fn fill(value: T) -> Array<T, N> {
@@ -408,6 +418,19 @@ where
     /// Normalizes the vector
     pub fn normalize(&mut self) {
         *self /= Scalar(self.norm());
+    }
+
+    pub fn clamp(&mut self, min: T, max: T) {
+        self.iter_mut()
+            .for_each(|elem| *elem = num::clamp(*elem, min, max));
+    }
+
+    pub fn powf(&mut self, n: T) {
+        self.iter_mut().for_each(|elem| *elem = elem.powf(n));
+    }
+
+    pub fn powi(&mut self, n: i32) {
+        self.iter_mut().for_each(|elem| *elem = elem.powi(n));
     }
 }
 
@@ -1026,5 +1049,29 @@ mod tests {
         assert!(res.all_close(&v));
         v_orig /= &s;
         assert!(res.all_close(&v_orig));
+    }
+
+    #[test]
+    fn clamp_test() {
+        let mut res = Vector3f::from(&[-0.1, 0.5, 2.1]);
+        res.clamp(0.0, 1.0);
+        assert!(res.all_close(&Vector3f::from(&[
+            num::clamp(-0.1, 0.0, 1.0),
+            num::clamp(0.5, 0.0, 1.0),
+            num::clamp(2.1, 0.0, 1.0)
+        ])));
+    }
+
+    #[test]
+    fn pow_test() {
+        let mut res = Vector3f::from(&[2.0, 3.0, 4.0]);
+        let expected = Vector3f::from(&[4.0, 9.0, 16.0]);
+        res.powf(2.0);
+        assert!(res.all_close(&expected));
+
+        let mut res = Vector3f::from(&[2.0, 3.0, 4.0]);
+        let expected = Vector3f::from(&[4.0, 9.0, 16.0]);
+        res.powi(2);
+        assert!(res.all_close(&expected));
     }
 }

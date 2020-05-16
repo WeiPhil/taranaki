@@ -1,9 +1,13 @@
 extern crate num;
+extern crate rand;
 
 pub mod array;
+pub mod camera;
 pub mod geometry;
 pub mod hittable;
+pub mod random;
 pub mod ray;
+pub mod warp;
 
 use array::Array;
 
@@ -35,6 +39,7 @@ pub type Vector3u = Array<UInt, U3>;
 pub type Point2i = Array<Int, U3>;
 pub type Point3i = Array<Int, U3>;
 
+pub type Point2f = Array<Float, U2>;
 pub type Point3f = Array<Float, U3>;
 
 pub type Normal3f = Array<Float, U3>;

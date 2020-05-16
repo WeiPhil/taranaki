@@ -43,7 +43,6 @@ impl Hittable for Sphere {
 
             // or the other side of the sphere
             let t = (-half_b + root) / a;
-
             if t < t_max && t > t_min {
                 let p = ray.at(t);
                 let n = (&p - &self.center) / self.radius;

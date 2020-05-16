@@ -22,7 +22,7 @@ impl Ray {
     }
 
     pub fn at(&self, t: Float) -> Point3f {
-        &self.origin + Scalar(t) * &self.dir
+        &self.origin + t * &self.dir
     }
 }
 
@@ -36,4 +36,14 @@ impl Display for Ray {
             self.origin, self.dir
         )
     }
+}
+
+#[test]
+fn at_test() {
+    let ray = Ray::new(
+        Point3f::from(&[0.0, 0.0, -1.0]),
+        Vector3f::from(&[0.0, 0.0, -1.0]),
+    );
+
+    assert!(ray.at(2.0).all_close(&Point3f::from(&[0.0, 0.0, -3.0])));
 }
