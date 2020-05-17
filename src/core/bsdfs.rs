@@ -5,10 +5,12 @@ pub mod roughmirror;
 use super::*;
 use hittable::HitRecord;
 use ray::*;
+use vector::Color3f;
 
 pub trait Bsdf {
     // Returns the scattered ray on this material if any with the attenuation
-    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f);
+    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: (Float, Float))
+        -> (Option<Ray>, Color3f);
 }
 
 /// Schlick's approximation of the fresnel for dielectric

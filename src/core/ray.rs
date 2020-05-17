@@ -1,5 +1,6 @@
 use super::*;
 use std::fmt::Display;
+use vector::*;
 
 // #[derive(Clone)]
 pub struct Ray {
@@ -13,17 +14,17 @@ impl Ray {
     }
 
     /// Ray's o accessor
-    pub fn origin(&self) -> &Point3f {
-        &self.origin
+    pub fn origin(&self) -> Point3f {
+        self.origin
     }
 
     /// Ray's o accessor
-    pub fn dir(&self) -> &Vector3f {
-        &self.dir
+    pub fn dir(&self) -> Vector3f {
+        self.dir
     }
 
     pub fn at(&self, t: Float) -> Point3f {
-        &self.origin + t * &self.dir
+        self.origin + t * self.dir
     }
 }
 
@@ -41,10 +42,7 @@ impl Display for Ray {
 
 #[test]
 fn at_test() {
-    let ray = Ray::new(
-        Point3f::from(&[0.0, 0.0, -1.0]),
-        Vector3f::from(&[0.0, 0.0, -1.0]),
-    );
+    // let ray = Ray::new(Vector3f(0.0, 0.0, -1.0), Vector3f(0.0, 0.0, -1.0));
 
-    assert!(ray.at(2.0).all_close(&Point3f::from(&[0.0, 0.0, -3.0])));
+    // assert!(ray.at(2.0).all_close(Vector3f(0.0, 0.0, -3.0)));
 }

@@ -1,6 +1,7 @@
 use super::*;
 use ray::Ray;
 use std::fmt::Display;
+use vector::*;
 
 pub struct Camera {
     origin: Point3f,
@@ -29,19 +30,17 @@ impl Camera {
         let half_width = aspect_ratio * half_height;
 
         // w oriented negatively from where we look at so looking at -z in camera space
-        let w = (&lookfrom - lookat).normalized();
+        let w = (lookfrom - lookat).normalized();
         let u = vup.cross(&w).normalized();
         let v = w.cross(&u).normalized();
 
-        let lower_left_corner = &lookfrom
-            - half_width * focus_dist * &u
-            - half_height * focus_dist * &v
-            - focus_dist * &w;
+        let lower_left_corner =
+            lookfrom - half_width * focus_dist * u - half_height * focus_dist * v - focus_dist * w;
 
         Camera {
             origin: lookfrom,
-            horizontal: 2.0 * half_width * focus_dist * &u,
-            vertical: 2.0 * half_height * focus_dist * &v,
+            horizontal: 2.0 * half_width * focus_dist * u,
+            vertical: 2.0 * half_height * focus_dist * v,
             lower_left_corner,
             u,
             v,
@@ -50,15 +49,14 @@ impl Camera {
         }
     }
 
-    pub fn get_ray(&self, s: Float, t: Float, sample: Point2f) -> Ray {
-        let rd = self.lens_radius * warp::square_to_uniform_disk(sample);
-        let offset = &self.u * *rd.x() + &self.v * *rd.y();
-        let offset = Vector3f::from(&[*offset.x(), *offset.y(), 0.0]);
+    pub fn get_ray(&self, s: Float, t: Float, sample: (Float, Float)) -> Ray {
+        let disk_point = warp::square_to_uniform_disk(sample);
+        let rd = self.lens_radius * Vector3f(disk_point.0, disk_point.1, 0.0);
+        let offset = rd.x() * self.u + rd.y() * self.v;
+        let offset = Vector3f(offset.x(), offset.y(), 0.0);
         Ray::new(
-            &self.origin + &offset,
-            &self.lower_left_corner + s * &self.horizontal + t * &self.vertical
-                - &self.origin
-                - offset,
+            self.origin + offset,
+            self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin - offset,
         )
     }
 }
