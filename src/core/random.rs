@@ -13,21 +13,21 @@ use generic_array::ArrayLength;
 use std::ops::{Add, Mul, Sub};
 
 pub struct PCG32 {
-    rng_gen: rand_pcg::Pcg64Mcg,
+    rng_gen: rand_pcg::Pcg32,
 }
 
 impl PCG32 {
     /// Creates a PCG32 random number generator seeded with 0
     pub fn new() -> PCG32 {
         PCG32 {
-            rng_gen: rand_pcg::Pcg64Mcg::seed_from_u64(0),
+            rng_gen: rand_pcg::Pcg32::seed_from_u64(0),
         }
     }
 
     /// Creates a PCG32 random number generator from a specific seed
     pub fn from(seed: u64) -> PCG32 {
         PCG32 {
-            rng_gen: rand_pcg::Pcg64Mcg::seed_from_u64(seed),
+            rng_gen: rand_pcg::Pcg32::seed_from_u64(seed),
         }
     }
 

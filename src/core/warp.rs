@@ -25,6 +25,13 @@ pub fn square_to_uniform_sphere(sample: Point2f) -> Vector3f {
     Vector3f::from(&[r * cos_phi, r * sin_phi, z])
 }
 
+pub fn square_to_uniform_disk(sample: Point2f) -> Point2f {
+    let r = math::sqrt(*sample.x());
+    let theta = 2.0 * PI * sample.y();
+    let (sin_theta, cos_theta) = math::sin_cos(theta);
+    return Point2f::from(&[r * sin_theta, r * cos_theta]);
+}
+
 pub fn random_in_unit_sphere(rng: &mut PCG32) -> Vector3f {
     loop {
         let p = rng.next::<Vector3f>() * 2.0 - 1.0;

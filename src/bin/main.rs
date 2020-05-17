@@ -5,6 +5,8 @@ use std::{
     rc::Rc,
 };
 
+use bsdfs::dielectric::Dielectric;
+use bsdfs::diffuse::Diffuse;
 use bsdfs::roughmirror::RoughMirror;
 use num::Float as math;
 use riowir::core::camera::*;
@@ -19,7 +21,7 @@ fn main() {
     let width = 384.0;
     let height = width / ratio;
 
-    let spp = 256;
+    let spp = 50;
     render(width as UInt, height as UInt, spp)
 }
 
@@ -60,6 +62,79 @@ fn ray_color(ray: Ray, world: &HittableList, max_depth: UInt, rng: &mut PCG32) -
     througput
 }
 
+fn random_scene(rng: &mut PCG32) -> HittableList {
+    let mut objects = Vec::new();
+
+    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+        Vector3f::from(&[0.0, -1000.0, 0.0]),
+        1000.0,
+        Rc::new(Diffuse::new(Color3f::from(&[0.9, 0.3, 0.1]))),
+    ));
+    objects.push(sphere);
+
+    for a in -11..11 {
+        for b in -11..11 {
+            let (a, b) = (a as Float, b as Float);
+            let choose_mat: Float = rng.next();
+            let center = Point3f::from(&[
+                a + 0.9 * rng.next::<Float>(),
+                0.2,
+                b + 0.9 * rng.next::<Float>(),
+            ]);
+            if (&center - Point3f::from(&[4.0, 0.2, 0.0])).norm() > 0.9 {
+                if choose_mat < 0.8 {
+                    // diffuse
+                    let albedo = rng.next::<Color3f>() * rng.next::<Color3f>();
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
+
+                    let sphere: Box<dyn Hittable> =
+                        Box::new(Sphere::new(center, size, Rc::new(Diffuse::new(albedo))));
+                    objects.push(sphere);
+                } else if choose_mat < 0.95 {
+                    // metal
+                    let albedo = rng.next::<Color3f>() * 0.5 + 0.5;
+                    let fuzz = rng.next::<Float>() * 0.5;
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
+
+                    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+                        center,
+                        size,
+                        Rc::new(RoughMirror::new(albedo, fuzz)),
+                    ));
+                    objects.push(sphere);
+                } else {
+                    let sphere: Box<dyn Hittable> =
+                        Box::new(Sphere::new(center, 0.2, Rc::new(Dielectric::new(1.5))));
+                    objects.push(sphere);
+                }
+            }
+        }
+    }
+
+    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+        Point3f::from(&[-4.0, 1.0, 0.0]),
+        1.0,
+        Rc::new(Diffuse::new(Color3f::from(&[0.2, 0.4, 0.7]))),
+    ));
+    objects.push(sphere);
+
+    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+        Point3f::from(&[4.0, 1.0, 0.0]),
+        1.0,
+        Rc::new(RoughMirror::new(Color3f::from(&[0.8, 0.8, 0.8]), 0.0)),
+    ));
+    objects.push(sphere);
+
+    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+        Point3f::from(&[0.0, 1.0, 0.0]),
+        1.0,
+        Rc::new(Dielectric::new(1.5)),
+    ));
+    objects.push(sphere);
+
+    HittableList(objects)
+}
+
 fn render(im_width: UInt, im_height: UInt, spp: UInt) {
     let file = File::create("image.ppm").expect("Problem creating the file");
     // Using a BufWriter is ESSENTIAL, this speeds up the writting process to the file by 10 easilly
@@ -71,42 +146,27 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
     // Scene camera
     let vfov = 20.0;
     let aspect_ratio = im_width as Float / im_height as Float;
+    let lookfrom = Point3f::from(&[13.0, 2.0, 3.0]);
+    let lookat = Point3f::from(&[0.0, 0.0, 0.0]);
+    let vup = Vector3f::from(&[0.0, 1.0, 0.0]);
+    let aperture = 0.1;
+    let dist_to_focus = 10.0;
+
     let camera = Camera::new(
-        Point3f::from(&[-2.0, 2.0, 1.0]),
-        Point3f::from(&[0.0, 0.0, -1.0]),
-        Vector3f::from(&[0.0, 1.0, 0.0]),
+        lookfrom,
+        lookat,
+        vup,
         vfov,
         aspect_ratio,
+        aperture,
+        dist_to_focus,
     );
 
     // Mutable Random Number Generator
     let mut rng = PCG32::new();
     let max_depth = 50;
 
-    let diffuse_redish = Rc::new(RoughMirror::new(Color3f::from(&[0.9, 0.3, 0.1]), 0.0));
-    let diffuse_blueish = Rc::new(RoughMirror::new(Color3f::from(&[0.2, 0.7, 0.6]), 0.0));
-    let _mirror_goldish = Rc::new(RoughMirror::new(Color3f::from(&[0.9, 0.6, 0.2]), 0.8));
-    let mirror = Rc::new(RoughMirror::new(Color3f::fill(0.8), 0.0));
-    // let glass = Rc::new(Dielectric::new(1.5));
-
-    let world: HittableList = HittableList(vec![
-        Box::new(Sphere::new(
-            Vector3f::from(&[0.0, 0.0, -1.0]),
-            0.5,
-            diffuse_blueish,
-        )),
-        Box::new(Sphere::new(
-            Vector3f::from(&[-1.0, 0.0, -1.0]),
-            0.5,
-            diffuse_redish,
-        )),
-        Box::new(Sphere::new(Vector3f::from(&[1.0, 0.0, -1.0]), 0.5, mirror)),
-        Box::new(Sphere::new(
-            Vector3f::from(&[0.0, -100.5, -1.0]),
-            100.0,
-            _mirror_goldish,
-        )),
-    ]);
+    let world = random_scene(&mut rng);
 
     for j in (0..im_height).rev() {
         let processed = (((im_height - j) as Float / im_height as Float) * 100.0) as UInt;
@@ -118,13 +178,12 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
             let (i, j) = (i as Float, j as Float);
             let (im_width, im_height) = (im_width as Float, im_height as Float);
             (0..spp).for_each(|_| {
-                let rand: Vector2f = rng.next();
-                let (u, v) = (
-                    (i + rand.x()) / (im_width - 1.0),
-                    (j + rand.y()) / (im_height - 1.0),
+                let (s, t) = (
+                    (i + rng.next::<Float>()) / (im_width - 1.0),
+                    (j + rng.next::<Float>()) / (im_height - 1.0),
                 );
-
-                let ray = camera.get_ray(u, v);
+                let rand: Vector2f = rng.next();
+                let ray = camera.get_ray(s, t, rand);
                 pixel_color += ray_color(ray, &world, max_depth, &mut rng);
             });
 
