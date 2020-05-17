@@ -5,7 +5,7 @@ use std::{
     rc::Rc,
 };
 
-use bsdfs::{dielectric::Dielectric, diffuse::Lambertian, roughmirror::RoughMirror};
+use bsdfs::roughmirror::RoughMirror;
 use num::Float as math;
 use riowir::core::camera::*;
 use riowir::core::geometry::sphere::Sphere;
@@ -57,7 +57,7 @@ fn ray_color(ray: Ray, world: &HittableList, max_depth: UInt, rng: &mut PCG32) -
         }
     }
 
-    return througput;
+    througput
 }
 
 fn render(im_width: UInt, im_height: UInt, spp: UInt) {
@@ -69,16 +69,25 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
         .unwrap();
 
     // Scene camera
-    let camera = Camera::new();
+    let vfov = 20.0;
+    let aspect_ratio = im_width as Float / im_height as Float;
+    let camera = Camera::new(
+        Point3f::from(&[-2.0, 2.0, 1.0]),
+        Point3f::from(&[0.0, 0.0, -1.0]),
+        Vector3f::from(&[0.0, 1.0, 0.0]),
+        vfov,
+        aspect_ratio,
+    );
+
     // Mutable Random Number Generator
     let mut rng = PCG32::new();
     let max_depth = 50;
 
-    let diffuse_redish = Rc::new(Lambertian::new(Color3f::from(&[0.9, 0.3, 0.1])));
-    let diffuse_blueish = Rc::new(Lambertian::new(Color3f::from(&[0.2, 0.7, 0.6])));
+    let diffuse_redish = Rc::new(RoughMirror::new(Color3f::from(&[0.9, 0.3, 0.1]), 0.0));
+    let diffuse_blueish = Rc::new(RoughMirror::new(Color3f::from(&[0.2, 0.7, 0.6]), 0.0));
     let _mirror_goldish = Rc::new(RoughMirror::new(Color3f::from(&[0.9, 0.6, 0.2]), 0.8));
-    let mirror = Rc::new(RoughMirror::new(Color3f::fill(0.8), 0.3));
-    let glass = Rc::new(Dielectric::new(1.5));
+    let mirror = Rc::new(RoughMirror::new(Color3f::fill(0.8), 0.0));
+    // let glass = Rc::new(Dielectric::new(1.5));
 
     let world: HittableList = HittableList(vec![
         Box::new(Sphere::new(
@@ -86,12 +95,16 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
             0.5,
             diffuse_blueish,
         )),
-        Box::new(Sphere::new(Vector3f::from(&[-1.0, 0.0, -1.0]), 0.5, glass)),
+        Box::new(Sphere::new(
+            Vector3f::from(&[-1.0, 0.0, -1.0]),
+            0.5,
+            diffuse_redish,
+        )),
         Box::new(Sphere::new(Vector3f::from(&[1.0, 0.0, -1.0]), 0.5, mirror)),
         Box::new(Sphere::new(
             Vector3f::from(&[0.0, -100.5, -1.0]),
             100.0,
-            diffuse_redish,
+            _mirror_goldish,
         )),
     ]);
 

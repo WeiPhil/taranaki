@@ -26,13 +26,14 @@ pub struct Scalar<T>(pub T);
 
 impl<T, N: ArrayLength<T>> Deref for Array<T, N> {
     type Target = GenericArray<T, N>;
-
+    #[inline]
     fn deref(&self) -> &Self::Target {
         &self.data
     }
 }
 
 impl<T, N: ArrayLength<T>> DerefMut for Array<T, N> {
+    #[inline]
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.data
     }
