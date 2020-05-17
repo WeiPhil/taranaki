@@ -1,4 +1,5 @@
 use super::*;
+use crate::Float;
 use std::fmt::Display;
 use vector::*;
 
@@ -13,14 +14,14 @@ impl Ray {
         Ray { origin, dir }
     }
 
-    /// Ray's o accessor
-    pub fn origin(&self) -> Point3f {
-        self.origin
+    /// Ray's origin accessor
+    pub fn origin(&self) -> &Point3f {
+        &self.origin
     }
 
     /// Ray's o accessor
-    pub fn dir(&self) -> Vector3f {
-        self.dir
+    pub fn dir(&self) -> &Vector3f {
+        &self.dir
     }
 
     pub fn at(&self, t: Float) -> Point3f {

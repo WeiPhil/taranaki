@@ -7,8 +7,6 @@ use rand::{Rng, SeedableRng};
 
 use rand::distributions::{Distribution, Standard};
 
-use super::vector::Vector3f;
-
 pub struct PCG32 {
     rng_gen: rand_pcg::Pcg32,
 }
@@ -34,17 +32,6 @@ impl PCG32 {
         Standard: Distribution<T>,
     {
         self.rng_gen.gen::<T>()
-    }
-}
-
-/// Allow `Vec3` to be produced by `Rng::gen`.
-///
-/// The resulting vector has each component in the half-open range `[0,1)`. Note
-/// that this is *not* a unit vector.
-impl rand::distributions::Distribution<Vector3f> for rand::distributions::Standard {
-    #[inline]
-    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> Vector3f {
-        Vector3f(rng.gen(), rng.gen(), rng.gen())
     }
 }
 

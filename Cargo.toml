@@ -10,6 +10,7 @@ edition = "2018"
 num = "0.2.1"
 rand = "0.7.3"
 rand_pcg = "0.2.1"
+nalgebra = "0.21.0"
 
 [profile.release]
 opt-level = 3

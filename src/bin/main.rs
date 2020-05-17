@@ -5,8 +5,6 @@ use std::{
     rc::Rc,
 };
 
-use num::Float as math;
-
 use bsdfs::dielectric::Dielectric;
 use bsdfs::diffuse::Diffuse;
 use bsdfs::roughmirror::RoughMirror;
@@ -16,13 +14,16 @@ use riowir::core::geometry::sphere::Sphere;
 use riowir::core::hittable::{Hittable, HittableList};
 use riowir::core::random::*;
 use riowir::core::ray::*;
-use riowir::core::vector::Channel::*;
 use riowir::core::vector::*;
 use riowir::core::*;
+use riowir::{Float, UInt};
+
+use nalgebra::clamp;
+use num::Float as math;
 
 fn main() {
     let ratio = 16.0 / 9.0;
-    let width = 384.0;
+    let width = 1920.0;
     let height = width / ratio;
 
     let spp = 50;
@@ -30,36 +31,35 @@ fn main() {
 }
 
 fn ray_color(mut ray: Ray, world: &HittableList, max_depth: UInt, rng: &mut PCG32) -> Color3f {
-    let mut strength = Vector3f::from(1.);
+    let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
     let mut bounces = 0;
 
-    while let Some(rec) = world.ray_intersect(&ray, 0.001, Float::infinity()) {
+    while let Some(rec) = world.ray_intersect(&ray, 0.001, math::infinity()) {
         if bounces < max_depth {
-            let (intersection, attenuation) =
-                rec.bsdf().scatter(&ray, &rec, (rng.next(), rng.next()));
+            let (intersection, attenuation) = rec.bsdf().scatter(&ray, &rec, rng.next());
             if let Some(new_ray) = intersection {
                 ray = new_ray;
-                strength = strength * attenuation;
+                throughput.component_mul_assign(&attenuation);
                 bounces += 1;
                 continue;
             }
         }
-        return Vector3f::default();
+        return Vector3f::zeros();
     }
 
-    let unit_direction = ray.dir().normalized();
-    let t = 0.5 * (unit_direction.y() + 1.0);
-    let col = (1. - t) * Vector3f::from(1.) + t * Vector3f(0.5, 0.7, 1.0);
-    strength * col
+    let unit_direction = ray.dir().normalize();
+    let t = 0.5 * (unit_direction[1] + 1.0);
+    let envmap_color = (1. - t) * Vector3f::new(1.0, 1.0, 1.0) + t * Vector3f::new(0.5, 0.7, 1.0);
+    throughput.component_mul(&envmap_color)
 }
 
 fn random_scene(rng: &mut PCG32) -> HittableList {
     let mut objects = Vec::new();
 
     let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
-        Vector3f(0.0, -1000.0, 0.0),
+        Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
-        Rc::new(Diffuse::new(Vector3f(0.9, 0.3, 0.1))),
+        Rc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
     ));
     objects.push(sphere);
 
@@ -67,15 +67,15 @@ fn random_scene(rng: &mut PCG32) -> HittableList {
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
             let choose_mat: Float = rng.next();
-            let center = Vector3f(
+            let center = Vector3f::new(
                 a + 0.9 * rng.next::<Float>(),
                 0.2,
                 b + 0.9 * rng.next::<Float>(),
             );
-            if (center - Vector3f(4.0, 0.2, 0.0)).norm() > 0.9 {
+            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
-                    let albedo = rng.next::<Color3f>() * rng.next::<Color3f>();
+                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
                     let sphere: Box<dyn Hittable> =
@@ -83,7 +83,7 @@ fn random_scene(rng: &mut PCG32) -> HittableList {
                     objects.push(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
-                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::from(0.5);
+                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
                     let fuzz = rng.next::<Float>() * 0.5;
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
@@ -103,21 +103,21 @@ fn random_scene(rng: &mut PCG32) -> HittableList {
     }
 
     let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
-        Vector3f(-4.0, 1.0, 0.0),
+        Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
-        Rc::new(Diffuse::new(Vector3f(0.2, 0.4, 0.7))),
+        Rc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
     ));
     objects.push(sphere);
 
     let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
-        Vector3f(4.0, 1.0, 0.0),
+        Vector3f::new(4.0, 1.0, 0.0),
         1.0,
-        Rc::new(RoughMirror::new(Vector3f(0.8, 0.8, 0.8), 0.0)),
+        Rc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
     ));
     objects.push(sphere);
 
     let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
-        Vector3f(0.0, 1.0, 0.0),
+        Vector3f::new(0.0, 1.0, 0.0),
         1.0,
         Rc::new(Dielectric::new(1.5)),
     ));
@@ -137,9 +137,9 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
     // Scene camera
     let vfov = 20.0;
     let aspect_ratio = im_width as Float / im_height as Float;
-    let lookfrom = Vector3f(13.0, 2.0, 3.0);
-    let lookat = Vector3f(0.0, 0.0, 0.0);
-    let vup = Vector3f(0.0, 1.0, 0.0);
+    let lookfrom = Vector3f::new(13.0, 2.0, 3.0);
+    let lookat = Vector3f::new(0.0, 0.0, 0.0);
+    let vup = Vector3f::new(0.0, 1.0, 0.0);
     let aperture = 0.1;
     let dist_to_focus = 10.0;
 
@@ -164,7 +164,7 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
         eprint!("\rRendering... {} %", processed);
 
         for i in 0..im_width {
-            let mut pixel_color = Color3f::from(0.0);
+            let mut pixel_color = Color3f::zeros();
 
             let (i, j) = (i as Float, j as Float);
             let (im_width, im_height) = (im_width as Float, im_height as Float);
@@ -173,8 +173,8 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
                     (i + rng.next::<Float>()) / (im_width - 1.0),
                     (j + rng.next::<Float>()) / (im_height - 1.0),
                 );
-                let rand = (rng.next(), rng.next());
-                let ray = camera.get_ray(s, t, rand);
+
+                let ray = camera.get_ray(s, t, rng.next());
                 pixel_color = pixel_color + ray_color(ray, &world, max_depth, &mut rng);
             });
 
@@ -194,18 +194,16 @@ fn write_color<W: Write>(
     let mut pixel_color = scale * pixel_color;
 
     // Apply gamma correction of 2.2 as an approximation
-    pixel_color = Vector3f(
-        num::clamp(pixel_color.0.powf(1.0 / 2.2), 0.0, 0.999),
-        num::clamp(pixel_color.1.powf(1.0 / 2.2), 0.0, 0.999),
-        num::clamp(pixel_color.2.powf(1.0 / 2.2), 0.0, 0.999),
-    );
+    pixel_color
+        .iter_mut()
+        .for_each(|elem| *elem = clamp(elem.powf(1.0 / 2.2), 0.0, 0.999));
 
     pixel_color = 256.0 * pixel_color;
 
     buf.write_all(
         format!(
             "{} {} {}\n",
-            pixel_color[R] as UInt, pixel_color[G] as UInt, pixel_color[B] as UInt
+            pixel_color[0] as UInt, pixel_color[1] as UInt, pixel_color[2] as UInt
         )
         .as_bytes(),
     )

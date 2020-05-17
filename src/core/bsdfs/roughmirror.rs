@@ -1,6 +1,6 @@
-use super::{Bsdf, Color3f};
-use crate::core::{hittable::HitRecord, ray::Ray, vector::reflect, warp, Float};
-
+use super::{Bsdf, Color3f, Point2f};
+use crate::core::{hittable::HitRecord, ray::Ray, vector::reflect, warp};
+use crate::Float;
 pub struct RoughMirror {
     albedo: Color3f,
     fuzziness: Float,
@@ -21,12 +21,7 @@ impl RoughMirror {
 
 impl Bsdf for RoughMirror {
     // A simple labertian surface
-    fn scatter(
-        &self,
-        ray: &Ray,
-        rec: &HitRecord,
-        sample: (Float, Float),
-    ) -> (Option<Ray>, Color3f) {
+    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
         let scatter_direction = reflect(ray.dir(), rec.n());
         let scattered = Ray::new(
             rec.p().clone(),

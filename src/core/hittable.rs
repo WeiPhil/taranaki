@@ -1,10 +1,9 @@
 use super::*;
+use crate::Float;
 use bsdfs::Bsdf;
 use ray::Ray;
-
 use std::{fmt::Display, rc::Rc};
-
-use super::vector::*;
+use vector::*;
 
 pub struct HitRecord {
     t: Float,
@@ -31,11 +30,11 @@ impl HitRecord {
         }
     }
 
-    pub fn n(&self) -> Point3f {
-        self.n
+    pub fn n(&self) -> &Point3f {
+        &self.n
     }
-    pub fn p(&self) -> Point3f {
-        self.p
+    pub fn p(&self) -> &Point3f {
+        &self.p
     }
 
     pub fn front_face(&self) -> bool {
@@ -48,7 +47,7 @@ impl HitRecord {
 
     #[inline(always)]
     fn _set_face_normal(&mut self, ray: &Ray, outward_normal: Normal3f) {
-        self.front_face = ray.dir().dot(outward_normal) < 0.0;
+        self.front_face = ray.dir().dot(&outward_normal) < 0.0;
         self.n = if self.front_face {
             outward_normal
         } else {

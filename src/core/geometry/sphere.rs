@@ -2,6 +2,7 @@ use super::hittable::*;
 use super::ray::Ray;
 use super::*;
 
+use crate::Float;
 use bsdfs::Bsdf;
 use num::Float as math;
 use std::rc::Rc;
@@ -29,7 +30,7 @@ impl Hittable for Sphere {
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
         let half_b = oc.dot(ray.dir());
-        let c = oc.dot(oc) - self.radius * self.radius;
+        let c = oc.dot(&oc) - self.radius * self.radius;
         let delta = half_b * half_b - a * c;
 
         if delta > 0.0 {
@@ -41,7 +42,7 @@ impl Hittable for Sphere {
                 // an intersection occured
                 let p = ray.at(t);
                 let n = (p - self.center) / self.radius;
-                let front_face = ray.dir().dot(n) < 0.0;
+                let front_face = ray.dir().dot(&n) < 0.0;
                 return Some(HitRecord::new(
                     t,
                     p,
@@ -56,7 +57,7 @@ impl Hittable for Sphere {
             if t < t_max && t > t_min {
                 let p = ray.at(t);
                 let n = (p - self.center) / self.radius;
-                let front_face = ray.dir().dot(n) < 0.0;
+                let front_face = ray.dir().dot(&n) < 0.0;
                 return Some(HitRecord::new(
                     t,
                     p,

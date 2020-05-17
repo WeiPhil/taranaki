@@ -1,4 +1,6 @@
 use super::*;
+use crate::Float;
+use num::Float as math;
 use ray::Ray;
 use std::fmt::Display;
 use vector::*;
@@ -30,9 +32,9 @@ impl Camera {
         let half_width = aspect_ratio * half_height;
 
         // w oriented negatively from where we look at so looking at -z in camera space
-        let w = (lookfrom - lookat).normalized();
-        let u = vup.cross(&w).normalized();
-        let v = w.cross(&u).normalized();
+        let w = (lookfrom - lookat).normalize();
+        let u = vup.cross(&w).normalize();
+        let v = w.cross(&u).normalize();
 
         let lower_left_corner =
             lookfrom - half_width * focus_dist * u - half_height * focus_dist * v - focus_dist * w;
@@ -49,11 +51,10 @@ impl Camera {
         }
     }
 
-    pub fn get_ray(&self, s: Float, t: Float, sample: (Float, Float)) -> Ray {
-        let disk_point = warp::square_to_uniform_disk(sample);
-        let rd = self.lens_radius * Vector3f(disk_point.0, disk_point.1, 0.0);
-        let offset = rd.x() * self.u + rd.y() * self.v;
-        let offset = Vector3f(offset.x(), offset.y(), 0.0);
+    pub fn get_ray(&self, s: Float, t: Float, sample: Point2f) -> Ray {
+        let rd = self.lens_radius * warp::square_to_uniform_disk(sample);
+        let offset = rd[0] * self.u + rd[1] * self.v;
+        let offset = Vector3f::new(offset[0], offset[1], 0.0);
         Ray::new(
             self.origin + offset,
             self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin - offset,
