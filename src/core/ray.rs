@@ -1,6 +1,7 @@
 use super::*;
 use std::fmt::Display;
 
+// #[derive(Clone)]
 pub struct Ray {
     origin: Point3f,
     dir: Vector3f,

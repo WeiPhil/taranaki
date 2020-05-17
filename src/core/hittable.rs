@@ -2,6 +2,7 @@ use super::*;
 use bsdfs::Bsdf;
 use ray::Ray;
 
+use geometry::sphere::Sphere;
 use std::{fmt::Display, rc::Rc};
 
 pub struct HitRecord {

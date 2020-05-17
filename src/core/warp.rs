@@ -16,6 +16,15 @@ pub fn square_to_cosine_hemisphere(sample: Point2f) -> Vector3f {
     let (sin_phi, cos_phi) = math::sin_cos(phi);
     Vector3f::from(&[sin_theta * cos_phi, sin_theta * sin_phi, cos_theta])
 }
+
+pub fn square_to_uniform_sphere(sample: Point2f) -> Vector3f {
+    let z = 2.0 * sample.x() - 1.0;
+    let r = math::sqrt(1.0 - (z * z));
+    let phi = 2.0 * PI * sample.y();
+    let (sin_phi, cos_phi) = math::sin_cos(phi);
+    Vector3f::from(&[r * cos_phi, r * sin_phi, z])
+}
+
 pub fn random_in_unit_sphere(rng: &mut PCG32) -> Vector3f {
     loop {
         let p = rng.next::<Vector3f>() * 2.0 - 1.0;

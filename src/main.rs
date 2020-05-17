@@ -5,7 +5,7 @@ use std::{
     rc::Rc,
 };
 
-use bsdfs::{diffuse::Lambertian, mirror::Mirror};
+use bsdfs::{dielectric::Dielectric, diffuse::Lambertian, roughmirror::RoughMirror};
 use num::Float as math;
 use riowir::core::camera::*;
 use riowir::core::geometry::sphere::Sphere;
@@ -23,28 +23,41 @@ fn main() {
     render(width as UInt, height as UInt, spp)
 }
 
-fn ray_color(ray: &Ray, world: &HittableList, depth: UInt, rng: &mut PCG32) -> Color3f {
-    if depth == 0 {
-        return Color3f::fill(0.0);
-    }
+fn ray_color(ray: Ray, world: &HittableList, max_depth: UInt, rng: &mut PCG32) -> Color3f {
+    let mut ray = ray;
 
-    let intersection = world.ray_intersect(&ray, 1e-5, math::infinity());
+    let mut througput = Color3f::fill(1.0);
 
-    if let Some(rec) = intersection {
-        let sample = rng.next();
-        // let target = rec.p() + rec.n() + warp::square_to_random_unit_vector(sample);
-        let (some_ray, attenuation) = rec.bsdf().scatter(&ray, &rec, sample);
+    let mut intersection = world.ray_intersect(&ray, 1e-5, math::infinity());
 
-        if let Some(scattered_ray) = some_ray {
-            return attenuation * ray_color(&scattered_ray, world, depth - 1, rng);
+    for _ in 1..max_depth {
+        if let Some(rec) = intersection {
+            let sample = rng.next();
+
+            // interaction with a material and sampling a new direction
+            let (some_ray, attenuation) = rec.bsdf().scatter(&ray, &rec, sample);
+
+            if let Some(scattered_ray) = some_ray {
+                // a scattered ray has been sampled and we add it's contribution
+                througput *= attenuation;
+                // updated the ray and get the next ray interesection
+                ray = scattered_ray;
+                intersection = world.ray_intersect(&ray, 1e-5, math::infinity());
+            } else {
+                // no ray was scattered, return no contribution
+                througput *= Color3f::fill(0.0);
+                break;
+            }
         } else {
-            return Color3f::fill(0.0);
+            // no intersection with the world so we hit the envmap
+            let dir = ray.dir().normalized();
+            let t = 0.5 * (dir.y() + 1.0);
+            througput *= (1.0 - t) * Color3f::fill(1.0) + t * Color3f::from(&[0.5, 0.7, 1.0]);
+            break;
         }
     }
 
-    let dir = ray.dir().normalized();
-    let t = 0.5 * (dir.y() + 1.0);
-    (1.0 - t) * Color3f::fill(1.0) + t * Color3f::from(&[0.5, 0.7, 1.0])
+    return througput;
 }
 
 fn render(im_width: UInt, im_height: UInt, spp: UInt) {
@@ -59,33 +72,26 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
     let camera = Camera::new();
     // Mutable Random Number Generator
     let mut rng = PCG32::new();
-    let max_depth = 20;
+    let max_depth = 50;
 
-    let diffuse_redish = Lambertian::new(Color3f::from(&[0.9, 0.3, 0.1]));
-    let diffuse_blueish = Lambertian::new(Color3f::from(&[0.2, 0.7, 0.6]));
-    let mirror_goldish = Mirror::new(Color3f::from(&[0.9, 0.6, 0.2]));
-    let mirror = Mirror::new(Color3f::fill(0.8));
+    let diffuse_redish = Rc::new(Lambertian::new(Color3f::from(&[0.9, 0.3, 0.1])));
+    let diffuse_blueish = Rc::new(Lambertian::new(Color3f::from(&[0.2, 0.7, 0.6])));
+    let _mirror_goldish = Rc::new(RoughMirror::new(Color3f::from(&[0.9, 0.6, 0.2]), 0.8));
+    let mirror = Rc::new(RoughMirror::new(Color3f::fill(0.8), 0.3));
+    let glass = Rc::new(Dielectric::new(1.5));
 
     let world: HittableList = HittableList(vec![
         Box::new(Sphere::new(
             Vector3f::from(&[0.0, 0.0, -1.0]),
             0.5,
-            Rc::new(diffuse_blueish),
+            diffuse_blueish,
         )),
-        Box::new(Sphere::new(
-            Vector3f::from(&[-1.0, 0.0, -1.0]),
-            0.5,
-            Rc::new(mirror_goldish),
-        )),
-        Box::new(Sphere::new(
-            Vector3f::from(&[1.0, 0.0, -1.0]),
-            0.5,
-            Rc::new(mirror),
-        )),
+        Box::new(Sphere::new(Vector3f::from(&[-1.0, 0.0, -1.0]), 0.5, glass)),
+        Box::new(Sphere::new(Vector3f::from(&[1.0, 0.0, -1.0]), 0.5, mirror)),
         Box::new(Sphere::new(
             Vector3f::from(&[0.0, -100.5, -1.0]),
             100.0,
-            Rc::new(diffuse_redish),
+            diffuse_redish,
         )),
     ]);
 
@@ -106,7 +112,7 @@ fn render(im_width: UInt, im_height: UInt, spp: UInt) {
                 );
 
                 let ray = camera.get_ray(u, v);
-                pixel_color += ray_color(&ray, &world, max_depth, &mut rng);
+                pixel_color += ray_color(ray, &world, max_depth, &mut rng);
             });
 
             write_color(&mut buf, &pixel_color, spp)

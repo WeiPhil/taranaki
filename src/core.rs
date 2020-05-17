@@ -11,8 +11,8 @@ pub mod ray;
 pub mod warp;
 
 use array::Array;
-
 use generic_array::typenum::{U2, U3, U4};
+use num::Float as math;
 
 // Defining the Float,Int and Uint type that will later be made compilation dependent
 pub type Float = f64;
@@ -51,8 +51,18 @@ pub type Color4f = Array<Float, U4>;
 pub type Matrix2f = Array<Array<Float, U2>, U2>;
 pub type Matrix3f = Array<Array<Float, U3>, U3>;
 
-// Some specific utility functions
+// Some specific utility functions (could be abstracted at some point if too many)
 
-pub fn reflect(v: &Vector3f, n: &Vector3f) -> Vector3f {
-    v - (2.0 * v.dot(&n) * n)
+/// Reflects a ray in world space (further simplifcation possible once in local space)
+pub fn reflect(w: &Vector3f, n: &Vector3f) -> Vector3f {
+    w - (2.0 * w.dot(&n) * n)
+}
+
+/// Refracts a ray in world space (/!\ assumes `w` and `n` as unit vectors
+/// eta is also assumed to be defined as incident_eta / transmitted_eta
+pub fn refract(w: &Vector3f, n: &Vector3f, eta: Float) -> Vector3f {
+    let cos_theta = (-w).dot(n);
+    let r_parallel = eta * (w + cos_theta * n);
+    let r_perp = -math::sqrt(1.0 - r_parallel.norm_squared()) * n;
+    r_parallel + r_perp
 }

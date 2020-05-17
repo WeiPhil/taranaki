@@ -7,7 +7,7 @@ use generic_array::typenum::{U2, U3, U4};
 use generic_array::{ArrayLength, GenericArray};
 
 use num::Float;
-use num::{Num, NumCast};
+use num::Num;
 use std::default::Default;
 use std::fmt::Display;
 use std::ops::{
