@@ -1,7 +1,7 @@
 use crate::core::{
-    bsdfs::{dielectric::*, diffuse::Diffuse, roughmirror::RoughMirror},
-    geometry::sphere::Sphere,
+    bsdfs::*,
     hittable::{Hittable, HittableList},
+    primitives::*,
 };
 
 use super::{

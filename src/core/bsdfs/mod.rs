@@ -2,6 +2,10 @@ pub mod dielectric;
 pub mod diffuse;
 pub mod roughmirror;
 
+pub use dielectric::Dielectric;
+pub use diffuse::Diffuse;
+pub use roughmirror::RoughMirror;
+
 use super::{hittable::HitRecord, ray::Ray};
 use crate::utils::vector::*;
 
