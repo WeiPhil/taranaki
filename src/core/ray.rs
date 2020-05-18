@@ -1,7 +1,5 @@
-use super::*;
-use crate::Float;
+use crate::utils::{vector::*, Float};
 use std::fmt::Display;
-use vector::*;
 
 // #[derive(Clone)]
 pub struct Ray {

@@ -1,9 +1,6 @@
-use super::*;
-use crate::Float;
-use num::Float as math;
-use ray::Ray;
+use crate::core::ray::Ray;
+use crate::utils::{vector::*, warp, Float};
 use std::fmt::Display;
-use vector::*;
 
 pub struct Camera {
     origin: Point3f,
@@ -27,8 +24,8 @@ impl Camera {
         focus_dist: Float,
     ) -> Camera {
         let lens_radius = aperture / 2.0;
-        let theta = math::to_radians(vfov);
-        let half_height = math::tan(theta / 2.0);
+        let theta = vfov.to_radians();
+        let half_height = (theta / 2.0).tan();
         let half_width = aspect_ratio * half_height;
 
         // w oriented negatively from where we look at so looking at -z in camera space

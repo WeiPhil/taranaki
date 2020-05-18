@@ -1,5 +1,8 @@
-use super::{Bsdf, Color3f, Point2f};
-use crate::core::{hittable::HitRecord, ray::Ray, warp};
+use super::Bsdf;
+use crate::{
+    core::{hittable::HitRecord, ray::Ray},
+    utils::{vector::*, warp},
+};
 
 pub struct Diffuse {
     albedo: Color3f,

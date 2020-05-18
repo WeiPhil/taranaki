@@ -1,8 +1,4 @@
 /// Some utility functions including random number generation
-// prepare a deterministic generator:
-extern crate rand;
-extern crate rand_pcg;
-
 use rand::{Rng, SeedableRng};
 
 use rand::distributions::{Distribution, Standard};
@@ -20,6 +16,7 @@ impl PCG32 {
     }
 
     /// Creates a PCG32 random number generator from a specific seed
+    #[allow(dead_code)]
     pub fn from(seed: u64) -> PCG32 {
         PCG32 {
             rng_gen: rand_pcg::Pcg32::seed_from_u64(seed),
@@ -37,7 +34,7 @@ impl PCG32 {
 
 #[test]
 fn random() {
-    use crate::core::vector::Vector3f;
+    use super::vector::Vector3f;
 
     let mut pcg32 = PCG32::new();
     println!("Random Vector3f: {}", pcg32.next::<Vector3f>());

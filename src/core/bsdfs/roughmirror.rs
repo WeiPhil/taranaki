@@ -1,6 +1,9 @@
-use super::{Bsdf, Color3f, Point2f};
-use crate::core::{hittable::HitRecord, ray::Ray, vector::reflect, warp};
-use crate::Float;
+use super::Bsdf;
+use crate::{
+    core::{common::reflect, hittable::HitRecord, ray::Ray},
+    utils::{vector::*, warp, Float},
+};
+
 pub struct RoughMirror {
     albedo: Color3f,
     fuzziness: Float,
@@ -9,13 +12,6 @@ pub struct RoughMirror {
 impl RoughMirror {
     pub fn new(albedo: Color3f, fuzziness: Float) -> RoughMirror {
         RoughMirror { albedo, fuzziness }
-    }
-
-    pub fn mirror(albedo: Color3f) -> RoughMirror {
-        RoughMirror {
-            albedo,
-            fuzziness: 0.0,
-        }
     }
 }
 

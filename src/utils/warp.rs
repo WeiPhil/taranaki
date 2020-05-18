@@ -1,35 +1,35 @@
-use super::vector::{Point2f, Vector3f};
-use crate::core::random::PCG32;
-use crate::*;
-use num::Float as math;
+#![allow(dead_code)]
+
+use super::{random::PCG32, PI};
+use crate::utils::vector::*;
 
 pub fn square_to_random_unit_vector(sample: Point2f) -> Vector3f {
     let a = 2.0 * PI * sample[0];
     let z = 2.0 * sample[1] - 1.0;
-    let r = math::sqrt(1.0 - z * z);
-    Vector3f::new(r * math::cos(a), r * math::sin(a), z)
+    let r = (1.0 - z * z).sqrt();
+    Vector3f::new(r * a.cos(), r * a.sin(), z)
 }
 
 pub fn square_to_cosine_hemisphere(sample: Point2f) -> Vector3f {
     let phi = sample[1] * 2.0 * PI;
-    let sin_theta = math::sqrt(sample[0]);
-    let cos_theta = math::sqrt(1.0 - sample[0]);
-    let (sin_phi, cos_phi) = math::sin_cos(phi);
+    let sin_theta = (sample[0]).sqrt();
+    let cos_theta = (1.0 - sample[0]).sqrt();
+    let (sin_phi, cos_phi) = phi.sin_cos();
     Vector3f::new(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta)
 }
 
 pub fn square_to_uniform_sphere(sample: Point2f) -> Vector3f {
     let z = 2.0 * sample[0] - 1.0;
-    let r = math::sqrt(1.0 - (z * z));
+    let r = (1.0 - (z * z)).sqrt();
     let phi = 2.0 * PI * sample[1];
-    let (sin_phi, cos_phi) = math::sin_cos(phi);
+    let (sin_phi, cos_phi) = phi.sin_cos();
     Vector3f::new(r * cos_phi, r * sin_phi, z)
 }
 
 pub fn square_to_uniform_disk(sample: Point2f) -> Point2f {
-    let r = math::sqrt(sample[0]);
+    let r = (sample[0]).sqrt();
     let theta = 2.0 * PI * sample[1];
-    let (sin_theta, cos_theta) = math::sin_cos(theta);
+    let (sin_theta, cos_theta) = theta.sin_cos();
     return Point2f::new(r * sin_theta, r * cos_theta);
 }
 

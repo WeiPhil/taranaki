@@ -1,12 +1,8 @@
-use super::hittable::*;
-use super::ray::Ray;
-use super::*;
-
-use crate::Float;
-use bsdfs::Bsdf;
-use num::Float as math;
+use crate::{
+    core::{bsdfs::Bsdf, hittable::*, ray::Ray},
+    utils::{vector::*, Float},
+};
 use std::rc::Rc;
-use vector::*;
 
 pub struct Sphere {
     center: Point3f,
@@ -34,7 +30,7 @@ impl Hittable for Sphere {
         let delta = half_b * half_b - a * c;
 
         if delta > 0.0 {
-            let root = math::sqrt(delta);
+            let root = delta.sqrt();
 
             // the possible intersection on one side of the sphere
             let t = (-half_b - root) / a;

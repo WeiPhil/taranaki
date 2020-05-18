@@ -1,9 +1,6 @@
-use super::*;
-use crate::Float;
-use bsdfs::Bsdf;
-use ray::Ray;
+use crate::core::{bsdfs::Bsdf, ray::Ray};
+use crate::utils::{vector::*, Float};
 use std::{fmt::Display, rc::Rc};
-use vector::*;
 
 pub struct HitRecord {
     t: Float,
