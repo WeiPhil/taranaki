@@ -16,7 +16,6 @@ impl PCG32 {
     }
 
     /// Creates a PCG32 random number generator from a specific seed
-    #[allow(dead_code)]
     pub fn from(seed: u64) -> PCG32 {
         PCG32 {
             rng_gen: rand_pcg::Pcg32::seed_from_u64(seed),

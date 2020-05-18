@@ -1,23 +1,19 @@
-use crate::core::{
-    bsdfs::*,
-    hittable::{Hittable, HittableList},
-    primitives::*,
-};
+use crate::core::{bsdfs::*, hittable::HittableList, primitives::*};
 
 use super::{
     random::PCG32,
     vector::{Color3f, Vector3f},
     Float,
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub fn random_scene(rng: &mut PCG32) -> HittableList {
     let mut objects = Vec::new();
 
-    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+    let sphere = Primitive::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
-        Rc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
+        Arc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
     ));
     objects.push(sphere);
 
@@ -36,8 +32,11 @@ pub fn random_scene(rng: &mut PCG32) -> HittableList {
                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere: Box<dyn Hittable> =
-                        Box::new(Sphere::new(center, size, Rc::new(Diffuse::new(albedo))));
+                    let sphere = Primitive::Sphere(Sphere::new(
+                        center,
+                        size,
+                        Arc::new(Diffuse::new(albedo)),
+                    ));
                     objects.push(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
@@ -45,39 +44,39 @@ pub fn random_scene(rng: &mut PCG32) -> HittableList {
                     let fuzz = rng.next::<Float>() * 0.5;
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+                    let sphere = Primitive::Sphere(Sphere::new(
                         center,
                         size,
-                        Rc::new(RoughMirror::new(albedo, fuzz)),
+                        Arc::new(RoughMirror::new(albedo, fuzz)),
                     ));
                     objects.push(sphere);
                 } else {
-                    let sphere: Box<dyn Hittable> =
-                        Box::new(Sphere::new(center, 0.2, Rc::new(Dielectric::new(1.5))));
+                    let sphere =
+                        Primitive::Sphere(Sphere::new(center, 0.2, Arc::new(Dielectric::new(1.5))));
                     objects.push(sphere);
                 }
             }
         }
     }
 
-    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+    let sphere = Primitive::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
-        Rc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
+        Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
     ));
     objects.push(sphere);
 
-    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+    let sphere = Primitive::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
-        Rc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
+        Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
     ));
     objects.push(sphere);
 
-    let sphere: Box<dyn Hittable> = Box::new(Sphere::new(
+    let sphere = Primitive::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
-        Rc::new(Dielectric::new(1.5)),
+        Arc::new(Dielectric::new(1.5)),
     ));
     objects.push(sphere);
 

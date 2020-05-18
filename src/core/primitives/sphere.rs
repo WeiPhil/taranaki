@@ -2,16 +2,20 @@ use crate::{
     core::{bsdfs::Bsdf, hittable::*, ray::Ray},
     utils::{vector::*, Float},
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub struct Sphere {
     center: Point3f,
     radius: Float,
-    bsdf: Rc<dyn Bsdf>,
+    bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
 }
 
 impl Sphere {
-    pub fn new(center: Point3f, radius: Float, bsdf: Rc<dyn Bsdf>) -> Sphere {
+    pub fn new(
+        center: Point3f,
+        radius: Float,
+        bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+    ) -> Sphere {
         Sphere {
             center,
             radius,

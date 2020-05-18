@@ -3,6 +3,8 @@ extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
 
+use rayon::prelude::*;
+
 /// Main structure
 pub mod core;
 pub mod utils;
@@ -16,6 +18,7 @@ use crate::utils::{
 use std::{
     fs::File,
     io::{BufWriter, Write},
+    marker::{Send, Sync},
 };
 
 pub struct RenderConfiguration {
@@ -46,7 +49,7 @@ impl RenderConfiguration {
     }
 }
 
-pub fn render(config: RenderConfiguration, camera: impl Sensor) {
+pub fn render(config: RenderConfiguration, camera: impl Sensor + Sync + Send) {
     let file = File::create(config.output_filename).expect("Problem creating the file");
     // Using a BufWriter is ESSENTIAL, this speeds up the writting process to the file by 10 easilly
     let mut buf = BufWriter::new(file);
@@ -60,30 +63,69 @@ pub fn render(config: RenderConfiguration, camera: impl Sensor) {
 
     let world = random_scene(&mut rng);
 
-    // Compute the incident radiance on the sensor for each pixel and spp samples per pixel
-    for j in (0..config.im_height).rev() {
-        let processed =
-            (((config.im_height - j) as Float / config.im_height as Float) * 100.0) as UInt;
-        eprint!("\rRendering... {} %", processed);
+    let im_height = config.im_height as usize;
+    let im_width = config.im_width as usize;
 
-        for i in 0..config.im_width {
-            let mut pixel_color = Color3f::zeros();
-
-            let (i, j) = (i as Float, j as Float);
-            let (im_width, im_height) = (config.im_width as Float, config.im_height as Float);
-            (0..config.spp).for_each(|_| {
-                let (s, t) = (
-                    (i + rng.next::<Float>()) / (im_width - 1.0),
-                    (j + rng.next::<Float>()) / (im_height - 1.0),
-                );
-
-                let ray = camera.get_ray(s, t, rng.next());
-                pixel_color = pixel_color + trace_ray(ray, &world, max_depth, &mut rng);
-            });
-
-            write_pixel(&mut buf, pixel_color, config.spp)
-                .expect("An error occured while writting to the file");
+    // Calculate all the positions to allow an easy paralelization and or progressive rendering
+    let mut positions: Vec<(Float, Float)> = Vec::with_capacity(im_height * im_width);
+    for y in (0..config.im_height).rev() {
+        for x in 0..config.im_width {
+            positions.push((x as Float, y as Float));
         }
     }
-    eprintln!("\nDone!");
+
+    let (im_width, im_height) = (im_width as Float, im_height as Float);
+    let spp = config.spp;
+
+    eprintln!("Rendering... ");
+
+    // scalar !
+    // let pixels: Vec<Color3f> = positions
+    //     .into_iter()
+    //     .map(|(x, y)| {
+    //         let (i, j) = (x as Float, y as Float);
+    //         (0..spp)
+    //             .map(|_| {
+    //                 let (s, t) = (
+    //                     (i + rng.next::<Float>()) / (im_width - 1.0),
+    //                     (j + rng.next::<Float>()) / (im_height - 1.0),
+    //                 );
+    //                 let ray = camera.get_ray(s, t, rng.next());
+    //                 trace_ray(ray, &world, max_depth, &mut rng)
+    //             })
+    //             .sum()
+    //     })
+    //     .collect();
+
+    // parrallel !
+    let pixels: Vec<Color3f> = positions
+        .par_iter()
+        .map(|(x, y)| {
+            (0..spp)
+                .map(|sample| {
+                    let seed = x + im_width * (y + im_height * sample as Float);
+                    let mut rng = PCG32::from(seed as UInt);
+
+                    let (s, t) = (
+                        (x + rng.next::<Float>()) / (im_width - 1.0),
+                        (y + rng.next::<Float>()) / (im_height - 1.0),
+                    );
+                    let ray = camera.get_ray(s, t, rng.next());
+
+                    trace_ray(ray, &world, max_depth, &mut rng)
+                })
+                .sum()
+        })
+        .collect();
+
+    eprintln!("Done!");
+
+    eprintln!("Writting to image... ");
+
+    pixels.iter().for_each(|&pixel_color| {
+        write_pixel(&mut buf, pixel_color, spp)
+            .expect("An error occured while writting to the file")
+    });
+
+    eprintln!("Done!");
 }

@@ -24,3 +24,9 @@ pub fn write_pixel<W: Write>(
         .as_bytes(),
     )
 }
+
+pub struct Image {
+    pub pixels: Vec<Color3f>,
+    pub im_height: UInt,
+    pub im_widht: UInt,
+}
