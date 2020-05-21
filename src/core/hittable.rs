@@ -1,13 +1,13 @@
 use super::primitives::Primitive;
 use crate::core::{bsdfs::Bsdf, ray::Ray};
 use crate::utils::{vector::*, Float};
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Display, marker::Sync, sync::Arc};
 
 pub struct HitRecord {
     t: Float,
     p: Point3f,
     n: Normal3f,
-    bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+    bsdf: Arc<dyn Bsdf + Sync>,
     front_face: bool,
 }
 
@@ -16,7 +16,7 @@ impl HitRecord {
         t: Float,
         p: Point3f,
         n: Normal3f,
-        bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+        bsdf: Arc<dyn Bsdf + Sync>,
         front_face: bool,
     ) -> HitRecord {
         HitRecord {
@@ -39,7 +39,7 @@ impl HitRecord {
         self.front_face
     }
 
-    pub fn bsdf(&self) -> &Arc<dyn Bsdf + std::marker::Sync + std::marker::Send> {
+    pub fn bsdf(&self) -> &Arc<dyn Bsdf + Sync> {
         &self.bsdf
     }
 

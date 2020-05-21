@@ -1,9 +1,12 @@
 use crate::utils::{vector::*, Float, UInt};
-use std::io::{BufWriter, Error, Write};
+use std::{
+    fs::File,
+    io::{BufWriter, Error, Write},
+};
 
-pub fn write_pixel<W: Write>(
+fn write_color<W: Write>(
     buf: &mut BufWriter<W>,
-    pixel_color: Color3f,
+    pixel_color: &Color3f,
     spp: UInt,
 ) -> Result<(), Error> {
     let scale = 1.0 / spp as Float;
@@ -26,7 +29,32 @@ pub fn write_pixel<W: Write>(
 }
 
 pub struct Image {
-    pub pixels: Vec<Color3f>,
-    pub im_height: UInt,
-    pub im_widht: UInt,
+    // pixel color data
+    data: Vec<Color3f>,
+    // (x,y resolution)
+    resolution: Vector2u,
+}
+
+impl Image {
+    pub fn new(data: Vec<Color3f>, resolution: Vector2u) -> Image {
+        Image { data, resolution }
+    }
+
+    pub fn write_image(&self, filename: &str, spp: UInt) -> Result<(), Error> {
+        println!("Writting to image... ");
+
+        let file = File::create(filename).expect("Problem creating the file");
+        // Using a BufWriter is ESSENTIAL, this speeds up the writting process to the file by 10 easilly
+        let mut buf = BufWriter::new(file);
+
+        // Only ppm files for now
+        buf.write_all(format!("P3\n{} {}\n255\n", self.resolution.x, self.resolution.y).as_bytes())
+            .unwrap();
+
+        for color in &self.data {
+            write_color(&mut buf, color, spp)?;
+        }
+        println!("Done!");
+        Ok(())
+    }
 }

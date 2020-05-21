@@ -7,7 +7,9 @@ use super::{
 };
 use std::sync::Arc;
 
-pub fn random_scene(rng: &mut PCG32) -> HittableList {
+pub fn random_scene() -> HittableList {
+    let mut rng = PCG32::new();
+
     let mut objects = Vec::new();
 
     let sphere = Primitive::Sphere(Sphere::new(
