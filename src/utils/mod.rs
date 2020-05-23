@@ -1,4 +1,5 @@
 pub mod bitmap;
+pub mod logger;
 pub mod random;
 pub mod scenes;
 pub mod vector;

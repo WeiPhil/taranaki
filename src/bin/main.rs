@@ -1,9 +1,10 @@
 use riowir::*;
+use utils::logger;
 
 fn main() {
-    let config =
-        RenderConfiguration::new(384, 216, 50, 50, String::from("image.exr"), false, false);
+    logger::init();
 
-    // render
+    let config = RenderConfiguration::new(384, 216, 50, 50, String::from("image.exr"), true, true);
+
     render(config);
 }

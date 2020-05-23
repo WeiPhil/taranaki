@@ -3,6 +3,8 @@
 extern crate smallvec;
 extern crate exr;
 extern crate image;
+#[macro_use]
+extern crate log;
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
@@ -71,7 +73,7 @@ pub fn render(config: RenderConfiguration) {
 
     let renderer = Renderer {
         sensor: Arc::new(sensor),
-        use_progressive: false,
+        use_progressive: config.progressive,
         integrator: SamplingIntegrator(Arc::new(Raytracer)),
         config: config,
         scene: world,

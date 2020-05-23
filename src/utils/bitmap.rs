@@ -22,30 +22,21 @@ impl Bitmap {
 
     pub fn write(&self, filename: &str, spp: UInt) {
         if filename.ends_with(".exr") {
-            println!("Writting exr image...");
             self.write_exr(filename, spp);
         } else if filename.ends_with(".png") {
-            println!("Writting png image... (lossy!)");
             self.write_png_gif_jpg_tiff(filename, spp);
         } else if filename.ends_with(".tiff") {
-            println!("Writting tiff image... (prefer exr for better compression)");
             self.write_png_gif_jpg_tiff(filename, spp);
         } else if filename.ends_with(".gif") {
-            println!("Writting gif image... (very lossy!)");
             self.write_png_gif_jpg_tiff(filename, spp);
         } else if filename.ends_with(".jpg") {
-            println!("Writting jpg image... (very lossy!)");
             self.write_png_gif_jpg_tiff(filename, spp);
         } else if filename.ends_with(".ppm") {
-            println!("Writting ppm image... (prefer exr for better compression)");
             self.write_exr(filename, spp);
         } else {
-            println!("Writting exr image... ");
-            println!("Did not found any compatible image format, falling back to .exr");
+            warn!("Did not found any compatible image format, falling back to .exr");
             self.write_ppm(filename, spp);
         }
-
-        println!("Done!")
     }
 
     fn write_png_gif_jpg_tiff(&self, filename: &str, spp: UInt) {
