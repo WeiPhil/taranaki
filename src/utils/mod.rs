@@ -1,4 +1,4 @@
-pub mod image;
+pub mod bitmap;
 pub mod random;
 pub mod scenes;
 pub mod vector;

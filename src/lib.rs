@@ -1,10 +1,12 @@
-extern crate exr;
 /// Extern crates used
+#[macro_use]
+extern crate smallvec;
+extern crate exr;
+extern crate image;
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
-#[macro_use]
-extern crate smallvec;
+
 /// Main structure
 pub mod core;
 pub mod utils;

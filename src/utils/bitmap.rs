@@ -1,18 +1,19 @@
 use crate::utils::{vector::*, Float, UInt};
+use exr::prelude::simple_image::*;
 use std::{
     fs::File,
     io::{BufWriter, Write},
 };
 
-pub struct Image {
+pub struct Bitmap {
     data: Vec<Color3f>,   // pixel color data
     resolution: Vector2u, //(x,y)
     pixel_format: String,
 }
 
-impl Image {
-    pub fn new(data: Vec<Color3f>, resolution: Vector2u) -> Image {
-        Image {
+impl Bitmap {
+    pub fn new(data: Vec<Color3f>, resolution: Vector2u) -> Bitmap {
+        Bitmap {
             data,
             resolution,
             pixel_format: String::from("rgb"),
@@ -23,8 +24,20 @@ impl Image {
         if filename.ends_with(".exr") {
             println!("Writting exr image...");
             self.write_exr(filename, spp);
+        } else if filename.ends_with(".png") {
+            println!("Writting png image... (lossy!)");
+            self.write_png_gif_jpg_tiff(filename, spp);
+        } else if filename.ends_with(".tiff") {
+            println!("Writting tiff image... (prefer exr for better compression)");
+            self.write_png_gif_jpg_tiff(filename, spp);
+        } else if filename.ends_with(".gif") {
+            println!("Writting gif image... (very lossy!)");
+            self.write_png_gif_jpg_tiff(filename, spp);
+        } else if filename.ends_with(".jpg") {
+            println!("Writting jpg image... (very lossy!)");
+            self.write_png_gif_jpg_tiff(filename, spp);
         } else if filename.ends_with(".ppm") {
-            println!("Writting ppm image...");
+            println!("Writting ppm image... (prefer exr for better compression)");
             self.write_exr(filename, spp);
         } else {
             println!("Writting exr image... ");
@@ -33,6 +46,30 @@ impl Image {
         }
 
         println!("Done!")
+    }
+
+    fn write_png_gif_jpg_tiff(&self, filename: &str, spp: UInt) {
+        let weight = 1.0 / spp as Float;
+        let buffer: Vec<u8> = self
+            .data
+            .iter()
+            .flat_map::<Vec<Float>, _>(|&linear_color| {
+                (linear_to_srgb(linear_color * weight) * 256.0)
+                    .iter()
+                    .cloned()
+                    .collect()
+            })
+            .map(|value| value as u8)
+            .collect();
+
+        image::save_buffer(
+            filename,
+            &buffer[..],
+            self.resolution.x as u32,
+            self.resolution.y as u32,
+            image::ColorType::Rgb8,
+        )
+        .unwrap()
     }
 
     fn write_ppm(&self, filename: &str, spp: UInt) {
@@ -44,8 +81,8 @@ impl Image {
             .unwrap();
 
         for color in &self.data {
-            let scale = 1.0 / spp as Float;
-            let mut pixel_color = scale * color;
+            let weight = 1.0 / spp as Float;
+            let mut pixel_color = weight * color;
 
             pixel_color = 256.0 * linear_to_srgb(pixel_color);
 
@@ -62,8 +99,6 @@ impl Image {
 
     /// Writes openexr format to the specified filename
     fn write_exr(&self, filename: &str, spp: UInt) {
-        use exr::prelude::simple_image::*;
-
         let weight = 1.0 / spp as Float;
 
         let mut r_data = Vec::with_capacity(self.data.len());

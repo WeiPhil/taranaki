@@ -1,7 +1,7 @@
 use super::{integrators::Integrator, sensors::Sensor};
 use crate::core::hittable::*;
 use crate::{
-    utils::{image::Image, random::PCG32, vector::*, Float, UInt},
+    utils::{bitmap::Bitmap, random::PCG32, vector::*, Float, UInt},
     RenderConfiguration,
 };
 use rayon::prelude::*;
@@ -42,7 +42,7 @@ impl Renderer {
         image.write(&self.config.output_filename, self.config.spp)
     }
 
-    fn batch_render(&self, positions: Vec<(Float, Float)>) -> Image {
+    fn batch_render(&self, positions: Vec<(Float, Float)>) -> Bitmap {
         let im_res = Vector2f::new(
             self.config.im_width as Float,
             self.config.im_height as Float,
@@ -78,12 +78,12 @@ impl Renderer {
                     positions.par_iter().map(batch_sample).collect()
                 };
 
-                Image::new(data, Vector2u::new(im_res.x as UInt, im_res.y as UInt))
+                Bitmap::new(data, Vector2u::new(im_res.x as UInt, im_res.y as UInt))
             }
         }
     }
 
-    fn progressive_render(&self, _positions: Vec<(Float, Float)>) -> Image {
+    fn progressive_render(&self, _positions: Vec<(Float, Float)>) -> Bitmap {
         unimplemented!()
     }
 }
