@@ -1,8 +1,10 @@
+extern crate exr;
 /// Extern crates used
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
-
+#[macro_use]
+extern crate smallvec;
 /// Main structure
 pub mod core;
 pub mod utils;
@@ -73,5 +75,5 @@ pub fn render(config: RenderConfiguration) {
         scene: world,
     };
 
-    renderer.render().expect("Rendering failed");
+    renderer.render();
 }
