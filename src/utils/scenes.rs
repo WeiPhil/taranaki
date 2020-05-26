@@ -1,4 +1,4 @@
-use crate::core::{bsdfs::*, hittable::HittableList, primitives::*};
+use crate::core::{bsdfs::*, bvh::BVH, primitives::*, scene::Scene};
 
 use super::{
     random::PCG32,
@@ -7,12 +7,43 @@ use super::{
 };
 use std::sync::Arc;
 
-pub fn random_scene() -> HittableList {
+pub fn simple_scene() -> Scene {
+    let mut rng = PCG32::new();
+
+    let mut objects: Vec<Primitives> = Vec::new();
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(-4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
+    ));
+    objects.push(sphere);
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
+    ));
+    objects.push(sphere);
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(0.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Dielectric::new(1.5)),
+    ));
+    objects.push(sphere);
+
+    let bvh = BVH::new(objects, 0.0, 1.0, &mut rng);
+
+    Scene(bvh)
+}
+
+pub fn random_scene() -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
 
-    let sphere = Primitive::Sphere(Sphere::new(
+    let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
         Arc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
@@ -34,7 +65,7 @@ pub fn random_scene() -> HittableList {
                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Primitive::Sphere(Sphere::new(
+                    let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(Diffuse::new(albedo)),
@@ -46,41 +77,128 @@ pub fn random_scene() -> HittableList {
                     let fuzz = rng.next::<Float>() * 0.5;
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Primitive::Sphere(Sphere::new(
+                    let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(RoughMirror::new(albedo, fuzz)),
                     ));
                     objects.push(sphere);
                 } else {
-                    let sphere =
-                        Primitive::Sphere(Sphere::new(center, 0.2, Arc::new(Dielectric::new(1.5))));
+                    let sphere = Primitives::Sphere(Sphere::new(
+                        center,
+                        0.2,
+                        Arc::new(Dielectric::new(1.5)),
+                    ));
                     objects.push(sphere);
                 }
             }
         }
     }
 
-    let sphere = Primitive::Sphere(Sphere::new(
+    let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
         Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
     ));
     objects.push(sphere);
 
-    let sphere = Primitive::Sphere(Sphere::new(
+    let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
         Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
     ));
     objects.push(sphere);
 
-    let sphere = Primitive::Sphere(Sphere::new(
+    let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Dielectric::new(1.5)),
     ));
     objects.push(sphere);
 
-    HittableList(objects)
+    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
+}
+
+pub fn random_moving_scene() -> Scene {
+    let mut rng = PCG32::new();
+
+    let mut objects = Vec::new();
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(0.0, -1000.0, 0.0),
+        1000.0,
+        Arc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
+    ));
+    objects.push(sphere);
+
+    for a in -11..11 {
+        for b in -11..11 {
+            let (a, b) = (a as Float, b as Float);
+            let choose_mat: Float = rng.next();
+            let center = Vector3f::new(
+                a + 0.9 * rng.next::<Float>(),
+                0.2,
+                b + 0.9 * rng.next::<Float>(),
+            );
+            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
+                if choose_mat < 0.8 {
+                    // diffuse
+                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
+
+                    let sphere = Primitives::MovingSphere(MovingSphere::new(
+                        center,
+                        center + Vector3f::new(0.0, rng.next::<Float>() * 0.5, 0.0),
+                        size,
+                        Arc::new(Diffuse::new(albedo)),
+                        0.0,
+                        1.0,
+                    ));
+                    objects.push(sphere);
+                } else if choose_mat < 0.95 {
+                    // metal
+                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
+                    let fuzz = rng.next::<Float>() * 0.5;
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
+
+                    let sphere = Primitives::Sphere(Sphere::new(
+                        center,
+                        size,
+                        Arc::new(RoughMirror::new(albedo, fuzz)),
+                    ));
+                    objects.push(sphere);
+                } else {
+                    let sphere = Primitives::Sphere(Sphere::new(
+                        center,
+                        0.2,
+                        Arc::new(Dielectric::new(1.5)),
+                    ));
+                    objects.push(sphere);
+                }
+            }
+        }
+    }
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(-4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
+    ));
+    objects.push(sphere);
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
+    ));
+    objects.push(sphere);
+
+    let sphere = Primitives::Sphere(Sphere::new(
+        Vector3f::new(0.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Dielectric::new(1.5)),
+    ));
+    objects.push(sphere);
+
+    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
 }

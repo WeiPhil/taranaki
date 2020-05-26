@@ -1,6 +1,6 @@
 use super::Sensor;
 use crate::core::ray::Ray;
-use crate::utils::{vector::*, Float};
+use crate::utils::{random::PCG32, vector::*, Float};
 use std::fmt::Display;
 
 pub struct Perspective {
@@ -40,10 +40,11 @@ impl Perspective {
 }
 
 impl Sensor for Perspective {
-    fn get_ray(&self, s: Float, t: Float, _sample: Point2f) -> Ray {
+    fn get_ray(&self, s: Float, t: Float, _rng: &mut PCG32) -> Ray {
         Ray::new(
             self.origin,
             self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin,
+            0.0,
         )
     }
 }
@@ -53,11 +54,14 @@ impl Display for Perspective {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Perspective [ origin            = {}
-          horizontal        = {} 
-          vertical          = {} 
-          lower_left_corner = {} ]",
-            self.origin, self.horizontal, self.vertical, self.lower_left_corner
+            "Perspective [ origin            = {:?}
+          horizontal        = {:?} 
+          vertical          = {:?} 
+          lower_left_corner = {:?} ]",
+            self.origin.as_slice(),
+            self.horizontal.as_slice(),
+            self.vertical.as_slice(),
+            self.lower_left_corner.as_slice()
         )
     }
 }

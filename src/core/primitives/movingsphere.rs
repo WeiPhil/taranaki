@@ -1,0 +1,148 @@
+use crate::{
+    core::{bbox::Bbox, bsdfs::Bsdf, hittable::*, ray::Ray},
+    utils::{vector::*, Float},
+};
+use std::{fmt::Display, sync::Arc};
+
+pub struct MovingSphere {
+    center_start: Point3f,
+    center_end: Point3f,
+    radius: Float,
+    bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+    time_start: Float,
+    time_end: Float,
+}
+
+impl MovingSphere {
+    pub fn new(
+        center_start: Point3f,
+        center_end: Point3f,
+        radius: Float,
+        bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+        time_start: Float,
+        time_end: Float,
+    ) -> MovingSphere {
+        MovingSphere {
+            center_start,
+            center_end,
+            radius,
+            bsdf,
+            time_start,
+            time_end,
+        }
+    }
+
+    pub fn center(&self, time: Float) -> Point3f {
+        self.center_start
+            + ((time - self.time_start) / (self.time_end - self.time_start))
+                * (self.center_end - self.center_start)
+    }
+}
+
+impl Hittable for MovingSphere {
+    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        let oc = ray.origin() - self.center(ray.time());
+        let a = ray.dir().norm_squared();
+        // introducing 2h = b for optimization
+        let half_b = oc.dot(ray.dir());
+        let c = oc.dot(&oc) - self.radius * self.radius;
+        let delta = half_b * half_b - a * c;
+
+        if delta > 0.0 {
+            let root = delta.sqrt();
+
+            // the possible intersection on one side of the sphere
+            let t = (-half_b - root) / a;
+            if t < t_max && t > t_min {
+                // an intersection occured
+                let p = ray.at(t);
+                let n = (p - self.center(ray.time())) / self.radius;
+                let front_face = ray.dir().dot(&n) < 0.0;
+                return Some(HitRecord::new(
+                    t,
+                    p,
+                    if front_face { n } else { -n },
+                    self.bsdf.clone(),
+                    front_face,
+                ));
+            }
+
+            // or the other side of the sphere
+            let t = (-half_b + root) / a;
+            if t < t_max && t > t_min {
+                let p = ray.at(t);
+                let n = (p - self.center(ray.time())) / self.radius;
+                let front_face = ray.dir().dot(&n) < 0.0;
+                return Some(HitRecord::new(
+                    t,
+                    p,
+                    if front_face { n } else { -n },
+                    self.bsdf.clone(),
+                    front_face,
+                ));
+            }
+        }
+        return None;
+    }
+
+    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        let oc = ray.origin() - self.center(ray.time());
+        let a = ray.dir().norm_squared();
+        // introducing 2h = b for optimization
+        let half_b = oc.dot(ray.dir());
+        let c = oc.dot(&oc) - self.radius * self.radius;
+        let delta = half_b * half_b - a * c;
+
+        if delta > 0.0 {
+            let root = delta.sqrt();
+
+            // the possible intersection on one side of the sphere
+            let t = (-half_b - root) / a;
+            if t < t_max && t > t_min {
+                return true;
+            }
+
+            // or the other side of the sphere
+            let t = (-half_b + root) / a;
+            if t < t_max && t > t_min {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+        let bbox_start = Bbox::new(
+            self.center(time_start) - Point3f::new(self.radius, self.radius, self.radius),
+            self.center(time_start) + Point3f::new(self.radius, self.radius, self.radius),
+        );
+        let bbox_end = Bbox::new(
+            self.center(time_end) - Point3f::new(self.radius, self.radius, self.radius),
+            self.center(time_end) + Point3f::new(self.radius, self.radius, self.radius),
+        );
+
+        Some(bbox_start.expand(&bbox_end))
+    }
+}
+
+/// Printing MovingSphere
+impl Display for MovingSphere {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "MovingSphere [ center_start = {:?}
+            center_end = {:?} 
+            radius = {} 
+            bsdf = \n\t{} 
+            time = ({}, {}) ,
+            bbox = {} ]",
+            self.center_start.as_slice(),
+            self.center_end.as_slice(),
+            self.radius,
+            self.bsdf,
+            self.time_start,
+            self.time_end,
+            self.bbox(self.time_start, self.time_end).unwrap(),
+        )
+    }
+}

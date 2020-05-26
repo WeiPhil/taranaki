@@ -3,6 +3,7 @@ use crate::{
     core::{common::*, hittable::HitRecord, ray::Ray},
     utils::{vector::*, Float},
 };
+use std::fmt::Display;
 
 pub struct Dielectric {
     eta: Float,
@@ -47,7 +48,7 @@ impl Bsdf for Dielectric {
         if eta * sin_theta > 1.0 {
             let reflected = reflect(&normed_ray, rec.n());
             return (
-                Some(Ray::new(rec.p().clone(), reflected)),
+                Some(Ray::new(rec.p().clone(), reflected, ray.time())),
                 Color3f::new(1.0, 1.0, 1.0),
             );
         }
@@ -60,7 +61,7 @@ impl Bsdf for Dielectric {
             // println!("{} {} ", sample, approx_fresnel);
             let reflected = reflect(&normed_ray, rec.n());
             return (
-                Some(Ray::new(rec.p().clone(), reflected)),
+                Some(Ray::new(rec.p().clone(), reflected, ray.time())),
                 Color3f::new(1.0, 1.0, 1.0),
             );
         }
@@ -68,8 +69,15 @@ impl Bsdf for Dielectric {
         let refracted = refract(&normed_ray, rec.n(), eta);
 
         (
-            Some(Ray::new(rec.p().clone(), refracted)),
+            Some(Ray::new(rec.p().clone(), refracted, ray.time())),
             Color3f::new(1.0, 1.0, 1.0),
         )
+    }
+}
+
+/// Printing Dielectric
+impl Display for Dielectric {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(fmt, "Dielectric [ eta = {} ]", self.eta)
     }
 }

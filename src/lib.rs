@@ -15,14 +15,13 @@ pub mod utils;
 
 /// Render Process
 use crate::core::sensors::*;
-use crate::utils::{scenes::random_scene, vector::*, Float, UInt};
+use crate::utils::{scenes::*, vector::*, Float, UInt};
 
 use crate::core::{
     integrators::{raytracer::Raytracer, Integrator::*},
     renderer::Renderer,
 };
 use std::sync::Arc;
-
 pub struct RenderConfiguration {
     pub im_width: UInt,
     pub im_height: UInt,
@@ -69,7 +68,8 @@ pub fn render(config: RenderConfiguration) {
         config.ratio,
         0.1,
         10.0,
-    );
+    )
+    .with_time(0.0, 1.0);
 
     let renderer = Renderer {
         sensor: Arc::new(sensor),

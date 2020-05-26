@@ -1,8 +1,8 @@
-use super::primitives::Primitive;
-use crate::core::{bsdfs::Bsdf, ray::Ray};
+use crate::core::{bbox::Bbox, bsdfs::Bsdf, ray::Ray};
 use crate::utils::{vector::*, Float};
 use std::{fmt::Display, marker::Sync, sync::Arc};
 
+#[derive(Clone)]
 pub struct HitRecord {
     t: Float,
     p: Point3f,
@@ -26,6 +26,10 @@ impl HitRecord {
             bsdf,
             front_face,
         }
+    }
+
+    pub fn t(&self) -> Float {
+        self.t
     }
 
     pub fn n(&self) -> &Point3f {
@@ -59,34 +63,24 @@ impl Display for HitRecord {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "HitRecord [ t = {}
-            p = {} 
-            n = {} ]",
-            self.t, self.p, self.n
+            "\nHitRecord [ t = {}
+            p = {:?} 
+            n = {:?} ]",
+            self.t,
+            self.p.as_slice(),
+            self.n.as_slice()
         )
     }
 }
 
-pub trait Hittable {
+pub trait Hittable: Display {
+    /// A ray intersection with the hittable returning a complete record
     fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord>;
-}
 
-pub struct HittableList(pub Vec<Primitive>);
+    /// A shadow ray intersection returning just if there was any intersection
+    /// without further information about where and on what
+    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool;
 
-impl Hittable for HittableList {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        let mut intersection = None;
-        let mut closest_so_far = t_max;
-        for object in self.0.iter() {
-            match object {
-                Primitive::Sphere(sphere) => {
-                    if let Some(temp_rec) = sphere.ray_intersect(&ray, t_min, closest_so_far) {
-                        closest_so_far = temp_rec.t;
-                        intersection = Some(temp_rec);
-                    }
-                }
-            }
-        }
-        intersection
-    }
+    // returns the enclosing bbox of the hittable between time_start and time_end
+    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox>;
 }

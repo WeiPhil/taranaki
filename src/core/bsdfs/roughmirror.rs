@@ -3,6 +3,7 @@ use crate::{
     core::{common::reflect, hittable::HitRecord, ray::Ray},
     utils::{vector::*, warp, Float},
 };
+use std::fmt::Display;
 
 pub struct RoughMirror {
     albedo: Color3f,
@@ -22,11 +23,25 @@ impl Bsdf for RoughMirror {
         let scattered = Ray::new(
             rec.p().clone(),
             scatter_direction + self.fuzziness * warp::square_to_uniform_sphere(sample),
+            ray.time(),
         );
         if scattered.dir().dot(rec.n()) > 0.0 {
             (Some(scattered), self.albedo.clone())
         } else {
             (None, self.albedo.clone())
         }
+    }
+}
+
+/// Printing RoughMirror
+impl Display for RoughMirror {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "RoughMirror [ albedo = {:?}
+            fuzziness = {} ]",
+            self.albedo.as_slice(),
+            self.fuzziness,
+        )
     }
 }

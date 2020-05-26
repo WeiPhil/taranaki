@@ -1,5 +1,5 @@
 use super::{integrators::Integrator, sensors::Sensor};
-use crate::core::hittable::*;
+use crate::core::scene::Scene;
 use crate::{
     utils::{bitmap::Bitmap, random::PCG32, vector::*, Float, UInt},
     RenderConfiguration,
@@ -15,21 +15,31 @@ pub struct Renderer {
     pub use_progressive: bool,
     pub integrator: Integrator,
     pub config: RenderConfiguration,
-    pub scene: HittableList,
+    pub scene: Scene,
 }
 
 impl Renderer {
     pub fn render(&self) {
         info!("Rendering... ");
 
-        let mut positions: Vec<(Float, Float)> =
-            Vec::with_capacity(self.config.im_height as usize * self.config.im_width as usize);
+        let mut positions;
 
-        // Creating position vector of the pixels
-        for y in (0..self.config.im_height).rev() {
-            for x in 0..self.config.im_width {
-                positions.push((x as Float, y as Float));
+        // Nice for debuging pixel just add the pixels here
+        if !cfg!(feature = "pixel_debug") {
+            positions =
+                Vec::with_capacity(self.config.im_height as usize * self.config.im_width as usize);
+
+            // Creating position vector of the pixels
+            for y in (0..self.config.im_height).rev() {
+                for x in 0..self.config.im_width {
+                    positions.push((x as Float, y as Float));
+                }
             }
+        } else {
+            let debug_pixel = (250 as Float, 111 as Float);
+
+            warn!("Running in pixel debug mode!");
+            positions = vec![debug_pixel];
         }
 
         // Could later do other things using an enum
@@ -64,7 +74,7 @@ impl Renderer {
                                 (x + rng.next::<Float>()) / (im_res.x - 1.0),
                                 (y + rng.next::<Float>()) / (im_res.y - 1.0),
                             );
-                            let ray = self.sensor.get_ray(s, t, rng.next());
+                            let ray = self.sensor.get_ray(s, t, &mut rng);
 
                             sampling_integrator.sample(
                                 ray,
@@ -103,7 +113,7 @@ impl Renderer {
                         (x + rng.next::<Float>()) / (im_res.x - 1.0),
                         (y + rng.next::<Float>()) / (im_res.y - 1.0),
                     );
-                    let ray = self.sensor.get_ray(s, t, rng.next());
+                    let ray = self.sensor.get_ray(s, t, &mut rng);
 
                     sampling_integrator.sample(ray, &self.scene, self.config.max_depth, &mut rng)
                 };
@@ -134,8 +144,6 @@ impl Renderer {
                     );
                     image.write(filename, sample + 1);
                 });
-
-                // Bitmap::new(data, Vector2u::new(im_res.x as UInt, im_res.y as UInt))
             }
         }
     }

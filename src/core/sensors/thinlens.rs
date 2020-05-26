@@ -1,6 +1,6 @@
 use super::Sensor;
 use crate::core::ray::Ray;
-use crate::utils::{vector::*, warp, Float};
+use crate::utils::{random::PCG32, vector::*, warp, Float};
 use std::fmt::Display;
 
 pub struct Thinlens {
@@ -12,6 +12,8 @@ pub struct Thinlens {
     v: Vector3f,
     _w: Vector3f,
     lens_radius: Float,
+    t_start: Float,
+    t_end: Float,
 }
 
 impl Thinlens {
@@ -46,18 +48,27 @@ impl Thinlens {
             v,
             _w: w,
             lens_radius,
+            t_start: 0.0,
+            t_end: 0.0,
         }
+    }
+
+    pub fn with_time(mut self, t_start: Float, t_end: Float) -> Thinlens {
+        self.t_start = t_start;
+        self.t_end = t_end;
+        self
     }
 }
 
 impl Sensor for Thinlens {
-    fn get_ray(&self, s: Float, t: Float, sample: Point2f) -> Ray {
-        let rd = self.lens_radius * warp::square_to_uniform_disk(sample);
+    fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray {
+        let rd = self.lens_radius * warp::square_to_uniform_disk(rng.next::<Point2f>());
         let offset = rd[0] * self.u + rd[1] * self.v;
         let offset = Vector3f::new(offset[0], offset[1], 0.0);
         Ray::new(
             self.origin + offset,
             self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin - offset,
+            self.t_start + rng.next::<Float>() * (self.t_end - self.t_start),
         )
     }
 }
@@ -67,12 +78,16 @@ impl Display for Thinlens {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "ThinLens [ origin            = {}
-          horizontal        = {} 
-          vertical          = {} 
-          lower_left_corner = {} 
+            "ThinLens [ origin            = {:?}
+          horizontal        = {:?} 
+          vertical          = {:?} 
+          lower_left_corner = {:?} 
           lens_radius       = {} ]",
-            self.origin, self.horizontal, self.vertical, self.lower_left_corner, self.lens_radius
+            self.origin.as_slice(),
+            self.horizontal.as_slice(),
+            self.vertical.as_slice(),
+            self.lower_left_corner.as_slice(),
+            self.lens_radius
         )
     }
 }

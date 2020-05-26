@@ -1,21 +1,15 @@
 use super::SamplingIntegrator;
-use crate::core::{hittable::*, ray::Ray};
+use crate::core::{hittable::Hittable, ray::Ray, scene::Scene};
 use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
 pub struct Raytracer;
 
 impl SamplingIntegrator for Raytracer {
-    fn sample(
-        &self,
-        mut ray: Ray,
-        world: &HittableList,
-        max_depth: UInt,
-        rng: &mut PCG32,
-    ) -> Color3f {
+    fn sample(&self, mut ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
 
-        while let Some(rec) = world.ray_intersect(&ray, 0.001, Float::MAX) {
+        while let Some(rec) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
             if bounces < max_depth {
                 let (intersection, attenuation) = rec.bsdf().scatter(&ray, &rec, rng.next());
                 if let Some(new_ray) = intersection {

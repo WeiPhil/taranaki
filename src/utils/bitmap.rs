@@ -53,14 +53,19 @@ impl Bitmap {
             .map(|value| value as u8)
             .collect();
 
-        image::save_buffer(
-            filename,
-            &buffer[..],
-            self.resolution.x as u32,
-            self.resolution.y as u32,
-            image::ColorType::Rgb8,
-        )
-        .unwrap()
+        // Nice for debuging pixel just add the pixels here
+        if !cfg!(feature = "pixel_debug") {
+            image::save_buffer(
+                filename,
+                &buffer[..],
+                self.resolution.x as u32,
+                self.resolution.y as u32,
+                image::ColorType::Rgb8,
+            )
+            .unwrap()
+        } else {
+            image::save_buffer(filename, &buffer[..], 1, 1, image::ColorType::Rgb8).unwrap()
+        }
     }
 
     fn write_ppm(&self, filename: &str, spp: UInt) {
@@ -110,11 +115,18 @@ impl Bitmap {
             panic!("Unsupported pixel_format {}", self.pixel_format);
         }
 
-        let layer = Layer::new(
-            "test-image".try_into().unwrap(),
-            (self.resolution.x as usize, self.resolution.y as usize),
-            smallvec![r, g, b],
-        );
+        let layer;
+
+        // Nice for debuging pixel just add the pixels here
+        if !cfg!(feature = "pixel_debug") {
+            layer = Layer::new(
+                "test-image".try_into().unwrap(),
+                (self.resolution.x as usize, self.resolution.y as usize),
+                smallvec![r, g, b],
+            );
+        } else {
+            layer = Layer::new("test-image".try_into().unwrap(), (1, 1), smallvec![r, g, b]);
+        }
 
         // lossless Run-length enconding of the exrs
         let mut layer = layer
