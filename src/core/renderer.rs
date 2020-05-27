@@ -37,6 +37,16 @@ impl Renderer {
             }
         } else {
             let debug_pixel = (250 as Float, 111 as Float);
+            if debug_pixel.0 >= self.config.im_width as Float
+                || debug_pixel.0 < 0.0
+                || debug_pixel.1 >= self.config.im_height as Float
+                || debug_pixel.1 < 0.0
+            {
+                panic!(
+                    "debug pixel is out of range for debugging, must be in [0 {}) x [0 {})",
+                    self.config.im_width, self.config.im_height
+                );
+            }
 
             warn!("Running in pixel debug mode!");
             positions = vec![debug_pixel];

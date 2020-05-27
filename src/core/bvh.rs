@@ -127,8 +127,6 @@ impl Hittable for BVHElement {
                     let mut closest_so_far = t_max;
                     // we don't set hit_record to rec as at least one of the child will set it correctly
 
-                    // info!("intersected : {}", bbox);
-
                     // intersect the left first
                     if let Some(left_record) = left.ray_intersect(ray, t_min, closest_so_far) {
                         closest_so_far = left_record.t();

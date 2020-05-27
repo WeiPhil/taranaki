@@ -41,13 +41,16 @@ impl Hittable for Bbox {
         for axis in 0..3 {
             let inv_dir = 1.0 / ray.dir()[axis];
 
-            let mut t0 = (self.min[axis] - ray.origin()[axis]) / inv_dir;
-            let mut t1 = (self.max[axis] - ray.origin()[axis]) / inv_dir;
+            let mut t0 = (self.min[axis] - ray.origin()[axis]) * inv_dir;
+            let mut t1 = (self.max[axis] - ray.origin()[axis]) * inv_dir;
+
             if inv_dir < 0.0 {
                 std::mem::swap(&mut t0, &mut t1);
             }
+
             t_min = if t0 > t_min { t0 } else { t_min };
             t_max = if t1 < t_max { t1 } else { t_max };
+
             if t_max <= t_min {
                 return None;
             }
@@ -69,13 +72,15 @@ impl Hittable for Bbox {
         for axis in 0..3 {
             let inv_dir = 1.0 / ray.dir()[axis];
 
-            let mut t0 = (self.min[axis] - ray.origin()[axis]) / inv_dir;
-            let mut t1 = (self.max[axis] - ray.origin()[axis]) / inv_dir;
+            let mut t0 = (self.min[axis] - ray.origin()[axis]) * inv_dir;
+            let mut t1 = (self.max[axis] - ray.origin()[axis]) * inv_dir;
             if inv_dir < 0.0 {
                 std::mem::swap(&mut t0, &mut t1);
             }
+
             t_min = if t0 > t_min { t0 } else { t_min };
             t_max = if t1 < t_max { t1 } else { t_max };
+
             if t_max <= t_min {
                 return false;
             }
