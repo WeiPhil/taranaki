@@ -1,5 +1,5 @@
 use super::SamplingIntegrator;
-use crate::core::{hittable::Hittable, ray::Ray, scene::Scene};
+use crate::core::{bsdfs::BsdfPlugin, hittable::Hittable, ray::Ray, scene::Scene};
 use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
 pub struct Raytracer;
@@ -11,7 +11,7 @@ impl SamplingIntegrator for Raytracer {
 
         while let Some(rec) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
             if bounces < max_depth {
-                let (intersection, attenuation) = rec.bsdf().scatter(&ray, &rec, rng.next());
+                let (intersection, attenuation) = rec.bsdf.scatter(&ray, &rec, rng.next());
                 if let Some(new_ray) = intersection {
                     ray = new_ray;
                     throughput.component_mul_assign(&attenuation);

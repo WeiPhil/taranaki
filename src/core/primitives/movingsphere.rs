@@ -8,7 +8,7 @@ pub struct MovingSphere {
     center_start: Point3f,
     center_end: Point3f,
     radius: Float,
-    bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+    bsdf: Arc<Bsdf>,
     time_start: Float,
     time_end: Float,
 }
@@ -18,7 +18,7 @@ impl MovingSphere {
         center_start: Point3f,
         center_end: Point3f,
         radius: Float,
-        bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+        bsdf: Arc<Bsdf>,
         time_start: Float,
         time_end: Float,
     ) -> MovingSphere {
@@ -62,7 +62,7 @@ impl Hittable for MovingSphere {
                     t,
                     p,
                     if front_face { n } else { -n },
-                    self.bsdf.clone(),
+                    &self.bsdf,
                     front_face,
                 ));
             }
@@ -77,7 +77,7 @@ impl Hittable for MovingSphere {
                     t,
                     p,
                     if front_face { n } else { -n },
-                    self.bsdf.clone(),
+                    &self.bsdf,
                     front_face,
                 ));
             }

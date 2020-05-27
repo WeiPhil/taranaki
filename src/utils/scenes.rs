@@ -15,21 +15,24 @@ pub fn simple_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
-        Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
     ));
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
-        Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
+        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
+            Vector3f::new(0.8, 0.8, 0.8),
+            0.0,
+        ))),
     ));
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
-        Arc::new(Dielectric::new(1.5)),
+        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     ));
     objects.push(sphere);
 
@@ -46,7 +49,7 @@ pub fn random_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
-        Arc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
     ));
     objects.push(sphere);
 
@@ -68,7 +71,7 @@ pub fn random_scene() -> Scene {
                     let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         size,
-                        Arc::new(Diffuse::new(albedo)),
+                        Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
                     ));
                     objects.push(sphere);
                 } else if choose_mat < 0.95 {
@@ -80,14 +83,14 @@ pub fn random_scene() -> Scene {
                     let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         size,
-                        Arc::new(RoughMirror::new(albedo, fuzz)),
+                        Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
                     ));
                     objects.push(sphere);
                 } else {
                     let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         0.2,
-                        Arc::new(Dielectric::new(1.5)),
+                        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
                     ));
                     objects.push(sphere);
                 }
@@ -98,21 +101,24 @@ pub fn random_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
-        Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
     ));
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
-        Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
+        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
+            Vector3f::new(0.8, 0.8, 0.8),
+            0.0,
+        ))),
     ));
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
-        Arc::new(Dielectric::new(1.5)),
+        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     ));
     objects.push(sphere);
 
@@ -127,7 +133,7 @@ pub fn random_moving_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
-        Arc::new(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1))),
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
     ));
     objects.push(sphere);
 
@@ -150,7 +156,7 @@ pub fn random_moving_scene() -> Scene {
                         center,
                         center + Vector3f::new(0.0, rng.next::<Float>() * 0.5, 0.0),
                         size,
-                        Arc::new(Diffuse::new(albedo)),
+                        Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
                         0.0,
                         1.0,
                     ));
@@ -164,14 +170,14 @@ pub fn random_moving_scene() -> Scene {
                     let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         size,
-                        Arc::new(RoughMirror::new(albedo, fuzz)),
+                        Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
                     ));
                     objects.push(sphere);
                 } else {
                     let sphere = Primitives::Sphere(Sphere::new(
                         center,
                         0.2,
-                        Arc::new(Dielectric::new(1.5)),
+                        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
                     ));
                     objects.push(sphere);
                 }
@@ -182,21 +188,24 @@ pub fn random_moving_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
-        Arc::new(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7))),
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
     ));
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
-        Arc::new(RoughMirror::new(Vector3f::new(0.8, 0.8, 0.8), 0.0)),
+        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
+            Vector3f::new(0.8, 0.8, 0.8),
+            0.0,
+        ))),
     ));
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
-        Arc::new(Dielectric::new(1.5)),
+        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     ));
     objects.push(sphere);
 

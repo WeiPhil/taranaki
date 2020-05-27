@@ -7,15 +7,11 @@ use std::{fmt::Display, sync::Arc};
 pub struct Sphere {
     center: Point3f,
     radius: Float,
-    bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
+    bsdf: Arc<Bsdf>,
 }
 
 impl Sphere {
-    pub fn new(
-        center: Point3f,
-        radius: Float,
-        bsdf: Arc<dyn Bsdf + std::marker::Sync + std::marker::Send>,
-    ) -> Sphere {
+    pub fn new(center: Point3f, radius: Float, bsdf: Arc<Bsdf>) -> Sphere {
         Sphere {
             center,
             radius,
@@ -47,7 +43,7 @@ impl Hittable for Sphere {
                     t,
                     p,
                     if front_face { n } else { -n },
-                    self.bsdf.clone(),
+                    &self.bsdf,
                     front_face,
                 ));
             }
@@ -62,7 +58,7 @@ impl Hittable for Sphere {
                     t,
                     p,
                     if front_face { n } else { -n },
-                    self.bsdf.clone(),
+                    &self.bsdf,
                     front_face,
                 ));
             }

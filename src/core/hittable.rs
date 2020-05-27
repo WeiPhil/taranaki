@@ -1,24 +1,20 @@
 use crate::core::{bbox::Bbox, bsdfs::Bsdf, ray::Ray};
 use crate::utils::{vector::*, Float};
-use std::{fmt::Display, marker::Sync, sync::Arc};
+use std::fmt::Display;
 
+/// A hitrecord representing the data at the intersection.
+/// This should never outlive the bsdf it refers too
 #[derive(Clone)]
-pub struct HitRecord {
-    t: Float,
-    p: Point3f,
-    n: Normal3f,
-    bsdf: Arc<dyn Bsdf + Sync>,
-    front_face: bool,
+pub struct HitRecord<'a> {
+    pub t: Float,
+    pub p: Point3f,
+    pub n: Normal3f,
+    pub bsdf: &'a Bsdf,
+    pub front_face: bool,
 }
 
-impl HitRecord {
-    pub fn new(
-        t: Float,
-        p: Point3f,
-        n: Normal3f,
-        bsdf: Arc<dyn Bsdf + Sync>,
-        front_face: bool,
-    ) -> HitRecord {
+impl<'a> HitRecord<'a> {
+    pub fn new(t: Float, p: Point3f, n: Normal3f, bsdf: &'a Bsdf, front_face: bool) -> HitRecord {
         HitRecord {
             t,
             p,
@@ -28,24 +24,24 @@ impl HitRecord {
         }
     }
 
-    pub fn t(&self) -> Float {
-        self.t
-    }
+    // pub fn t(&self) -> Float {
+    //     self.t
+    // }
 
-    pub fn n(&self) -> &Point3f {
-        &self.n
-    }
-    pub fn p(&self) -> &Point3f {
-        &self.p
-    }
+    // pub fn n(&self) -> &Point3f {
+    //     &self.n
+    // }
+    // pub fn p(&self) -> &Point3f {
+    //     &self.p
+    // }
 
-    pub fn front_face(&self) -> bool {
-        self.front_face
-    }
+    // pub fn front_face(&self) -> bool {
+    //     self.front_face
+    // }
 
-    pub fn bsdf(&self) -> &Arc<dyn Bsdf + Sync> {
-        &self.bsdf
-    }
+    // pub fn bsdf(&self) -> &'a Bsdf {
+    //     &self.bsdf
+    // }
 
     #[inline(always)]
     fn _set_face_normal(&mut self, ray: &Ray, outward_normal: Normal3f) {
@@ -59,7 +55,7 @@ impl HitRecord {
 }
 
 /// Printing HitRecord
-impl Display for HitRecord {
+impl<'a> Display for HitRecord<'a> {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,

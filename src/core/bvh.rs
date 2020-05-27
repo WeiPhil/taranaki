@@ -129,7 +129,7 @@ impl Hittable for BVHElement {
 
                     // intersect the left first
                     if let Some(left_record) = left.ray_intersect(ray, t_min, closest_so_far) {
-                        closest_so_far = left_record.t();
+                        closest_so_far = left_record.t;
                         hit_record = Some(left_record);
                     }
 

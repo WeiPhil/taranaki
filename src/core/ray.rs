@@ -1,7 +1,7 @@
 use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
-// #[derive(Clone)]
+#[derive(Copy, Clone)]
 pub struct Ray {
     origin: Point3f,
     dir: Vector3f,
