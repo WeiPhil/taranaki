@@ -3,7 +3,7 @@ use crate::{
     core::{
         hittable::HitRecord,
         ray::Ray,
-        textures::{Constant, Texture, TexturePlugin},
+        textures::{ConstantTexture, Texture, TexturePlugin},
     },
     utils::{vector::*, warp},
 };
@@ -19,7 +19,7 @@ impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(albedo: Color3f) -> Diffuse {
         Diffuse {
-            albedo: Texture::Constant(Constant::new(albedo)),
+            albedo: Texture::Constant(ConstantTexture::new(albedo)),
         }
     }
 

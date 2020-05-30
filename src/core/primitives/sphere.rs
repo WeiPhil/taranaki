@@ -1,5 +1,11 @@
 use crate::{
-    core::{bbox::Bbox, bsdfs::Bsdf, hittable::*, ray::Ray},
+    core::{
+        bbox::Bbox,
+        bsdfs::{Bsdf, Diffuse},
+        emitters::Emitter,
+        hittable::*,
+        ray::Ray,
+    },
     utils::{vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
@@ -8,6 +14,7 @@ pub struct Sphere {
     center: Point3f,
     radius: Float,
     bsdf: Arc<Bsdf>,
+    emitter: Option<Emitter>,
 }
 
 impl Sphere {
@@ -16,6 +23,16 @@ impl Sphere {
             center,
             radius,
             bsdf,
+            emitter: None,
+        }
+    }
+
+    pub fn new_as_emitter(center: Point3f, radius: Float, emitter: Emitter) -> Sphere {
+        Sphere {
+            center,
+            radius,
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
+            emitter: Some(emitter),
         }
     }
 
@@ -57,6 +74,7 @@ impl Hittable for Sphere {
                     self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
+                    self.emitter(),
                 ));
             }
 
@@ -73,6 +91,7 @@ impl Hittable for Sphere {
                     self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
+                    self.emitter(),
                 ));
             }
         }
@@ -110,6 +129,14 @@ impl Hittable for Sphere {
             self.center - Point3f::new(self.radius, self.radius, self.radius),
             self.center + Point3f::new(self.radius, self.radius, self.radius),
         ))
+    }
+
+    fn is_emitter(&self) -> bool {
+        self.emitter.is_some()
+    }
+
+    fn emitter(&self) -> &Option<Emitter> {
+        &self.emitter
     }
 }
 

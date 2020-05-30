@@ -1,5 +1,6 @@
 use super::{
     bbox::Bbox,
+    emitters::Emitter,
     hittable::{HitRecord, Hittable},
     primitives::Primitives,
     // scene::Scene,
@@ -177,6 +178,13 @@ impl Hittable for BVHElement {
             } => Some(bbox.clone()),
             BVHElement::Leaf(primitive) => primitive.bbox(time_start, time_end),
         }
+    }
+
+    fn is_emitter(&self) -> bool {
+        false
+    }
+    fn emitter(&self) -> &Option<Emitter> {
+        &None
     }
 }
 

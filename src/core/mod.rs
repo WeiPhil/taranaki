@@ -2,6 +2,7 @@ pub mod bbox;
 pub mod bsdfs;
 pub mod bvh;
 pub mod common;
+pub mod emitters;
 pub mod hittable;
 pub mod integrators;
 pub mod primitives;

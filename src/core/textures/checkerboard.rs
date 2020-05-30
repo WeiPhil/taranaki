@@ -1,12 +1,13 @@
-use super::{Constant, TexturePlugin};
+use super::{ConstantTexture, TexturePlugin};
 use crate::utils::vector::*;
 use std::fmt::Display;
 
 /// A checkerboard texture given two colors, the uv_scale defines the frequency of the pattern
 /// TODO : This should have use a transform
+#[derive(Debug)]
 pub struct Checkerboard {
-    color0: Constant,
-    color1: Constant,
+    color0: ConstantTexture,
+    color1: ConstantTexture,
     uv_scale: Vector2f,
 }
 
@@ -14,8 +15,8 @@ impl Checkerboard {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(color0: Color3f, color1: Color3f, uv_scale: Vector2f) -> Checkerboard {
         Checkerboard {
-            color0: Constant::new(color0),
-            color1: Constant::new(color1),
+            color0: ConstantTexture::new(color0),
+            color1: ConstantTexture::new(color1),
             uv_scale: uv_scale,
         }
     }
@@ -37,7 +38,7 @@ impl Display for Checkerboard {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Checkerboard [ color0 = {}
+            "CheckerboardTexture [ color0 = {}
                             color1 = {} ]",
             self.color0, self.color1
         )

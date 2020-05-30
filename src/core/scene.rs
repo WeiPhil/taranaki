@@ -1,4 +1,4 @@
-use super::{bbox::Bbox, bvh::BVH, hittable::HitRecord, ray::Ray};
+use super::{bbox::Bbox, bvh::BVH, emitters::Emitter, hittable::HitRecord, ray::Ray};
 use crate::{core::hittable::Hittable, utils::Float};
 use std::fmt::Display;
 
@@ -16,6 +16,14 @@ impl Hittable for Scene {
 
     fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
         (self.0).root.bbox(time_start, time_end)
+    }
+
+    fn is_emitter(&self) -> bool {
+        false
+    }
+
+    fn emitter(&self) -> &Option<Emitter> {
+        &None
     }
 }
 

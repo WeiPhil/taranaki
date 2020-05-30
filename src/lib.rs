@@ -18,7 +18,7 @@ use crate::core::sensors::*;
 use crate::utils::{scenes::*, vector::*, Float, UInt};
 
 use crate::core::{
-    integrators::{raytracer::Raytracer, Integrator::*},
+    integrators::{raytracerlight::RaytracerLight, Integrator::*},
     renderer::Renderer,
 };
 use std::sync::Arc;
@@ -57,14 +57,14 @@ impl RenderConfiguration {
 }
 
 pub fn render(config: RenderConfiguration) {
-    let world = random_moving_scene();
+    let world = rectangle_light_scene();
 
     // Camera setup
     let sensor = Thinlens::new(
         Vector3f::new(13.0, 2.0, 3.0),
         Vector3f::new(0.0, 0.0, 0.0),
         Vector3f::new(0.0, 1.0, 0.0),
-        20.0,
+        40.0,
         config.ratio,
         0.1,
         10.0,
@@ -74,7 +74,7 @@ pub fn render(config: RenderConfiguration) {
     let renderer = Renderer {
         sensor: Arc::new(sensor),
         use_progressive: config.progressive,
-        integrator: SamplingIntegrator(Arc::new(Raytracer)),
+        integrator: SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
         config: config,
         scene: world,
     };

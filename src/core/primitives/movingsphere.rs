@@ -1,5 +1,11 @@
 use crate::{
-    core::{bbox::Bbox, bsdfs::Bsdf, hittable::*, ray::Ray},
+    core::{
+        bbox::Bbox,
+        bsdfs::{Bsdf, Diffuse},
+        emitters::Emitter,
+        hittable::*,
+        ray::Ray,
+    },
     utils::{vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
@@ -11,6 +17,7 @@ pub struct MovingSphere {
     bsdf: Arc<Bsdf>,
     time_start: Float,
     time_end: Float,
+    emitter: Option<Emitter>,
 }
 
 impl MovingSphere {
@@ -29,6 +36,26 @@ impl MovingSphere {
             bsdf,
             time_start,
             time_end,
+            emitter: None,
+        }
+    }
+
+    pub fn new_as_emitter(
+        center_start: Point3f,
+        center_end: Point3f,
+        radius: Float,
+        time_start: Float,
+        time_end: Float,
+        emitter: Emitter,
+    ) -> MovingSphere {
+        MovingSphere {
+            center_start,
+            center_end,
+            radius,
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
+            time_start,
+            time_end,
+            emitter: Some(emitter),
         }
     }
 
@@ -73,6 +100,7 @@ impl Hittable for MovingSphere {
                     self.get_uv(p),
                     &self.bsdf,
                     front_face,
+                    self.emitter(),
                 ));
             }
 
@@ -89,6 +117,7 @@ impl Hittable for MovingSphere {
                     self.get_uv(p),
                     &self.bsdf,
                     front_face,
+                    self.emitter(),
                 ));
             }
         }
@@ -132,6 +161,14 @@ impl Hittable for MovingSphere {
         );
 
         Some(bbox_start.expand(&bbox_end))
+    }
+
+    fn is_emitter(&self) -> bool {
+        self.emitter.is_some()
+    }
+
+    fn emitter(&self) -> &Option<Emitter> {
+        &self.emitter
     }
 }
 

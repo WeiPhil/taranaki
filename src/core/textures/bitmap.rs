@@ -5,6 +5,7 @@ use std::fmt::Display;
 use utils::{Float, UInt};
 
 /// A bitmap texture
+#[derive(Debug)]
 pub struct Bitmap {
     bitmap: utils::bitmap::Bitmap,
 }

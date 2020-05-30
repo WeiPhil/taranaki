@@ -3,15 +3,16 @@ pub mod checkerboard;
 pub mod constant;
 
 use crate::utils::vector::*;
-pub use bitmap::Bitmap;
-pub use checkerboard::Checkerboard;
-pub use constant::Constant;
+pub use bitmap::Bitmap as BitmapTexture;
+pub use checkerboard::Checkerboard as CheckerboardTexture;
+pub use constant::Constant as ConstantTexture;
 use std::fmt::Display;
 
+#[derive(Debug)]
 pub enum Texture {
-    Constant(Constant),
-    Checkerboard(Checkerboard),
-    Bitmap(Bitmap),
+    Constant(ConstantTexture),
+    Checkerboard(CheckerboardTexture),
+    Bitmap(BitmapTexture),
 }
 
 pub trait TexturePlugin {

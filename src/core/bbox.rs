@@ -1,3 +1,4 @@
+use super::emitters::Emitter;
 use crate::core::{
     hittable::{HitRecord, Hittable},
     ray::Ray,
@@ -61,6 +62,14 @@ impl Hittable for Bbox {
 
     fn bbox(&self, _t_min: Float, _t_max: Float) -> Option<Bbox> {
         Some(*self)
+    }
+
+    fn is_emitter(&self) -> bool {
+        false
+    }
+
+    fn emitter(&self) -> &Option<Emitter> {
+        &None
     }
 }
 

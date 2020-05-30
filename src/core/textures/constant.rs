@@ -3,6 +3,7 @@ use crate::utils::vector::*;
 use std::fmt::Display;
 
 /// A constant texture
+#[derive(Debug)]
 pub struct Constant {
     color: Color3f,
 }

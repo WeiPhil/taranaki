@@ -1,3 +1,4 @@
+use super::emitters::Emitter;
 use crate::core::{bbox::Bbox, bsdfs::Bsdf, ray::Ray};
 use crate::utils::{vector::*, Float};
 use std::fmt::Display;
@@ -12,6 +13,7 @@ pub struct HitRecord<'a> {
     pub uv: Point2f,
     pub bsdf: &'a Bsdf,
     pub front_face: bool,
+    pub emitter: &'a Option<Emitter>,
 }
 
 impl<'a> HitRecord<'a> {
@@ -22,7 +24,8 @@ impl<'a> HitRecord<'a> {
         uv: Point2f,
         bsdf: &'a Bsdf,
         front_face: bool,
-    ) -> HitRecord {
+        emitter: &'a Option<Emitter>,
+    ) -> HitRecord<'a> {
         HitRecord {
             t,
             p,
@@ -30,6 +33,7 @@ impl<'a> HitRecord<'a> {
             uv,
             bsdf,
             front_face,
+            emitter,
         }
     }
 
@@ -52,11 +56,15 @@ impl<'a> Display for HitRecord<'a> {
             "\nHitRecord [ t = {}
             p = {:?} 
             n = {:?} 
-            uv = {:?} ]",
+            uv = {:?},
+            front_face = {},
+            emitter= {:?} ]",
             self.t,
             self.p.as_slice(),
             self.n.as_slice(),
-            self.uv.as_slice()
+            self.uv.as_slice(),
+            self.front_face,
+            self.emitter,
         )
     }
 }
@@ -69,6 +77,12 @@ pub trait Hittable: Display {
     /// without further information about where and on what
     fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool;
 
-    // returns the enclosing bbox of the hittable between time_start and time_end
+    /// returns the enclosing bbox of the hittable between time_start and time_end
     fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox>;
+
+    /// is this an emitter ?
+    fn is_emitter(&self) -> bool;
+
+    /// returns a reference to the associated emitter or None if none are associated
+    fn emitter(&self) -> &Option<Emitter>;
 }

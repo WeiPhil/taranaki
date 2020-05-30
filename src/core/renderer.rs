@@ -36,7 +36,7 @@ impl Renderer {
                 }
             }
         } else {
-            let debug_pixel = (250 as Float, 111 as Float);
+            let debug_pixel = (240 as Float, 111 as Float);
             if debug_pixel.0 >= self.config.im_width as Float
                 || debug_pixel.0 < 0.0
                 || debug_pixel.1 >= self.config.im_height as Float

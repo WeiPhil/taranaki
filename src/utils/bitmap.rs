@@ -6,6 +6,7 @@ use std::{
     io::{BufReader, BufWriter, Write},
 };
 
+#[derive(Debug)]
 pub struct Bitmap {
     data: Vec<Color3f>,   // pixel color data
     resolution: Vector2u, //(x,y)
@@ -126,7 +127,7 @@ impl Bitmap {
             .data
             .iter()
             .flat_map::<Vec<Float>, _>(|&linear_color| {
-                (linear_to_srgb(linear_color * weight) * 256.0)
+                (linear_to_srgb(linear_color * weight) * 255.0)
                     .iter()
                     .cloned()
                     .collect()
@@ -161,7 +162,7 @@ impl Bitmap {
             let weight = 1.0 / spp as Float;
             let mut pixel_color = weight * color;
 
-            pixel_color = 256.0 * linear_to_srgb(pixel_color);
+            pixel_color = 255.0 * linear_to_srgb(pixel_color);
 
             buf.write_all(
                 format!(

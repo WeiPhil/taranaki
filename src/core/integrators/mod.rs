@@ -6,6 +6,7 @@ use std::{
 };
 
 pub mod raytracer;
+pub mod raytracerlight;
 
 pub trait SamplingIntegrator {
     fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f;
