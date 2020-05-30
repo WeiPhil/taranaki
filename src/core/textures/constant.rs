@@ -1,0 +1,32 @@
+use super::TexturePlugin;
+use crate::utils::vector::*;
+use std::fmt::Display;
+
+/// A constant texture
+pub struct Constant {
+    color: Color3f,
+}
+
+impl Constant {
+    /// Create a new constant texture with the given color
+    pub fn new(color: Color3f) -> Constant {
+        Constant { color }
+    }
+}
+
+impl TexturePlugin for Constant {
+    fn eval(&self, _uv: Point2f, _pos: Point3f) -> Color3f {
+        self.color
+    }
+}
+
+/// Printing Diffuse
+impl Display for Constant {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "ConstantTexture [ color = {:?} ]",
+            self.color.as_slice()
+        )
+    }
+}

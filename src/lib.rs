@@ -57,7 +57,7 @@ impl RenderConfiguration {
 }
 
 pub fn render(config: RenderConfiguration) {
-    let world = random_scene();
+    let world = random_moving_scene();
 
     // Camera setup
     let sensor = Thinlens::new(

@@ -1,8 +1,9 @@
 use crate::utils::{vector::*, Float, UInt};
 use exr::prelude::simple_image::*;
 use std::{
+    fmt::Display,
     fs::File,
-    io::{BufWriter, Write},
+    io::{BufReader, BufWriter, Write},
 };
 
 pub struct Bitmap {
@@ -12,12 +13,92 @@ pub struct Bitmap {
 }
 
 impl Bitmap {
+    /// Create a new Bitmap from raw data with given resolution
     pub fn new(data: Vec<Color3f>, resolution: Vector2u) -> Bitmap {
         Bitmap {
             data,
             resolution,
             pixel_format: String::from("rgb"),
         }
+    }
+
+    /// Create a bitmap from an image file
+    pub fn from_file(filename: &str) -> Bitmap {
+        let file = File::open(filename).expect("Problem opening the image file");
+        // Using a BufWriter is ESSENTIAL, else a lock is taken at each write reducing speed a lot
+
+        let image_format;
+
+        if filename.ends_with(".png") {
+            image_format = image::ImageFormat::Png;
+        } else if filename.ends_with(".exr") {
+            todo!("exr image support");
+        } else if filename.ends_with(".tiff") {
+            image_format = image::ImageFormat::Tiff;
+        } else if filename.ends_with(".gif") {
+            image_format = image::ImageFormat::Gif;
+        } else if filename.ends_with(".jpg") {
+            image_format = image::ImageFormat::Jpeg;
+        } else {
+            panic!("Unsupported file format for Bitmap!");
+        }
+
+        let buf = BufReader::new(file);
+        let image = image::load(buf, image_format).unwrap();
+
+        let max_value_norm;
+        match image.color() {
+            image::ColorType::Rgb8
+            | image::ColorType::L8
+            | image::ColorType::Rgba8
+            | image::ColorType::La8 => max_value_norm = 1.0 / 255.0,
+            image::ColorType::Rgb16
+            | image::ColorType::L16
+            | image::ColorType::Rgba16
+            | image::ColorType::La16 => max_value_norm = 1.0 / 65535.0,
+            _ => {
+                panic!("Unsuported format");
+            }
+        }
+        let image = image.into_rgb();
+        let resolution = Vector2u::new(image.width() as UInt, image.height() as UInt);
+        let raw_data = image.into_raw();
+        let data = raw_data
+            .chunks_exact(3)
+            .map(|rgb| {
+                // we just assume srgb profile images which is a good approximation in most case
+                // the best is still to use exrs!
+                srgb_to_linear(
+                    Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
+                        * max_value_norm,
+                )
+            })
+            .collect();
+        let bitmap = Bitmap {
+            data,
+            resolution,
+            pixel_format: String::from("rgb"),
+        };
+
+        info!("Successfully loaded bitmap: {}", bitmap);
+
+        bitmap
+    }
+
+    pub fn width(&self) -> UInt {
+        self.resolution.x
+    }
+
+    pub fn height(&self) -> UInt {
+        self.resolution.y
+    }
+
+    pub fn resolution(&self) -> &Vector2u {
+        &self.resolution
+    }
+
+    pub fn at(&self, pos: Point2u) -> Color3f {
+        self.data[(self.resolution.x * pos.y + pos.x) as usize]
     }
 
     pub fn write(&self, filename: &str, spp: UInt) {
@@ -139,6 +220,16 @@ impl Bitmap {
         Image::new_from_single_layer(layer)
             .write_to_file(filename, write_options::high())
             .unwrap();
+    }
+}
+
+impl Display for Bitmap {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(
+            fmt,
+            "Bitmap [ resolution = {:?} ]",
+            self.resolution.as_slice(),
+        )
     }
 }
 

@@ -1,6 +1,6 @@
 use crate::{
     core::{bbox::Bbox, bsdfs::Bsdf, hittable::*, ray::Ray},
-    utils::{vector::*, Float},
+    utils::{vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
 
@@ -37,6 +37,14 @@ impl MovingSphere {
             + ((time - self.time_start) / (self.time_end - self.time_start))
                 * (self.center_end - self.center_start)
     }
+
+    /// Computes the uv coordinate for a sphere.
+    /// u and v are respectively theta and phi in spherical coordinates
+    fn get_uv(&self, pos: Point3f) -> Point2f {
+        let phi = pos.z.atan2(pos.x);
+        let theta = pos.y.asin();
+        Point2f::new(1.0 - (phi + PI) * INV_2PI, (theta + PI_2) * INV_PI)
+    }
 }
 
 impl Hittable for MovingSphere {
@@ -62,6 +70,7 @@ impl Hittable for MovingSphere {
                     t,
                     p,
                     if front_face { n } else { -n },
+                    self.get_uv(p),
                     &self.bsdf,
                     front_face,
                 ));
@@ -77,6 +86,7 @@ impl Hittable for MovingSphere {
                     t,
                     p,
                     if front_face { n } else { -n },
+                    self.get_uv(p),
                     &self.bsdf,
                     front_face,
                 ));

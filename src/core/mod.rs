@@ -9,3 +9,4 @@ pub mod ray;
 pub mod renderer;
 pub mod scene;
 pub mod sensors;
+pub mod textures;

@@ -14,7 +14,8 @@ pub type UInt = u64;
 use std::f64;
 
 pub const PI: Float = f64::consts::PI;
-#[allow(dead_code)]
+pub const INV_PI: Float = 1.0 / f64::consts::PI;
+pub const INV_2PI: Float = 1.0 / (2.0 * f64::consts::PI);
 pub const PI_2: Float = f64::consts::PI / 2.0;
 #[allow(dead_code)]
 pub const PI_4: Float = f64::consts::PI / 4.0;

@@ -1,8 +1,14 @@
-use crate::core::{bsdfs::*, bvh::BVH, primitives::*, scene::Scene};
+use crate::core::{
+    bsdfs::*,
+    bvh::BVH,
+    primitives::*,
+    scene::Scene,
+    textures::{Bitmap, Checkerboard, Texture},
+};
 
 use super::{
     random::PCG32,
-    vector::{Color3f, Vector3f},
+    vector::{Color3f, Vector2f, Vector3f},
     Float,
 };
 use std::sync::Arc;
@@ -133,8 +139,15 @@ pub fn random_moving_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
-        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
+        Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
+            Checkerboard::new(
+                Color3f::new(0.9, 0.95, 0.9),
+                Color3f::new(0.01, 0.02, 0.02),
+                Vector2f::new(5000.0, 2000000.0), // it must really be that big...
+            ),
+        )))),
     ));
+
     objects.push(sphere);
 
     for a in -11..11 {
@@ -188,7 +201,9 @@ pub fn random_moving_scene() -> Scene {
     let sphere = Primitives::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
-        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
+        Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
+            Bitmap::new("earthmap.jpg"),
+        )))),
     ));
     objects.push(sphere);
 
@@ -200,6 +215,7 @@ pub fn random_moving_scene() -> Scene {
             0.0,
         ))),
     ));
+
     objects.push(sphere);
 
     let sphere = Primitives::Sphere(Sphere::new(

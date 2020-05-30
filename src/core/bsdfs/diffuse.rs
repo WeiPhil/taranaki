@@ -1,19 +1,30 @@
 use super::BsdfPlugin;
 use crate::{
-    core::{hittable::HitRecord, ray::Ray},
+    core::{
+        hittable::HitRecord,
+        ray::Ray,
+        textures::{Constant, Texture, TexturePlugin},
+    },
     utils::{vector::*, warp},
 };
 use std::fmt::Display;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
+/// If created with a color sets a constant texture
 pub struct Diffuse {
-    albedo: Color3f,
+    albedo: Texture,
 }
 
 impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(albedo: Color3f) -> Diffuse {
-        Diffuse { albedo }
+        Diffuse {
+            albedo: Texture::Constant(Constant::new(albedo)),
+        }
+    }
+
+    pub fn from_texture(texture: Texture) -> Diffuse {
+        Diffuse { albedo: texture }
     }
 }
 
@@ -22,13 +33,13 @@ impl BsdfPlugin for Diffuse {
     fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
         let scatter_direction = rec.n + warp::square_to_random_unit_vector(sample);
         let scattered = Ray::new(rec.p, scatter_direction, ray.time());
-        (Some(scattered), self.albedo.clone())
+        (Some(scattered), self.albedo.eval(rec.uv, rec.p))
     }
 }
 
 /// Printing Diffuse
 impl Display for Diffuse {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Diffuse [ albedo = {:?} ]", self.albedo.as_slice())
+        write!(fmt, "Diffuse [ albedo = {} ]", self.albedo)
     }
 }

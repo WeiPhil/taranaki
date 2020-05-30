@@ -9,39 +9,29 @@ pub struct HitRecord<'a> {
     pub t: Float,
     pub p: Point3f,
     pub n: Normal3f,
+    pub uv: Point2f,
     pub bsdf: &'a Bsdf,
     pub front_face: bool,
 }
 
 impl<'a> HitRecord<'a> {
-    pub fn new(t: Float, p: Point3f, n: Normal3f, bsdf: &'a Bsdf, front_face: bool) -> HitRecord {
+    pub fn new(
+        t: Float,
+        p: Point3f,
+        n: Normal3f,
+        uv: Point2f,
+        bsdf: &'a Bsdf,
+        front_face: bool,
+    ) -> HitRecord {
         HitRecord {
             t,
             p,
             n,
+            uv,
             bsdf,
             front_face,
         }
     }
-
-    // pub fn t(&self) -> Float {
-    //     self.t
-    // }
-
-    // pub fn n(&self) -> &Point3f {
-    //     &self.n
-    // }
-    // pub fn p(&self) -> &Point3f {
-    //     &self.p
-    // }
-
-    // pub fn front_face(&self) -> bool {
-    //     self.front_face
-    // }
-
-    // pub fn bsdf(&self) -> &'a Bsdf {
-    //     &self.bsdf
-    // }
 
     #[inline(always)]
     fn _set_face_normal(&mut self, ray: &Ray, outward_normal: Normal3f) {
@@ -61,10 +51,12 @@ impl<'a> Display for HitRecord<'a> {
             fmt,
             "\nHitRecord [ t = {}
             p = {:?} 
-            n = {:?} ]",
+            n = {:?} 
+            uv = {:?} ]",
             self.t,
             self.p.as_slice(),
-            self.n.as_slice()
+            self.n.as_slice(),
+            self.uv.as_slice()
         )
     }
 }

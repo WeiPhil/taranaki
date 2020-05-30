@@ -1,6 +1,6 @@
 use crate::{
     core::{bbox::Bbox, bsdfs::Bsdf, hittable::*, ray::Ray},
-    utils::{vector::*, Float},
+    utils::{vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
 
@@ -17,6 +17,17 @@ impl Sphere {
             radius,
             bsdf,
         }
+    }
+
+    /// Computes the uv coordinate for a sphere. (for a unit sphere centered at the origin)
+    /// u and v are respectively theta and phi in spherical coordinates
+    fn get_uv(&self, pos: Point3f) -> Point2f {
+        let mut phi = pos.y.atan2(pos.x);
+        if phi < 0.0 {
+            phi = phi + 2.0 * PI;
+        }
+        let theta = (na::clamp(pos.z / self.radius, -1.0, 1.0)).acos();
+        Point2f::new(phi * INV_2PI, theta * INV_PI)
     }
 }
 
@@ -43,6 +54,7 @@ impl Hittable for Sphere {
                     t,
                     p,
                     if front_face { n } else { -n },
+                    self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
                 ));
@@ -58,6 +70,7 @@ impl Hittable for Sphere {
                     t,
                     p,
                     if front_face { n } else { -n },
+                    self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
                 ));
