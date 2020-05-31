@@ -17,5 +17,8 @@ pub const PI: Float = f64::consts::PI;
 pub const INV_PI: Float = 1.0 / f64::consts::PI;
 pub const INV_2PI: Float = 1.0 / (2.0 * f64::consts::PI);
 pub const PI_2: Float = f64::consts::PI / 2.0;
+pub const INF: Float = std::f64::INFINITY;
+pub const NEG_INF: Float = std::f64::NEG_INFINITY;
+
 #[allow(dead_code)]
 pub const PI_4: Float = f64::consts::PI / 4.0;

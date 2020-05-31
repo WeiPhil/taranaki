@@ -2,13 +2,13 @@ use super::{
     bbox::Bbox,
     emitters::Emitter,
     hittable::{HitRecord, Hittable},
-    primitives::Primitives,
+    primitives::Primitive,
     // scene::Scene,
     // primitives::Primsitive,
     ray::Ray,
 };
 use crate::utils::{random::PCG32, Float};
-use std::{cmp::Ordering, fmt::Display};
+use std::{cmp::Ordering, fmt::Display, sync::Arc};
 
 pub struct BVH {
     pub root: BVHElement,
@@ -21,12 +21,12 @@ pub enum BVHElement {
         left: Box<BVHElement>,
         right: Box<BVHElement>,
     },
-    Leaf(Primitives),
+    Leaf(Arc<Primitive>),
 }
 
 impl BVH {
     pub fn new(
-        objects: Vec<Primitives>,
+        objects: Vec<Arc<Primitive>>,
         time_start: Float,
         time_end: Float,
         rng: &mut PCG32,
@@ -39,7 +39,7 @@ impl BVH {
 
 impl BVHElement {
     fn new(
-        mut objects: Vec<Primitives>,
+        mut objects: Vec<Arc<Primitive>>,
         time_start: Float,
         time_end: Float,
         rng: &mut PCG32,
@@ -53,7 +53,7 @@ impl BVHElement {
 
         let axis = rng.in_range::<usize>(0, 3);
 
-        let box_compare = |a: &Primitives, b: &Primitives| match (
+        let box_compare = |a: &Arc<Primitive>, b: &Arc<Primitive>| match (
             a.bbox(time_start, time_end),
             b.bbox(time_start, time_end),
         ) {
@@ -117,7 +117,7 @@ impl BVHElement {
     }
 }
 
-impl Hittable for BVHElement {
+impl<'a> Hittable for BVHElement {
     fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
         match self {
             BVHElement::Node { bbox, left, right } => {

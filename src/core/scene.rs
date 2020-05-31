@@ -5,7 +5,7 @@ use std::fmt::Display;
 // pub struct Scene(pub Vec<Primitives>);
 pub struct Scene(pub BVH);
 
-impl Hittable for Scene {
+impl<'a> Hittable for Scene {
     fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
         (self.0).root.ray_intersect(ray, t_min, t_max)
     }

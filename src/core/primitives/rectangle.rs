@@ -10,36 +10,52 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
+pub enum Axis {
+    XY,
+    XZ,
+    YZ,
+}
+
 /// A z axis aligned rectangle
 pub struct Rectangle {
-    x_coords: Point2f,
-    y_coords: Point2f,
-    z: Float,
+    axis: Axis,
+    coords_0: Point2f, //> limits of first axis  eg. for Axis::XY -> X
+    coords_1: Point2f, //> limits of second axis eg. for Axis::XY -> Y
+    fixed: Float,      //> fixed component       eg. for Axis::XY -> Z
     bsdf: Arc<Bsdf>,
     emitter: Option<Emitter>,
 }
 
 impl Rectangle {
-    pub fn new(x_coords: Point2f, y_coords: Point2f, z: Float, bsdf: Arc<Bsdf>) -> Rectangle {
+    pub fn new(
+        axis: Axis,
+        coords_0: Point2f,
+        coords_1: Point2f,
+        fixed: Float,
+        bsdf: Arc<Bsdf>,
+    ) -> Rectangle {
         Rectangle {
-            x_coords,
-            y_coords,
-            z,
+            axis,
+            coords_0,
+            coords_1,
+            fixed,
             bsdf,
             emitter: None,
         }
     }
 
     pub fn new_as_emitter(
-        x_coords: Point2f,
-        y_coords: Point2f,
-        z: Float,
+        axis: Axis,
+        coords_0: Point2f,
+        coords_1: Point2f,
+        fixed: Float,
         emitter: Emitter,
     ) -> Rectangle {
         Rectangle {
-            x_coords,
-            y_coords,
-            z,
+            axis,
+            coords_0,
+            coords_1,
+            fixed,
             bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
             emitter: Some(emitter),
         }
@@ -47,39 +63,59 @@ impl Rectangle {
 
     /// Computes the uv coordinates for a rectangle.
     fn get_uv(&self, pos: Point3f) -> Point2f {
+        let swizzled_pos = match self.axis {
+            Axis::XY => pos.xyz(),
+            Axis::XZ => pos.xzy(),
+            Axis::YZ => pos.yzx(),
+        };
+
         Point2f::new(
-            (pos.x - self.x_coords[0]) / (self.x_coords[1] - self.x_coords[0]),
-            (pos.y - self.y_coords[0]) / (self.y_coords[1] - self.y_coords[0]),
+            (swizzled_pos.x - self.coords_0[0]) / (self.coords_0[1] - self.coords_0[0]),
+            (swizzled_pos.y - self.coords_1[0]) / (self.coords_1[1] - self.coords_1[0]),
         )
     }
 }
 
 impl Hittable for Rectangle {
     fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        let t = (self.z - ray.origin().z) / ray.dir().z;
+        // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
+        // the base algorithm is the one for XY aligned planes
+        let (swizzled_origin, swizzled_dir) = match self.axis {
+            Axis::XY => (ray.origin().xyz(), ray.dir().xyz()),
+            Axis::XZ => (ray.origin().xzy(), ray.dir().xzy()),
+            Axis::YZ => (ray.origin().yzx(), ray.dir().yzx()),
+        };
+
+        let t = (self.fixed - swizzled_origin.z) / swizzled_dir.z;
 
         if t < t_min || t > t_max {
             return None;
         }
 
-        let x = ray.origin().x + t * ray.dir().x;
-        let y = ray.origin().y + t * ray.dir().y;
-        if x < self.x_coords[0]
-            || x > self.x_coords[1]
-            || y < self.y_coords[0]
-            || y > self.y_coords[1]
+        let coord_0 = swizzled_origin.x + t * swizzled_dir.x;
+        let coord_1 = swizzled_origin.y + t * swizzled_dir.y;
+        let n = match self.axis {
+            Axis::XY => Normal3f::new(0.0, 0.0, 1.0),
+            Axis::XZ => Normal3f::new(0.0, 1.0, 0.0),
+            Axis::YZ => Normal3f::new(1.0, 0.0, 0.0),
+        };
+
+        if coord_0 < self.coords_0[0]
+            || coord_0 > self.coords_0[1]
+            || coord_1 < self.coords_1[0]
+            || coord_1 > self.coords_1[1]
         {
             return None;
         }
 
-        let n = Normal3f::new(0.0, 0.0, 1.0);
         let front_face = ray.dir().dot(&n) < 0.0;
         let p = ray.at(t);
+
         Some(HitRecord::new(
             t,
             p,
             if front_face { n } else { -n },
-            self.get_uv(p), // transforming into zero center unit sphere
+            self.get_uv(p),
             &self.bsdf,
             front_face,
             self.emitter(),
@@ -87,18 +123,27 @@ impl Hittable for Rectangle {
     }
 
     fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let t = (self.z - ray.origin().z) / ray.dir().z;
+        // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
+        // the base algorithm is the one for XY aligned planes
+        let (swizzled_origin, swizzled_dir) = match self.axis {
+            Axis::XY => (ray.origin().xyz(), ray.dir().xyz()),
+            Axis::XZ => (ray.origin().xzy(), ray.dir().xzy()),
+            Axis::YZ => (ray.origin().yzx(), ray.dir().yzx()),
+        };
+
+        let t = (self.fixed - swizzled_origin.z) / swizzled_dir.z;
 
         if t < t_min || t > t_max {
             return false;
         }
 
-        let x = ray.origin().x + t * ray.dir().x;
-        let y = ray.origin().y + t * ray.dir().y;
-        if x < self.x_coords[0]
-            || x > self.x_coords[1]
-            || y < self.y_coords[0]
-            || y > self.y_coords[1]
+        let coord_0 = swizzled_origin.x + t * swizzled_dir.x;
+        let coord_1 = swizzled_origin.y + t * swizzled_dir.y;
+
+        if coord_0 < self.coords_0[0]
+            || coord_0 > self.coords_0[1]
+            || coord_1 < self.coords_1[0]
+            || coord_1 > self.coords_1[1]
         {
             return false;
         }
@@ -107,10 +152,20 @@ impl Hittable for Rectangle {
     }
 
     fn bbox(&self, _time_start: Float, _time_end: Float) -> Option<Bbox> {
-        Some(Bbox::new(
-            Point3f::new(self.x_coords[0], self.y_coords[0], self.z - 1e-4),
-            Point3f::new(self.x_coords[1], self.y_coords[1], self.z + 1e-4),
-        ))
+        match self.axis {
+            Axis::XY => Some(Bbox::new(
+                Point3f::new(self.coords_0[0], self.coords_1[0], self.fixed - 1e-4),
+                Point3f::new(self.coords_0[1], self.coords_1[1], self.fixed + 1e-4),
+            )),
+            Axis::XZ => Some(Bbox::new(
+                Point3f::new(self.coords_0[0], self.fixed - 1e-4, self.coords_1[0]),
+                Point3f::new(self.coords_0[1], self.fixed + 1e-4, self.coords_1[1]),
+            )),
+            Axis::YZ => Some(Bbox::new(
+                Point3f::new(self.fixed - 1e-4, self.coords_0[0], self.coords_1[0]),
+                Point3f::new(self.fixed + 1e-4, self.coords_0[1], self.coords_1[1]),
+            )),
+        }
     }
 
     fn is_emitter(&self) -> bool {
@@ -127,14 +182,14 @@ impl Display for Rectangle {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Rectangle [ x_ccord = {:?}
-            y_coords = {:?} 
-            z = {}
+            "Rectangle [ coords_0 = {:?}
+            coords_1 = {:?} 
+            fixed = {}
             bsdf = {}
             bbox = {} ]",
-            self.x_coords.as_slice(),
-            self.y_coords.as_slice(),
-            self.z,
+            self.coords_0.as_slice(),
+            self.coords_1.as_slice(),
+            self.fixed,
             self.bsdf,
             self.bbox(0.0, 0.0).unwrap(),
         )

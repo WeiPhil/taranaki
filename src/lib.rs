@@ -18,7 +18,7 @@ use crate::core::sensors::*;
 use crate::utils::{scenes::*, vector::*, Float, UInt};
 
 use crate::core::{
-    integrators::{raytracerlight::RaytracerLight, Integrator::*},
+    integrators::{raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator::*},
     renderer::Renderer,
 };
 use std::sync::Arc;
@@ -57,16 +57,28 @@ impl RenderConfiguration {
 }
 
 pub fn render(config: RenderConfiguration) {
-    let world = rectangle_light_scene();
+    let world = cornell_box(); //cornell_box();
 
     // Camera setup
+    // let sensor = Thinlens::new(
+    //     Vector3f::new(13.0, 2.0, 3.0),
+    //     Vector3f::new(0.0, 0.0, 0.0),
+    //     Vector3f::new(0.0, 1.0, 0.0),
+    //     40.0,
+    //     config.ratio,
+    //     0.1,
+    //     10.0,
+    // )
+    // .with_time(0.0, 1.0);
+
+    // cornell box view
     let sensor = Thinlens::new(
-        Vector3f::new(13.0, 2.0, 3.0),
-        Vector3f::new(0.0, 0.0, 0.0),
+        Vector3f::new(278.0, 278.0, -800.0),
+        Vector3f::new(278.0, 278.0, 0.0),
         Vector3f::new(0.0, 1.0, 0.0),
         40.0,
         config.ratio,
-        0.1,
+        0.0,
         10.0,
     )
     .with_time(0.0, 1.0);

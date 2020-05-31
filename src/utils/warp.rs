@@ -30,7 +30,7 @@ pub fn square_to_uniform_disk(sample: Point2f) -> Point2f {
     let r = (sample[0]).sqrt();
     let theta = 2.0 * PI * sample[1];
     let (sin_theta, cos_theta) = theta.sin_cos();
-    return Point2f::new(r * sin_theta, r * cos_theta);
+    return Point2f::new(r * cos_theta, r * sin_theta);
 }
 
 pub fn random_in_unit_sphere(rng: &mut PCG32) -> Vector3f {
