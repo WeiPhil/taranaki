@@ -1,0 +1,141 @@
+use crate::{
+    core::{
+        bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, hittable::*, primitives::Primitive, ray::Ray,
+    },
+    utils::{vector::*, INF, NEG_INF},
+    Float,
+};
+use rand::thread_rng;
+use std::{fmt::Display, sync::Arc};
+
+/// A homogenous participating medium
+pub struct Homogeneous {
+    boundary: Arc<Primitive>,
+    phase: Arc<Bsdf>,
+    neg_inv_density: Float,
+}
+
+impl Homogeneous {
+    pub fn new(boundary: Arc<Primitive>, phase: Arc<Bsdf>, density: Float) -> Homogeneous {
+        Homogeneous {
+            boundary,
+            phase,
+            neg_inv_density: -1.0 / density,
+        }
+    }
+
+    pub fn new_as_emitter(
+        boundary: Arc<Primitive>,
+        phase: Arc<Bsdf>,
+        density: Float,
+    ) -> Homogeneous {
+        Homogeneous {
+            boundary,
+            phase,
+            neg_inv_density: -1.0 / density,
+        }
+    }
+}
+
+impl Hittable for Homogeneous {
+    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        if let Some(rec1) = &mut self.boundary.ray_intersect(ray, NEG_INF, INF) {
+            if let Some(rec2) = &mut self.boundary.ray_intersect(ray, rec1.t + 1e-4, INF) {
+                if rec1.t < t_min {
+                    rec1.t = t_min
+                };
+                if rec2.t > t_max {
+                    rec2.t = t_max
+                };
+
+                if rec1.t >= rec2.t {
+                    return None;
+                }
+
+                if rec1.t < 0.0 {
+                    rec1.t = 0.0;
+                }
+                let mut rng = thread_rng();
+                use crate::rand::Rng;
+
+                let ray_length = ray.dir().norm();
+                let distance_inside_boundary = (rec2.t - rec1.t) * ray_length;
+                let hit_distance = self.neg_inv_density * rng.gen::<Float>().ln();
+
+                if hit_distance > distance_inside_boundary {
+                    return None;
+                }
+
+                let t = rec1.t + hit_distance / ray_length;
+                return Some(HitRecord::new(
+                    t,
+                    ray.at(t),
+                    Normal3f::new(0.0, 0.0, 1.0),
+                    Point2f::zeros(),
+                    &self.phase,
+                    true,
+                    self.emitter(),
+                ));
+            }
+        }
+        None
+    }
+
+    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        if let Some(rec1) = &mut self.boundary.ray_intersect(ray, NEG_INF, INF) {
+            if let Some(rec2) = &mut self.boundary.ray_intersect(ray, rec1.t + 1e-4, INF) {
+                if rec1.t < t_min {
+                    rec1.t = t_min
+                };
+                if rec2.t > t_max {
+                    rec2.t = t_max
+                };
+
+                if rec1.t >= rec2.t {
+                    return false;
+                }
+
+                if rec1.t < 0.0 {
+                    rec1.t = 0.0;
+                }
+                let mut rng = thread_rng();
+                use crate::rand::Rng;
+
+                let ray_length = ray.dir().norm();
+                let distance_inside_boundary = (rec2.t - rec1.t) * ray_length;
+                let hit_distance = self.neg_inv_density * rng.gen::<Float>().ln();
+
+                if hit_distance > distance_inside_boundary {
+                    return false;
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+        self.boundary.bbox(time_start, time_end)
+    }
+
+    fn is_emitter(&self) -> bool {
+        self.boundary.is_emitter()
+    }
+
+    fn emitter(&self) -> &Option<Emitter> {
+        &self.boundary.emitter()
+    }
+}
+
+/// Printing  Homogeneous
+impl Display for Homogeneous {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "Homogeneous [ {}
+            bbox = {} ]",
+            self.boundary,
+            self.bbox(0.0, 0.0).unwrap(),
+        )
+    }
+}

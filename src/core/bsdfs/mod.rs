@@ -8,7 +8,7 @@ pub use diffuse::Diffuse;
 pub use null::Null;
 pub use roughmirror::RoughMirror;
 
-use super::{hittable::HitRecord, ray::Ray};
+use super::{hittable::HitRecord, phases::PhaseFunction, ray::Ray};
 use crate::utils::vector::*;
 use std::fmt::Display;
 
@@ -16,6 +16,7 @@ pub enum Bsdf {
     Dielectric(Dielectric),
     Diffuse(Diffuse),
     RoughMirror(RoughMirror),
+    PhaseFunction(PhaseFunction),
     Null(Null),
 }
 
@@ -33,6 +34,9 @@ impl Display for Bsdf {
                 Bsdf::Dielectric(bsdf) => bsdf.to_string(),
                 Bsdf::Diffuse(bsdf) => bsdf.to_string(),
                 Bsdf::RoughMirror(bsdf) => bsdf.to_string(),
+                Bsdf::PhaseFunction(phase) => match phase {
+                    PhaseFunction::Isotropic(bsdf) => bsdf.to_string(),
+                },
                 Bsdf::Null(bsdf) => bsdf.to_string(),
             }
         )
@@ -46,6 +50,9 @@ impl BsdfPlugin for Bsdf {
             Bsdf::Dielectric(bsdf) => bsdf.scatter(ray, rec, sample),
             Bsdf::Diffuse(bsdf) => bsdf.scatter(ray, rec, sample),
             Bsdf::RoughMirror(bsdf) => bsdf.scatter(ray, rec, sample),
+            Bsdf::PhaseFunction(phase) => match phase {
+                PhaseFunction::Isotropic(bsdf) => bsdf.scatter(ray, rec, sample),
+            },
             Bsdf::Null(bsdf) => bsdf.scatter(ray, rec, sample),
         }
     }

@@ -57,7 +57,7 @@ impl RenderConfiguration {
 }
 
 pub fn render(config: RenderConfiguration) {
-    let world = cornell_box(); //cornell_box();
+    let world = final_scene_riowir_two();
 
     // Camera setup
     // let sensor = Thinlens::new(
@@ -71,9 +71,9 @@ pub fn render(config: RenderConfiguration) {
     // )
     // .with_time(0.0, 1.0);
 
-    // cornell box view
+    // final scene view
     let sensor = Thinlens::new(
-        Vector3f::new(278.0, 278.0, -800.0),
+        Vector3f::new(478.0, 278.0, -600.0),
         Vector3f::new(278.0, 278.0, 0.0),
         Vector3f::new(0.0, 1.0, 0.0),
         40.0,

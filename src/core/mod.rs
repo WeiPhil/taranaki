@@ -5,6 +5,8 @@ pub mod common;
 pub mod emitters;
 pub mod hittable;
 pub mod integrators;
+pub mod mediums;
+pub mod phases;
 pub mod primitives;
 pub mod ray;
 pub mod renderer;

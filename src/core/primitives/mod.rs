@@ -5,7 +5,7 @@ pub mod movingsphere;
 pub mod rectangle;
 pub mod sphere;
 
-use super::emitters::Emitter;
+use super::{emitters::Emitter, mediums::Medium};
 use crate::core::{hittable::Hittable, ray::Ray};
 use crate::utils::Float;
 pub use cube::Cube;
@@ -14,7 +14,7 @@ pub use instancerot::InstanceRot;
 pub use movingsphere::MovingSphere;
 pub use rectangle::Rectangle;
 pub use sphere::Sphere;
-use std::{fmt::Display, sync::Arc};
+use std::fmt::Display;
 
 pub enum Primitive {
     Sphere(Sphere),
@@ -23,6 +23,7 @@ pub enum Primitive {
     Cube(Cube),
     Instance(Instance),
     InstanceRot(InstanceRot),
+    Medium(Medium),
 }
 
 impl Display for Primitive {
@@ -37,6 +38,9 @@ impl Display for Primitive {
                 Primitive::Cube(primitive) => primitive.to_string(),
                 Primitive::Instance(primitive) => primitive.to_string(),
                 Primitive::InstanceRot(primitive) => primitive.to_string(),
+                Primitive::Medium(primitive) => match primitive {
+                    Medium::Homogeneous(medium) => medium.to_string(),
+                },
             }
         )
     }
@@ -56,6 +60,9 @@ impl<'a> Hittable for Primitive {
             Primitive::Cube(primitive) => primitive.ray_intersect(ray, t_min, t_max),
             Primitive::Instance(primitive) => primitive.ray_intersect(ray, t_min, t_max),
             Primitive::InstanceRot(primitive) => primitive.ray_intersect(ray, t_min, t_max),
+            Primitive::Medium(primitive) => match primitive {
+                Medium::Homogeneous(medium) => medium.ray_intersect(ray, t_min, t_max),
+            },
         }
     }
     fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
@@ -66,6 +73,9 @@ impl<'a> Hittable for Primitive {
             Primitive::Cube(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
             Primitive::Instance(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
             Primitive::InstanceRot(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
+            Primitive::Medium(primitive) => match primitive {
+                Medium::Homogeneous(medium) => medium.shadow_ray_intersect(ray, t_min, t_max),
+            },
         }
     }
     fn bbox(&self, time_start: Float, time_end: Float) -> Option<super::bbox::Bbox> {
@@ -76,6 +86,9 @@ impl<'a> Hittable for Primitive {
             Primitive::Cube(primitive) => primitive.bbox(time_start, time_end),
             Primitive::Instance(primitive) => primitive.bbox(time_start, time_end),
             Primitive::InstanceRot(primitive) => primitive.bbox(time_start, time_end),
+            Primitive::Medium(primitive) => match primitive {
+                Medium::Homogeneous(medium) => medium.bbox(time_start, time_end),
+            },
         }
     }
 
@@ -87,6 +100,9 @@ impl<'a> Hittable for Primitive {
             Primitive::Cube(primitive) => primitive.is_emitter(),
             Primitive::Instance(primitive) => primitive.is_emitter(),
             Primitive::InstanceRot(primitive) => primitive.is_emitter(),
+            Primitive::Medium(primitive) => match primitive {
+                Medium::Homogeneous(medium) => medium.is_emitter(),
+            },
         }
     }
 
@@ -98,6 +114,9 @@ impl<'a> Hittable for Primitive {
             Primitive::Cube(primitive) => primitive.emitter(),
             Primitive::Instance(primitive) => primitive.emitter(),
             Primitive::InstanceRot(primitive) => primitive.emitter(),
+            Primitive::Medium(primitive) => match primitive {
+                Medium::Homogeneous(medium) => medium.emitter(),
+            },
         }
     }
 }
