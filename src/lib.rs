@@ -22,6 +22,7 @@ use crate::core::{
     renderer::Renderer,
 };
 use std::sync::Arc;
+
 pub struct RenderConfiguration {
     pub im_width: UInt,
     pub im_height: UInt,

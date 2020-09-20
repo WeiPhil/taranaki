@@ -205,7 +205,7 @@ use std::sync::Arc;
 //         Vector3f::new(-4.0, 1.0, 0.0),
 //         1.0,
 //         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
-//             BitmapTexture::new("earthmap.jpg"),
+//             BitmapTexture::new("data/earthmap.jpg"),
 //         )))),
 //     ));
 //     objects.push(sphere);
@@ -343,7 +343,7 @@ pub fn rectangle_light_scene() -> Scene {
         Vector3f::new(0.0, 2.0, 0.0),
         2.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
-            BitmapTexture::new("kitchen_wood_diff_2k.png"),
+            BitmapTexture::new("data/kitchen_wood_diff_2k.png"),
         )))),
     )));
     objects.push(sphere);
@@ -669,7 +669,7 @@ pub fn final_scene_riowir_two() -> Scene {
         Vector3f::new(400.0, 200.0, 400.0),
         100.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
-            BitmapTexture::new("kitchen_wood_diff_2k.png"),
+            BitmapTexture::new("data/kitchen_wood_diff_2k.png"),
         )))),
     )));
     objects.push(wood_sphere);
