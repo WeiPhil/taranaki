@@ -1,4 +1,5 @@
 pub mod bitmap;
+pub mod clparsing;
 pub mod logger;
 pub mod random;
 pub mod scenes;

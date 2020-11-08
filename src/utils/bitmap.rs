@@ -216,7 +216,7 @@ impl Bitmap {
             .with_block_format(None, attribute::LineOrder::Increasing);
 
         layer.attributes.owner = Some("Philippe Weier".try_into().unwrap());
-        layer.attributes.comments = Some("Rendered in riowir".try_into().unwrap());
+        layer.attributes.comments = Some("Rendered in taranaki".try_into().unwrap());
 
         Image::new_from_single_layer(layer)
             .write_to_file(filename, write_options::high())

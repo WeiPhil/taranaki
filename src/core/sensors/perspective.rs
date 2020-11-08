@@ -1,4 +1,4 @@
-use super::Sensor;
+use super::SensorPlugin;
 use crate::core::ray::Ray;
 use crate::utils::{random::PCG32, vector::*, Float};
 use std::fmt::Display;
@@ -39,7 +39,7 @@ impl Perspective {
     }
 }
 
-impl Sensor for Perspective {
+impl SensorPlugin for Perspective {
     fn get_ray(&self, s: Float, t: Float, _rng: &mut PCG32) -> Ray {
         Ray::new(
             self.origin,

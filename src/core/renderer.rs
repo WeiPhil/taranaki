@@ -1,17 +1,12 @@
-use super::{integrators::Integrator, sensors::Sensor};
+use super::{integrators::Integrator, sensors::SensorPlugin};
 use crate::core::scene::Scene;
 use crate::{
     utils::{bitmap::Bitmap, random::PCG32, vector::*, Float, UInt},
     RenderConfiguration,
 };
 use rayon::prelude::*;
-use std::{
-    marker::{Send, Sync},
-    sync::Arc,
-};
 
 pub struct Renderer {
-    pub sensor: Arc<dyn Sensor + Sync + Send>,
     pub use_progressive: bool,
     pub integrator: Integrator,
     pub config: RenderConfiguration,
@@ -84,7 +79,7 @@ impl Renderer {
                                 (x + rng.next::<Float>()) / (im_res.x - 1.0),
                                 (y + rng.next::<Float>()) / (im_res.y - 1.0),
                             );
-                            let ray = self.sensor.get_ray(s, t, &mut rng);
+                            let ray = self.scene.sensor.get_ray(s, t, &mut rng);
 
                             sampling_integrator.sample(
                                 ray,
@@ -123,7 +118,7 @@ impl Renderer {
                         (x + rng.next::<Float>()) / (im_res.x - 1.0),
                         (y + rng.next::<Float>()) / (im_res.y - 1.0),
                     );
-                    let ray = self.sensor.get_ray(s, t, &mut rng);
+                    let ray = self.scene.sensor.get_ray(s, t, &mut rng);
 
                     sampling_integrator.sample(ray, &self.scene, self.config.max_depth, &mut rng)
                 };

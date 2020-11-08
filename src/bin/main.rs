@@ -1,12 +1,16 @@
-use riowir::*;
-use utils::logger;
+use log::debug;
+use taranaki::render;
+use taranaki::utils::{clparsing::parse_command_line, logger};
 
 fn main() {
+    let config = parse_command_line();
+
     logger::init();
 
-    let config =
-        // RenderConfiguration::new(384, 216, 1024, 50, String::from("image.png"), false, true);
-    RenderConfiguration::new(300, 300, 10000, 50, String::from("final_scene_riowir_two.exr"), false, true);
+    debug!(
+        "Command line settings: spp {} , scene_name {} , output_filename {} , depth {}, width {}, height {}, single_threaded? {}, progressive? {}",
+        config.spp, config.scene_name, config.output_filename, config.max_depth, config.im_width, config.im_height, config.single_threaded, config.progressive
+    );
 
     render(config);
 }

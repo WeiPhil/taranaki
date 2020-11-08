@@ -14,21 +14,22 @@ pub mod core;
 pub mod utils;
 
 /// Render Process
-use crate::core::sensors::*;
-use crate::utils::{scenes::*, vector::*, Float, UInt};
+use crate::utils::{vector::*, Float, UInt};
 
 use crate::core::{
     integrators::{raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator::*},
     renderer::Renderer,
+    scene::Scene,
 };
 use std::sync::Arc;
 
 pub struct RenderConfiguration {
     pub im_width: UInt,
     pub im_height: UInt,
-    pub ratio: Float,
+    pub aspect_ratio: Float,
     pub spp: UInt,
     pub max_depth: UInt,
+    pub scene_name: String,
     pub output_filename: String,
     pub single_threaded: bool,
     pub progressive: bool,
@@ -40,6 +41,7 @@ impl RenderConfiguration {
         im_height: UInt,
         spp: UInt,
         max_depth: UInt,
+        scene_name: String,
         output_filename: String,
         single_threaded: bool,
         progressive: bool,
@@ -47,9 +49,10 @@ impl RenderConfiguration {
         RenderConfiguration {
             im_width,
             im_height,
-            ratio: im_width as Float / im_height as Float,
+            aspect_ratio: im_width as Float / im_height as Float,
             spp,
             max_depth,
+            scene_name,
             output_filename,
             single_threaded,
             progressive,
@@ -58,38 +61,13 @@ impl RenderConfiguration {
 }
 
 pub fn render(config: RenderConfiguration) {
-    let world = final_scene_riowir_two();
-
-    // Camera setup
-    // let sensor = Thinlens::new(
-    //     Vector3f::new(13.0, 2.0, 3.0),
-    //     Vector3f::new(0.0, 0.0, 0.0),
-    //     Vector3f::new(0.0, 1.0, 0.0),
-    //     40.0,
-    //     config.ratio,
-    //     0.1,
-    //     10.0,
-    // )
-    // .with_time(0.0, 1.0);
-
-    // final scene view
-    let sensor = Thinlens::new(
-        Vector3f::new(478.0, 278.0, -600.0),
-        Vector3f::new(278.0, 278.0, 0.0),
-        Vector3f::new(0.0, 1.0, 0.0),
-        40.0,
-        config.ratio,
-        0.0,
-        10.0,
-    )
-    .with_time(0.0, 1.0);
+    let test_scene = Scene::from_config(&config);
 
     let renderer = Renderer {
-        sensor: Arc::new(sensor),
         use_progressive: config.progressive,
         integrator: SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
         config: config,
-        scene: world,
+        scene: test_scene,
     };
 
     renderer.render();

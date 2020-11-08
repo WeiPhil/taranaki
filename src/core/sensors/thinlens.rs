@@ -1,4 +1,4 @@
-use super::Sensor;
+use super::SensorPlugin;
 use crate::core::ray::Ray;
 use crate::utils::{random::PCG32, vector::*, warp, Float};
 use std::fmt::Display;
@@ -60,7 +60,7 @@ impl Thinlens {
     }
 }
 
-impl Sensor for Thinlens {
+impl SensorPlugin for Thinlens {
     fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray {
         let rd = self.lens_radius * warp::square_to_uniform_disk(rng.next::<Point2f>());
         let offset = rd[0] * self.u + rd[1] * self.v;

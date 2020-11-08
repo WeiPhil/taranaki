@@ -1,12 +1,16 @@
-use crate::core::{
-    bsdfs::*,
-    bvh::BVH,
-    emitters::{ConstantEmitter, Emitter},
-    mediums::{Homogeneous, Medium},
-    phases::{Isotropic, PhaseFunction},
-    primitives::*,
-    scene::Scene,
-    textures::{BitmapTexture, CheckerboardTexture, Texture},
+use crate::{
+    core::{
+        bsdfs::*,
+        bvh::BVH,
+        emitters::{ConstantEmitter, Emitter},
+        mediums::{Homogeneous, Medium},
+        phases::{Isotropic, PhaseFunction},
+        primitives::*,
+        scene::Scene,
+        sensors::{Sensor, Thinlens},
+        textures::{BitmapTexture, CheckerboardTexture, Texture},
+    },
+    RenderConfiguration,
 };
 
 use super::{
@@ -16,222 +20,271 @@ use super::{
 };
 use std::sync::Arc;
 
-// pub fn simple_scene() -> Scene {
-//     let mut rng = PCG32::new();
+pub fn simple_scene(config: &RenderConfiguration) -> Scene {
+    let mut rng = PCG32::new();
 
-//     let mut objects: Vec<Primitive> = Vec::new();
+    let mut objects = Vec::new();
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(-4.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(-4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
+    )));
+    objects.push(sphere);
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(4.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
-//             Vector3f::new(0.8, 0.8, 0.8),
-//             0.0,
-//         ))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
+            Vector3f::new(0.8, 0.8, 0.8),
+            0.0,
+        ))),
+    )));
+    objects.push(sphere);
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(0.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(0.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
+    )));
+    objects.push(sphere);
 
-//     let bvh = BVH::new(objects, 0.0, 1.0, &mut rng);
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(13.0, 2.0, 3.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
 
-//     Scene(bvh)
-// }
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
+}
 
-// pub fn random_scene() -> Scene {
-//     let mut rng = PCG32::new();
+pub fn random_scene(config: &RenderConfiguration) -> Scene {
+    let mut rng = PCG32::new();
 
-//     let mut objects = Vec::new();
+    let mut objects = Vec::new();
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(0.0, -1000.0, 0.0),
-//         1000.0,
-//         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(0.0, -1000.0, 0.0),
+        1000.0,
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
+    )));
+    objects.push(sphere);
 
-//     for a in -11..11 {
-//         for b in -11..11 {
-//             let (a, b) = (a as Float, b as Float);
-//             let choose_mat: Float = rng.next();
-//             let center = Vector3f::new(
-//                 a + 0.9 * rng.next::<Float>(),
-//                 0.2,
-//                 b + 0.9 * rng.next::<Float>(),
-//             );
-//             if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
-//                 if choose_mat < 0.8 {
-//                     // diffuse
-//                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
-//                     let size = rng.next::<Float>() * 0.2 + 0.05;
+    for a in -11..11 {
+        for b in -11..11 {
+            let (a, b) = (a as Float, b as Float);
+            let choose_mat: Float = rng.next();
+            let center = Vector3f::new(
+                a + 0.9 * rng.next::<Float>(),
+                0.2,
+                b + 0.9 * rng.next::<Float>(),
+            );
+            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
+                if choose_mat < 0.8 {
+                    // diffuse
+                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
 
-//                     let sphere = Primitive::Sphere(Sphere::new(
-//                         center,
-//                         size,
-//                         Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
-//                     ));
-//                     objects.push(sphere);
-//                 } else if choose_mat < 0.95 {
-//                     // metal
-//                     let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
-//                     let fuzz = rng.next::<Float>() * 0.5;
-//                     let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                        center,
+                        size,
+                        Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
+                    )));
+                    objects.push(sphere);
+                } else if choose_mat < 0.95 {
+                    // metal
+                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
+                    let fuzz = rng.next::<Float>() * 0.5;
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
 
-//                     let sphere = Primitive::Sphere(Sphere::new(
-//                         center,
-//                         size,
-//                         Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
-//                     ));
-//                     objects.push(sphere);
-//                 } else {
-//                     let sphere = Primitive::Sphere(Sphere::new(
-//                         center,
-//                         0.2,
-//                         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
-//                     ));
-//                     objects.push(sphere);
-//                 }
-//             }
-//         }
-//     }
+                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                        center,
+                        size,
+                        Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
+                    )));
+                    objects.push(sphere);
+                } else {
+                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                        center,
+                        0.2,
+                        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
+                    )));
+                    objects.push(sphere);
+                }
+            }
+        }
+    }
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(-4.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(-4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
+    )));
+    objects.push(sphere);
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(4.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
-//             Vector3f::new(0.8, 0.8, 0.8),
-//             0.0,
-//         ))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
+            Vector3f::new(0.8, 0.8, 0.8),
+            0.0,
+        ))),
+    )));
+    objects.push(sphere);
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(0.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
-//     ));
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(0.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
+    )));
+    objects.push(sphere);
 
-//     Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
-// }
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(13.0, 2.0, 3.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
 
-// pub fn random_moving_scene() -> Scene {
-//     let mut rng = PCG32::new();
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
+}
 
-//     let mut objects = Vec::new();
+pub fn random_moving_scene(config: &RenderConfiguration) -> Scene {
+    let mut rng = PCG32::new();
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(0.0, -1000.0, 0.0),
-//         1000.0,
-//         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
-//             CheckerboardTexture::new(
-//                 Color3f::new(0.9, 0.95, 0.9),
-//                 Color3f::new(0.01, 0.02, 0.02),
-//                 Vector2f::new(5000.0, 2000000.0), // it must really be that big...
-//             ),
-//         )))),
-//     ));
+    let mut objects = Vec::new();
 
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(0.0, -1000.0, 0.0),
+        1000.0,
+        Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
+            CheckerboardTexture::new(
+                Color3f::new(0.9, 0.95, 0.9),
+                Color3f::new(0.01, 0.02, 0.02),
+                Vector2f::new(5000.0, 2000000.0), // it must really be that big...
+            ),
+        )))),
+    )));
 
-//     for a in -11..11 {
-//         for b in -11..11 {
-//             let (a, b) = (a as Float, b as Float);
-//             let choose_mat: Float = rng.next();
-//             let center = Vector3f::new(
-//                 a + 0.9 * rng.next::<Float>(),
-//                 0.2,
-//                 b + 0.9 * rng.next::<Float>(),
-//             );
-//             if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
-//                 if choose_mat < 0.8 {
-//                     // diffuse
-//                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
-//                     let size = rng.next::<Float>() * 0.2 + 0.05;
+    objects.push(sphere);
 
-//                     let sphere = Primitive::MovingSphere(MovingSphere::new(
-//                         center,
-//                         center + Vector3f::new(0.0, rng.next::<Float>() * 0.5, 0.0),
-//                         size,
-//                         Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
-//                         0.0,
-//                         1.0,
-//                     ));
-//                     objects.push(sphere);
-//                 } else if choose_mat < 0.95 {
-//                     // metal
-//                     let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
-//                     let fuzz = rng.next::<Float>() * 0.5;
-//                     let size = rng.next::<Float>() * 0.2 + 0.05;
+    for a in -11..11 {
+        for b in -11..11 {
+            let (a, b) = (a as Float, b as Float);
+            let choose_mat: Float = rng.next();
+            let center = Vector3f::new(
+                a + 0.9 * rng.next::<Float>(),
+                0.2,
+                b + 0.9 * rng.next::<Float>(),
+            );
+            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
+                if choose_mat < 0.8 {
+                    // diffuse
+                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
 
-//                     let sphere = Primitive::Sphere(Sphere::new(
-//                         center,
-//                         size,
-//                         Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
-//                     ));
-//                     objects.push(sphere);
-//                 } else {
-//                     let sphere = Primitive::Sphere(Sphere::new(
-//                         center,
-//                         0.2,
-//                         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
-//                     ));
-//                     objects.push(sphere);
-//                 }
-//             }
-//         }
-//     }
+                    let sphere = Arc::new(Primitive::MovingSphere(MovingSphere::new(
+                        center,
+                        center + Vector3f::new(0.0, rng.next::<Float>() * 0.5, 0.0),
+                        size,
+                        Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
+                        0.0,
+                        1.0,
+                    )));
+                    objects.push(sphere);
+                } else if choose_mat < 0.95 {
+                    // metal
+                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
+                    let fuzz = rng.next::<Float>() * 0.5;
+                    let size = rng.next::<Float>() * 0.2 + 0.05;
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(-4.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
-//             BitmapTexture::new("data/earthmap.jpg"),
-//         )))),
-//     ));
-//     objects.push(sphere);
+                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                        center,
+                        size,
+                        Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
+                    )));
+                    objects.push(sphere);
+                } else {
+                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                        center,
+                        0.2,
+                        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
+                    )));
+                    objects.push(sphere);
+                }
+            }
+        }
+    }
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(4.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
-//             Vector3f::new(0.8, 0.8, 0.8),
-//             0.0,
-//         ))),
-//     ));
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(-4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
+            BitmapTexture::new("data/earthmap.jpg"),
+        )))),
+    )));
+    objects.push(sphere);
 
-//     objects.push(sphere);
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(4.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
+            Vector3f::new(0.8, 0.8, 0.8),
+            0.0,
+        ))),
+    )));
 
-//     let sphere = Primitive::Sphere(Sphere::new(
-//         Vector3f::new(0.0, 1.0, 0.0),
-//         1.0,
-//         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
-//     ));
-//     objects.push(sphere);
+    objects.push(sphere);
 
-//     Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
-// }
+    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        Vector3f::new(0.0, 1.0, 0.0),
+        1.0,
+        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
+    )));
+    objects.push(sphere);
 
-pub fn random_scene_with_lights() -> Scene {
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(13.0, 2.0, 3.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
+}
+
+pub fn random_scene_with_lights(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -309,10 +362,27 @@ pub fn random_scene_with_lights() -> Scene {
     )));
     objects.push(sphere);
 
-    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(13.0, 2.0, 3.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
 }
 
-pub fn rectangle_light_scene() -> Scene {
+pub fn rectangle_light_scene(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -348,10 +418,27 @@ pub fn rectangle_light_scene() -> Scene {
     )));
     objects.push(sphere);
 
-    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(13.0, 2.0, 3.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
 }
 
-pub fn cornell_box() -> Scene {
+pub fn cornell_box(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -441,10 +528,27 @@ pub fn cornell_box() -> Scene {
     )));
     objects.push(cube_two_rot_translated);
 
-    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(278.0, 278.0, -800.0),
+            Vector3f::new(278.0, 278.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
 }
 
-pub fn cornell_box_smoke() -> Scene {
+pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -553,10 +657,27 @@ pub fn cornell_box_smoke() -> Scene {
     objects.push(cube_smoke);
     objects.push(cube_fog);
 
-    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
+    // Camera setup
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(278.0, 278.0, -800.0),
+            Vector3f::new(278.0, 278.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.1,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
 }
 
-pub fn final_scene_riowir_two() -> Scene {
+pub fn final_scene_taranaki_two(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -705,5 +826,22 @@ pub fn final_scene_riowir_two() -> Scene {
         objects.push(sphere_rot_translated);
     }
 
-    Scene(BVH::new(objects, 0.0, 1.0, &mut rng))
+    // final scene view
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(478.0, 278.0, -600.0),
+            Vector3f::new(278.0, 278.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.0,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+    }
 }

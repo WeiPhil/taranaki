@@ -2,7 +2,7 @@ use env_logger::{fmt::Color, Builder, WriteStyle};
 use std::io::Write;
 
 pub fn init() {
-    let env = env_logger::Env::default().filter_or("RIOWIR_LOG_LEVEL", "info");
+    let env = env_logger::Env::default().filter_or("TARANAKI_LOG_LEVEL", "info");
     let mut builder = Builder::from_env(env);
     builder
         .write_style(WriteStyle::Auto)
