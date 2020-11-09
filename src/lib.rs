@@ -14,14 +14,9 @@ pub mod core;
 pub mod utils;
 
 /// Render Process
-use crate::utils::{vector::*, Float, UInt};
+use crate::utils::{Float, UInt};
 
-use crate::core::{
-    integrators::{raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator::*},
-    renderer::Renderer,
-    scene::Scene,
-};
-use std::sync::Arc;
+use crate::core::{renderer::Renderer, scene::Scene};
 
 pub struct RenderConfiguration {
     pub im_width: UInt,
@@ -33,6 +28,7 @@ pub struct RenderConfiguration {
     pub output_filename: String,
     pub single_threaded: bool,
     pub progressive: bool,
+    pub debug_pixel: Option<(UInt, UInt)>,
 }
 
 impl RenderConfiguration {
@@ -45,6 +41,7 @@ impl RenderConfiguration {
         output_filename: String,
         single_threaded: bool,
         progressive: bool,
+        debug_pixel: Option<(UInt, UInt)>,
     ) -> RenderConfiguration {
         RenderConfiguration {
             im_width,
@@ -56,6 +53,7 @@ impl RenderConfiguration {
             output_filename,
             single_threaded,
             progressive,
+            debug_pixel,
         }
     }
 }
@@ -65,7 +63,6 @@ pub fn render(config: RenderConfiguration) {
 
     let renderer = Renderer {
         use_progressive: config.progressive,
-        integrator: SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
         config: config,
         scene: test_scene,
     };

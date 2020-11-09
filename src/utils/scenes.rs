@@ -3,6 +3,7 @@ use crate::{
         bsdfs::*,
         bvh::BVH,
         emitters::{ConstantEmitter, Emitter},
+        integrators::{raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator},
         mediums::{Homogeneous, Medium},
         phases::{Isotropic, PhaseFunction},
         primitives::*,
@@ -20,56 +21,7 @@ use super::{
 };
 use std::sync::Arc;
 
-pub fn simple_scene(config: &RenderConfiguration) -> Scene {
-    let mut rng = PCG32::new();
-
-    let mut objects = Vec::new();
-
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
-        Vector3f::new(-4.0, 1.0, 0.0),
-        1.0,
-        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
-    )));
-    objects.push(sphere);
-
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
-        Vector3f::new(4.0, 1.0, 0.0),
-        1.0,
-        Arc::new(Bsdf::RoughMirror(RoughMirror::new(
-            Vector3f::new(0.8, 0.8, 0.8),
-            0.0,
-        ))),
-    )));
-    objects.push(sphere);
-
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
-        Vector3f::new(0.0, 1.0, 0.0),
-        1.0,
-        Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
-    )));
-    objects.push(sphere);
-
-    // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(13.0, 2.0, 3.0),
-            Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
-
-    Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
-        sensor: sensor,
-    }
-}
-
-pub fn random_scene(config: &RenderConfiguration) -> Scene {
+pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -167,10 +119,11 @@ pub fn random_scene(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
         sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(Raytracer::new())),
     }
 }
 
-pub fn random_moving_scene(config: &RenderConfiguration) -> Scene {
+pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -281,10 +234,11 @@ pub fn random_moving_scene(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
         sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(Raytracer::new())),
     }
 }
 
-pub fn random_scene_with_lights(config: &RenderConfiguration) -> Scene {
+pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -379,62 +333,7 @@ pub fn random_scene_with_lights(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
         sensor: sensor,
-    }
-}
-
-pub fn rectangle_light_scene(config: &RenderConfiguration) -> Scene {
-    let mut rng = PCG32::new();
-
-    let mut objects = Vec::new();
-
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
-        Vector3f::new(0.0, -1000.0, 0.0),
-        1000.0,
-        Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
-            CheckerboardTexture::new(
-                Color3f::new(0.9, 0.95, 0.9),
-                Color3f::new(0.01, 0.02, 0.02),
-                Vector2f::new(5000.0, 2000000.0), // it must really be that big...
-            ),
-        )))),
-    )));
-    objects.push(sphere);
-
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new_as_emitter(
-        rectangle::Axis::XY,
-        Vector2f::new(3.0, 5.0),
-        Vector2f::new(1.0, 3.0),
-        -2.0,
-        Emitter::Constant(ConstantEmitter::new(Color3f::new(4.0, 4.0, 4.0))),
-    )));
-    objects.push(rectangle);
-
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
-        Vector3f::new(0.0, 2.0, 0.0),
-        2.0,
-        Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
-            BitmapTexture::new("data/kitchen_wood_diff_2k.png"),
-        )))),
-    )));
-    objects.push(sphere);
-
-    // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(13.0, 2.0, 3.0),
-            Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
-
-    Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
-        sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
 
@@ -545,6 +444,7 @@ pub fn cornell_box(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
         sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
 
@@ -674,10 +574,11 @@ pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
         sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
 
-pub fn final_scene_taranaki_two(config: &RenderConfiguration) -> Scene {
+pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
     let mut objects = Vec::new();
@@ -843,5 +744,6 @@ pub fn final_scene_taranaki_two(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
         sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }

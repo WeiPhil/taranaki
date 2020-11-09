@@ -13,8 +13,8 @@ pub fn parse_command_line() -> RenderConfiguration {
                 .short('S')
                 .long("scene")
                 .value_name("SCENE_NAME")
-                .about("The scene to render (simple_scene, random_scene, random_moving_scene, random_scene_with_lights, rectangle_light_scene, cornell_box, cornell_box_smoke, final_scene_taranaki_two")
-                .default_value("simple_scene")
+                .about("The scene to render (cornell_box, cornell_box_smoke, riowir_second_weekend_moving, riowir_second_weekend_moving, riowir_second_weekend_lights, riowir_second_weekend_final")
+                .default_value("cornell_box")
                 .takes_value(true),
         )
         .arg(
@@ -47,8 +47,21 @@ pub fn parse_command_line() -> RenderConfiguration {
                 .about("Image height")
                 .default_value("256")
                 .takes_value(true),
-        )
-        .arg(
+        ).arg(
+            Arg::new("debugx")
+                .short('x')
+                .long("debugx")
+                .about("Debug pixel x value")
+                .default_value("-1")
+                .takes_value(true),
+        ).arg(
+            Arg::new("debugy")
+                .short('y')
+                .long("debugY")
+                .about("Debug pixel y value")
+                .default_value("-1")
+                .takes_value(true),
+        ).arg(
             Arg::new("depth")
                 .short('d')
                 .long("depth")
@@ -84,36 +97,70 @@ pub fn parse_command_line() -> RenderConfiguration {
     let spp_string = matches.value_of("spp").unwrap();
     let spp: UInt = match spp_string.parse::<UInt>() {
         Ok(num) => num,
-        Err(_) => panic!("{} is not a valid unsigned integer", spp_string),
+        Err(_) => panic!("spp : \"{}\" is not a valid unsigned integer", spp_string),
     };
 
     let depth_string = matches.value_of("depth").unwrap();
     let depth: UInt = match depth_string.parse::<UInt>() {
         Ok(num) => num,
-        Err(_) => panic!("{} is not a valid unsigned integer", depth_string),
+        Err(_) => panic!(
+            "depth : \"{}\" is not a valid unsigned integer",
+            depth_string
+        ),
     };
 
     let width_string = matches.value_of("width").unwrap();
     let width: UInt = match width_string.parse::<UInt>() {
         Ok(num) => num,
-        Err(_) => panic!("{} is not a valid unsigned integer", width_string),
+        Err(_) => panic!(
+            "width : \"{}\" is not a valid unsigned integer",
+            width_string
+        ),
     };
 
     let height_string = matches.value_of("height").unwrap();
     let height: UInt = match height_string.parse::<UInt>() {
         Ok(num) => num,
-        Err(_) => panic!("{} is not a valid unsigned integer", height_string),
+        Err(_) => panic!(
+            "height : \"{}\" is not a valid unsigned integer",
+            height_string
+        ),
+    };
+
+    // Both x and y debug pixels need to be specified to be a valid position
+    let debug_pixel: Option<(UInt, UInt)> = if matches.occurrences_of("debugx") > 0
+        && matches.occurrences_of("debugy") > 0
+    {
+        let debugx_string = matches.value_of("debugx").unwrap();
+        match debugx_string.parse::<UInt>() {
+            Ok(x) => {
+                let debugy_string = matches.value_of("debugy").unwrap();
+                match debugy_string.parse::<UInt>() {
+                Ok(y) => {
+                    // Out of bounds exceptions are handled in renderer.rs
+                    Some((x,y))
+                },
+                Err(_) => panic!("debugy : \"{}\" is not a valid unsigned integer (make sure you specified both x and y)", debugy_string)
+            }
+            }
+            Err(_) => panic!(
+                "debugx : \"{}\" is not a valid unsigned integer",
+                debugx_string
+            ),
+        }
+    } else if matches.occurrences_of("debugx") > 1 || matches.occurrences_of("debugy") > 1 {
+        panic!("You must specify both debugx and debugy for pixel debugging")
+    } else {
+        None
     };
 
     let possible_scenes = [
-        "simple_scene",
-        "random_scene",
-        "random_moving_scene",
-        "random_scene_with_lights",
-        "rectangle_light_scene",
         "cornell_box",
         "cornell_box_smoke",
-        "final_scene_taranaki_two",
+        "riowir_first_weekend",
+        "riowir_second_weekend_moving",
+        "riowir_second_weekend_lights",
+        "riowir_second_weekend_final",
     ];
 
     let scene_name = match matches.value_of("scene").unwrap() {
@@ -154,7 +201,8 @@ pub fn parse_command_line() -> RenderConfiguration {
         depth,
         scene_name,
         output_filename,
-        singlethreaded,
-        !batched,
+        singlethreaded || debug_pixel != None,
+        !batched && debug_pixel == None,
+        debug_pixel,
     )
 }

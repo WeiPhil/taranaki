@@ -4,6 +4,12 @@ use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
 pub struct Raytracer;
 
+impl Raytracer {
+    pub fn new() -> Raytracer {
+        Raytracer {}
+    }
+}
+
 impl SamplingIntegrator for Raytracer {
     fn sample(&self, mut ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);

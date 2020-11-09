@@ -8,7 +8,6 @@ use rayon::prelude::*;
 
 pub struct Renderer {
     pub use_progressive: bool,
-    pub integrator: Integrator,
     pub config: RenderConfiguration,
     pub scene: Scene,
 }
@@ -19,19 +18,9 @@ impl Renderer {
 
         let mut positions;
 
-        // Nice for debuging pixel just add the pixels here
-        if !cfg!(feature = "pixel_debug") {
-            positions =
-                Vec::with_capacity(self.config.im_height as usize * self.config.im_width as usize);
-
-            // Creating position vector of the pixels
-            for y in (0..self.config.im_height).rev() {
-                for x in 0..self.config.im_width {
-                    positions.push((x as Float, y as Float));
-                }
-            }
-        } else {
-            let debug_pixel = (240 as Float, 111 as Float);
+        // Convenience pixel debuging mode
+        if let Some(debug_pixel) = self.config.debug_pixel {
+            let debug_pixel = (debug_pixel.0 as Float, debug_pixel.1 as Float);
             if debug_pixel.0 >= self.config.im_width as Float
                 || debug_pixel.0 < 0.0
                 || debug_pixel.1 >= self.config.im_height as Float
@@ -43,8 +32,17 @@ impl Renderer {
                 );
             }
 
-            warn!("Running in pixel debug mode!");
-            positions = vec![debug_pixel];
+            warn!("Running in pixel debug mode! (batch rendering and singlethreaded was set automatically)");
+        }
+        // We still add all the pixels even for debugging but will just output black pixels if not rendering the debug pixel
+        positions =
+            Vec::with_capacity(self.config.im_height as usize * self.config.im_width as usize);
+
+        // Creating position vector of the pixels
+        for y in (0..self.config.im_height).rev() {
+            for x in 0..self.config.im_width {
+                positions.push((x as Float, y as Float));
+            }
         }
 
         // Could later do other things using an enum
@@ -67,9 +65,16 @@ impl Renderer {
             self.config.im_height as Float,
         );
 
-        match &self.integrator {
+        match &self.scene.integrator {
             Integrator::SamplingIntegrator(sampling_integrator) => {
                 let batch_sample = |(x, y): &(Float, Float)| -> Color3f {
+                    // If debugging only output non zero contributions for the pixel beeing debugged
+                    if let Some(debug_pixel) = self.config.debug_pixel {
+                        if *x as UInt != debug_pixel.0 || *y as UInt != debug_pixel.1 {
+                            return Color3f::zeros();
+                        }
+                    }
+
                     (0..self.config.spp)
                         .map(|sample| {
                             let seed = x + im_res.x * (y + im_res.y * sample as Float);
@@ -108,7 +113,7 @@ impl Renderer {
             self.config.im_height as Float,
         );
 
-        match &self.integrator {
+        match &self.scene.integrator {
             Integrator::SamplingIntegrator(sampling_integrator) => {
                 let progression = |(x, y): (Float, Float), sample: UInt| -> Color3f {
                     let seed = x + im_res.x * (y + im_res.y * sample as Float);

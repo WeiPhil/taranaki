@@ -1,5 +1,6 @@
 use super::{
-    bbox::Bbox, bvh::BVH, emitters::Emitter, hittable::HitRecord, ray::Ray, sensors::Sensor,
+    bbox::Bbox, bvh::BVH, emitters::Emitter, hittable::HitRecord, integrators::Integrator,
+    ray::Ray, sensors::Sensor,
 };
 use crate::{
     core::hittable::Hittable,
@@ -17,19 +18,20 @@ pub struct Scene {
     pub bvh: BVH,
     /// The sensor used in the rendering process and used to generate rays
     pub sensor: Sensor,
+
+    /// The integrator used to render the scene
+    pub integrator: Integrator,
 }
 
 impl Scene {
     pub fn from_config(config: &RenderConfiguration) -> Scene {
         match config.scene_name.as_ref() {
-            "simple_scene" => simple_scene(config),
-            "random_scene" => random_scene(config),
-            "random_moving_scene" => random_moving_scene(config),
-            "random_scene_with_lights" => random_scene_with_lights(config),
-            "rectangle_light_scene" => rectangle_light_scene(config),
             "cornell_box" => cornell_box(config),
-            "cornell_box_smoke" => cornell_box(config),
-            "final_scene_taranaki_two" => cornell_box(config),
+            "cornell_box_smoke" => cornell_box_smoke(config),
+            "riowir_first_weekend" => riowir_first_weekend(config),
+            "riowir_second_weekend_moving" => riowir_second_weekend_moving(config),
+            "riowir_second_weekend_lights" => riowir_second_weekend_lights(config),
+            "riowir_second_weekend_final" => riowir_second_weekend_final(config),
             _ => panic!("Unrecognised scene \"{}\"", config.scene_name),
         }
     }
