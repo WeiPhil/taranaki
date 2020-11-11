@@ -25,8 +25,15 @@ impl Bbox {
         &self.max
     }
 
+    /// Expand the bounding box to contain another bounding box
     pub fn expand(&self, other: &Bbox) -> Bbox {
         Bbox::new(self.min.inf(&other.min), self.max.sup(&other.max))
+    }
+
+    /// Expand the bounding box to contain another point
+    pub fn expand_with(&mut self, p: &Point3f) {
+        self.min = self.min.inf(&p);
+        self.max = self.min.sup(&p);
     }
 }
 

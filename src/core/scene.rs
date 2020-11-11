@@ -26,6 +26,7 @@ pub struct Scene {
 impl Scene {
     pub fn from_config(config: &RenderConfiguration) -> Scene {
         match config.scene_name.as_ref() {
+            "susanne_scene" => susanne_scene(config),
             "cornell_box" => cornell_box(config),
             "cornell_box_smoke" => cornell_box_smoke(config),
             "riowir_first_weekend" => riowir_first_weekend(config),

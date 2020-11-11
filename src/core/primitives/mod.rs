@@ -1,6 +1,7 @@
 pub mod cube;
 pub mod instance;
 pub mod instancerot;
+pub mod mesh;
 pub mod movingsphere;
 pub mod rectangle;
 pub mod sphere;
@@ -11,12 +12,14 @@ use crate::utils::Float;
 pub use cube::Cube;
 pub use instance::Instance;
 pub use instancerot::InstanceRot;
+pub use mesh::Mesh;
 pub use movingsphere::MovingSphere;
 pub use rectangle::Rectangle;
 pub use sphere::Sphere;
 use std::fmt::Display;
 
 pub enum Primitive {
+    Mesh(Mesh),
     Sphere(Sphere),
     MovingSphere(MovingSphere),
     Rectangle(Rectangle),
@@ -32,6 +35,7 @@ impl Display for Primitive {
             fmt,
             "{}",
             match self {
+                Primitive::Mesh(primitive) => primitive.to_string(),
                 Primitive::Sphere(primitive) => primitive.to_string(),
                 Primitive::MovingSphere(primitive) => primitive.to_string(),
                 Primitive::Rectangle(primitive) => primitive.to_string(),
@@ -54,6 +58,7 @@ impl<'a> Hittable for Primitive {
         t_max: Float,
     ) -> Option<super::hittable::HitRecord> {
         match self {
+            Primitive::Mesh(primitive) => primitive.ray_intersect(ray, t_min, t_max),
             Primitive::Sphere(primitive) => primitive.ray_intersect(ray, t_min, t_max),
             Primitive::MovingSphere(primitive) => primitive.ray_intersect(ray, t_min, t_max),
             Primitive::Rectangle(primitive) => primitive.ray_intersect(ray, t_min, t_max),
@@ -67,6 +72,7 @@ impl<'a> Hittable for Primitive {
     }
     fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         match self {
+            Primitive::Mesh(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
             Primitive::Sphere(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
             Primitive::MovingSphere(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
             Primitive::Rectangle(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
@@ -80,6 +86,7 @@ impl<'a> Hittable for Primitive {
     }
     fn bbox(&self, time_start: Float, time_end: Float) -> Option<super::bbox::Bbox> {
         match self {
+            Primitive::Mesh(primitive) => primitive.bbox(time_start, time_end),
             Primitive::Sphere(primitive) => primitive.bbox(time_start, time_end),
             Primitive::MovingSphere(primitive) => primitive.bbox(time_start, time_end),
             Primitive::Rectangle(primitive) => primitive.bbox(time_start, time_end),
@@ -94,6 +101,7 @@ impl<'a> Hittable for Primitive {
 
     fn is_emitter(&self) -> bool {
         match self {
+            Primitive::Mesh(primitive) => primitive.is_emitter(),
             Primitive::Sphere(primitive) => primitive.is_emitter(),
             Primitive::MovingSphere(primitive) => primitive.is_emitter(),
             Primitive::Rectangle(primitive) => primitive.is_emitter(),
@@ -108,6 +116,7 @@ impl<'a> Hittable for Primitive {
 
     fn emitter(&self) -> &Option<Emitter> {
         match self {
+            Primitive::Mesh(primitive) => primitive.emitter(),
             Primitive::Sphere(primitive) => primitive.emitter(),
             Primitive::MovingSphere(primitive) => primitive.emitter(),
             Primitive::Rectangle(primitive) => primitive.emitter(),

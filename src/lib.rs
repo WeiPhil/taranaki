@@ -8,12 +8,11 @@ extern crate log;
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
+extern crate tobj;
 
-/// Main structure
 pub mod core;
 pub mod utils;
 
-/// Render Process
 use crate::utils::{Float, UInt};
 
 use crate::core::{renderer::Renderer, scene::Scene};

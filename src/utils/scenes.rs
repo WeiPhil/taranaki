@@ -747,3 +747,55 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
+
+pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
+    let mut objects = Vec::new();
+
+    let meshes = Mesh::load_meshes("data/susanne.obj");
+
+    let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.85, 0.15))));
+    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
+
+    for mesh in meshes {
+        objects.push(Arc::new(Primitive::Mesh(mesh)));
+    }
+
+    let light = Arc::new(Primitive::Rectangle(Rectangle::new_as_emitter(
+        rectangle::Axis::XZ,
+        Vector2f::new(-2.0, 2.0),
+        Vector2f::new(-2.0, 2.0),
+        4.0,
+        light,
+    )));
+    objects.push(light);
+
+    let plane = Arc::new(Primitive::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Vector2f::new(-3.0, 3.0),
+        Vector2f::new(-3.0, 3.0),
+        0.0,
+        green,
+    )));
+    objects.push(plane);
+
+    let mut rng = PCG32::new();
+
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(0.0, 3.0, 15.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.0,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
+    }
+}

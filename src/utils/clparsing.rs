@@ -5,6 +5,16 @@ use crate::RenderConfiguration;
 use crate::utils::UInt;
 
 pub fn parse_command_line() -> RenderConfiguration {
+    let possible_scenes = [
+        "susanne_scene",
+        "cornell_box",
+        "cornell_box_smoke",
+        "riowir_first_weekend",
+        "riowir_second_weekend_moving",
+        "riowir_second_weekend_lights",
+        "riowir_second_weekend_final",
+    ];
+
     let matches = App::new("Taranaki")
         .version("0.1.0")
         .about("A physically-based raytracer in Rust")
@@ -13,7 +23,7 @@ pub fn parse_command_line() -> RenderConfiguration {
                 .short('S')
                 .long("scene")
                 .value_name("SCENE_NAME")
-                .about("The scene to render (cornell_box, cornell_box_smoke, riowir_second_weekend_moving, riowir_second_weekend_moving, riowir_second_weekend_lights, riowir_second_weekend_final")
+                .about(format!("The scene to render ({})",possible_scenes.join(", ")).as_str())
                 .default_value("cornell_box")
                 .takes_value(true),
         )
@@ -153,15 +163,6 @@ pub fn parse_command_line() -> RenderConfiguration {
     } else {
         None
     };
-
-    let possible_scenes = [
-        "cornell_box",
-        "cornell_box_smoke",
-        "riowir_first_weekend",
-        "riowir_second_weekend_moving",
-        "riowir_second_weekend_lights",
-        "riowir_second_weekend_final",
-    ];
 
     let scene_name = match matches.value_of("scene").unwrap() {
         name => {
