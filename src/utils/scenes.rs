@@ -753,7 +753,33 @@ pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
 
     for mesh in meshes {
-        bvh.add_shape(Arc::new(Shape::TriangleMesh(mesh)));
+        let susanne = Arc::new(Shape::TriangleMesh(mesh));
+
+        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
+            susanne.clone(),
+            Point3f::new(-2.0, 0.0, -2.0),
+        )));
+        bvh.add_shape(susanne_copy);
+
+        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
+            susanne.clone(),
+            Point3f::new(2.0, 0.0, -2.0),
+        )));
+        bvh.add_shape(susanne_copy);
+
+        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
+            susanne.clone(),
+            Point3f::new(2.0, 0.0, 2.0),
+        )));
+        bvh.add_shape(susanne_copy);
+
+        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
+            susanne.clone(),
+            Point3f::new(-2.0, 0.0, 2.0),
+        )));
+        bvh.add_shape(susanne_copy);
+
+        bvh.add_shape(susanne);
     }
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(

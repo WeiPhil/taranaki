@@ -64,13 +64,19 @@ impl BVH {
 
     /// Build the BVH with the shape that were added
     pub fn build(&mut self, time_start: Float, time_end: Float, rng: &mut PCG32) -> () {
+        info!(
+            "Building a BVH containing {} primitives from {} shapes...",
+            self.primitives.len(),
+            self.shapes.len()
+        );
         self.root = Some(BVHElement::new(
             &self,
             self.primitives.clone(), // TODO: for now clone but we can improve this easilly by passing slices
             time_start,
             time_end,
             rng,
-        ))
+        ));
+        info!("Done!");
     }
 
     pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {

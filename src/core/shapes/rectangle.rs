@@ -19,17 +19,23 @@ pub enum Axis {
     YZ,
 }
 
-/// A z axis aligned rectangle
+/** A z axis aligned rectangle
+ *  Rectangles can both be shapes or primitives depending on the context.
+ *  For example, if used to form a cube they will be considered primitives while they
+ *  can also be used in isolation, similar to how spheres are both considered a shape and a primitive.
+ */
 #[derive(Debug)]
 pub struct Rectangle {
-    /// Unique shape id added at creation
+    /// Unique shape id added at creation (points to the parent if considered a primitive)
     shape_id: ShapeId,
+    /// On which axis the rectangle leaves (TODO: remove when adding transformations)
     axis: Axis,
     coords_0: Point2f, //> limits of first axis  eg. for Axis::XY -> X
     coords_1: Point2f, //> limits of second axis eg. for Axis::XY -> Y
     fixed: Float,      //> fixed component       eg. for Axis::XY -> Z
     bsdf: Arc<Bsdf>,
     emitter: Option<Emitter>,
+    is_primitive: bool,
 }
 
 impl Rectangle {
@@ -48,6 +54,27 @@ impl Rectangle {
             fixed,
             bsdf,
             emitter: None,
+            is_primitive: false,
+        }
+    }
+
+    pub fn new_as_primitive(
+        shape_id: ShapeId,
+        axis: Axis,
+        coords_0: Point2f,
+        coords_1: Point2f,
+        fixed: Float,
+        bsdf: Arc<Bsdf>,
+    ) -> Rectangle {
+        Rectangle {
+            shape_id: shape_id,
+            axis,
+            coords_0,
+            coords_1,
+            fixed,
+            bsdf,
+            emitter: None,
+            is_primitive: true,
         }
     }
 
@@ -66,6 +93,7 @@ impl Rectangle {
             fixed,
             bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
             emitter: Some(emitter),
+            is_primitive: false,
         }
     }
 
