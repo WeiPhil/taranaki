@@ -25,8 +25,10 @@ pub use trianglemesh::TriangleMesh;
 use std::sync::atomic::Ordering;
 use std::{fmt::Display, sync::atomic::AtomicU64};
 
+/// Unique shape id
 pub type ShapeId = UInt;
-
+/// Primitive index inside a shape (non-unique)
+pub type PrimIdx = usize;
 #[derive(Debug)]
 pub enum Shape {
     TriangleMesh(TriangleMesh),
@@ -111,7 +113,7 @@ impl Display for Shape {
 impl<'a> Hittable for Shape {
     fn ray_intersect(
         &self,
-        idx: usize,
+        idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -129,7 +131,7 @@ impl<'a> Hittable for Shape {
             },
         }
     }
-    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         match self {
             Shape::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
             Shape::Sphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
@@ -143,7 +145,7 @@ impl<'a> Hittable for Shape {
             },
         }
     }
-    fn bbox(&self, idx: usize, time_start: Float, time_end: Float) -> Option<super::bbox::Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<super::bbox::Bbox> {
         match self {
             Shape::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
             Shape::Sphere(shape) => shape.bbox(idx, time_start, time_end),

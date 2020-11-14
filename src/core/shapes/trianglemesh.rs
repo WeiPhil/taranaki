@@ -10,7 +10,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{primitives::Triangle, Shape, ShapeId, ShapePlugin};
+use super::{primitives::Triangle, PrimIdx, Shape, ShapeId, ShapePlugin};
 
 #[derive(Debug)]
 /// A Mesh composed of triangle shapes   
@@ -231,7 +231,7 @@ impl TriangleMesh {
 impl Hittable for TriangleMesh {
     fn ray_intersect(
         &self,
-        idx: usize,
+        idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -261,7 +261,7 @@ impl Hittable for TriangleMesh {
         }
     }
 
-    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let triangle = &self.triangles[idx];
 
         let p0: Point3f = self.vertex_positions[triangle.indexes[1]];
@@ -271,7 +271,7 @@ impl Hittable for TriangleMesh {
         Triangle::shadow_ray_intersect(&p0, &p1, &p2, &ray, t_min, t_max)
     }
 
-    fn bbox(&self, idx: usize, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
         if idx > self.triangles.len() {
             warn!("An out of bound index has been requested for the bbox request");
             return None;

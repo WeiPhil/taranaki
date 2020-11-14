@@ -10,7 +10,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{Shape, ShapeId, ShapePlugin};
+use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
 
 #[derive(Debug)]
 pub struct MovingSphere {
@@ -94,7 +94,7 @@ impl MovingSphere {
 impl Hittable for MovingSphere {
     fn ray_intersect(
         &self,
-        _idx: usize,
+        _idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -147,7 +147,7 @@ impl Hittable for MovingSphere {
         return None;
     }
 
-    fn shadow_ray_intersect(&self, _idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let oc = ray.origin() - self.center(ray.time());
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
@@ -173,7 +173,7 @@ impl Hittable for MovingSphere {
         return false;
     }
 
-    fn bbox(&self, _idx: usize, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, _idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
         let bbox_start = Bbox::new(
             self.center(time_start) - Point3f::new(self.radius, self.radius, self.radius),
             self.center(time_start) + Point3f::new(self.radius, self.radius, self.radius),

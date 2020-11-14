@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ShapeId, ShapePlugin};
+use super::{PrimIdx, ShapeId, ShapePlugin};
 
 /// An instance of a shape
 #[derive(Debug)]
@@ -51,7 +51,7 @@ impl ShapePlugin for InstanceRot {
 impl Hittable for InstanceRot {
     fn ray_intersect(
         &self,
-        idx: usize,
+        idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -88,7 +88,7 @@ impl Hittable for InstanceRot {
         hit
     }
 
-    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let mut origin = ray.origin().clone();
         let mut direction = ray.dir().clone();
 
@@ -104,7 +104,7 @@ impl Hittable for InstanceRot {
             .shadow_ray_intersect(idx, &rotated_ray, t_min, t_max)
     }
 
-    fn bbox(&self, idx: usize, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
         if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
             let mut min = Point3f::new(INF, INF, INF);
             let mut max = Point3f::new(NEG_INF, NEG_INF, NEG_INF);

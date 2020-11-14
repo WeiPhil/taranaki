@@ -5,6 +5,7 @@ use crate::{
         emitters::Emitter,
         hittable::*,
         ray::Ray,
+        shapes::PrimIdx,
         shapes::Shape,
         shapes::{ShapeId, ShapePlugin},
     },
@@ -56,7 +57,7 @@ impl ShapePlugin for Homogeneous {
 impl Hittable for Homogeneous {
     fn ray_intersect(
         &self,
-        idx: usize,
+        idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -103,7 +104,7 @@ impl Hittable for Homogeneous {
         None
     }
 
-    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
             if let Some(rec2) = &mut self.boundary.ray_intersect(idx, ray, rec1.t + 1e-4, INF) {
                 if rec1.t < t_min {
@@ -136,7 +137,7 @@ impl Hittable for Homogeneous {
         false
     }
 
-    fn bbox(&self, idx: usize, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
         self.boundary.bbox(idx, time_start, time_end)
     }
 

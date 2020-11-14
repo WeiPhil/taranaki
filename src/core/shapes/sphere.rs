@@ -10,7 +10,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{Shape, ShapeId, ShapePlugin};
+use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
 #[derive(Debug)]
 pub struct Sphere {
     /// Unique shape id added at creation
@@ -67,7 +67,7 @@ impl ShapePlugin for Sphere {
 impl Hittable for Sphere {
     fn ray_intersect(
         &self,
-        _idx: usize,
+        _idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -120,7 +120,7 @@ impl Hittable for Sphere {
         return None;
     }
 
-    fn shadow_ray_intersect(&self, _idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let oc = ray.origin() - self.center;
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
@@ -146,7 +146,7 @@ impl Hittable for Sphere {
         return false;
     }
 
-    fn bbox(&self, _idx: usize, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
         Some(Bbox::new(
             self.center - Point3f::new(self.radius, self.radius, self.radius),
             self.center + Point3f::new(self.radius, self.radius, self.radius),

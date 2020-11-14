@@ -12,7 +12,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{Shape, ShapeId, ShapePlugin};
+use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
 
 /// A z axis aligned rectangle
 #[derive(Debug)]
@@ -80,7 +80,7 @@ impl ShapePlugin for Cube {
 impl Hittable for Cube {
     fn ray_intersect(
         &self,
-        idx: usize,
+        idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
@@ -97,7 +97,7 @@ impl Hittable for Cube {
         intersection
     }
 
-    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         for object in self.sides.iter() {
             if object.shadow_ray_intersect(idx, &ray, t_min, t_max) {
                 return true;
@@ -106,7 +106,7 @@ impl Hittable for Cube {
         false
     }
 
-    fn bbox(&self, _idx: usize, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
         Some(Bbox::new(self.min, self.max))
     }
 

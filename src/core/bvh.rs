@@ -2,14 +2,17 @@ use super::{
     bbox::Bbox,
     hittable::{HitRecord, Hittable},
     ray::Ray,
-    shapes::Shape,
+    shapes::{PrimIdx, Shape},
 };
 use crate::core::shapes::ShapePlugin;
 use crate::superslice::Ext;
 use crate::utils::{random::PCG32, Float};
 use std::{cmp::Ordering, fmt::Debug, fmt::Display, sync::Arc};
 
-pub type PrimId = usize;
+/// BVH internal unique primitive id
+type PrimId = usize;
+/// BVH internal shape index
+type ShapeIdx = usize;
 
 pub struct BVH {
     /// The root of the BVH once built otherwise None
@@ -22,14 +25,17 @@ pub struct BVH {
     shape_offsets: Vec<usize>, //todo add some stats and info about the structure, num shapes, num bbox etc..
 }
 
+/// The structure used in the BVH
 #[derive(Debug)]
-pub enum BVHElement {
+enum BVHElement {
+    /// Contains the bbox of the node aswell as pointers to the left and right child
     Node {
         bbox: Bbox,
         left: Box<BVHElement>,
         right: Box<BVHElement>,
     },
-    Leaf(PrimId),
+    /// Contains the shape id with the index of an internal primitive
+    Leaf((ShapeIdx, PrimIdx)),
 }
 
 /// Implementation of a simple Bounding Volume Hierarchy (BVH)
@@ -54,17 +60,13 @@ impl BVH {
         self.primitives
             .append(&mut (num_prim_before..num_prim_after).collect());
         self.shapes.push(shape);
-        println!(
-            "num_prim_before : {}, num_prim_after : {}",
-            num_prim_before, num_prim_after
-        );
     }
 
     /// Build the BVH with the shape that were added
     pub fn build(&mut self, time_start: Float, time_end: Float, rng: &mut PCG32) -> () {
         self.root = Some(BVHElement::new(
             &self,
-            self.primitives.clone(), // for now clone but we can improve this easilly by passing slices
+            self.primitives.clone(), // TODO: for now clone but we can improve this easilly by passing slices
             time_start,
             time_end,
             rng,
@@ -96,54 +98,66 @@ impl BVH {
     }
 
     /// Returns the bbox of the queried primitive id or None if non-existent
-    pub fn get_bbox(&self, prim_id: PrimId, time_start: Float, time_end: Float) -> Option<Bbox> {
-        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
-        let idx = prim_id - self.shape_offsets[shape_idx];
-        self.shapes[shape_idx].bbox(idx, time_start, time_end)
+    pub fn get_bbox(
+        &self,
+        shape_idx: ShapeIdx,
+        prim_idx: PrimIdx,
+        time_start: Float,
+        time_end: Float,
+    ) -> Option<Bbox> {
+        self.shapes[shape_idx].bbox(prim_idx, time_start, time_end)
     }
 
-    /// Finds a shape and the associated non-unique index given a primitive id,
-    pub fn get_shape_idx<'a>(&'a self, prim_id: PrimId) -> (&'a Arc<Shape>, usize) {
+    /// Returns the bbox of the queried primitive id or None if non-existent
+    pub fn get_bbox_from_id(
+        &self,
+        prim_id: PrimId,
+        time_start: Float,
+        time_end: Float,
+    ) -> Option<Bbox> {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
-        let idx = prim_id - self.shape_offsets[shape_idx];
-        // println!(
-        //     "idx : {} shape_idx : {} , self.shape_offsets[shape_idx] : {}",
-        //     idx, shape_idx, self.shape_offsets[shape_idx]
-        // );
+        let prim_idx = prim_id - self.shape_offsets[shape_idx];
+        self.shapes[shape_idx].bbox(prim_idx, time_start, time_end)
+    }
 
-        (&self.shapes[shape_idx], idx)
+    /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
+    pub fn get_shape_idx(&self, prim_id: PrimId) -> (ShapeIdx, PrimIdx) {
+        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
+        let prim_idx = prim_id - self.shape_offsets[shape_idx];
+        (shape_idx, prim_idx)
     }
 }
 
 impl BVHElement {
     fn new(
         bvh: &BVH,
-        mut primitives: Vec<PrimId>,
+        mut prim_ids: Vec<PrimId>,
         time_start: Float,
         time_end: Float,
         rng: &mut PCG32,
     ) -> BVHElement {
-        let primitives_left = primitives.len();
+        let remaining_prims = prim_ids.len();
 
         // base case
-        if primitives_left == 1 {
-            return BVHElement::Leaf(primitives.pop().unwrap());
+        if remaining_prims == 1 {
+            let prim_id = prim_ids.pop().unwrap();
+            return BVHElement::Leaf(bvh.get_shape_idx(prim_id));
         }
 
         let axis = rng.in_range::<usize>(0, 3);
 
         let box_compare = |prim_a: &PrimId, prim_b: &PrimId| match (
-            bvh.get_bbox(*prim_a, time_start, time_end),
-            bvh.get_bbox(*prim_b, time_start, time_end),
+            bvh.get_bbox_from_id(*prim_a, time_start, time_end),
+            bvh.get_bbox_from_id(*prim_b, time_start, time_end),
         ) {
             (None, _) => panic!("No bounding box in BVH construction!"),
             (_, None) => panic!("No bounding box in BVH construction!"),
             (Some(a), Some(b)) => a.min()[axis].partial_cmp(&b.min()[axis]).unwrap(),
         };
 
-        if primitives_left == 2 {
-            let mut left_prim_id = primitives.pop().unwrap();
-            let mut right_prim_id = primitives.pop().unwrap();
+        if remaining_prims == 2 {
+            let mut left_prim_id = prim_ids.pop().unwrap();
+            let mut right_prim_id = prim_ids.pop().unwrap();
 
             // last comparison
             match box_compare(&left_prim_id, &right_prim_id) {
@@ -152,8 +166,8 @@ impl BVHElement {
             }
 
             let bbox = match (
-                bvh.get_bbox(left_prim_id, time_start, time_end),
-                bvh.get_bbox(right_prim_id, time_start, time_end),
+                bvh.get_bbox_from_id(left_prim_id, time_start, time_end),
+                bvh.get_bbox_from_id(right_prim_id, time_start, time_end),
             ) {
                 (None, _) => panic!("No bounding box in BVH construction!"),
                 (_, None) => panic!("No bounding box in BVH construction!"),
@@ -162,24 +176,24 @@ impl BVHElement {
 
             return BVHElement::Node {
                 bbox,
-                left: Box::new(BVHElement::Leaf(left_prim_id)),
-                right: Box::new(BVHElement::Leaf(right_prim_id)),
+                left: Box::new(BVHElement::Leaf(bvh.get_shape_idx(left_prim_id))),
+                right: Box::new(BVHElement::Leaf(bvh.get_shape_idx(right_prim_id))),
             };
         } else {
             // This sort function does not preserve ordering of equal elements.
             // In our case this makes no difference and is hence totally safe.
-            primitives.sort_unstable_by(box_compare);
+            prim_ids.sort_unstable_by(box_compare);
 
-            let mid = primitives_left / 2;
+            let mid = remaining_prims / 2;
 
             let left = Box::new(BVHElement::new(
                 bvh,
-                primitives.drain(..mid).collect(),
+                prim_ids.drain(..mid).collect(),
                 time_start,
                 time_end,
                 rng,
             ));
-            let right = Box::new(BVHElement::new(bvh, primitives, time_start, time_end, rng));
+            let right = Box::new(BVHElement::new(bvh, prim_ids, time_start, time_end, rng));
 
             let bbox = match (
                 left.bbox(bvh, time_start, time_end),
@@ -231,9 +245,8 @@ impl BVHElement {
                 }
                 hit_record
             }
-            BVHElement::Leaf(prim_id) => {
-                let (shape, idx) = bvh.get_shape_idx(*prim_id);
-                shape.ray_intersect(idx, ray, t_min, t_max)
+            BVHElement::Leaf((shape_idx, prim_idx)) => {
+                bvh.shapes[*shape_idx].ray_intersect(*prim_idx, ray, t_min, t_max)
             }
         }
     }
@@ -255,9 +268,8 @@ impl BVHElement {
                 // we still need to check the right node as this node could also return false
                 right.shadow_ray_intersect(bvh, ray, t_min, t_max)
             }
-            BVHElement::Leaf(prim_id) => {
-                let (shape, idx) = bvh.get_shape_idx(*prim_id);
-                shape.shadow_ray_intersect(idx, ray, t_min, t_max)
+            BVHElement::Leaf((shape_idx, prim_idx)) => {
+                bvh.shapes[*shape_idx].shadow_ray_intersect(*prim_idx, ray, t_min, t_max)
             }
         }
     }
@@ -269,7 +281,9 @@ impl BVHElement {
                 left: _,
                 right: _,
             } => Some(bbox.clone()),
-            BVHElement::Leaf(primitive) => bvh.get_bbox(*primitive, time_start, time_end),
+            BVHElement::Leaf((shape_idx, prim_idx)) => {
+                bvh.get_bbox(*shape_idx, *prim_idx, time_start, time_end)
+            }
         }
     }
 }
@@ -296,7 +310,9 @@ impl Display for BVHElement {
             BVHElement::Node { bbox, left, right } => {
                 format!("bbox: {:?} left: {} right: {}", bbox, *left, *right)
             }
-            BVHElement::Leaf(primitive) => format!("(Leaf) ({})", *primitive),
+            BVHElement::Leaf((shape_idx, prim_idx)) => {
+                format!("(Leaf) (shape_idx:{},prim_idx:{})", shape_idx, prim_idx)
+            }
         };
         write!(fmt, "BVHElement [ {} ]", string)
     }
@@ -401,31 +417,57 @@ fn bvh_construction_test() {
 
     // println!("{}", bvh);
 
-    let (shape, idx) = bvh.get_shape_idx(0);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(1);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(2);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(3);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(4);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(5);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(6);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
-    let (shape, idx) = bvh.get_shape_idx(7);
-    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape_idx, idx) = bvh.get_shape_idx(0);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(1);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(2);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(3);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(4);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(5);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(6);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
+    let (shape_idx, idx) = bvh.get_shape_idx(7);
+    println!(
+        "{:?} -> idx {:?}",
+        bvh.shapes[shape_idx].get_shape_id(),
+        idx
+    );
 
     println!("shape_offsets {:?}", bvh.shape_offsets);
     println!("primitives {:?}", bvh.primitives);
 
     bvh.build(0.0, 1.0, &mut PCG32::new());
 }
-
-// #[test]
-// fn lower_bound() {
-//     let a = [0, 3, 10, 23, 40];
-//     println!("{}", a.lower_bound(&1 + 1) - 1);
-// }
