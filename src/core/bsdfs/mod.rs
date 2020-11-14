@@ -12,6 +12,7 @@ use super::{hittable::HitRecord, phases::PhaseFunction, ray::Ray};
 use crate::utils::vector::*;
 use std::fmt::Display;
 
+#[derive(Debug)]
 pub enum Bsdf {
     Dielectric(Dielectric),
     Diffuse(Diffuse),

@@ -10,73 +10,69 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-pub struct MovingSphere {
-    center_start: Point3f,
-    center_end: Point3f,
+use super::{Shape, ShapeId, ShapePlugin};
+#[derive(Debug)]
+pub struct Sphere {
+    /// Unique shape id added at creation
+    shape_id: ShapeId,
+    center: Point3f,
     radius: Float,
     bsdf: Arc<Bsdf>,
-    time_start: Float,
-    time_end: Float,
     emitter: Option<Emitter>,
 }
 
-impl MovingSphere {
-    pub fn new(
-        center_start: Point3f,
-        center_end: Point3f,
-        radius: Float,
-        bsdf: Arc<Bsdf>,
-        time_start: Float,
-        time_end: Float,
-    ) -> MovingSphere {
-        MovingSphere {
-            center_start,
-            center_end,
+impl Sphere {
+    pub fn new(center: Point3f, radius: Float, bsdf: Arc<Bsdf>) -> Sphere {
+        Sphere {
+            shape_id: Shape::gen_shape_id(),
+            center,
             radius,
             bsdf,
-            time_start,
-            time_end,
             emitter: None,
         }
     }
 
-    pub fn new_as_emitter(
-        center_start: Point3f,
-        center_end: Point3f,
-        radius: Float,
-        time_start: Float,
-        time_end: Float,
-        emitter: Emitter,
-    ) -> MovingSphere {
-        MovingSphere {
-            center_start,
-            center_end,
+    pub fn new_as_emitter(center: Point3f, radius: Float, emitter: Emitter) -> Sphere {
+        Sphere {
+            shape_id: Shape::gen_shape_id(),
+            center,
             radius,
             bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
-            time_start,
-            time_end,
             emitter: Some(emitter),
         }
     }
 
-    pub fn center(&self, time: Float) -> Point3f {
-        self.center_start
-            + ((time - self.time_start) / (self.time_end - self.time_start))
-                * (self.center_end - self.center_start)
-    }
-
-    /// Computes the uv coordinate for a sphere.
+    /// Computes the uv coordinate for a sphere. (for a unit sphere centered at the origin)
     /// u and v are respectively theta and phi in spherical coordinates
     fn get_uv(&self, pos: Point3f) -> Point2f {
-        let phi = pos.z.atan2(pos.x);
-        let theta = pos.y.asin();
-        Point2f::new(1.0 - (phi + PI) * INV_2PI, (theta + PI_2) * INV_PI)
+        let mut phi = pos.y.atan2(pos.x);
+        if phi < 0.0 {
+            phi = phi + 2.0 * PI;
+        }
+        let theta = (na::clamp(pos.z / self.radius, -1.0, 1.0)).acos();
+        Point2f::new(phi * INV_2PI, theta * INV_PI)
     }
 }
 
-impl Hittable for MovingSphere {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        let oc = ray.origin() - self.center(ray.time());
+impl ShapePlugin for Sphere {
+    fn get_num_primitives(&self) -> usize {
+        1
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+}
+
+impl Hittable for Sphere {
+    fn ray_intersect(
+        &self,
+        _idx: usize,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord> {
+        let oc = ray.origin() - self.center;
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
         let half_b = oc.dot(ray.dir());
@@ -91,13 +87,13 @@ impl Hittable for MovingSphere {
             if t < t_max && t > t_min {
                 // an intersection occured
                 let p = ray.at(t);
-                let n = (p - self.center(ray.time())) / self.radius;
+                let n = (p - self.center) / self.radius;
                 let front_face = ray.dir().dot(&n) < 0.0;
                 return Some(HitRecord::new(
                     t,
                     p,
                     if front_face { n } else { -n },
-                    self.get_uv(p),
+                    self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
                     self.emitter(),
@@ -108,13 +104,13 @@ impl Hittable for MovingSphere {
             let t = (-half_b + root) / a;
             if t < t_max && t > t_min {
                 let p = ray.at(t);
-                let n = (p - self.center(ray.time())) / self.radius;
+                let n = (p - self.center) / self.radius;
                 let front_face = ray.dir().dot(&n) < 0.0;
                 return Some(HitRecord::new(
                     t,
                     p,
                     if front_face { n } else { -n },
-                    self.get_uv(p),
+                    self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
                     self.emitter(),
@@ -124,8 +120,8 @@ impl Hittable for MovingSphere {
         return None;
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let oc = ray.origin() - self.center(ray.time());
+    fn shadow_ray_intersect(&self, _idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        let oc = ray.origin() - self.center;
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
         let half_b = oc.dot(ray.dir());
@@ -150,17 +146,11 @@ impl Hittable for MovingSphere {
         return false;
     }
 
-    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
-        let bbox_start = Bbox::new(
-            self.center(time_start) - Point3f::new(self.radius, self.radius, self.radius),
-            self.center(time_start) + Point3f::new(self.radius, self.radius, self.radius),
-        );
-        let bbox_end = Bbox::new(
-            self.center(time_end) - Point3f::new(self.radius, self.radius, self.radius),
-            self.center(time_end) + Point3f::new(self.radius, self.radius, self.radius),
-        );
-
-        Some(bbox_start.expand(&bbox_end))
+    fn bbox(&self, _idx: usize, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+        Some(Bbox::new(
+            self.center - Point3f::new(self.radius, self.radius, self.radius),
+            self.center + Point3f::new(self.radius, self.radius, self.radius),
+        ))
     }
 
     fn is_emitter(&self) -> bool {
@@ -173,23 +163,18 @@ impl Hittable for MovingSphere {
 }
 
 /// Printing MovingSphere
-impl Display for MovingSphere {
+impl Display for Sphere {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "MovingSphere [ center_start = {:?}
-            center_end = {:?} 
+            "Sphere [ center_start = {:?}
             radius = {} 
-            bsdf = \n\t{} 
-            time = ({}, {}) ,
+            bsdf = {}
             bbox = {} ]",
-            self.center_start.as_slice(),
-            self.center_end.as_slice(),
+            self.center.as_slice(),
             self.radius,
             self.bsdf,
-            self.time_start,
-            self.time_end,
-            self.bbox(self.time_start, self.time_end).unwrap(),
+            self.bbox(0, 0.0, 0.0).unwrap(),
         )
     }
 }

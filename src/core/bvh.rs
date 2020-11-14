@@ -1,80 +1,159 @@
 use super::{
     bbox::Bbox,
-    emitters::Emitter,
     hittable::{HitRecord, Hittable},
-    primitives::Primitive,
-    // scene::Scene,
-    // primitives::Primsitive,
     ray::Ray,
+    shapes::Shape,
 };
+use crate::core::shapes::ShapePlugin;
+use crate::superslice::Ext;
 use crate::utils::{random::PCG32, Float};
-use std::{cmp::Ordering, fmt::Display, sync::Arc};
+use std::{cmp::Ordering, fmt::Debug, fmt::Display, sync::Arc};
+
+pub type PrimId = usize;
 
 pub struct BVH {
-    pub root: BVHElement,
-    //todo add some stats and info about the structure, num objects, num bbox etc..
+    /// The root of the BVH once built otherwise None
+    root: Option<BVHElement>,
+    /// List of the primitives indices to index into their corresponding shape
+    primitives: Vec<PrimId>,
+    /// List of the shapes added to the BVH, every shape has an associated number of primitives
+    shapes: Vec<Arc<Shape>>,
+    /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
+    shape_offsets: Vec<usize>, //todo add some stats and info about the structure, num shapes, num bbox etc..
 }
 
+#[derive(Debug)]
 pub enum BVHElement {
     Node {
         bbox: Bbox,
         left: Box<BVHElement>,
         right: Box<BVHElement>,
     },
-    Leaf(Arc<Primitive>),
+    Leaf(PrimId),
 }
 
+/// Implementation of a simple Bounding Volume Hierarchy (BVH)
 impl BVH {
-    pub fn new(
-        objects: Vec<Arc<Primitive>>,
-        time_start: Float,
-        time_end: Float,
-        rng: &mut PCG32,
-    ) -> BVH {
+    /// Create a new BVH
+    pub fn new() -> BVH {
         BVH {
-            root: BVHElement::new(objects, time_start, time_end, rng),
+            root: None,
+            primitives: Vec::new(),
+            shapes: Vec::new(),
+            shape_offsets: vec![0],
         }
+    }
+
+    /** Adds a shape to the bvh. Note that this does not update the BVH dynamically.
+     *  Only thread-safe references to evry shape are stored in the BVH
+     */
+    pub fn add_shape(&mut self, shape: Arc<Shape>) -> () {
+        let num_prim_before = *self.shape_offsets.last().unwrap();
+        let num_prim_after = num_prim_before + shape.get_num_primitives();
+        self.shape_offsets.push(num_prim_after);
+        self.primitives
+            .append(&mut (num_prim_before..num_prim_after).collect());
+        self.shapes.push(shape);
+        println!(
+            "num_prim_before : {}, num_prim_after : {}",
+            num_prim_before, num_prim_after
+        );
+    }
+
+    /// Build the BVH with the shape that were added
+    pub fn build(&mut self, time_start: Float, time_end: Float, rng: &mut PCG32) -> () {
+        self.root = Some(BVHElement::new(
+            &self,
+            self.primitives.clone(), // for now clone but we can improve this easilly by passing slices
+            time_start,
+            time_end,
+            rng,
+        ))
+    }
+
+    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        if let Some(root) = &self.root {
+            root.ray_intersect(&self, ray, t_min, t_max)
+        } else {
+            panic!("The BVH has not yet been built");
+        }
+    }
+
+    pub fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        if let Some(root) = &self.root {
+            root.shadow_ray_intersect(&self, ray, t_min, t_max)
+        } else {
+            panic!("The BVH has not yet been built");
+        }
+    }
+
+    pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+        if let Some(root) = &self.root {
+            root.bbox(&self, time_start, time_end)
+        } else {
+            panic!("The BVH has not yet been built");
+        }
+    }
+
+    /// Returns the bbox of the queried primitive id or None if non-existent
+    pub fn get_bbox(&self, prim_id: PrimId, time_start: Float, time_end: Float) -> Option<Bbox> {
+        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
+        let idx = prim_id - self.shape_offsets[shape_idx];
+        self.shapes[shape_idx].bbox(idx, time_start, time_end)
+    }
+
+    /// Finds a shape and the associated non-unique index given a primitive id,
+    pub fn get_shape_idx<'a>(&'a self, prim_id: PrimId) -> (&'a Arc<Shape>, usize) {
+        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
+        let idx = prim_id - self.shape_offsets[shape_idx];
+        // println!(
+        //     "idx : {} shape_idx : {} , self.shape_offsets[shape_idx] : {}",
+        //     idx, shape_idx, self.shape_offsets[shape_idx]
+        // );
+
+        (&self.shapes[shape_idx], idx)
     }
 }
 
 impl BVHElement {
     fn new(
-        mut objects: Vec<Arc<Primitive>>,
+        bvh: &BVH,
+        mut primitives: Vec<PrimId>,
         time_start: Float,
         time_end: Float,
         rng: &mut PCG32,
     ) -> BVHElement {
-        let objects_left = objects.len();
+        let primitives_left = primitives.len();
 
         // base case
-        if objects_left == 1 {
-            return BVHElement::Leaf(objects.pop().unwrap());
+        if primitives_left == 1 {
+            return BVHElement::Leaf(primitives.pop().unwrap());
         }
 
         let axis = rng.in_range::<usize>(0, 3);
 
-        let box_compare = |a: &Arc<Primitive>, b: &Arc<Primitive>| match (
-            a.bbox(time_start, time_end),
-            b.bbox(time_start, time_end),
+        let box_compare = |prim_a: &PrimId, prim_b: &PrimId| match (
+            bvh.get_bbox(*prim_a, time_start, time_end),
+            bvh.get_bbox(*prim_b, time_start, time_end),
         ) {
             (None, _) => panic!("No bounding box in BVH construction!"),
             (_, None) => panic!("No bounding box in BVH construction!"),
             (Some(a), Some(b)) => a.min()[axis].partial_cmp(&b.min()[axis]).unwrap(),
         };
 
-        if objects_left == 2 {
-            let mut left_prim = objects.pop().unwrap();
-            let mut right_prim = objects.pop().unwrap();
+        if primitives_left == 2 {
+            let mut left_prim_id = primitives.pop().unwrap();
+            let mut right_prim_id = primitives.pop().unwrap();
 
             // last comparison
-            match box_compare(&left_prim, &right_prim) {
-                Ordering::Greater => (std::mem::swap(&mut left_prim, &mut right_prim)),
+            match box_compare(&left_prim_id, &right_prim_id) {
+                Ordering::Greater => (std::mem::swap(&mut left_prim_id, &mut right_prim_id)),
                 _ => (),
             }
 
             let bbox = match (
-                left_prim.bbox(time_start, time_end),
-                right_prim.bbox(time_start, time_end),
+                bvh.get_bbox(left_prim_id, time_start, time_end),
+                bvh.get_bbox(right_prim_id, time_start, time_end),
             ) {
                 (None, _) => panic!("No bounding box in BVH construction!"),
                 (_, None) => panic!("No bounding box in BVH construction!"),
@@ -83,25 +162,28 @@ impl BVHElement {
 
             return BVHElement::Node {
                 bbox,
-                left: Box::new(BVHElement::Leaf(left_prim)),
-                right: Box::new(BVHElement::Leaf(right_prim)),
+                left: Box::new(BVHElement::Leaf(left_prim_id)),
+                right: Box::new(BVHElement::Leaf(right_prim_id)),
             };
         } else {
-            objects.sort_unstable_by(box_compare);
+            // This sort function does not preserve ordering of equal elements.
+            // In our case this makes no difference and is hence totally safe.
+            primitives.sort_unstable_by(box_compare);
 
-            let mid = objects_left / 2;
+            let mid = primitives_left / 2;
 
             let left = Box::new(BVHElement::new(
-                objects.drain(..mid).collect(),
+                bvh,
+                primitives.drain(..mid).collect(),
                 time_start,
                 time_end,
                 rng,
             ));
-            let right = Box::new(BVHElement::new(objects, time_start, time_end, rng));
+            let right = Box::new(BVHElement::new(bvh, primitives, time_start, time_end, rng));
 
             let bbox = match (
-                left.bbox(time_start, time_end),
-                right.bbox(time_start, time_end),
+                left.bbox(bvh, time_start, time_end),
+                right.bbox(bvh, time_start, time_end),
             ) {
                 (None, _) => panic!("No bounding box in BVH construction!"),
                 (_, None) => panic!("No bounding box in BVH construction!"),
@@ -117,8 +199,15 @@ impl BVHElement {
     }
 }
 
-impl<'a> Hittable for BVHElement {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+impl BVHElement {
+    /// Traverses the BVH and returns the intersection in the leaf node
+    fn ray_intersect<'a>(
+        &'a self,
+        bvh: &'a BVH,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord> {
         match self {
             BVHElement::Node { bbox, left, right } => {
                 let mut hit_record = None;
@@ -129,26 +218,27 @@ impl<'a> Hittable for BVHElement {
                     // we don't set hit_record to rec as at least one of the child will set it correctly
 
                     // intersect the left first
-                    if let Some(left_record) = left.ray_intersect(ray, t_min, closest_so_far) {
+                    if let Some(left_record) = left.ray_intersect(bvh, ray, t_min, closest_so_far) {
                         closest_so_far = left_record.t;
                         hit_record = Some(left_record);
                     }
 
                     // intersect the right after
-                    if let Some(right_record) = right.ray_intersect(ray, t_min, closest_so_far) {
+                    if let Some(right_record) = right.ray_intersect(bvh, ray, t_min, closest_so_far)
+                    {
                         hit_record = Some(right_record);
                     }
                 }
                 hit_record
             }
-            BVHElement::Leaf(primitive) => {
-                // info!("intersected : {}", primitive);
-                primitive.ray_intersect(ray, t_min, t_max)
+            BVHElement::Leaf(prim_id) => {
+                let (shape, idx) = bvh.get_shape_idx(*prim_id);
+                shape.ray_intersect(idx, ray, t_min, t_max)
             }
         }
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, bvh: &BVH, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         match self {
             BVHElement::Node { bbox, left, right } => {
                 // not hitting this bbox?
@@ -159,51 +249,183 @@ impl<'a> Hittable for BVHElement {
                 // we now check recursively until reaching the node to know if a hit happened really
 
                 // something was hit in the left child, stop
-                if left.shadow_ray_intersect(ray, t_min, t_max) {
+                if left.shadow_ray_intersect(bvh, ray, t_min, t_max) {
                     return true;
                 }
                 // we still need to check the right node as this node could also return false
-                right.shadow_ray_intersect(ray, t_min, t_max)
+                right.shadow_ray_intersect(bvh, ray, t_min, t_max)
             }
-            BVHElement::Leaf(primitive) => primitive.shadow_ray_intersect(ray, t_min, t_max),
+            BVHElement::Leaf(prim_id) => {
+                let (shape, idx) = bvh.get_shape_idx(*prim_id);
+                shape.shadow_ray_intersect(idx, ray, t_min, t_max)
+            }
         }
     }
 
-    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, bvh: &BVH, time_start: Float, time_end: Float) -> Option<Bbox> {
         match self {
             BVHElement::Node {
                 bbox,
                 left: _,
                 right: _,
             } => Some(bbox.clone()),
-            BVHElement::Leaf(primitive) => primitive.bbox(time_start, time_end),
+            BVHElement::Leaf(primitive) => bvh.get_bbox(*primitive, time_start, time_end),
         }
-    }
-
-    fn is_emitter(&self) -> bool {
-        false
-    }
-    fn emitter(&self) -> &Option<Emitter> {
-        &None
     }
 }
 
 /// Printing BVH
 impl Display for BVH {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "BVH [ root = {} ]", self.root,)
+        write!(
+            fmt,
+            "BVH [ root = {:?}, 
+                primitives = {:?}
+                shapes = {:?}
+                shape_offsets = {:?}
+            ]",
+            self.root, self.primitives, self.shapes, self.shape_offsets
+        )
     }
 }
 
-/// Printing BVHElement
+/// Debug Printing BVHElement
 impl Display for BVHElement {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         let string = match self {
             BVHElement::Node { bbox, left, right } => {
-                format!("bbox: {} left: {} right: {}", bbox, *left, *right)
+                format!("bbox: {:?} left: {} right: {}", bbox, *left, *right)
             }
-            BVHElement::Leaf(primitive) => format!("(Leaf) {}", *primitive),
+            BVHElement::Leaf(primitive) => format!("(Leaf) ({})", *primitive),
         };
         write!(fmt, "BVHElement [ {} ]", string)
     }
 }
+
+#[test]
+fn bvh_construction_test() {
+    use super::bsdfs::Bsdf;
+    use super::bsdfs::Diffuse;
+    use super::emitters::ConstantEmitter;
+    use super::emitters::Emitter;
+    use super::shapes::rectangle;
+    use super::shapes::*;
+    use crate::utils::vector::*;
+
+    let mut bvh = BVH::new();
+
+    let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
+    let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
+    let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.45, 0.15))));
+    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(15.0, 15.0, 15.0)));
+
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
+        rectangle::Axis::XZ,
+        Vector2f::new(213.0, 343.0),
+        Vector2f::new(227.0, 332.0),
+        554.0,
+        light,
+    )));
+    bvh.add_shape(light);
+
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::YZ,
+        Vector2f::new(0.0, 555.0),
+        Vector2f::new(0.0, 555.0),
+        555.0,
+        green,
+    )));
+    bvh.add_shape(rectangle);
+
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::YZ,
+        Vector2f::new(0.0, 555.0),
+        Vector2f::new(0.0, 555.0),
+        0.0,
+        red,
+    )));
+    bvh.add_shape(rectangle);
+
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Vector2f::new(0.0, 555.0),
+        Vector2f::new(0.0, 555.0),
+        0.0,
+        white.clone(),
+    )));
+    bvh.add_shape(rectangle);
+
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Vector2f::new(0.0, 555.0),
+        Vector2f::new(0.0, 555.0),
+        555.0,
+        white.clone(),
+    )));
+    bvh.add_shape(rectangle);
+
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XY,
+        Vector2f::new(0.0, 555.0),
+        Vector2f::new(0.0, 555.0),
+        555.0,
+        white.clone(),
+    )));
+    bvh.add_shape(rectangle);
+
+    let cube_one = Arc::new(Shape::Cube(Cube::new(
+        Point3f::new(0.0, 0.0, 0.0),
+        Point3f::new(165.0, 330.0, 165.0),
+        white.clone(),
+    )));
+
+    let cube_two = Arc::new(Shape::Cube(Cube::new(
+        Point3f::new(0.0, 0.0, 0.0),
+        Point3f::new(165.0, 165.0, 165.0),
+        white,
+    )));
+
+    let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
+    let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
+        cube_one_rot,
+        Point3f::new(265.0, 0.0, 295.0),
+    )));
+    bvh.add_shape(cube_one_rot_translated);
+
+    let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
+    let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
+        cube_two_rot,
+        Point3f::new(130.0, 0.0, 65.0),
+    )));
+    bvh.add_shape(cube_two_rot_translated);
+
+    // println!("{}", bvh);
+
+    let (shape, idx) = bvh.get_shape_idx(0);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(1);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(2);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(3);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(4);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(5);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(6);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+    let (shape, idx) = bvh.get_shape_idx(7);
+    println!("{:?} -> idx {:?}", shape.get_shape_id(), idx);
+
+    println!("shape_offsets {:?}", bvh.shape_offsets);
+    println!("primitives {:?}", bvh.primitives);
+
+    bvh.build(0.0, 1.0, &mut PCG32::new());
+}
+
+// #[test]
+// fn lower_bound() {
+//     let a = [0, 3, 10, 23, 40];
+//     println!("{}", a.lower_bound(&1 + 1) - 1);
+// }

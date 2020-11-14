@@ -10,6 +10,9 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
+use super::{Shape, ShapeId, ShapePlugin};
+
+#[derive(Debug)]
 pub enum Axis {
     XY,
     XZ,
@@ -17,7 +20,10 @@ pub enum Axis {
 }
 
 /// A z axis aligned rectangle
+#[derive(Debug)]
 pub struct Rectangle {
+    /// Unique shape id added at creation
+    shape_id: ShapeId,
     axis: Axis,
     coords_0: Point2f, //> limits of first axis  eg. for Axis::XY -> X
     coords_1: Point2f, //> limits of second axis eg. for Axis::XY -> Y
@@ -35,6 +41,7 @@ impl Rectangle {
         bsdf: Arc<Bsdf>,
     ) -> Rectangle {
         Rectangle {
+            shape_id: Shape::gen_shape_id(),
             axis,
             coords_0,
             coords_1,
@@ -52,6 +59,7 @@ impl Rectangle {
         emitter: Emitter,
     ) -> Rectangle {
         Rectangle {
+            shape_id: Shape::gen_shape_id(),
             axis,
             coords_0,
             coords_1,
@@ -76,8 +84,24 @@ impl Rectangle {
     }
 }
 
+impl ShapePlugin for Rectangle {
+    fn get_num_primitives(&self) -> usize {
+        1
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+}
+
 impl Hittable for Rectangle {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect(
+        &self,
+        _idx: usize,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord> {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
@@ -122,7 +146,7 @@ impl Hittable for Rectangle {
         ))
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, _idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
@@ -151,7 +175,7 @@ impl Hittable for Rectangle {
         return true;
     }
 
-    fn bbox(&self, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, _idx: usize, _time_start: Float, _time_end: Float) -> Option<Bbox> {
         match self.axis {
             Axis::XY => Some(Bbox::new(
                 Point3f::new(self.coords_0[0], self.coords_1[0], self.fixed - 1e-4),
@@ -191,7 +215,7 @@ impl Display for Rectangle {
             self.coords_1.as_slice(),
             self.fixed,
             self.bsdf,
-            self.bbox(0.0, 0.0).unwrap(),
+            self.bbox(0, 0.0, 0.0).unwrap(),
         )
     }
 }

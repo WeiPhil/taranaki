@@ -1,10 +1,8 @@
 use super::{
-    bbox::Bbox, bvh::BVH, emitters::Emitter, hittable::HitRecord, integrators::Integrator,
-    ray::Ray, sensors::Sensor,
+    bbox::Bbox, bvh::BVH, hittable::HitRecord, integrators::Integrator, ray::Ray, sensors::Sensor,
 };
 use crate::{
-    core::hittable::Hittable,
-    utils::{scenes::*, Float},
+    utils::{random::PCG32, scenes::*, Float},
     RenderConfiguration,
 };
 use std::fmt::Display;
@@ -25,7 +23,8 @@ pub struct Scene {
 
 impl Scene {
     pub fn from_config(config: &RenderConfiguration) -> Scene {
-        match config.scene_name.as_ref() {
+        let mut scene = match config.scene_name.as_ref() {
+            "debug_scene" => debug_scene(config),
             "susanne_scene" => susanne_scene(config),
             "cornell_box" => cornell_box(config),
             "cornell_box_smoke" => cornell_box_smoke(config),
@@ -34,29 +33,26 @@ impl Scene {
             "riowir_second_weekend_lights" => riowir_second_weekend_lights(config),
             "riowir_second_weekend_final" => riowir_second_weekend_final(config),
             _ => panic!("Unrecognised scene \"{}\"", config.scene_name),
-        }
+        };
+
+        let mut rng = PCG32::new();
+
+        scene.bvh.build(0.0, 1.0, &mut rng);
+        scene
     }
 }
 
-impl<'a> Hittable for Scene {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        self.bvh.root.ray_intersect(ray, t_min, t_max)
+impl Scene {
+    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        self.bvh.ray_intersect(ray, t_min, t_max)
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        self.bvh.root.shadow_ray_intersect(ray, t_min, t_max)
+    pub fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        self.bvh.shadow_ray_intersect(ray, t_min, t_max)
     }
 
-    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
-        self.bvh.root.bbox(time_start, time_end)
-    }
-
-    fn is_emitter(&self) -> bool {
-        false
-    }
-
-    fn emitter(&self) -> &Option<Emitter> {
-        &None
+    pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+        self.bvh.bbox(time_start, time_end)
     }
 }
 

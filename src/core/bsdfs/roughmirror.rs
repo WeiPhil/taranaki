@@ -5,6 +5,7 @@ use crate::{
 };
 use std::fmt::Display;
 
+#[derive(Debug)]
 pub struct RoughMirror {
     albedo: Color3f,
     fuzziness: Float,

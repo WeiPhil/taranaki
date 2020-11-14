@@ -11,6 +11,7 @@ use std::fmt::Display;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
 /// If created with a color sets a constant texture
+#[derive(Debug)]
 pub struct Isotropic {
     albedo: Texture,
 }

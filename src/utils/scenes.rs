@@ -6,9 +6,9 @@ use crate::{
         integrators::{raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator},
         mediums::{Homogeneous, Medium},
         phases::{Isotropic, PhaseFunction},
-        primitives::*,
         scene::Scene,
         sensors::{Sensor, Thinlens},
+        shapes::*,
         textures::{BitmapTexture, CheckerboardTexture, Texture},
     },
     RenderConfiguration,
@@ -24,14 +24,14 @@ use std::sync::Arc;
 pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
     for a in -11..11 {
         for b in -11..11 {
@@ -48,44 +48,44 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
                     let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
                     let fuzz = rng.next::<Float>() * 0.5;
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 } else {
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         0.2,
                         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 }
             }
         }
     }
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
@@ -93,14 +93,14 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
             0.0,
         ))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
     // Camera setup
     let sensor = Sensor::Thinlens(
@@ -117,7 +117,7 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(Raytracer::new())),
     }
@@ -126,9 +126,9 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
 pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
@@ -140,7 +140,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
         )))),
     )));
 
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
     for a in -11..11 {
         for b in -11..11 {
@@ -157,7 +157,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Arc::new(Primitive::MovingSphere(MovingSphere::new(
+                    let sphere = Arc::new(Shape::MovingSphere(MovingSphere::new(
                         center,
                         center + Vector3f::new(0.0, rng.next::<Float>() * 0.5, 0.0),
                         size,
@@ -165,41 +165,41 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
                         0.0,
                         1.0,
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
                     let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
                     let fuzz = rng.next::<Float>() * 0.5;
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 } else {
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         0.2,
                         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 }
             }
         }
     }
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
             BitmapTexture::new("data/earthmap.jpg"),
         )))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
@@ -208,14 +208,14 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
         ))),
     )));
 
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
     // Camera setup
     let sensor = Sensor::Thinlens(
@@ -232,7 +232,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(Raytracer::new())),
     }
@@ -241,14 +241,14 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
 pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, -1000.0, 0.0),
         1000.0,
         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
     for a in -11..11 {
         for b in -11..11 {
@@ -265,56 +265,56 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
                     let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
                     let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
                     let fuzz = rng.next::<Float>() * 0.5;
                     let size = rng.next::<Float>() * 0.2 + 0.05;
 
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         size,
                         Arc::new(Bsdf::RoughMirror(RoughMirror::new(albedo, fuzz))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 } else {
-                    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+                    let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
                         0.2,
                         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
                     )));
-                    objects.push(sphere);
+                    bvh.add_shape(sphere);
                 }
             }
         }
     }
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new_as_emitter(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new_as_emitter(
         Vector3f::new(-4.0, 1.0, 0.0),
         1.0,
         Emitter::Constant(ConstantEmitter::new(Color3f::new(1.0, 1.0, 1.0))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
-    let sphere = Arc::new(Primitive::Sphere(Sphere::new_as_emitter(
+    let sphere = Arc::new(Shape::Sphere(Sphere::new_as_emitter(
         Vector3f::new(4.0, 1.0, 0.0),
         1.0,
         Emitter::Constant(ConstantEmitter::new(Color3f::new(0.8, 0.8, 1.0))),
     )));
-    objects.push(sphere);
+    bvh.add_shape(sphere);
 
     // Camera setup
     let sensor = Sensor::Thinlens(
@@ -331,101 +331,99 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
 
 pub fn cornell_box(config: &RenderConfiguration) -> Scene {
-    let mut rng = PCG32::new();
-
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
     let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
     let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
     let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.45, 0.15))));
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(15.0, 15.0, 15.0)));
 
-    let light = Arc::new(Primitive::Rectangle(Rectangle::new_as_emitter(
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
         Vector2f::new(213.0, 343.0),
         Vector2f::new(227.0, 332.0),
         554.0,
         light,
     )));
-    objects.push(light);
+    bvh.add_shape(light);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         555.0,
         green,
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         0.0,
         red,
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         0.0,
         white.clone(),
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         555.0,
         white.clone(),
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XY,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         555.0,
         white.clone(),
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let cube_one = Arc::new(Primitive::Cube(Cube::new(
+    let cube_one = Arc::new(Shape::Cube(Cube::new(
         Point3f::new(0.0, 0.0, 0.0),
         Point3f::new(165.0, 330.0, 165.0),
         white.clone(),
     )));
 
-    let cube_two = Arc::new(Primitive::Cube(Cube::new(
+    let cube_two = Arc::new(Shape::Cube(Cube::new(
         Point3f::new(0.0, 0.0, 0.0),
         Point3f::new(165.0, 165.0, 165.0),
         white,
     )));
 
-    let cube_one_rot = Arc::new(Primitive::InstanceRot(InstanceRot::new(cube_one, 15.0)));
-    let cube_one_rot_translated = Arc::new(Primitive::Instance(Instance::new(
+    let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
+    let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_one_rot,
         Point3f::new(265.0, 0.0, 295.0),
     )));
-    objects.push(cube_one_rot_translated);
+    bvh.add_shape(cube_one_rot_translated);
 
-    let cube_two_rot = Arc::new(Primitive::InstanceRot(InstanceRot::new(cube_two, -18.0)));
-    let cube_two_rot_translated = Arc::new(Primitive::Instance(Instance::new(
+    let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
+    let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_two_rot,
         Point3f::new(130.0, 0.0, 65.0),
     )));
-    objects.push(cube_two_rot_translated);
+    bvh.add_shape(cube_two_rot_translated);
 
     // Camera setup
     let sensor = Sensor::Thinlens(
@@ -442,96 +440,94 @@ pub fn cornell_box(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
 
 pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
-    let mut rng = PCG32::new();
-
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
     let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
     let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
     let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.45, 0.15))));
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
 
-    let light = Arc::new(Primitive::Rectangle(Rectangle::new_as_emitter(
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
         Vector2f::new(113.0, 443.0),
         Vector2f::new(127.0, 432.0),
         554.0,
         light,
     )));
-    objects.push(light);
+    bvh.add_shape(light);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         555.0,
         green,
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         0.0,
         red,
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         0.0,
         white.clone(),
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         555.0,
         white.clone(),
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let rectangle = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XY,
         Vector2f::new(0.0, 555.0),
         Vector2f::new(0.0, 555.0),
         555.0,
         white,
     )));
-    objects.push(rectangle);
+    bvh.add_shape(rectangle);
 
-    let cube_one = Arc::new(Primitive::Cube(Cube::new(
+    let cube_one = Arc::new(Shape::Cube(Cube::new(
         Point3f::new(0.0, 0.0, 0.0),
         Point3f::new(165.0, 330.0, 165.0),
         Arc::new(Bsdf::Null(Null)),
     )));
 
-    let cube_two = Arc::new(Primitive::Cube(Cube::new(
+    let cube_two = Arc::new(Shape::Cube(Cube::new(
         Point3f::new(0.0, 0.0, 0.0),
         Point3f::new(165.0, 165.0, 165.0),
         Arc::new(Bsdf::Null(Null)),
     )));
 
-    let cube_one_rot = Arc::new(Primitive::InstanceRot(InstanceRot::new(cube_one, 15.0)));
-    let cube_one_rot_translated = Arc::new(Primitive::Instance(Instance::new(
+    let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
+    let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_one_rot,
         Point3f::new(265.0, 0.0, 295.0),
     )));
 
-    let cube_two_rot = Arc::new(Primitive::InstanceRot(InstanceRot::new(cube_two, -18.0)));
-    let cube_two_rot_translated = Arc::new(Primitive::Instance(Instance::new(
+    let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
+    let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_two_rot,
         Point3f::new(130.0, 0.0, 65.0),
     )));
@@ -543,19 +539,19 @@ pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
         Isotropic::new(Color3f::new(1.0, 1.0, 1.0)),
     )));
 
-    let cube_smoke = Arc::new(Primitive::Medium(Medium::Homogeneous(Homogeneous::new(
+    let cube_smoke = Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
         cube_one_rot_translated,
         smoke,
         0.01,
     ))));
 
-    let cube_fog = Arc::new(Primitive::Medium(Medium::Homogeneous(Homogeneous::new(
+    let cube_fog = Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
         cube_two_rot_translated,
         fog,
         0.01,
     ))));
-    objects.push(cube_smoke);
-    objects.push(cube_fog);
+    bvh.add_shape(cube_smoke);
+    bvh.add_shape(cube_fog);
 
     // Camera setup
     let sensor = Sensor::Thinlens(
@@ -572,7 +568,7 @@ pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
@@ -581,7 +577,7 @@ pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
 pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
     let mut rng = PCG32::new();
 
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
     let ground_color = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.48, 0.83, 0.53))));
 
@@ -596,33 +592,33 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
             let y1 = 1.0 + rng.next::<Float>() * 100.0;
             let z1 = z0 + w;
 
-            let ground_cube = Arc::new(Primitive::Cube(Cube::new(
+            let ground_cube = Arc::new(Shape::Cube(Cube::new(
                 Point3f::new(x0, y0, z0),
                 Point3f::new(x1, y1, z1),
                 ground_color.clone(),
             )));
 
-            objects.push(ground_cube);
+            bvh.add_shape(ground_cube);
         }
     }
 
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
 
-    let light = Arc::new(Primitive::Rectangle(Rectangle::new_as_emitter(
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
         Vector2f::new(123.0, 423.0),
         Vector2f::new(147.0, 412.0),
         554.0,
         light,
     )));
-    objects.push(light);
+    bvh.add_shape(light);
 
     let center1 = Point3f::new(400.0, 400.0, 200.0);
     let center2 = center1 + Vector3f::new(30.0, 0.0, 0.0);
 
     let moving_sphere_material = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.7, 0.3, 0.1))));
 
-    let moving_sphere = Arc::new(Primitive::MovingSphere(MovingSphere::new(
+    let moving_sphere = Arc::new(Shape::MovingSphere(MovingSphere::new(
         center1,
         center2,
         50.0,
@@ -630,16 +626,16 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
         0.0,
         1.0,
     )));
-    objects.push(moving_sphere);
+    bvh.add_shape(moving_sphere);
 
-    let diel_sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let diel_sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(260.0, 150.0, 45.0),
         50.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
-    objects.push(diel_sphere);
+    bvh.add_shape(diel_sphere);
 
-    let metal_sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let metal_sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, 150.0, 145.0),
         50.0,
         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
@@ -647,56 +643,56 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
             10.0,
         ))),
     )));
-    objects.push(metal_sphere);
+    bvh.add_shape(metal_sphere);
 
-    let diel_boundary_sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let diel_boundary_sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(360.0, 150.0, 145.0),
         70.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
-    objects.push(diel_boundary_sphere.clone());
+    bvh.add_shape(diel_boundary_sphere.clone());
 
-    let sphere_subsurface = Arc::new(Primitive::Medium(Medium::Homogeneous(Homogeneous::new(
+    let sphere_subsurface = Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
         diel_boundary_sphere,
         Arc::new(Bsdf::PhaseFunction(PhaseFunction::Isotropic(
             Isotropic::new(Color3f::new(0.2, 0.4, 0.9)),
         ))),
         0.2,
     ))));
-    objects.push(sphere_subsurface);
+    bvh.add_shape(sphere_subsurface);
 
-    let diel_boundary_sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let diel_boundary_sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(360.0, 150.0, 145.0),
         70.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
-    objects.push(diel_boundary_sphere.clone());
+    bvh.add_shape(diel_boundary_sphere.clone());
 
-    let sphere_fog_boundary = Arc::new(Primitive::Sphere(Sphere::new(
+    let sphere_fog_boundary = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(0.0, 0.0, 0.0),
         5000.0,
         Arc::new(Bsdf::Null(Null)),
     )));
 
-    let sphere_fog = Arc::new(Primitive::Medium(Medium::Homogeneous(Homogeneous::new(
+    let sphere_fog = Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
         sphere_fog_boundary,
         Arc::new(Bsdf::PhaseFunction(PhaseFunction::Isotropic(
             Isotropic::new(Color3f::new(1.0, 1.0, 1.0)),
         ))),
         0.0001,
     ))));
-    objects.push(sphere_fog);
+    bvh.add_shape(sphere_fog);
 
-    let wood_sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let wood_sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(400.0, 200.0, 400.0),
         100.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
             BitmapTexture::new("data/kitchen_wood_diff_2k.png"),
         )))),
     )));
-    objects.push(wood_sphere);
+    bvh.add_shape(wood_sphere);
 
-    let checker_sphere = Arc::new(Primitive::Sphere(Sphere::new(
+    let checker_sphere = Arc::new(Shape::Sphere(Sphere::new(
         Vector3f::new(220.0, 280.0, 300.0),
         80.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
@@ -707,24 +703,24 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
             ),
         )))),
     )));
-    objects.push(checker_sphere);
+    bvh.add_shape(checker_sphere);
 
     let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
 
     for _ in 0..1000 {
-        let sphere = Arc::new(Primitive::Sphere(Sphere::new(
+        let sphere = Arc::new(Shape::Sphere(Sphere::new(
             rng.next::<Vector3f>() * 165.0,
             10.0,
             white.clone(),
         )));
 
-        let sphere_rot = Arc::new(Primitive::InstanceRot(InstanceRot::new(sphere, 15.0)));
-        let sphere_rot_translated = Arc::new(Primitive::Instance(Instance::new(
+        let sphere_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(sphere, 15.0)));
+        let sphere_rot_translated = Arc::new(Shape::Instance(Instance::new(
             sphere_rot,
             Point3f::new(-100.0, 270.0, 395.0),
         )));
 
-        objects.push(sphere_rot_translated);
+        bvh.add_shape(sphere_rot_translated);
     }
 
     // final scene view
@@ -742,48 +738,46 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }
 }
 
 pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
-    let mut objects = Vec::new();
+    let mut bvh = BVH::new();
 
-    let meshes = Mesh::load_meshes("data/susanne.obj");
+    let meshes = TriangleMesh::load_from_obj("data/susanne.obj");
 
-    let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.85, 0.15))));
+    let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
 
     for mesh in meshes {
-        objects.push(Arc::new(Primitive::Mesh(mesh)));
+        bvh.add_shape(Arc::new(Shape::TriangleMesh(mesh)));
     }
 
-    let light = Arc::new(Primitive::Rectangle(Rectangle::new_as_emitter(
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
         Vector2f::new(-2.0, 2.0),
         Vector2f::new(-2.0, 2.0),
         4.0,
         light,
     )));
-    objects.push(light);
+    bvh.add_shape(light);
 
-    let plane = Arc::new(Primitive::Rectangle(Rectangle::new(
+    let plane = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
         Vector2f::new(-3.0, 3.0),
         Vector2f::new(-3.0, 3.0),
         0.0,
-        green,
+        blue,
     )));
-    objects.push(plane);
-
-    let mut rng = PCG32::new();
+    bvh.add_shape(plane);
 
     let sensor = Sensor::Thinlens(
         Thinlens::new(
-            Vector3f::new(0.0, 3.0, 15.0),
-            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 4.0, 10.0),
+            Vector3f::new(0.0, 1.0, 0.0),
             Vector3f::new(0.0, 1.0, 0.0),
             40.0,
             config.aspect_ratio,
@@ -794,7 +788,51 @@ pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
     );
 
     Scene {
-        bvh: BVH::new(objects, 0.0, 1.0, &mut rng),
+        bvh,
+        sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
+    }
+}
+
+pub fn debug_scene(config: &RenderConfiguration) -> Scene {
+    let mut bvh = BVH::new();
+
+    let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
+    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
+
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
+        rectangle::Axis::XZ,
+        Vector2f::new(-2.0, 2.0),
+        Vector2f::new(-2.0, 2.0),
+        4.0,
+        light,
+    )));
+    bvh.add_shape(light);
+
+    let plane = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Vector2f::new(-3.0, 3.0),
+        Vector2f::new(-3.0, 3.0),
+        0.0,
+        blue,
+    )));
+    bvh.add_shape(plane);
+
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(0.0, 4.0, 10.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.0,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
     }

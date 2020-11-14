@@ -3,7 +3,7 @@ pub mod isotropic;
 use std::fmt::Display;
 
 pub use isotropic::Isotropic;
-
+#[derive(Debug)]
 pub enum PhaseFunction {
     Isotropic(Isotropic),
 }

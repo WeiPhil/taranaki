@@ -7,6 +7,7 @@ use std::fmt::Display;
 
 /// A null BSDF which acts as noop on the incoming ray.
 /// This can be usefull in some situations where boundaries have no interaction effect
+#[derive(Debug)]
 pub struct Null;
 
 impl BsdfPlugin for Null {

@@ -5,6 +5,7 @@ use crate::{
 };
 use std::fmt::Display;
 
+#[derive(Debug)]
 pub struct Dielectric {
     eta: Float,
     inv_eta: Float,

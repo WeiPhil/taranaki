@@ -71,14 +71,20 @@ impl<'a> Display for HitRecord<'a> {
 
 pub trait Hittable: Display {
     /// A ray intersection with the hittable returning a complete record
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord>;
+    fn ray_intersect(
+        &self,
+        idx: usize, //> non-unique index inside the shape (triangle index for example)
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord>;
 
     /// A shadow ray intersection returning just if there was any intersection
     /// without further information about where and on what
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool;
+    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool;
 
     /// returns the enclosing bbox of the hittable between time_start and time_end
-    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox>;
+    fn bbox(&self, idx: usize, time_start: Float, time_end: Float) -> Option<Bbox>;
 
     /// is this an emitter ?
     fn is_emitter(&self) -> bool;

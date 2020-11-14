@@ -1,7 +1,5 @@
 use super::SamplingIntegrator;
-use crate::core::{
-    bsdfs::BsdfPlugin, emitters::EmitterPlugin, hittable::Hittable, ray::Ray, scene::Scene,
-};
+use crate::core::{bsdfs::BsdfPlugin, emitters::EmitterPlugin, ray::Ray, scene::Scene};
 use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
 pub struct RaytracerLight {

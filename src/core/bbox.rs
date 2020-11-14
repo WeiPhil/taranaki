@@ -1,12 +1,9 @@
 use super::emitters::Emitter;
-use crate::core::{
-    hittable::{HitRecord, Hittable},
-    ray::Ray,
-};
+use crate::core::{hittable::HitRecord, ray::Ray};
 use crate::utils::{vector::Point3f, Float};
 use std::fmt::Display;
 /// An axis aligned bounding box defined by a min
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bbox {
     min: Point3f,
     max: Point3f,
@@ -15,6 +12,10 @@ pub struct Bbox {
 impl Bbox {
     pub fn new(min: Point3f, max: Point3f) -> Bbox {
         Bbox { min, max }
+    }
+
+    pub fn new_collapsed(p: Point3f) -> Bbox {
+        Bbox { min: p, max: p }
     }
 
     pub fn min(&self) -> &Point3f {
@@ -33,18 +34,18 @@ impl Bbox {
     /// Expand the bounding box to contain another point
     pub fn expand_with(&mut self, p: &Point3f) {
         self.min = self.min.inf(&p);
-        self.max = self.min.sup(&p);
+        self.max = self.max.sup(&p);
     }
 }
 
-impl Hittable for Bbox {
+impl Bbox {
     /// A bounding bbox has no bsdf and so should not implement the ray_intersect function
     /// Use a shadow ray instead
-    fn ray_intersect(&self, _ray: &Ray, _t_min: Float, _t_max: Float) -> Option<HitRecord> {
+    pub fn ray_intersect(&self, _ray: &Ray, _t_min: Float, _t_max: Float) -> Option<HitRecord> {
         unimplemented!()
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    pub fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let mut t_min = t_min;
         let mut t_max = t_max;
 
@@ -67,15 +68,15 @@ impl Hittable for Bbox {
         true
     }
 
-    fn bbox(&self, _t_min: Float, _t_max: Float) -> Option<Bbox> {
-        Some(*self)
-    }
+    // pub fn bbox(&self, _t_min: Float, _t_max: Float) -> Option<Bbox> {
+    //     Some(*self)
+    // }
 
-    fn is_emitter(&self) -> bool {
+    pub fn is_emitter(&self) -> bool {
         false
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
+    pub fn emitter(&self) -> &Option<Emitter> {
         &None
     }
 }

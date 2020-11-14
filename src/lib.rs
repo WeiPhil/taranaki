@@ -8,6 +8,7 @@ extern crate log;
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
+extern crate superslice;
 extern crate tobj;
 
 pub mod core;

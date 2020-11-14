@@ -1,6 +1,12 @@
 use crate::{
     core::{
-        bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, hittable::*, primitives::Primitive, ray::Ray,
+        bbox::Bbox,
+        bsdfs::Bsdf,
+        emitters::Emitter,
+        hittable::*,
+        ray::Ray,
+        shapes::Shape,
+        shapes::{ShapeId, ShapePlugin},
     },
     utils::{vector::*, INF, NEG_INF},
     Float,
@@ -9,27 +15,27 @@ use rand::thread_rng;
 use std::{fmt::Display, sync::Arc};
 
 /// A homogenous participating medium
+#[derive(Debug)]
 pub struct Homogeneous {
-    boundary: Arc<Primitive>,
+    shape_id: ShapeId,
+    boundary: Arc<Shape>,
     phase: Arc<Bsdf>,
     neg_inv_density: Float,
 }
 
 impl Homogeneous {
-    pub fn new(boundary: Arc<Primitive>, phase: Arc<Bsdf>, density: Float) -> Homogeneous {
+    pub fn new(boundary: Arc<Shape>, phase: Arc<Bsdf>, density: Float) -> Homogeneous {
         Homogeneous {
+            shape_id: Shape::gen_shape_id(),
             boundary,
             phase,
             neg_inv_density: -1.0 / density,
         }
     }
 
-    pub fn new_as_emitter(
-        boundary: Arc<Primitive>,
-        phase: Arc<Bsdf>,
-        density: Float,
-    ) -> Homogeneous {
+    pub fn new_as_emitter(boundary: Arc<Shape>, phase: Arc<Bsdf>, density: Float) -> Homogeneous {
         Homogeneous {
+            shape_id: Shape::gen_shape_id(),
             boundary,
             phase,
             neg_inv_density: -1.0 / density,
@@ -37,10 +43,26 @@ impl Homogeneous {
     }
 }
 
+impl ShapePlugin for Homogeneous {
+    fn get_num_primitives(&self) -> usize {
+        1
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+}
+
 impl Hittable for Homogeneous {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        if let Some(rec1) = &mut self.boundary.ray_intersect(ray, NEG_INF, INF) {
-            if let Some(rec2) = &mut self.boundary.ray_intersect(ray, rec1.t + 1e-4, INF) {
+    fn ray_intersect(
+        &self,
+        idx: usize,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord> {
+        if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
+            if let Some(rec2) = &mut self.boundary.ray_intersect(idx, ray, rec1.t + 1e-4, INF) {
                 if rec1.t < t_min {
                     rec1.t = t_min
                 };
@@ -81,9 +103,9 @@ impl Hittable for Homogeneous {
         None
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        if let Some(rec1) = &mut self.boundary.ray_intersect(ray, NEG_INF, INF) {
-            if let Some(rec2) = &mut self.boundary.ray_intersect(ray, rec1.t + 1e-4, INF) {
+    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
+            if let Some(rec2) = &mut self.boundary.ray_intersect(idx, ray, rec1.t + 1e-4, INF) {
                 if rec1.t < t_min {
                     rec1.t = t_min
                 };
@@ -114,8 +136,8 @@ impl Hittable for Homogeneous {
         false
     }
 
-    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
-        self.boundary.bbox(time_start, time_end)
+    fn bbox(&self, idx: usize, time_start: Float, time_end: Float) -> Option<Bbox> {
+        self.boundary.bbox(idx, time_start, time_end)
     }
 
     fn is_emitter(&self) -> bool {
@@ -135,7 +157,7 @@ impl Display for Homogeneous {
             "Homogeneous [ {}
             bbox = {} ]",
             self.boundary,
-            self.bbox(0.0, 0.0).unwrap(),
+            self.bbox(0, 0.0, 0.0).unwrap(),
         )
     }
 }

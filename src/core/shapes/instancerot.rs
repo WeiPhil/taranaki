@@ -1,38 +1,61 @@
 use crate::{
-    core::{bbox::Bbox, emitters::Emitter, hittable::*, primitives::Primitive, ray::Ray},
+    core::{bbox::Bbox, emitters::Emitter, hittable::*, ray::Ray, shapes::Shape},
     utils::{vector::*, Float, INF, NEG_INF},
 };
 use std::{fmt::Display, sync::Arc};
 
-/// An instance of a primitive
+use super::{ShapeId, ShapePlugin};
+
+/// An instance of a shape
+#[derive(Debug)]
 pub struct InstanceRot {
-    primitive: Arc<Primitive>,
+    /// Unique shape id added at creation (independent of the instance)
+    shape_id: ShapeId,
+    shape: Arc<Shape>,
     sin_theta: Float,
     cos_theta: Float,
 }
 
 impl InstanceRot {
-    pub fn new(primitive: Arc<Primitive>, angle: Float) -> InstanceRot {
+    pub fn new(shape: Arc<Shape>, angle: Float) -> InstanceRot {
         let (sin_theta, cos_theta) = angle.to_radians().sin_cos();
         InstanceRot {
-            primitive,
+            shape_id: Shape::gen_shape_id(),
+            shape,
             sin_theta,
             cos_theta,
         }
     }
 
-    pub fn new_as_emitter(primitive: Arc<Primitive>, angle: Float) -> InstanceRot {
+    pub fn new_as_emitter(shape: Arc<Shape>, angle: Float) -> InstanceRot {
         let (sin_theta, cos_theta) = angle.to_radians().sin_cos();
         InstanceRot {
-            primitive,
+            shape_id: Shape::gen_shape_id(),
+            shape,
             sin_theta,
             cos_theta,
         }
     }
 }
 
+impl ShapePlugin for InstanceRot {
+    fn get_num_primitives(&self) -> usize {
+        self.shape.get_num_primitives()
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+}
+
 impl Hittable for InstanceRot {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect(
+        &self,
+        idx: usize,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord> {
         let mut origin = ray.origin().clone();
         let mut direction = ray.dir().clone();
 
@@ -44,7 +67,7 @@ impl Hittable for InstanceRot {
 
         let rotated_ray = Ray::new(origin, direction, ray.time());
 
-        let mut hit = self.primitive.ray_intersect(&rotated_ray, t_min, t_max);
+        let mut hit = self.shape.ray_intersect(idx, &rotated_ray, t_min, t_max);
 
         if let Some(rec) = &mut hit {
             let mut p = rec.p;
@@ -65,7 +88,7 @@ impl Hittable for InstanceRot {
         hit
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let mut origin = ray.origin().clone();
         let mut direction = ray.dir().clone();
 
@@ -77,12 +100,12 @@ impl Hittable for InstanceRot {
 
         let rotated_ray = Ray::new(origin, direction, ray.time());
 
-        self.primitive
-            .shadow_ray_intersect(&rotated_ray, t_min, t_max)
+        self.shape
+            .shadow_ray_intersect(idx, &rotated_ray, t_min, t_max)
     }
 
-    fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
-        if let Some(bbox) = &mut self.primitive.bbox(time_start, time_end) {
+    fn bbox(&self, idx: usize, time_start: Float, time_end: Float) -> Option<Bbox> {
+        if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
             let mut min = Point3f::new(INF, INF, INF);
             let mut max = Point3f::new(NEG_INF, NEG_INF, NEG_INF);
 
@@ -112,11 +135,11 @@ impl Hittable for InstanceRot {
     }
 
     fn is_emitter(&self) -> bool {
-        self.primitive.is_emitter()
+        self.shape.is_emitter()
     }
 
     fn emitter(&self) -> &Option<Emitter> {
-        &self.primitive.emitter()
+        &self.shape.emitter()
     }
 }
 
@@ -125,10 +148,10 @@ impl Display for InstanceRot {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            " InstanceRotof [ {}
-            bbox = {} ]",
-            self.primitive,
-            self.bbox(0.0, 0.0).unwrap(),
+            " InstanceRotof [ {} ]",
+            // bbox = {} ,
+            self.shape,
+            // self.bbox(0.0, 0.0).unwrap(),
         )
     }
 }

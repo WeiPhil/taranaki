@@ -4,16 +4,21 @@ use crate::{
         bsdfs::{Bsdf, Diffuse},
         emitters::Emitter,
         hittable::*,
-        primitives::rectangle::Axis,
-        primitives::Rectangle,
         ray::Ray,
+        shapes::rectangle::Axis,
+        shapes::Rectangle,
     },
     utils::{vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
 
+use super::{Shape, ShapeId, ShapePlugin};
+
 /// A z axis aligned rectangle
+#[derive(Debug)]
 pub struct Cube {
+    /// Unique shape id added at creation
+    shape_id: ShapeId,
     min: Point3f,
     max: Point3f,
     bsdf: Arc<Bsdf>,
@@ -39,6 +44,7 @@ impl Cube {
         let sides = Cube::new_cube_sides(min, max, bsdf.clone());
 
         Cube {
+            shape_id: Shape::gen_shape_id(),
             min,
             max,
             bsdf,
@@ -51,6 +57,7 @@ impl Cube {
         let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros())));
         let sides = Cube::new_cube_sides(min, max, bsdf.clone());
         Cube {
+            shape_id: Shape::gen_shape_id(),
             min,
             max,
             bsdf: bsdf,
@@ -60,13 +67,29 @@ impl Cube {
     }
 }
 
+impl ShapePlugin for Cube {
+    fn get_num_primitives(&self) -> usize {
+        1
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+}
+
 impl Hittable for Cube {
-    fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect(
+        &self,
+        idx: usize,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<HitRecord> {
         // brute force intersection
         let mut intersection = None;
         let mut closest_so_far = t_max;
         for object in self.sides.iter() {
-            if let Some(temp_rec) = object.ray_intersect(&ray, t_min, closest_so_far) {
+            if let Some(temp_rec) = object.ray_intersect(idx, &ray, t_min, closest_so_far) {
                 closest_so_far = temp_rec.t;
                 intersection = Some(temp_rec);
             }
@@ -74,16 +97,16 @@ impl Hittable for Cube {
         intersection
     }
 
-    fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: usize, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         for object in self.sides.iter() {
-            if object.shadow_ray_intersect(&ray, t_min, t_max) {
+            if object.shadow_ray_intersect(idx, &ray, t_min, t_max) {
                 return true;
             }
         }
         false
     }
 
-    fn bbox(&self, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, _idx: usize, _time_start: Float, _time_end: Float) -> Option<Bbox> {
         Some(Bbox::new(self.min, self.max))
     }
 
@@ -103,12 +126,12 @@ impl Display for Cube {
             fmt,
             "Cube [ min = {:?}
             max = {:?} 
-            bsdf = {}
-            bbox = {} ]",
+            bsdf = {}]",
+            // bbox = {}
             self.min.as_slice(),
             self.max.as_slice(),
             self.bsdf,
-            self.bbox(0.0, 0.0).unwrap(),
+            // self.bbox(0, 0.0, 0.0).unwrap(),
         )
     }
 }
