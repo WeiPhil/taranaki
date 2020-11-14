@@ -46,6 +46,40 @@ impl ShapePlugin for InstanceRot {
     fn get_shape_id(&self) -> ShapeId {
         self.shape_id
     }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        let mut origin = ray.origin().clone();
+        let mut direction = ray.dir().clone();
+
+        origin[0] = self.cos_theta * ray.origin()[0] - self.sin_theta * ray.origin()[2];
+        origin[2] = self.sin_theta * ray.origin()[0] + self.cos_theta * ray.origin()[2];
+
+        direction[0] = self.cos_theta * ray.dir()[0] - self.sin_theta * ray.dir()[2];
+        direction[2] = self.sin_theta * ray.dir()[0] + self.cos_theta * ray.dir()[2];
+
+        let rotated_ray = Ray::new(origin, direction, ray.time());
+
+        let mut hit = self.shape.ray_intersect_shape(&rotated_ray, t_min, t_max);
+
+        if let Some(rec) = &mut hit {
+            let mut p = rec.p;
+
+            let mut normal = rec.n;
+
+            p[0] = self.cos_theta * rec.p[0] + self.sin_theta * rec.p[2];
+            p[2] = -self.sin_theta * rec.p[0] + self.cos_theta * rec.p[2];
+
+            normal[0] = self.cos_theta * rec.n[0] + self.sin_theta * rec.n[2];
+            normal[2] = -self.sin_theta * rec.n[0] + self.cos_theta * rec.n[2];
+
+            rec.p = p;
+            rec.front_face = rotated_ray.dir().dot(&rec.n) < 0.0;
+            rec.n = if rec.front_face { normal } else { -normal }
+        }
+
+        hit
+    }
 }
 
 impl Hittable for InstanceRot {

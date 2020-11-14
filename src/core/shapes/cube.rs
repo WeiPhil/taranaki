@@ -82,6 +82,19 @@ impl ShapePlugin for Cube {
     fn get_shape_id(&self) -> ShapeId {
         self.shape_id
     }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        let mut intersection = None;
+        let mut closest_so_far = t_max;
+        for object in self.sides.iter() {
+            if let Some(temp_rec) = object.ray_intersect(0, &ray, t_min, closest_so_far) {
+                closest_so_far = temp_rec.t;
+                intersection = Some(temp_rec);
+            }
+        }
+        intersection
+    }
 }
 
 impl Hittable for Cube {

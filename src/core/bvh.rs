@@ -14,6 +14,7 @@ type PrimId = usize;
 /// BVH internal shape index
 type ShapeIdx = usize;
 
+#[derive(Debug)]
 pub struct BVH {
     /// The root of the BVH once built otherwise None
     root: Option<BVHElement>,

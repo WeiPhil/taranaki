@@ -1,11 +1,5 @@
 use crate::{
-    core::{
-        bbox::Bbox,
-        bsdfs::{Bsdf, Diffuse},
-        emitters::Emitter,
-        hittable::*,
-        ray::Ray,
-    },
+    core::{bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, hittable::*, ray::Ray},
     utils::{vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
@@ -60,10 +54,23 @@ impl ShapePlugin for TriangleMesh {
     fn get_shape_id(&self) -> ShapeId {
         self.shape_id
     }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        let mut intersection = None;
+        let mut closest_so_far = t_max;
+        for idx in 0..self.triangles.len() {
+            if let Some(temp_rec) = self.ray_intersect(idx, &ray, t_min, closest_so_far) {
+                closest_so_far = temp_rec.t;
+                intersection = Some(temp_rec);
+            }
+        }
+        intersection
+    }
 }
 
 impl TriangleMesh {
-    pub fn load_from_obj(obj_file: &str) -> Vec<TriangleMesh> {
+    pub fn load_from_obj(obj_file: &str, bsdf: Arc<Bsdf>) -> Vec<TriangleMesh> {
         // Load triangulated meshes
         let (models, materials) = tobj::load_obj(obj_file, true).expect("Failed to load obj file");
 
@@ -130,8 +137,6 @@ impl TriangleMesh {
                 debug!("    v[{}] = {:?}", v, vertex_positions[v]);
             }
 
-            let diffuse_red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.7, 0.2, 0.1))));
-
             let vertex_text_coords = if mesh.texcoords.is_empty() {
                 None
             } else {
@@ -165,7 +170,7 @@ impl TriangleMesh {
                 vertex_normals: vertex_normals,
                 vertex_text_coords: vertex_text_coords,
                 emitter: None,
-                bsdf: diffuse_red,
+                bsdf: bsdf.clone(),
                 bbox: bbox,
             });
         }

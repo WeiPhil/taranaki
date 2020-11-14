@@ -744,10 +744,93 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
+pub fn susanne_sss(config: &RenderConfiguration) -> Scene {
     let mut bvh = BVH::new();
 
-    let meshes = TriangleMesh::load_from_obj("data/susanne.obj");
+    let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
+    let dielectric = Arc::new(Bsdf::Dielectric(Dielectric::new(1.5)));
+    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
+    let null = Arc::new(Bsdf::Null(Null));
+
+    let meshes = TriangleMesh::load_from_obj("data/susanne.obj", null);
+
+    for mesh in meshes {
+        let susanne = Arc::new(Shape::TriangleMesh(mesh));
+
+        for (offset_x, offset_z) in &[(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)] {
+            let susanne_diel_boundary = Arc::new(Shape::Instance(Instance::new(
+                susanne.clone(),
+                Point3f::new(*offset_x, 0.0, *offset_z),
+            )));
+            bvh.add_shape(susanne_diel_boundary.clone());
+
+            let susanne_subsurface =
+                Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
+                    susanne_diel_boundary,
+                    Arc::new(Bsdf::PhaseFunction(PhaseFunction::Isotropic(
+                        Isotropic::new(Color3f::new(0.2, 0.4, 0.9)),
+                    ))),
+                    0.2,
+                ))));
+            bvh.add_shape(susanne_subsurface);
+        }
+
+        bvh.add_shape(susanne.clone());
+
+        let susanne_subsurface = Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
+            susanne,
+            Arc::new(Bsdf::PhaseFunction(PhaseFunction::Isotropic(
+                Isotropic::new(Color3f::new(0.2, 0.4, 0.9)),
+            ))),
+            2.0,
+        ))));
+
+        bvh.add_shape(susanne_subsurface);
+    }
+
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
+        rectangle::Axis::XZ,
+        Vector2f::new(-2.0, 2.0),
+        Vector2f::new(-2.0, 2.0),
+        4.0,
+        light,
+    )));
+    bvh.add_shape(light);
+
+    let plane = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Vector2f::new(-3.0, 3.0),
+        Vector2f::new(-3.0, 3.0),
+        0.0,
+        blue,
+    )));
+    bvh.add_shape(plane);
+
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(0.0, 4.0, 10.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            Vector3f::new(0.0, 1.0, 0.0),
+            40.0,
+            config.aspect_ratio,
+            0.0,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh,
+        sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
+    }
+}
+
+pub fn susanne_instances(config: &RenderConfiguration) -> Scene {
+    let mut bvh = BVH::new();
+
+    let diffuse_red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.7, 0.2, 0.1))));
+    let meshes = TriangleMesh::load_from_obj("data/susanne.obj", diffuse_red);
 
     let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
@@ -755,30 +838,14 @@ pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
     for mesh in meshes {
         let susanne = Arc::new(Shape::TriangleMesh(mesh));
 
-        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
-            susanne.clone(),
-            Point3f::new(-2.0, 0.0, -2.0),
-        )));
-        bvh.add_shape(susanne_copy);
+        for (offset_x, offset_z) in &[(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)] {
+            let susanne_copy = Arc::new(Shape::Instance(Instance::new(
+                susanne.clone(),
+                Point3f::new(*offset_x, 0.0, *offset_z),
+            )));
 
-        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
-            susanne.clone(),
-            Point3f::new(2.0, 0.0, -2.0),
-        )));
-        bvh.add_shape(susanne_copy);
-
-        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
-            susanne.clone(),
-            Point3f::new(2.0, 0.0, 2.0),
-        )));
-        bvh.add_shape(susanne_copy);
-
-        let susanne_copy = Arc::new(Shape::Instance(Instance::new(
-            susanne.clone(),
-            Point3f::new(-2.0, 0.0, 2.0),
-        )));
-        bvh.add_shape(susanne_copy);
-
+            bvh.add_shape(susanne_copy);
+        }
         bvh.add_shape(susanne);
     }
 
@@ -823,8 +890,30 @@ pub fn susanne_scene(config: &RenderConfiguration) -> Scene {
 pub fn debug_scene(config: &RenderConfiguration) -> Scene {
     let mut bvh = BVH::new();
 
+    let dielectric = Arc::new(Bsdf::Dielectric(Dielectric::new(1.5)));
     let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
+
+    let sphere = Arc::new(Shape::Sphere(Sphere::new(
+        Vector3f::new(2.0, 1.0, 0.0),
+        1.0,
+        dielectric.clone(),
+    )));
+    bvh.add_shape(sphere);
+
+    let cube = Arc::new(Shape::Cube(Cube::new(
+        Point3f::new(-2.0, 0.0, 0.0),
+        Point3f::new(-2.0, 1.0, 1.0),
+        dielectric.clone(),
+    )));
+    bvh.add_shape(cube);
+
+    let susanne = Arc::new(Shape::TriangleMesh(
+        TriangleMesh::load_from_obj("data/susanne.obj", dielectric)
+            .pop()
+            .unwrap(),
+    ));
+    bvh.add_shape(susanne);
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,

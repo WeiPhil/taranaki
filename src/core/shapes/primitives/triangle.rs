@@ -43,12 +43,11 @@ impl Triangle {
 
         // At this stage we can compute t to find out where the intersection point is on the line.
         let t = f * edge2.dot(&q);
+        // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
         if t > t_min && t < t_max {
-            // At this stage we can compute t to find out where the intersection point is on the line.
-            let t = f * edge2.dot(&q);
-
-            let n = edge1.cross(&edge2);
+            let n = edge1.cross(&edge2).normalize();
+            // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
             return Some((t, n, Point2f::new(u, v)));
         } else {
@@ -62,8 +61,8 @@ impl Triangle {
         p1: &Point3f,
         p2: &Point3f,
         ray: &Ray,
-        _t_min: Float,
-        _t_max: Float,
+        t_min: Float,
+        t_max: Float,
     ) -> bool {
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
@@ -84,7 +83,10 @@ impl Triangle {
             return false;
         }
 
-        true
+        // At this stage we can compute t to find out where the intersection point is on the line.
+        let t = f * edge2.dot(&q);
+
+        return t > t_min && t < t_max;
     }
 }
 

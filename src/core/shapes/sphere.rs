@@ -62,6 +62,12 @@ impl ShapePlugin for Sphere {
     fn get_shape_id(&self) -> ShapeId {
         self.shape_id
     }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    #[inline(always)]
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        self.ray_intersect(0, ray, t_min, t_max)
+    }
 }
 
 impl Hittable for Sphere {

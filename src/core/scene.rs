@@ -25,7 +25,8 @@ impl Scene {
     pub fn from_config(config: &RenderConfiguration) -> Scene {
         let mut scene = match config.scene_name.as_ref() {
             "debug_scene" => debug_scene(config),
-            "susanne_scene" => susanne_scene(config),
+            "susanne_sss" => susanne_sss(config),
+            "susanne_instances" => susanne_instances(config),
             "cornell_box" => cornell_box(config),
             "cornell_box_smoke" => cornell_box_smoke(config),
             "riowir_first_weekend" => riowir_first_weekend(config),

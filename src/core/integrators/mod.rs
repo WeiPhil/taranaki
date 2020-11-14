@@ -5,6 +5,7 @@ use std::{
     sync::Arc,
 };
 
+pub mod normal;
 pub mod raytracer;
 pub mod raytracerlight;
 

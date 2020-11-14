@@ -46,11 +46,16 @@ impl Homogeneous {
 
 impl ShapePlugin for Homogeneous {
     fn get_num_primitives(&self) -> usize {
-        1
+        self.boundary.get_num_primitives()
     }
 
     fn get_shape_id(&self) -> ShapeId {
         self.shape_id
+    }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+        self.boundary.ray_intersect_shape(ray, t_min, t_max)
     }
 }
 
@@ -63,7 +68,7 @@ impl Hittable for Homogeneous {
         t_max: Float,
     ) -> Option<HitRecord> {
         if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
-            if let Some(rec2) = &mut self.boundary.ray_intersect(idx, ray, rec1.t + 1e-4, INF) {
+            if let Some(rec2) = &mut self.boundary.ray_intersect_shape(ray, rec1.t + 1e-4, INF) {
                 if rec1.t < t_min {
                     rec1.t = t_min
                 };
