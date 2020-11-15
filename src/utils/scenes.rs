@@ -750,30 +750,11 @@ pub fn susanne_sss(config: &RenderConfiguration) -> Scene {
     let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
     let dielectric = Arc::new(Bsdf::Dielectric(Dielectric::new(1.5)));
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
-    let null = Arc::new(Bsdf::Null(Null));
 
-    let meshes = TriangleMesh::load_from_obj("data/susanne.obj", null);
+    let meshes = TriangleMesh::load_from_obj("data/susanne.obj", dielectric);
 
     for mesh in meshes {
         let susanne = Arc::new(Shape::TriangleMesh(mesh));
-
-        for (offset_x, offset_z) in &[(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)] {
-            let susanne_diel_boundary = Arc::new(Shape::Instance(Instance::new(
-                susanne.clone(),
-                Point3f::new(*offset_x, 0.0, *offset_z),
-            )));
-            bvh.add_shape(susanne_diel_boundary.clone());
-
-            let susanne_subsurface =
-                Arc::new(Shape::Medium(Medium::Homogeneous(Homogeneous::new(
-                    susanne_diel_boundary,
-                    Arc::new(Bsdf::PhaseFunction(PhaseFunction::Isotropic(
-                        Isotropic::new(Color3f::new(0.2, 0.4, 0.9)),
-                    ))),
-                    0.2,
-                ))));
-            bvh.add_shape(susanne_subsurface);
-        }
 
         bvh.add_shape(susanne.clone());
 
