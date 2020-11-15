@@ -1,10 +1,10 @@
 use crate::{
-    core::{bbox::Bbox, emitters::Emitter, hittable::*, ray::Ray, shapes::Shape},
+    core::{bbox::Bbox, emitters::Emitter, ray::Ray, shapes::Shape},
     utils::{vector::*, Float, INF, NEG_INF},
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{PrimIdx, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin};
 
 /// An instance of a shape
 #[derive(Debug)]
@@ -48,15 +48,15 @@ impl ShapePlugin for InstanceRot {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         let mut origin = ray.origin().clone();
         let mut direction = ray.dir().clone();
 
-        origin[0] = self.cos_theta * ray.origin()[0] - self.sin_theta * ray.origin()[2];
-        origin[2] = self.sin_theta * ray.origin()[0] + self.cos_theta * ray.origin()[2];
+        origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
+        origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
 
-        direction[0] = self.cos_theta * ray.dir()[0] - self.sin_theta * ray.dir()[2];
-        direction[2] = self.sin_theta * ray.dir()[0] + self.cos_theta * ray.dir()[2];
+        direction.x = self.cos_theta * ray.dir().x - self.sin_theta * ray.dir().z;
+        direction.z = self.sin_theta * ray.dir().x + self.cos_theta * ray.dir().z;
 
         let rotated_ray = Ray::new(origin, direction, ray.time());
 
@@ -65,39 +65,37 @@ impl ShapePlugin for InstanceRot {
         if let Some(rec) = &mut hit {
             let mut p = rec.p;
 
-            let mut normal = rec.n;
+            let shading_n = rec.sh_frame.n();
+            let mut transformed_n = rec.sh_frame.n().clone();
 
-            p[0] = self.cos_theta * rec.p[0] + self.sin_theta * rec.p[2];
-            p[2] = -self.sin_theta * rec.p[0] + self.cos_theta * rec.p[2];
+            p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
+            p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
 
-            normal[0] = self.cos_theta * rec.n[0] + self.sin_theta * rec.n[2];
-            normal[2] = -self.sin_theta * rec.n[0] + self.cos_theta * rec.n[2];
+            transformed_n.x = self.cos_theta * shading_n.x + self.sin_theta * shading_n.z;
+            transformed_n.z = -self.sin_theta * shading_n.x + self.cos_theta * shading_n.z;
 
             rec.p = p;
-            rec.front_face = rotated_ray.dir().dot(&rec.n) < 0.0;
-            rec.n = if rec.front_face { normal } else { -normal }
+            rec.front_face = rotated_ray.dir().dot(&shading_n) < 0.0;
         }
 
         hit
     }
-}
 
-impl Hittable for InstanceRot {
     fn ray_intersect(
         &self,
         idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         let mut origin = ray.origin().clone();
         let mut direction = ray.dir().clone();
 
-        origin[0] = self.cos_theta * ray.origin()[0] - self.sin_theta * ray.origin()[2];
-        origin[2] = self.sin_theta * ray.origin()[0] + self.cos_theta * ray.origin()[2];
+        origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
+        origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
 
-        direction[0] = self.cos_theta * ray.dir()[0] - self.sin_theta * ray.dir()[2];
-        direction[2] = self.sin_theta * ray.dir()[0] + self.cos_theta * ray.dir()[2];
+        direction.x = self.cos_theta * ray.dir().x - self.sin_theta * ray.dir().z;
+        direction.z = self.sin_theta * ray.dir().x + self.cos_theta * ray.dir().z;
 
         let rotated_ray = Ray::new(origin, direction, ray.time());
 
@@ -106,17 +104,17 @@ impl Hittable for InstanceRot {
         if let Some(rec) = &mut hit {
             let mut p = rec.p;
 
-            let mut normal = rec.n;
+            let shading_n = rec.sh_frame.n();
+            let mut transformed_n = rec.sh_frame.n().clone();
 
-            p[0] = self.cos_theta * rec.p[0] + self.sin_theta * rec.p[2];
-            p[2] = -self.sin_theta * rec.p[0] + self.cos_theta * rec.p[2];
+            p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
+            p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
 
-            normal[0] = self.cos_theta * rec.n[0] + self.sin_theta * rec.n[2];
-            normal[2] = -self.sin_theta * rec.n[0] + self.cos_theta * rec.n[2];
+            transformed_n.x = self.cos_theta * shading_n.x + self.sin_theta * shading_n.z;
+            transformed_n.z = -self.sin_theta * shading_n.x + self.cos_theta * shading_n.z;
 
             rec.p = p;
-            rec.front_face = rotated_ray.dir().dot(&rec.n) < 0.0;
-            rec.n = if rec.front_face { normal } else { -normal }
+            rec.front_face = rotated_ray.dir().dot(&shading_n) < 0.0;
         }
 
         hit
@@ -126,11 +124,11 @@ impl Hittable for InstanceRot {
         let mut origin = ray.origin().clone();
         let mut direction = ray.dir().clone();
 
-        origin[0] = self.cos_theta * ray.origin()[0] - self.sin_theta * ray.origin()[2];
-        origin[2] = self.sin_theta * ray.origin()[0] + self.cos_theta * ray.origin()[2];
+        origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
+        origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
 
-        direction[0] = self.cos_theta * ray.dir()[0] - self.sin_theta * ray.dir()[2];
-        direction[2] = self.sin_theta * ray.dir()[0] + self.cos_theta * ray.dir()[2];
+        direction.x = self.cos_theta * ray.dir().x - self.sin_theta * ray.dir().z;
+        direction.z = self.sin_theta * ray.dir().x + self.cos_theta * ray.dir().z;
 
         let rotated_ray = Ray::new(origin, direction, ray.time());
 

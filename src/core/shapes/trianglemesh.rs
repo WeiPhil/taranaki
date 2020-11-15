@@ -1,10 +1,10 @@
 use crate::{
-    core::{bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, hittable::*, ray::Ray},
+    core::{bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, ray::Ray},
     utils::{vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{primitives::Triangle, PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{primitives::Triangle, ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
 
 #[derive(Debug)]
 /// A Mesh composed of triangle shapes   
@@ -44,29 +44,6 @@ pub struct TriangleMesh {
 
     /// The bounding box of the entire mesh
     bbox: Bbox,
-}
-
-impl ShapePlugin for TriangleMesh {
-    fn get_num_primitives(&self) -> usize {
-        self.face_count
-    }
-
-    fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
-    }
-
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        let mut intersection = None;
-        let mut closest_so_far = t_max;
-        for idx in 0..self.triangles.len() {
-            if let Some(temp_rec) = self.ray_intersect(idx, &ray, t_min, closest_so_far) {
-                closest_so_far = temp_rec.t;
-                intersection = Some(temp_rec);
-            }
-        }
-        intersection
-    }
 }
 
 impl TriangleMesh {
@@ -148,7 +125,7 @@ impl TriangleMesh {
                 )
             };
 
-            let vertex_normals = if mesh.texcoords.is_empty() {
+            let vertex_normals = if mesh.normals.is_empty() {
                 None
             } else {
                 Some(
@@ -231,49 +208,47 @@ impl TriangleMesh {
         }
         bbox
     }
+
+    /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
+    pub fn bsdf(&self) -> &Bsdf {
+        self.bsdf.as_ref()
+    }
 }
 
-impl Hittable for TriangleMesh {
+impl ShapePlugin for TriangleMesh {
+    fn get_num_primitives(&self) -> usize {
+        self.face_count
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+        let mut intersection = None;
+        let mut closest_so_far = t_max;
+        for idx in 0..self.triangles.len() {
+            if let Some(temp_rec) = self.ray_intersect(idx, &ray, t_min, closest_so_far) {
+                closest_so_far = temp_rec.t;
+                intersection = Some(temp_rec);
+            }
+        }
+        intersection
+    }
+
     fn ray_intersect(
         &self,
         idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
-        let triangle = &self.triangles[idx];
-        // for triangle in self.triangles.iter() {
-        let p0: Point3f = self.vertex_positions[triangle.indexes[0]];
-        let p1: Point3f = self.vertex_positions[triangle.indexes[1]];
-        let p2: Point3f = self.vertex_positions[triangle.indexes[2]];
-
-        if let Some((t, n, uv)) = Triangle::ray_intersect(&p0, &p1, &p2, &ray, t_min, t_max) {
-            let front_face = ray.dir().dot(&n) < 0.0;
-
-            let p = ray.at(t);
-
-            Some(HitRecord::new(
-                t,
-                p,
-                if front_face { n } else { -n },
-                uv,
-                &self.bsdf,
-                front_face,
-                self.emitter(),
-            ))
-        } else {
-            None
-        }
+    ) -> Option<ItsRecord> {
+        Triangle::ray_intersect(idx, &self, &ray, t_min, t_max)
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let triangle = &self.triangles[idx];
-
-        let p0: Point3f = self.vertex_positions[triangle.indexes[1]];
-        let p1: Point3f = self.vertex_positions[triangle.indexes[1]];
-        let p2: Point3f = self.vertex_positions[triangle.indexes[2]];
-
-        Triangle::shadow_ray_intersect(&p0, &p1, &p2, &ray, t_min, t_max)
+        Triangle::shadow_ray_intersect(idx, &self, &ray, t_min, t_max)
     }
 
     fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {

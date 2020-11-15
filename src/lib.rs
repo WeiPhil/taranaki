@@ -5,6 +5,7 @@ extern crate exr;
 extern crate image;
 #[macro_use]
 extern crate log;
+extern crate approx;
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;

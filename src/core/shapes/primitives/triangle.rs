@@ -1,6 +1,10 @@
+use crate::core::shapes::{PrimIdx, ShapePlugin};
 use crate::{
-    core::ray::Ray,
-    utils::{vector::*, Float},
+    core::{
+        ray::Ray,
+        shapes::{ItsRecord, TriangleMesh},
+    },
+    utils::{frame::Frame, vector::*, Float},
 };
 use std::fmt::Display;
 
@@ -13,14 +17,23 @@ pub struct Triangle {
 impl Triangle {
     /// Ray-triangle intersection using the Moeller and Trumbore algorithm (https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm)
     #[inline(always)]
-    pub fn ray_intersect(
-        p0: &Point3f,
-        p1: &Point3f,
-        p2: &Point3f,
+    pub fn ray_intersect<'a>(
+        idx: PrimIdx,
+        trimesh: &'a TriangleMesh,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<(Float, Normal3f, Point2f)> {
+    ) -> Option<ItsRecord<'a>> {
+        let triangle = &trimesh.triangles()[idx];
+
+        let idx0 = triangle.indexes[0];
+        let idx1 = triangle.indexes[1];
+        let idx2 = triangle.indexes[2];
+
+        let p0: Point3f = trimesh.vertex_positions()[idx0];
+        let p1: Point3f = trimesh.vertex_positions()[idx1];
+        let p2: Point3f = trimesh.vertex_positions()[idx2];
+
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
         let h: Vector3f = ray.dir().cross(&edge2);
@@ -31,6 +44,8 @@ impl Triangle {
         }
         let f = 1.0 / det;
         let s: Vector3f = ray.origin() - p0;
+
+        // Using barycentric coordinates u and v check for intersection
         let u = f * s.dot(&h);
         if u < 0.0 || u > 1.0 {
             return None;
@@ -49,21 +64,76 @@ impl Triangle {
             let n = edge1.cross(&edge2).normalize();
             // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
-            return Some((t, n, Point2f::new(u, v)));
+            // An intersection was found and we can fill the intersection record
+            // Get the barycentric coordinates
+            let bary = Vector3f::new(1.0 - (u + v), u, v);
+
+            let front_face = ray.dir().dot(&n) < 0.0;
+
+            // For better precision calculate p using barycentric coordinates
+            let p = bary.x * p0 + bary.y * p1 + bary.z * p2;
+
+            let geo_frame = if front_face {
+                Frame::from_vector(n)
+            } else {
+                Frame::from_vector(-n)
+            };
+            // If vertex normals are available compute correct shading frame else fallback to geo_frame
+            let sh_frame = if let Some(vertex_normals) = trimesh.vertex_normals() {
+                if front_face {
+                    Frame::from_vector(
+                        (bary.x * vertex_normals[idx0]
+                            + bary.y * vertex_normals[idx1]
+                            + bary.z * vertex_normals[idx2])
+                            .normalize(),
+                    )
+                } else {
+                    Frame::from_vector(
+                        -(bary.x * vertex_normals[idx0]
+                            + bary.y * vertex_normals[idx1]
+                            + bary.z * vertex_normals[idx2])
+                            .normalize(),
+                    )
+                }
+            } else {
+                geo_frame.clone()
+            };
+
+            // TODO : replace U,V with the given texture coordinates!
+
+            Some(ItsRecord::new(
+                t,
+                p,
+                geo_frame,
+                sh_frame,
+                bary.yz(),
+                trimesh.bsdf(),
+                front_face,
+                trimesh.emitter(),
+            ))
         } else {
-            return None;
+            None
         }
     }
 
     #[inline(always)]
-    pub fn shadow_ray_intersect(
-        p0: &Point3f,
-        p1: &Point3f,
-        p2: &Point3f,
+    pub fn shadow_ray_intersect<'a>(
+        idx: PrimIdx,
+        trimesh: &'a TriangleMesh,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
     ) -> bool {
+        let triangle = &trimesh.triangles()[idx];
+
+        let idx0 = triangle.indexes[0];
+        let idx1 = triangle.indexes[1];
+        let idx2 = triangle.indexes[2];
+
+        let p0: Point3f = trimesh.vertex_positions()[idx0];
+        let p1: Point3f = trimesh.vertex_positions()[idx1];
+        let p2: Point3f = trimesh.vertex_positions()[idx2];
+
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
         let h: Vector3f = ray.dir().cross(&edge2);

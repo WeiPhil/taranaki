@@ -1,7 +1,7 @@
 use super::{
     bbox::Bbox,
-    hittable::{HitRecord, Hittable},
     ray::Ray,
+    shapes::ItsRecord,
     shapes::{PrimIdx, Shape},
 };
 use crate::core::shapes::ShapePlugin;
@@ -80,7 +80,7 @@ impl BVH {
         info!("Done!");
     }
 
-    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         if let Some(root) = &self.root {
             root.ray_intersect(&self, ray, t_min, t_max)
         } else {
@@ -228,7 +228,7 @@ impl BVHElement {
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         match self {
             BVHElement::Node { bbox, left, right } => {
                 let mut hit_record = None;

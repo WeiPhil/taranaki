@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
-    core::{hittable::HitRecord, ray::Ray},
+    core::{ray::Ray, shapes::ItsRecord},
     utils::vector::*,
 };
 use std::fmt::Display;
@@ -12,7 +12,7 @@ pub struct Null;
 
 impl BsdfPlugin for Null {
     // A noop scatter event
-    fn scatter(&self, ray: &Ray, _rec: &HitRecord, _sample: Point2f) -> (Option<Ray>, Color3f) {
+    fn scatter(&self, ray: &Ray, _rec: &ItsRecord, _sample: Point2f) -> (Option<Ray>, Color3f) {
         (Some(*ray), Color3f::new(1.0, 1.0, 1.0))
     }
 }

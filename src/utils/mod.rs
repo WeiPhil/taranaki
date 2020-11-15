@@ -4,6 +4,7 @@ pub mod logger;
 pub mod random;
 pub mod scenes;
 pub mod vector;
+pub mod frame;
 pub mod warp;
 
 // Defining the Float,Int and Uint type that will later be made compilation dependent

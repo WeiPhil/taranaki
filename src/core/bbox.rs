@@ -1,5 +1,5 @@
 use super::emitters::Emitter;
-use crate::core::{hittable::HitRecord, ray::Ray};
+use crate::core::{ray::Ray, shapes::ItsRecord};
 use crate::utils::{vector::Point3f, Float};
 use std::fmt::Display;
 /// An axis aligned bounding box defined by a min
@@ -41,7 +41,7 @@ impl Bbox {
 impl Bbox {
     /// A bounding bbox has no bsdf and so should not implement the ray_intersect function
     /// Use a shadow ray instead
-    pub fn ray_intersect(&self, _ray: &Ray, _t_min: Float, _t_max: Float) -> Option<HitRecord> {
+    pub fn ray_intersect(&self, _ray: &Ray, _t_min: Float, _t_max: Float) -> Option<ItsRecord> {
         unimplemented!()
     }
 

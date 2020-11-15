@@ -3,15 +3,13 @@ pub mod diffuse;
 pub mod null;
 pub mod roughmirror;
 
-pub use dielectric::Dielectric;
-pub use diffuse::Diffuse;
-pub use null::Null;
-pub use roughmirror::RoughMirror;
+pub use self::{dielectric::Dielectric, diffuse::Diffuse, null::Null, roughmirror::RoughMirror};
 
-use super::{hittable::HitRecord, phases::PhaseFunction, ray::Ray};
+use super::{phases::PhaseFunction, ray::Ray, shapes::ItsRecord};
 use crate::utils::vector::*;
 use std::fmt::Display;
 
+/// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[derive(Debug)]
 pub enum Bsdf {
     Dielectric(Dielectric),
@@ -23,7 +21,7 @@ pub enum Bsdf {
 
 pub trait BsdfPlugin {
     // Returns the scattered ray on this material if any with the attenuation
-    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f);
+    fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f);
 }
 
 impl Display for Bsdf {
@@ -46,7 +44,7 @@ impl Display for Bsdf {
 
 impl BsdfPlugin for Bsdf {
     #[inline(always)]
-    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+    fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
         match self {
             Bsdf::Dielectric(bsdf) => bsdf.scatter(ray, rec, sample),
             Bsdf::Diffuse(bsdf) => bsdf.scatter(ray, rec, sample),

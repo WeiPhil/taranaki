@@ -1,10 +1,10 @@
 use crate::{
-    core::{bbox::Bbox, emitters::Emitter, hittable::*, ray::Ray, shapes::Shape},
+    core::{bbox::Bbox, emitters::Emitter, ray::Ray, shapes::Shape},
     utils::{vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{PrimIdx, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin};
 
 /// An instance of a shape
 #[derive(Debug)]
@@ -43,7 +43,7 @@ impl ShapePlugin for Instance {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         let moved_ray = Ray::new(ray.origin() - self.offset, ray.dir().clone(), ray.time());
         let mut hit = self.shape.ray_intersect_shape(&moved_ray, t_min, t_max);
 
@@ -52,16 +52,14 @@ impl ShapePlugin for Instance {
         }
         hit
     }
-}
 
-impl Hittable for Instance {
     fn ray_intersect(
         &self,
         idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         let moved_ray = Ray::new(ray.origin() - self.offset, ray.dir().clone(), ray.time());
         let mut hit = self.shape.ray_intersect(idx, &moved_ray, t_min, t_max);
 

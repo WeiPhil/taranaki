@@ -3,7 +3,6 @@ use crate::{
         bbox::Bbox,
         bsdfs::{Bsdf, Diffuse},
         emitters::Emitter,
-        hittable::*,
         ray::Ray,
         shapes::rectangle::Axis,
         shapes::Rectangle,
@@ -12,7 +11,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
 
 /// A z axis aligned rectangle
 #[derive(Debug)]
@@ -84,7 +83,7 @@ impl ShapePlugin for Cube {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         let mut intersection = None;
         let mut closest_so_far = t_max;
         for object in self.sides.iter() {
@@ -95,16 +94,14 @@ impl ShapePlugin for Cube {
         }
         intersection
     }
-}
 
-impl Hittable for Cube {
     fn ray_intersect(
         &self,
         idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         self.sides[idx].ray_intersect(idx, &ray, t_min, t_max)
     }
 

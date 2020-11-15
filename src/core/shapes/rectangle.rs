@@ -3,14 +3,13 @@ use crate::{
         bbox::Bbox,
         bsdfs::{Bsdf, Diffuse},
         emitters::Emitter,
-        hittable::*,
         ray::Ray,
     },
-    utils::{vector::*, Float},
+    utils::{frame::Frame, vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
 
 #[derive(Debug)]
 pub enum Axis {
@@ -123,19 +122,17 @@ impl ShapePlugin for Rectangle {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     #[inline(always)]
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.ray_intersect(0, ray, t_min, t_max)
     }
-}
 
-impl Hittable for Rectangle {
     fn ray_intersect(
         &self,
         _idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
@@ -169,10 +166,19 @@ impl Hittable for Rectangle {
         let front_face = ray.dir().dot(&n) < 0.0;
         let p = ray.at(t);
 
-        Some(HitRecord::new(
+        // Both the shading and geometric frame are equivalent for rectangles
+        let sh_frame = if front_face {
+            Frame::from_vector(n)
+        } else {
+            Frame::from_vector(-n)
+        };
+        let geo_frame = sh_frame.clone();
+
+        Some(ItsRecord::new(
             t,
             p,
-            if front_face { n } else { -n },
+            geo_frame,
+            sh_frame,
             self.get_uv(p),
             &self.bsdf,
             front_face,

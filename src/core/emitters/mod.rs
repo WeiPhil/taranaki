@@ -1,10 +1,11 @@
 pub mod constant;
 
-use super::hittable::HitRecord;
+use super::shapes::ItsRecord;
 use crate::utils::vector::*;
 pub use constant::Constant as ConstantEmitter;
 use std::fmt::Display;
 
+/// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
 #[derive(Debug)]
 pub enum Emitter {
     Constant(ConstantEmitter),
@@ -12,7 +13,7 @@ pub enum Emitter {
 
 pub trait EmitterPlugin {
     // TODO we will later add correct sample_direction and pdf_direction
-    fn eval(&self, rec: &HitRecord) -> Color3f;
+    fn eval(&self, rec: &ItsRecord) -> Color3f;
 }
 
 impl Display for Emitter {
@@ -29,7 +30,7 @@ impl Display for Emitter {
 
 impl EmitterPlugin for Emitter {
     #[inline(always)]
-    fn eval(&self, rec: &HitRecord) -> Color3f {
+    fn eval(&self, rec: &ItsRecord) -> Color3f {
         match self {
             Emitter::Constant(emitter) => emitter.eval(rec),
         }

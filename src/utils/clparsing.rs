@@ -7,6 +7,7 @@ use crate::utils::UInt;
 pub fn parse_command_line() -> RenderConfiguration {
     let possible_scenes = [
         "debug_scene",
+        "bunny_scene",
         "susanne_sss",
         "susanne_instances",
         "cornell_box",

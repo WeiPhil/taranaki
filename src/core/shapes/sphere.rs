@@ -3,14 +3,13 @@ use crate::{
         bbox::Bbox,
         bsdfs::{Bsdf, Diffuse},
         emitters::Emitter,
-        hittable::*,
         ray::Ray,
     },
-    utils::{vector::*, Float, *},
+    utils::{frame::Frame, vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
 #[derive(Debug)]
 pub struct Sphere {
     /// Unique shape id added at creation
@@ -65,19 +64,17 @@ impl ShapePlugin for Sphere {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     #[inline(always)]
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.ray_intersect(0, ray, t_min, t_max)
     }
-}
 
-impl Hittable for Sphere {
     fn ray_intersect(
         &self,
         _idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         let oc = ray.origin() - self.center;
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
@@ -95,10 +92,20 @@ impl Hittable for Sphere {
                 let p = ray.at(t);
                 let n = (p - self.center) / self.radius;
                 let front_face = ray.dir().dot(&n) < 0.0;
-                return Some(HitRecord::new(
+
+                // Both the shading and geometric frame are equivalent for spheres
+                let sh_frame = if front_face {
+                    Frame::from_vector(n)
+                } else {
+                    Frame::from_vector(-n)
+                };
+                let geo_frame = sh_frame.clone();
+
+                return Some(ItsRecord::new(
                     t,
                     p,
-                    if front_face { n } else { -n },
+                    geo_frame,
+                    sh_frame,
                     self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,
@@ -112,10 +119,20 @@ impl Hittable for Sphere {
                 let p = ray.at(t);
                 let n = (p - self.center) / self.radius;
                 let front_face = ray.dir().dot(&n) < 0.0;
-                return Some(HitRecord::new(
+
+                // Both the shading and geometric frame are equivalent for spheres
+                let sh_frame = if front_face {
+                    Frame::from_vector(n)
+                } else {
+                    Frame::from_vector(-n)
+                };
+                let geo_frame = sh_frame.clone();
+
+                return Some(ItsRecord::new(
                     t,
                     p,
-                    if front_face { n } else { -n },
+                    geo_frame,
+                    sh_frame,
                     self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
                     front_face,

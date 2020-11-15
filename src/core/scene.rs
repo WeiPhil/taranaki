@@ -1,5 +1,5 @@
 use super::{
-    bbox::Bbox, bvh::BVH, hittable::HitRecord, integrators::Integrator, ray::Ray, sensors::Sensor,
+    bbox::Bbox, bvh::BVH, integrators::Integrator, ray::Ray, sensors::Sensor, shapes::ItsRecord,
 };
 use crate::{
     utils::{random::PCG32, scenes::*, Float},
@@ -25,6 +25,7 @@ impl Scene {
     pub fn from_config(config: &RenderConfiguration) -> Scene {
         let mut scene = match config.scene_name.as_ref() {
             "debug_scene" => debug_scene(config),
+            "bunny_scene" => bunny_scene(config),
             "susanne_sss" => susanne_sss(config),
             "susanne_instances" => susanne_instances(config),
             "cornell_box" => cornell_box(config),
@@ -44,7 +45,7 @@ impl Scene {
 }
 
 impl Scene {
-    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.bvh.ray_intersect(ray, t_min, t_max)
     }
 

@@ -1,8 +1,8 @@
 use crate::{
     core::{
         bsdfs::BsdfPlugin,
-        hittable::HitRecord,
         ray::Ray,
+        shapes::ItsRecord,
         textures::{ConstantTexture, Texture, TexturePlugin},
     },
     utils::{vector::*, warp},
@@ -31,7 +31,7 @@ impl Isotropic {
 
 impl BsdfPlugin for Isotropic {
     /// A simple isotropic phase function
-    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+    fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
         let scattered = Ray::new(rec.p, warp::square_to_uniform_sphere(sample), ray.time());
         (Some(scattered), self.albedo.eval(rec.uv, rec.p))
     }

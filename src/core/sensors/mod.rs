@@ -9,9 +9,15 @@ use crate::utils::{random::PCG32, Float};
 
 use std::fmt::Display;
 
+/// A generic Sensor enum to store concrete types that implement the SensorPlugin trait
 pub enum Sensor {
     Perspective(Perspective),
     Thinlens(Thinlens),
+}
+
+pub trait SensorPlugin {
+    // Returns the scattered ray on this material if any with the attenuation
+    fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray;
 }
 
 impl Display for Sensor {
@@ -25,11 +31,6 @@ impl Display for Sensor {
             }
         )
     }
-}
-
-pub trait SensorPlugin {
-    // Returns the scattered ray on this material if any with the attenuation
-    fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray;
 }
 
 impl SensorPlugin for Sensor {

@@ -2,25 +2,22 @@ pub mod cube;
 pub mod instance;
 pub mod instancerot;
 pub mod movingsphere;
+pub mod primitives;
 pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;
 
-pub mod primitives;
-
-use super::{bbox::Bbox, emitters::Emitter, hittable::HitRecord, mediums::Medium};
-use crate::utils::Float;
-use crate::{
-    core::{hittable::Hittable, ray::Ray},
-    utils::UInt,
+pub use self::{
+    cube::Cube, instance::Instance, instancerot::InstanceRot, movingsphere::MovingSphere,
+    rectangle::Rectangle, sphere::Sphere, trianglemesh::TriangleMesh,
 };
-pub use cube::Cube;
-pub use instance::Instance;
-pub use instancerot::InstanceRot;
-pub use movingsphere::MovingSphere;
-pub use rectangle::Rectangle;
-pub use sphere::Sphere;
-pub use trianglemesh::TriangleMesh;
+use super::{bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
+use crate::utils::{
+    frame::Frame,
+    vector::{Point2f, Point3f},
+    Float,
+};
+use crate::{core::ray::Ray, utils::UInt};
 
 use std::sync::atomic::Ordering;
 use std::{fmt::Display, sync::atomic::AtomicU64};
@@ -29,6 +26,36 @@ use std::{fmt::Display, sync::atomic::AtomicU64};
 pub type ShapeId = UInt;
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
+
+/// An intersection record storing all the relevant information  representing the data at the intersection.
+/// This should never outlive the bsdf it refers too
+#[derive(Clone)]
+pub struct ItsRecord<'a> {
+    /// The distance travelled along a ray
+    pub t: Float,
+    /// The position in world coordinates of the intersection
+    pub p: Point3f,
+
+    /// The geometric frame of the intersection using the true geometry normal
+    pub geo_frame: Frame,
+
+    /// The shading frame of the intersection with interpolated vertex normals
+    pub sh_frame: Frame,
+
+    /// The uv coordinate at the intersection
+    pub uv: Point2f,
+
+    /// A refernce to the BSDF at the intersection point
+    pub bsdf: &'a Bsdf,
+
+    /// TODO: remove
+    pub front_face: bool,
+
+    /// TODO: Reference to the shape? A reference to an emitter if any
+    pub emitter: &'a Option<Emitter>,
+}
+
+/// A generic shape enum to store concrete types that implement the ShapePlugin trait
 #[derive(Debug)]
 pub enum Shape {
     TriangleMesh(TriangleMesh),
@@ -41,6 +68,7 @@ pub enum Shape {
     Medium(Medium),
 }
 
+/// A trait that any shape should implement
 pub trait ShapePlugin {
     /// Returns the underlying idxs ids
     fn get_num_primitives(&self) -> usize;
@@ -49,8 +77,32 @@ pub trait ShapePlugin {
     fn get_shape_id(&self) -> ShapeId;
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord>;
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord>;
+
+    /// A ray intersection with the hittable returning a complete record
+    fn ray_intersect(
+        &self,
+        idx: PrimIdx, //> non-unique index inside the shape (triangle index for example)
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<ItsRecord>;
+
+    /// A shadow ray intersection returning just if there was any intersection
+    /// without further information about where and on what
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool;
+
+    /// returns the enclosing bbox of the hittable between time_start and time_end
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox>;
+
+    /// is this an emitter ?
+    fn is_emitter(&self) -> bool;
+
+    /// returns a reference to the associated emitter or None if none are associated
+    fn emitter(&self) -> &Option<Emitter>;
 }
+
+/** Shape **/
 
 impl Shape {
     /// Returns a unique shape id
@@ -92,7 +144,7 @@ impl ShapePlugin for Shape {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         match self {
             Shape::TriangleMesh(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
             Shape::Sphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
@@ -106,37 +158,14 @@ impl ShapePlugin for Shape {
             },
         }
     }
-}
 
-impl Display for Shape {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Shape::TriangleMesh(shape) => shape.to_string(),
-                Shape::Sphere(shape) => shape.to_string(),
-                Shape::MovingSphere(shape) => shape.to_string(),
-                Shape::Rectangle(shape) => shape.to_string(),
-                Shape::Cube(shape) => shape.to_string(),
-                Shape::Instance(shape) => shape.to_string(),
-                Shape::InstanceRot(shape) => shape.to_string(),
-                Shape::Medium(shape) => match shape {
-                    Medium::Homogeneous(medium) => medium.to_string(),
-                },
-            }
-        )
-    }
-}
-
-impl Hittable for Shape {
     fn ray_intersect(
         &self,
         idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         match self {
             Shape::TriangleMesh(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
             Shape::Sphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
@@ -164,6 +193,7 @@ impl Hittable for Shape {
             },
         }
     }
+
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
         match self {
             Shape::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
@@ -207,5 +237,75 @@ impl Hittable for Shape {
                 Medium::Homogeneous(medium) => medium.emitter(),
             },
         }
+    }
+}
+
+impl Display for Shape {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "{}",
+            match self {
+                Shape::TriangleMesh(shape) => shape.to_string(),
+                Shape::Sphere(shape) => shape.to_string(),
+                Shape::MovingSphere(shape) => shape.to_string(),
+                Shape::Rectangle(shape) => shape.to_string(),
+                Shape::Cube(shape) => shape.to_string(),
+                Shape::Instance(shape) => shape.to_string(),
+                Shape::InstanceRot(shape) => shape.to_string(),
+                Shape::Medium(shape) => match shape {
+                    Medium::Homogeneous(medium) => medium.to_string(),
+                },
+            }
+        )
+    }
+}
+
+/** Intersection Record **/
+
+impl<'a> ItsRecord<'a> {
+    pub fn new(
+        t: Float,
+        p: Point3f,
+        geo_frame: Frame,
+        sh_frame: Frame,
+        uv: Point2f,
+        bsdf: &'a Bsdf,
+        front_face: bool,
+        emitter: &'a Option<Emitter>,
+    ) -> ItsRecord<'a> {
+        ItsRecord {
+            t,
+            p,
+            geo_frame,
+            sh_frame,
+            uv,
+            bsdf,
+            front_face,
+            emitter,
+        }
+    }
+}
+
+/// Printing ItsRecord
+impl<'a> Display for ItsRecord<'a> {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "\nItsRecord [ t = {}
+            p = {:?} 
+            geo_frame = {:?} 
+            sh_frame = {:?} 
+            uv = {:?},
+            front_face = {},
+            emitter= {:?} ]",
+            self.t,
+            self.p.as_slice(),
+            self.geo_frame,
+            self.sh_frame,
+            self.uv.as_slice(),
+            self.front_face,
+            self.emitter,
+        )
     }
 }

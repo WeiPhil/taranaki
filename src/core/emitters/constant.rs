@@ -1,7 +1,7 @@
 use super::EmitterPlugin;
 use crate::{
     core::{
-        hittable::HitRecord,
+        shapes::ItsRecord,
         textures::{ConstantTexture, Texture, TexturePlugin},
     },
     utils::vector::*,
@@ -29,7 +29,7 @@ impl Constant {
 }
 
 impl EmitterPlugin for Constant {
-    fn eval(&self, rec: &HitRecord) -> Color3f {
+    fn eval(&self, rec: &ItsRecord) -> Color3f {
         self.radiance.eval(rec.uv, rec.p)
     }
 }

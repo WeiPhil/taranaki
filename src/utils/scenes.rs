@@ -3,6 +3,7 @@ use crate::{
         bsdfs::*,
         bvh::BVH,
         emitters::{ConstantEmitter, Emitter},
+        integrators::normal::NormalIntegrator,
         integrators::{raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator},
         mediums::{Homogeneous, Medium},
         phases::{Isotropic, PhaseFunction},
@@ -865,6 +866,36 @@ pub fn susanne_instances(config: &RenderConfiguration) -> Scene {
         bvh,
         sensor: sensor,
         integrator: Integrator::SamplingIntegrator(Arc::new(RaytracerLight::new(Color3f::zeros()))),
+    }
+}
+
+pub fn bunny_scene(config: &RenderConfiguration) -> Scene {
+    let mut bvh = BVH::new();
+
+    let meshes = TriangleMesh::load_from_obj("data/bunny.obj", Arc::new(Bsdf::Null(Null)));
+
+    for mesh in meshes {
+        let bunny = Arc::new(Shape::TriangleMesh(mesh));
+        bvh.add_shape(bunny);
+    }
+
+    let sensor = Sensor::Thinlens(
+        Thinlens::new(
+            Vector3f::new(-0.0315182, 0.284011, 0.7331),
+            Vector3f::new(-0.0123771, 0.0540913, -0.239922),
+            Vector3f::new(0.00717446, 0.973206, -0.229822),
+            16.0,
+            config.aspect_ratio,
+            0.0,
+            10.0,
+        )
+        .with_time(0.0, 1.0),
+    );
+
+    Scene {
+        bvh,
+        sensor: sensor,
+        integrator: Integrator::SamplingIntegrator(Arc::new(NormalIntegrator::new())),
     }
 }
 

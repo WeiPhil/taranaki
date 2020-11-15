@@ -3,14 +3,13 @@ use crate::{
         bbox::Bbox,
         bsdfs::{Bsdf, Diffuse},
         emitters::Emitter,
-        hittable::*,
         ray::Ray,
     },
-    utils::{vector::*, Float, *},
+    utils::{frame::Frame, vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
 
 #[derive(Debug)]
 pub struct MovingSphere {
@@ -23,22 +22,6 @@ pub struct MovingSphere {
     time_start: Float,
     time_end: Float,
     emitter: Option<Emitter>,
-}
-
-impl ShapePlugin for MovingSphere {
-    fn get_num_primitives(&self) -> usize {
-        1
-    }
-
-    fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
-    }
-
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    #[inline(always)]
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
-        self.ray_intersect(0, ray, t_min, t_max)
-    }
 }
 
 impl MovingSphere {
@@ -97,14 +80,28 @@ impl MovingSphere {
     }
 }
 
-impl Hittable for MovingSphere {
+impl ShapePlugin for MovingSphere {
+    fn get_num_primitives(&self) -> usize {
+        1
+    }
+
+    fn get_shape_id(&self) -> ShapeId {
+        self.shape_id
+    }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    #[inline(always)]
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+        self.ray_intersect(0, ray, t_min, t_max)
+    }
+
     fn ray_intersect(
         &self,
         _idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         let oc = ray.origin() - self.center(ray.time());
         let a = ray.dir().norm_squared();
         // introducing 2h = b for optimization
@@ -122,10 +119,20 @@ impl Hittable for MovingSphere {
                 let p = ray.at(t);
                 let n = (p - self.center(ray.time())) / self.radius;
                 let front_face = ray.dir().dot(&n) < 0.0;
-                return Some(HitRecord::new(
+
+                // Both the shading and geometric frame are equivalent for spheres
+                let sh_frame = if front_face {
+                    Frame::from_vector(n)
+                } else {
+                    Frame::from_vector(-n)
+                };
+                let geo_frame = sh_frame.clone();
+
+                return Some(ItsRecord::new(
                     t,
                     p,
-                    if front_face { n } else { -n },
+                    geo_frame,
+                    sh_frame,
                     self.get_uv(p),
                     &self.bsdf,
                     front_face,
@@ -139,10 +146,20 @@ impl Hittable for MovingSphere {
                 let p = ray.at(t);
                 let n = (p - self.center(ray.time())) / self.radius;
                 let front_face = ray.dir().dot(&n) < 0.0;
-                return Some(HitRecord::new(
+
+                // Both the shading and geometric frame are equivalent for spheres
+                let sh_frame = if front_face {
+                    Frame::from_vector(n)
+                } else {
+                    Frame::from_vector(-n)
+                };
+                let geo_frame = sh_frame.clone();
+
+                return Some(ItsRecord::new(
                     t,
                     p,
-                    if front_face { n } else { -n },
+                    geo_frame,
+                    sh_frame,
                     self.get_uv(p),
                     &self.bsdf,
                     front_face,

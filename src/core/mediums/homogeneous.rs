@@ -3,12 +3,13 @@ use crate::{
         bbox::Bbox,
         bsdfs::Bsdf,
         emitters::Emitter,
-        hittable::*,
         ray::Ray,
+        shapes::ItsRecord,
         shapes::PrimIdx,
         shapes::Shape,
         shapes::{ShapeId, ShapePlugin},
     },
+    utils::frame::Frame,
     utils::{vector::*, INF, NEG_INF},
     Float,
 };
@@ -54,19 +55,17 @@ impl ShapePlugin for Homogeneous {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<HitRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.boundary.ray_intersect_shape(ray, t_min, t_max)
     }
-}
 
-impl Hittable for Homogeneous {
     fn ray_intersect(
         &self,
         idx: PrimIdx,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<HitRecord> {
+    ) -> Option<ItsRecord> {
         if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
             if let Some(rec2) = &mut self.boundary.ray_intersect_shape(ray, rec1.t + 1e-4, INF) {
                 if rec1.t < t_min {
@@ -94,11 +93,13 @@ impl Hittable for Homogeneous {
                     return None;
                 }
 
+                // Filling dummy values except phase function
                 let t = rec1.t + hit_distance / ray_length;
-                return Some(HitRecord::new(
+                return Some(ItsRecord::new(
                     t,
                     ray.at(t),
-                    Normal3f::new(0.0, 0.0, 1.0),
+                    Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
+                    Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Point2f::zeros(),
                     &self.phase,
                     true,

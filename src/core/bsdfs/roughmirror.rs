@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
-    core::{common::reflect, hittable::HitRecord, ray::Ray},
+    core::{common::reflect, ray::Ray, shapes::ItsRecord},
     utils::{vector::*, warp, Float},
 };
 use std::fmt::Display;
@@ -19,14 +19,15 @@ impl RoughMirror {
 
 impl BsdfPlugin for RoughMirror {
     // A simple labertian surface
-    fn scatter(&self, ray: &Ray, rec: &HitRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
-        let scatter_direction = reflect(ray.dir(), &rec.n);
+    fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+        let n = rec.sh_frame.n();
+        let scatter_direction = reflect(ray.dir(), &n);
         let scattered = Ray::new(
             rec.p,
             scatter_direction + self.fuzziness * warp::square_to_uniform_sphere(sample),
             ray.time(),
         );
-        if scattered.dir().dot(&rec.n) > 0.0 {
+        if scattered.dir().dot(&n) > 0.0 {
             (Some(scattered), self.albedo.clone())
         } else {
             (None, self.albedo.clone())
