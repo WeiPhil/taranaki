@@ -6,9 +6,9 @@ use super::vector::{Normal3f, Vector3f};
 */
 #[derive(Clone, Debug)]
 pub struct Frame {
-    s: Vector3f,
-    t: Vector3f,
-    n: Normal3f,
+    pub s: Vector3f,
+    pub t: Vector3f,
+    pub n: Normal3f,
 }
 
 impl Frame {
@@ -31,18 +31,6 @@ impl Frame {
         let t = n.cross(&s);
         Frame { s, t, n }
     }
-
-    pub fn s(&self) -> &Vector3f {
-        &self.s
-    }
-
-    pub fn t(&self) -> &Vector3f {
-        &self.t
-    }
-
-    pub fn n(&self) -> &Normal3f {
-        &self.n
-    }
 }
 
 #[test]
@@ -51,12 +39,12 @@ fn build_onb_from_vector() {
 
     let n = Normal3f::new(3.0, 1.0, -2.0).normalize();
     let frame = Frame::from_vector(n);
-    let n_same: Vector3f = frame.s().cross(&frame.t());
+    let n_same: Vector3f = frame.s.cross(&frame.t);
 
     // The dot products should be 0
-    assert!(abs_diff_eq!(frame.s().dot(&frame.t()), 0.0));
-    assert!(abs_diff_eq!(frame.s().dot(&frame.n()), 0.0));
-    assert!(abs_diff_eq!(frame.t().dot(&frame.n()), 0.0));
+    assert!(abs_diff_eq!(frame.s.dot(&frame.t), 0.0));
+    assert!(abs_diff_eq!(frame.s.dot(&frame.n), 0.0));
+    assert!(abs_diff_eq!(frame.t.dot(&frame.n), 0.0));
     // The cross product s x t should equal n
-    assert!(abs_diff_eq!(n_same, frame.n()));
+    assert!(abs_diff_eq!(n_same, frame.n));
 }

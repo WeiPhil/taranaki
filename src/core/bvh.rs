@@ -47,7 +47,7 @@ impl BVH {
             root: None,
             primitives: Vec::new(),
             shapes: Vec::new(),
-            shape_offsets: vec![0],
+            shape_offsets: vec![0], // This will have length shape.len()+1
         }
     }
 
@@ -300,12 +300,12 @@ impl Display for BVH {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "BVH [ root = {:?}, 
-                primitives = {:?}
-                shapes = {:?}
-                shape_offsets = {:?}
-            ]",
-            self.root, self.primitives, self.shapes, self.shape_offsets
+            "BVH [ is_built = {:?}, 
+      num_primitives = {:?}
+      num_shapes = {:?} ]",
+            self.root.is_some(),
+            self.primitives.len(),
+            self.shapes.len(),
         )
     }
 }
@@ -326,155 +326,75 @@ impl Display for BVHElement {
 }
 
 #[test]
-fn bvh_construction_test() {
-    use super::bsdfs::Bsdf;
-    use super::bsdfs::Diffuse;
-    use super::emitters::ConstantEmitter;
-    use super::emitters::Emitter;
-    use super::shapes::rectangle;
+fn bvh_shape_idx_mapping_test() {
+    use super::bsdfs::*;
+    use super::shapes::primitives::Triangle;
     use super::shapes::*;
     use crate::utils::vector::*;
 
     let mut bvh = BVH::new();
 
-    let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
-    let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
-    let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.45, 0.15))));
-    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(15.0, 15.0, 15.0)));
-
-    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
-        rectangle::Axis::XZ,
-        Vector2f::new(213.0, 343.0),
-        Vector2f::new(227.0, 332.0),
-        554.0,
-        light,
-    )));
-    bvh.add_shape(light);
-
-    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-        rectangle::Axis::YZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
-        555.0,
-        green,
-    )));
-    bvh.add_shape(rectangle);
-
-    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-        rectangle::Axis::YZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
-        0.0,
-        red,
-    )));
-    bvh.add_shape(rectangle);
-
-    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-        rectangle::Axis::XZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
-        0.0,
-        white.clone(),
-    )));
-    bvh.add_shape(rectangle);
-
-    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-        rectangle::Axis::XZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
-        555.0,
-        white.clone(),
-    )));
-    bvh.add_shape(rectangle);
-
-    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-        rectangle::Axis::XY,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
-        555.0,
-        white.clone(),
-    )));
-    bvh.add_shape(rectangle);
-
-    let cube_one = Arc::new(Shape::Cube(Cube::new(
-        Point3f::new(0.0, 0.0, 0.0),
-        Point3f::new(165.0, 330.0, 165.0),
-        white.clone(),
-    )));
-
-    let cube_two = Arc::new(Shape::Cube(Cube::new(
-        Point3f::new(0.0, 0.0, 0.0),
-        Point3f::new(165.0, 165.0, 165.0),
-        white,
-    )));
-
-    let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
-    let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
-        cube_one_rot,
-        Point3f::new(265.0, 0.0, 295.0),
-    )));
-    bvh.add_shape(cube_one_rot_translated);
-
-    let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
-    let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
-        cube_two_rot,
-        Point3f::new(130.0, 0.0, 65.0),
-    )));
-    bvh.add_shape(cube_two_rot_translated);
-
-    // println!("{}", bvh);
-
-    let (shape_idx, idx) = bvh.get_shape_idx(0);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(1);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(2);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(3);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(4);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(5);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(6);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
-    );
-    let (shape_idx, idx) = bvh.get_shape_idx(7);
-    println!(
-        "{:?} -> idx {:?}",
-        bvh.shapes[shape_idx].get_shape_id(),
-        idx
+    let mesh_three_primitives = TriangleMesh::new(
+        vec![
+            Point3f::new(0.0, 0.0, 0.0),
+            Point3f::new(0.0, 1.0, 0.0),
+            Point3f::new(1.0, 0.0, 0.0),
+            Point3f::new(1.0, 1.0, 0.0),
+            Point3f::new(1.0, 2.0, 0.0),
+        ],
+        vec![
+            Triangle { indexes: [0, 1, 3] },
+            Triangle { indexes: [0, 3, 2] },
+            Triangle { indexes: [2, 3, 4] },
+        ],
+        None,
+        None,
+        None,
+        Arc::new(Bsdf::Null(Null)),
     );
 
-    println!("shape_offsets {:?}", bvh.shape_offsets);
-    println!("primitives {:?}", bvh.primitives);
+    let mesh_three_primitives_2 = mesh_three_primitives.clone();
 
-    bvh.build(0.0, 1.0, &mut PCG32::new());
+    let mesh_two_primitives = TriangleMesh::new(
+        vec![
+            Point3f::new(0.0, 0.0, 0.0),
+            Point3f::new(0.0, 1.0, 0.0),
+            Point3f::new(1.0, 0.0, 0.0),
+            Point3f::new(1.0, 1.0, 0.0),
+        ],
+        vec![
+            Triangle { indexes: [0, 1, 3] },
+            Triangle { indexes: [0, 3, 2] },
+        ],
+        None,
+        None,
+        None,
+        Arc::new(Bsdf::Null(Null)),
+    );
+
+    // Order of insertion should not matter
+    bvh.add_shape(Arc::new(Shape::TriangleMesh(mesh_two_primitives)));
+    bvh.add_shape(Arc::new(Shape::TriangleMesh(mesh_three_primitives)));
+    bvh.add_shape(Arc::new(Shape::TriangleMesh(mesh_three_primitives_2)));
+
+    assert_eq!(vec![0, 1, 2, 3, 4, 5, 6, 7], bvh.primitives);
+    assert_eq!(
+        vec![2, 0, 1],
+        bvh.shapes
+            .iter()
+            .map(|s| { s.get_shape_id() })
+            .collect::<Vec<_>>()
+    );
+
+    // Note that the order is coherent with the insertion of shapes
+    assert_eq!(vec![0, 2, 5, 8], bvh.shape_offsets);
+
+    assert_eq!((0, 0), bvh.get_shape_idx(0)); // first triangle of mesh_two_primitives
+    assert_eq!((0, 1), bvh.get_shape_idx(1)); // second triangle of mesh_two_primitives
+    assert_eq!((1, 0), bvh.get_shape_idx(2)); // first triangle of mesh_three_primitives
+    assert_eq!((1, 1), bvh.get_shape_idx(3)); // second triangle of mesh_three_primitives
+    assert_eq!((1, 2), bvh.get_shape_idx(4)); // third triangle of mesh_three_primitives
+    assert_eq!((2, 0), bvh.get_shape_idx(5)); // first triangle of mesh_three_primitives_2
+    assert_eq!((2, 1), bvh.get_shape_idx(6)); // second triangle of mesh_three_primitives_2
+    assert_eq!((2, 2), bvh.get_shape_idx(7)); // third triangle of mesh_three_primitives_2
 }

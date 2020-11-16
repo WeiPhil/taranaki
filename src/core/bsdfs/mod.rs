@@ -19,9 +19,22 @@ pub enum Bsdf {
     Null(Null),
 }
 
+// pub enum BsdfRecord{
+
+// }
+
 pub trait BsdfPlugin {
     // Returns the scattered ray on this material if any with the attenuation
     fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f);
+
+    // / Samples a direction from the BSDF and returns eval/pdf * cos(theta)
+    // fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f;
+
+    // /// Evaluates a given set of incoming and outgoing direction for the BSDF (no cos(theta) weighting)
+    // fn eval(&self, bsdf_rec: &BsdfRecord) -> (Option<Ray>, Color3f);
+
+    // /// Returns the probability of sampling a given direction set of direction
+    // fn pdf(&self, bsdf_rec: &ItsRecord) -> (Option<Ray>, Color3f);
 }
 
 impl Display for Bsdf {

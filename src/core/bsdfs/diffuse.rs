@@ -32,7 +32,7 @@ impl Diffuse {
 impl BsdfPlugin for Diffuse {
     /// A simple labertian surface
     fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
-        let n = rec.sh_frame.n();
+        let n = rec.sh_frame.n;
         let scatter_direction = n + warp::square_to_random_unit_vector(sample);
         let scattered = Ray::new(rec.p, scatter_direction, ray.time());
         (Some(scattered), self.albedo.eval(rec.uv, rec.p))

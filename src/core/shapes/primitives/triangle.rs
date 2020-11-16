@@ -8,7 +8,7 @@ use crate::{
 };
 use std::fmt::Display;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 /// A triangle only stores the indices to the three vertices stored in a some vertex buffer (usually vertex_positions in a TriMesh)
 pub struct Triangle {
     pub indexes: [usize; 3],

@@ -20,7 +20,7 @@ impl RoughMirror {
 impl BsdfPlugin for RoughMirror {
     // A simple labertian surface
     fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
-        let n = rec.sh_frame.n();
+        let n = rec.sh_frame.n;
         let scatter_direction = reflect(ray.dir(), &n);
         let scattered = Ray::new(
             rec.p,

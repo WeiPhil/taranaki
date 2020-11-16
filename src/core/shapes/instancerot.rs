@@ -65,8 +65,8 @@ impl ShapePlugin for InstanceRot {
         if let Some(rec) = &mut hit {
             let mut p = rec.p;
 
-            let shading_n = rec.sh_frame.n();
-            let mut transformed_n = rec.sh_frame.n().clone();
+            let shading_n = rec.sh_frame.n;
+            let mut transformed_n = rec.sh_frame.n.clone();
 
             p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
             p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
@@ -104,8 +104,8 @@ impl ShapePlugin for InstanceRot {
         if let Some(rec) = &mut hit {
             let mut p = rec.p;
 
-            let shading_n = rec.sh_frame.n();
-            let mut transformed_n = rec.sh_frame.n().clone();
+            let shading_n = rec.sh_frame.n;
+            let mut transformed_n = rec.sh_frame.n.clone();
 
             p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
             p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;

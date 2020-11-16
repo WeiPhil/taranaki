@@ -40,7 +40,7 @@ impl BsdfPlugin for Dielectric {
             self.eta
         };
 
-        let n = rec.sh_frame.n();
+        let n = rec.sh_frame.n;
 
         let normed_ray = ray.dir().normalize();
 

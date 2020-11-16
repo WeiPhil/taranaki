@@ -9,7 +9,7 @@ use crate::{
 use std::fmt::Display;
 
 /// A constant emitter
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Constant {
     radiance: Texture,
 }

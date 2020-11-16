@@ -6,7 +6,7 @@ pub use constant::Constant as ConstantEmitter;
 use std::fmt::Display;
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Emitter {
     Constant(ConstantEmitter),
 }

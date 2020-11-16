@@ -6,8 +6,8 @@ use std::{fmt::Display, sync::Arc};
 
 use super::{primitives::Triangle, ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
 
-#[derive(Debug)]
 /// A Mesh composed of triangle shapes   
+#[derive(Debug)]
 pub struct TriangleMesh {
     /// Unique shape id added at creation
     shape_id: ShapeId,
@@ -46,51 +46,57 @@ pub struct TriangleMesh {
     bbox: Bbox,
 }
 
+impl Clone for TriangleMesh {
+    fn clone(&self) -> TriangleMesh {
+        TriangleMesh::new(
+            self.vertex_positions.clone(),
+            self.triangles.clone(),
+            self.vertex_normals.clone(),
+            self.vertex_text_coords.clone(),
+            self.emitter.clone(),
+            self.bsdf.clone(),
+        )
+    }
+}
+
 impl TriangleMesh {
+    pub fn new(
+        vertex_positions: Vec<Point3f>,
+        triangles: Vec<Triangle>,
+        vertex_normals: Option<Vec<Normal3f>>,
+        vertex_text_coords: Option<Vec<Point2f>>,
+        emitter: Option<Emitter>,
+        bsdf: Arc<Bsdf>,
+    ) -> TriangleMesh {
+        let face_count = triangles.len();
+        let vertex_count = vertex_positions.len();
+
+        let bbox = TriangleMesh::compute_bbox(&vertex_positions);
+
+        TriangleMesh {
+            shape_id: Shape::gen_shape_id(),
+            triangles: triangles,
+            vertex_count,
+            face_count,
+            vertex_positions: vertex_positions,
+            vertex_normals: vertex_normals,
+            vertex_text_coords: vertex_text_coords,
+            emitter,
+            bsdf,
+            bbox: bbox,
+        }
+    }
+
     pub fn load_from_obj(obj_file: &str, bsdf: Arc<Bsdf>) -> Vec<TriangleMesh> {
         // Load triangulated meshes
-        let (models, materials) = tobj::load_obj(obj_file, true).expect("Failed to load obj file");
-
-        debug!("# of models: {}", models.len());
-        debug!("# of materials: {}", materials.len());
+        let (models, _) = tobj::load_obj(obj_file, true).expect("Failed to load obj file");
 
         let mut meshes = Vec::new();
 
         // Consumes the models using the into_iter allowing to directly
         // move ownership of the data to our own structure
-        for (i, m) in models.into_iter().enumerate() {
+        for (_, m) in models.into_iter().enumerate() {
             let mesh = m.mesh;
-            debug!("model[{}].name = \'{}\'", i, m.name);
-            debug!("model[{}].mesh.material_id = {:?}", i, mesh.material_id);
-
-            let face_count = mesh.num_face_indices.len();
-            debug!("Size of model[{}].num_face_indices: {}", i, face_count);
-            for f in 0..face_count {
-                debug!(
-                    "    face[{}] = {:?}",
-                    f,
-                    (
-                        mesh.indices[3 * f],
-                        mesh.indices[3 * f + 1],
-                        mesh.indices[3 * f + 2]
-                    )
-                );
-            }
-
-            let vertex_count = mesh.positions.len() / 3;
-            // Normals and texture coordinates are also loaded, but not printed in this example
-            debug!("model[{}].vertices: {}", i, vertex_count);
-            assert!(mesh.positions.len() % 3 == 0);
-
-            for v in 0..vertex_count {
-                debug!(
-                    "    v[{}] = ({}, {}, {})",
-                    v,
-                    mesh.positions[3 * v],
-                    mesh.positions[3 * v + 1],
-                    mesh.positions[3 * v + 2]
-                );
-            }
 
             let vertex_positions = mesh
                 .positions
@@ -109,10 +115,6 @@ impl TriangleMesh {
                     ],
                 })
                 .collect::<Vec<Triangle>>();
-
-            for v in 0..vertex_positions.len() {
-                debug!("    v[{}] = {:?}", v, vertex_positions[v]);
-            }
 
             let vertex_text_coords = if mesh.texcoords.is_empty() {
                 None
@@ -136,20 +138,14 @@ impl TriangleMesh {
                 )
             };
 
-            let bbox = TriangleMesh::compute_bbox(&vertex_positions);
-
-            meshes.push(TriangleMesh {
-                shape_id: Shape::gen_shape_id(),
-                triangles: triangles,
-                vertex_count: vertex_count,
-                face_count: face_count,
-                vertex_positions: vertex_positions,
-                vertex_normals: vertex_normals,
-                vertex_text_coords: vertex_text_coords,
-                emitter: None,
-                bsdf: bsdf.clone(),
-                bbox: bbox,
-            });
+            meshes.push(TriangleMesh::new(
+                vertex_positions,
+                triangles,
+                vertex_normals,
+                vertex_text_coords,
+                None,
+                bsdf.clone(),
+            ));
         }
 
         meshes

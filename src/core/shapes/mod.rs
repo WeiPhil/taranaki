@@ -105,9 +105,9 @@ pub trait ShapePlugin {
 /** Shape **/
 
 impl Shape {
-    /// Returns a unique shape id
+    /// Returns a unique shape id starting from 0
     pub fn gen_shape_id() -> ShapeId {
-        static COUNTER: AtomicU64 = AtomicU64::new(1);
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
         COUNTER.fetch_add(1, Ordering::Relaxed)
     }
 }

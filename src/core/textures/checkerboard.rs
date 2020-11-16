@@ -4,7 +4,7 @@ use std::fmt::Display;
 
 /// A checkerboard texture given two colors, the uv_scale defines the frequency of the pattern
 /// TODO : This should have use a transform
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Checkerboard {
     color0: ConstantTexture,
     color1: ConstantTexture,

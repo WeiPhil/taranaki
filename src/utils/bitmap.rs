@@ -6,7 +6,7 @@ use std::{
     io::{BufReader, BufWriter, Write},
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Bitmap {
     data: Vec<Color3f>,   // pixel color data
     resolution: Vector2u, //(x,y)
