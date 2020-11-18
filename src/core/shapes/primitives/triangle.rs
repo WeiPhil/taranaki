@@ -102,6 +102,7 @@ impl Triangle {
             // TODO : replace U,V with the given texture coordinates!
 
             Some(ItsRecord::new(
+                sh_frame.to_local(&-ray.dir()), // TODO: Add condition if flat normals
                 t,
                 p,
                 geo_frame,

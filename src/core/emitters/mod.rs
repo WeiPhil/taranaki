@@ -13,7 +13,7 @@ pub enum Emitter {
 
 pub trait EmitterPlugin {
     // TODO we will later add correct sample_direction and pdf_direction
-    fn eval(&self, rec: &ItsRecord) -> Color3f;
+    fn eval(&self, its: &ItsRecord) -> Color3f;
 }
 
 impl Display for Emitter {
@@ -29,9 +29,9 @@ impl Display for Emitter {
 }
 
 impl EmitterPlugin for Emitter {
-    fn eval(&self, rec: &ItsRecord) -> Color3f {
+    fn eval(&self, its: &ItsRecord) -> Color3f {
         match self {
-            Emitter::Constant(emitter) => emitter.eval(rec),
+            Emitter::Constant(emitter) => emitter.eval(its),
         }
     }
 }

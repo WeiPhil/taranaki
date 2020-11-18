@@ -5,12 +5,18 @@ use std::fmt::Display;
 pub struct Ray {
     origin: Point3f,
     dir: Vector3f,
+    inv_dir: Vector3f,
     time: Float,
 }
 
 impl Ray {
     pub fn new(origin: Point3f, dir: Vector3f, time: Float) -> Ray {
-        Ray { origin, dir, time }
+        Ray {
+            origin,
+            dir,
+            inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
+            time,
+        }
     }
 
     /// Ray's origin
@@ -23,6 +29,11 @@ impl Ray {
         &self.dir
     }
 
+    /// Ray's reciprocal direction
+    pub fn inv_dir(&self) -> &Vector3f {
+        &self.inv_dir
+    }
+
     /// Ray's o accessor
     pub fn time(&self) -> Float {
         self.time
@@ -31,6 +42,13 @@ impl Ray {
     /// evalute the ray's positio at t
     pub fn at(&self, t: Float) -> Point3f {
         self.origin + t * self.dir
+    }
+
+    /// update the position, the direction
+    pub fn update_with(&mut self, origin: Point3f, dir: Point3f) {
+        self.origin = origin;
+        self.dir = dir;
+        self.inv_dir = Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z);
     }
 }
 

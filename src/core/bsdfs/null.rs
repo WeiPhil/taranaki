@@ -1,8 +1,5 @@
-use super::BsdfPlugin;
-use crate::{
-    core::{ray::Ray, shapes::ItsRecord},
-    utils::vector::*,
-};
+use super::{BsdfPlugin, BsdfRecord};
+use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
 /// A null BSDF which acts as noop on the incoming ray.
@@ -11,9 +8,22 @@ use std::fmt::Display;
 pub struct Null;
 
 impl BsdfPlugin for Null {
-    // A noop scatter event
-    fn scatter(&self, ray: &Ray, _rec: &ItsRecord, _sample: Point2f) -> (Option<Ray>, Color3f) {
-        (Some(*ray), Color3f::new(1.0, 1.0, 1.0))
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> Color3f {
+        bsdf_rec.wo = -bsdf_rec.its.wi;
+        Color3f::new(1.0, 1.0, 1.0)
+    }
+
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> (Color3f, Float) {
+        bsdf_rec.wo = -bsdf_rec.its.wi;
+        (Color3f::new(1.0, 1.0, 1.0), 1.0)
+    }
+
+    fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
+        Color3f::new(1.0, 1.0, 1.0)
+    }
+
+    fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
+        1.0
     }
 }
 

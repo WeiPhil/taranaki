@@ -1,8 +1,5 @@
-use super::BsdfPlugin;
-use crate::{
-    core::{common::*, ray::Ray, shapes::ItsRecord},
-    utils::{vector::*, Float},
-};
+use super::{BsdfPlugin, BsdfRecord};
+use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
 #[derive(Debug)]
@@ -18,6 +15,17 @@ impl Dielectric {
             inv_eta: 1.0 / eta,
         }
     }
+
+    /// Refracts a direction in local coordinates given the transmitted cos(theta) and eta
+    #[inline(always)]
+    fn _refract(&self, w: &Vector3f, cos_theta_trans: Float) {
+        let scaling = if cos_theta_trans < 0.0 {
+            -self.inv_eta
+        } else {
+            -self.eta
+        };
+        Vector3f::new(scaling * w.x, scaling * w.y, cos_theta_trans);
+    }
 }
 
 #[test]
@@ -32,49 +40,65 @@ fn test() {
 
 impl BsdfPlugin for Dielectric {
     // A simple labertian surface
-    fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
-        // vacuum / material or material / vacuum
-        let eta = if ray.dir().dot(&rec.sh_frame.n) < 0.0 {
-            self.inv_eta
-        } else {
-            self.eta
-        };
+    // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+    //     // vacuum / material or material / vacuum
+    //     let eta = if ray.dir().dot(&its.sh_frame.n) < 0.0 {
+    //         self.inv_eta
+    //     } else {
+    //         self.eta
+    //     };
 
-        let n = rec.sh_frame.n;
+    //     let n = its.sh_frame.n;
 
-        let normed_ray = ray.dir().normalize();
+    //     let normed_ray = ray.dir().normalize();
 
-        let cos_theta = -normed_ray.dot(&n).min(1.0);
-        let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
+    //     let cos_theta = -normed_ray.dot(&n).min(1.0);
+    //     let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
 
-        // handle total internal reflection
-        if eta * sin_theta > 1.0 {
-            let reflected = reflect(&normed_ray, &n);
-            return (
-                Some(Ray::new(rec.p, reflected, ray.time())),
-                Color3f::new(1.0, 1.0, 1.0),
-            );
-        }
+    //     // handle total internal reflection
+    //     if eta * sin_theta > 1.0 {
+    //         let reflected = reflect(&normed_ray, &n);
+    //         return (
+    //             Some(Ray::new(its.p, reflected, ray.time())),
+    //             Color3f::new(1.0, 1.0, 1.0),
+    //         );
+    //     }
 
-        // Ray can either be reflected or refracted, for sake of simplicity
-        // we will use schlick's approximation of the fresnel equation
-        let approx_fresnel = schlick(cos_theta, eta);
+    //     // Ray can either be reflected or refracted, for sake of simplicity
+    //     // we will use schlick's approximation of the fresnel equation
+    //     let approx_fresnel = schlick(cos_theta, eta);
 
-        if sample[0] < approx_fresnel {
-            // println!("{} {} ", sample, approx_fresnel);
-            let reflected = reflect(&normed_ray, &n);
-            return (
-                Some(Ray::new(rec.p, reflected, ray.time())),
-                Color3f::new(1.0, 1.0, 1.0),
-            );
-        }
+    //     if sample[0] < approx_fresnel {
+    //         // println!("{} {} ", sample, approx_fresnel);
+    //         let reflected = reflect(&normed_ray, &n);
+    //         return (
+    //             Some(Ray::new(its.p, reflected, ray.time())),
+    //             Color3f::new(1.0, 1.0, 1.0),
+    //         );
+    //     }
 
-        let refracted = refract(&normed_ray, &n, eta);
+    //     let refracted = refract(&normed_ray, &n, eta);
 
-        (
-            Some(Ray::new(rec.p, refracted, ray.time())),
-            Color3f::new(1.0, 1.0, 1.0),
-        )
+    //     (
+    //         Some(Ray::new(its.p, refracted, ray.time())),
+    //         Color3f::new(1.0, 1.0, 1.0),
+    //     )
+    // }
+
+    fn sample(&self, _bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> Color3f {
+        todo!()
+    }
+
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> (Color3f, Float) {
+        todo!()
+    }
+
+    fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
+        todo!()
+    }
+
+    fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
+        todo!()
     }
 }
 

@@ -1,5 +1,5 @@
 use super::emitters::Emitter;
-use crate::core::{ray::Ray, shapes::ItsRecord};
+use crate::core::ray::Ray;
 use crate::utils::{vector::Point3f, Float};
 use std::fmt::Display;
 /// An axis aligned bounding box defined by a min
@@ -39,22 +39,14 @@ impl Bbox {
 }
 
 impl Bbox {
-    /// A bounding bbox has no bsdf and so should not implement the ray_intersect function
-    /// Use a shadow ray instead
-    pub fn ray_intersect(&self, _ray: &Ray, _t_min: Float, _t_max: Float) -> Option<ItsRecord> {
-        unimplemented!()
-    }
-
-    pub fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         let mut t_min = t_min;
         let mut t_max = t_max;
 
         for axis in 0..3 {
-            let inv_dir = 1.0 / ray.dir()[axis];
-
-            let mut t0 = (self.min[axis] - ray.origin()[axis]) * inv_dir;
-            let mut t1 = (self.max[axis] - ray.origin()[axis]) * inv_dir;
-            if inv_dir < 0.0 {
+            let mut t0 = (self.min[axis] - ray.origin()[axis]) * ray.inv_dir()[axis];
+            let mut t1 = (self.max[axis] - ray.origin()[axis]) * ray.inv_dir()[axis];
+            if ray.inv_dir()[axis] < 0.0 {
                 std::mem::swap(&mut t0, &mut t1);
             }
 
@@ -67,10 +59,6 @@ impl Bbox {
         }
         true
     }
-
-    // pub fn bbox(&self, _t_min: Float, _t_max: Float) -> Option<Bbox> {
-    //     Some(*self)
-    // }
 
     pub fn is_emitter(&self) -> bool {
         false

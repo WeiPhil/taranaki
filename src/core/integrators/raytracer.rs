@@ -1,5 +1,9 @@
 use super::SamplingIntegratorPlugin;
-use crate::core::{bsdfs::BsdfPlugin, ray::Ray, scene::Scene};
+use crate::core::{
+    bsdfs::{BsdfPlugin, BsdfRecord},
+    ray::Ray,
+    scene::Scene,
+};
 use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
 pub struct Raytracer;
@@ -17,19 +21,30 @@ impl Default for Raytracer {
 }
 
 impl SamplingIntegratorPlugin for Raytracer {
+    /**
+     *  Samples the incident light for a given incident ray in the scene.
+     *  We are sampling Li(camera,wi) = Lo(x,wo) = Le(x,wo) + int{hemisphere} Li * f(wi,wo) * cos(theta_wi) dw
+     *  Note however that the convention in taranaki is that wi represents the incident ray (-ray.dir) and wo
+     *  the outgoing direction of the ray once scattered
+     */
     fn sample(&self, mut ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
 
-        while let Some(rec) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+        while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
             if bounces < max_depth {
-                let (intersection, attenuation) = rec.bsdf.scatter(&ray, &rec, rng.next());
-                if let Some(new_ray) = intersection {
-                    ray = new_ray;
-                    throughput.component_mul_assign(&attenuation);
-                    bounces += 1;
-                    continue;
-                }
+                let mut bsdf_rec = BsdfRecord::from(&its);
+
+                // eval * cos(theta)
+                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, rng.next());
+
+                // update ray
+                ray.update_with(its.p, its.sh_frame.to_world(&bsdf_rec.wo));
+
+                // update throughput
+                throughput.component_mul_assign(&bsdf_value);
+                bounces += 1;
+                continue;
             }
             return Vector3f::zeros();
         }

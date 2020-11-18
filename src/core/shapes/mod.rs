@@ -14,7 +14,7 @@ pub use self::{
 use super::{bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
 use crate::utils::{
     frame::Frame,
-    vector::{Point2f, Point3f},
+    vector::{Point2f, Point3f, Vector3f},
     Float,
 };
 use crate::{core::ray::Ray, utils::UInt};
@@ -31,8 +31,12 @@ pub type PrimIdx = usize;
 /// This should never outlive the bsdf it refers too
 #[derive(Clone)]
 pub struct ItsRecord<'a> {
+    /// The incident ray's direction (in local coordinates)
+    pub wi: Vector3f,
+
     /// The distance travelled along a ray
     pub t: Float,
+
     /// The position in world coordinates of the intersection
     pub p: Point3f,
 
@@ -271,6 +275,7 @@ impl Display for Shape {
 
 impl<'a> ItsRecord<'a> {
     pub fn new(
+        wi: Vector3f,
         t: Float,
         p: Point3f,
         geo_frame: Frame,
@@ -280,6 +285,7 @@ impl<'a> ItsRecord<'a> {
         emitter: &'a Option<Emitter>,
     ) -> ItsRecord<'a> {
         ItsRecord {
+            wi,
             t,
             p,
             geo_frame,

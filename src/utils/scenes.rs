@@ -336,9 +336,7 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }
 
@@ -447,9 +445,7 @@ pub fn cornell_box(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }
 
@@ -577,9 +573,7 @@ pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }
 
@@ -749,9 +743,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }
 
@@ -814,9 +806,7 @@ pub fn susanne_sss(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }
 
@@ -877,9 +867,7 @@ pub fn susanne_instances(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }
 
@@ -975,8 +963,6 @@ pub fn debug_scene(config: &RenderConfiguration) -> Scene {
     Scene {
         bvh,
         sensor,
-        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new(
-            Color3f::zeros(),
-        ))),
+        integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
     }
 }

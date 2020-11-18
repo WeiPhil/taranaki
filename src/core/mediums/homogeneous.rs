@@ -96,6 +96,7 @@ impl ShapePlugin for Homogeneous {
                 // Filling dummy values except phase function
                 let t = rec1.t + hit_distance / ray_length;
                 return Some(ItsRecord::new(
+                    rec1.sh_frame.to_local(&-ray.dir()), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
                     t,
                     ray.at(t),
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),

@@ -1,20 +1,23 @@
 use super::SamplingIntegratorPlugin;
-use crate::core::{bsdfs::BsdfPlugin, emitters::EmitterPlugin, ray::Ray, scene::Scene};
+use crate::core::{
+    bsdfs::{BsdfPlugin, BsdfRecord},
+    emitters::EmitterPlugin,
+    ray::Ray,
+    scene::Scene,
+};
 use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
-pub struct RaytracerLight {
-    background: Color3f,
-}
+pub struct RaytracerLight {}
 
 impl RaytracerLight {
-    pub fn new(background: Color3f) -> RaytracerLight {
-        RaytracerLight { background }
+    pub fn new() -> RaytracerLight {
+        RaytracerLight {}
     }
 }
 
 impl Default for RaytracerLight {
     fn default() -> Self {
-        Self::new(Color3f::zeros())
+        Self::new()
     }
 }
 
@@ -24,25 +27,24 @@ impl SamplingIntegratorPlugin for RaytracerLight {
         let mut bounces = 0;
         let mut result = Vector3f::zeros();
 
-        while let Some(rec) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
-            if let Some(emitter) = rec.emitter {
+        while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+            if let Some(emitter) = its.emitter {
                 // we hit a light, add it's contribution and return
-                throughput.component_mul_assign(&emitter.eval(&rec));
+                throughput.component_mul_assign(&emitter.eval(&its));
                 result += throughput;
                 return result;
             }
 
             if bounces < max_depth {
-                let (intersection, attenuation) = rec.bsdf.scatter(&ray, &rec, rng.next());
-                if let Some(new_ray) = intersection {
-                    ray = new_ray;
-                    throughput.component_mul_assign(&attenuation);
-                    bounces += 1;
-                    continue;
-                } else {
-                    // if we don't hit anything return the background color
-                    return self.background;
-                }
+                let mut bsdf_rec = BsdfRecord::from(&its);
+
+                // eval * cos(theta)
+                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, rng.next());
+                ray.update_with(its.p, its.sh_frame.to_world(&bsdf_rec.wo));
+
+                throughput.component_mul_assign(&bsdf_value);
+                bounces += 1;
+                continue;
             }
             return result;
         }

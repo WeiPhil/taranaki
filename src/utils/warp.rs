@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use super::{random::PCG32, PI};
+use super::{frame::Frame, random::PCG32, Float, INV_PI, PI};
 use crate::utils::vector::*;
 
 pub fn square_to_random_unit_vector(sample: Point2f) -> Vector3f {
@@ -16,6 +16,10 @@ pub fn square_to_cosine_hemisphere(sample: Point2f) -> Vector3f {
     let cos_theta = (1.0 - sample[0]).sqrt();
     let (sin_phi, cos_phi) = phi.sin_cos();
     Vector3f::new(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta)
+}
+
+pub fn square_to_cosine_hemisphere_pdf(v: &Vector3f) -> Float {
+    Frame::cos_theta(v) * INV_PI
 }
 
 pub fn square_to_uniform_sphere(sample: Point2f) -> Vector3f {

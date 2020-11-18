@@ -1,4 +1,7 @@
-use super::vector::{Normal3f, Vector3f};
+use super::{
+    vector::{Normal3f, Vector3f},
+    Float,
+};
 /**
  *  A structure for 3 dimmensional orhtonormal basis representation
  *  and methods to convert from local to world space coordinates and vice-versa.
@@ -30,6 +33,50 @@ impl Frame {
         }
         let t = n.cross(&s);
         Frame { s, t, n }
+    }
+
+    /// Converts a vector from world coordinates to local coordinates (synthesis operator)
+    pub fn to_local(&self, v: &Vector3f) -> Vector3f {
+        Vector3f::new(v.dot(&self.s), v.dot(&self.t), v.dot(&self.n))
+    }
+
+    /// Converts a vector from local coordinates to world coordinates (analysis operator)
+    pub fn to_world(&self, v: &Vector3f) -> Vector3f {
+        v.x * self.s + v.y * self.t + v.z * self.n
+    }
+
+    /// If v is in local coordinates returns the cos(theta)
+    #[inline(always)]
+    pub fn cos_theta(v: &Vector3f) -> Float {
+        v.z
+    }
+
+    /// If v is in local coordinates returns the tan(theta)
+    #[inline(always)]
+    pub fn tan_theta(v: &Vector3f) -> Float {
+        let sin_theta_sqr = 1.0 - v.z * v.z;
+        if sin_theta_sqr <= 0.0 {
+            0.0
+        } else {
+            sin_theta_sqr.sqrt() / v.z
+        }
+    }
+
+    /// If v is in local coordinates returns the sin^2(theta)
+    #[inline(always)]
+    pub fn sin_theta_sqr(v: &Vector3f) -> Float {
+        1.0 - v.z * v.z
+    }
+
+    /// If v is in local coordinates returns the sin(theta)
+    #[inline(always)]
+    pub fn sin_theta(v: &Vector3f) -> Float {
+        let sin_theta_sqr = 1.0 - v.z * v.z;
+        if sin_theta_sqr <= 0.0 {
+            0.0
+        } else {
+            sin_theta_sqr.sqrt()
+        }
     }
 }
 

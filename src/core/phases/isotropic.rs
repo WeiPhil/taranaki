@@ -1,15 +1,13 @@
 use crate::{
     core::{
-        bsdfs::BsdfPlugin,
-        ray::Ray,
-        shapes::ItsRecord,
+        bsdfs::{BsdfPlugin, BsdfRecord},
         textures::{ConstantTexture, Texture, TexturePlugin},
     },
-    utils::{vector::*, warp},
+    utils::{vector::*, warp, Float},
 };
 use std::fmt::Display;
 
-/// A lambertian diffuse BSDF with a given reflectance albedo
+/// A simple isotropic phase function with a given albedo
 /// If created with a color sets a constant texture
 #[derive(Debug)]
 pub struct Isotropic {
@@ -30,10 +28,21 @@ impl Isotropic {
 }
 
 impl BsdfPlugin for Isotropic {
-    /// A simple isotropic phase function
-    fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
-        let scattered = Ray::new(rec.p, warp::square_to_uniform_sphere(sample), ray.time());
-        (Some(scattered), self.albedo.eval(rec.uv, rec.p))
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f {
+        bsdf_rec.wo = warp::square_to_uniform_sphere(sample);
+        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.p)
+    }
+
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> (Color3f, Float) {
+        todo!()
+    }
+
+    fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
+        todo!()
+    }
+
+    fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
+        todo!()
     }
 }
 

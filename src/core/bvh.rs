@@ -235,7 +235,7 @@ impl BVHElement {
                 let mut hit_record = None;
 
                 // intersects this node? if yes continue to look into childrens
-                if bbox.shadow_ray_intersect(ray, t_min, t_max) {
+                if bbox.ray_intersect(ray, t_min, t_max) {
                     let mut closest_so_far = t_max;
                     // we don't set hit_record to rec as at least one of the child will set it correctly
 
@@ -263,7 +263,7 @@ impl BVHElement {
         match self {
             BVHElement::Node { bbox, left, right } => {
                 // not hitting this bbox?
-                if !bbox.shadow_ray_intersect(ray, t_min, t_max) {
+                if !bbox.ray_intersect(ray, t_min, t_max) {
                     return false;
                 }
 

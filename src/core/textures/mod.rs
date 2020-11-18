@@ -35,6 +35,7 @@ impl Display for Texture {
 }
 
 impl TexturePlugin for Texture {
+    #[inline(always)]
     fn eval(&self, uv: Point2f, pos: Point3f) -> Color3f {
         match self {
             Texture::Constant(texture) => texture.eval(uv, pos),

@@ -102,6 +102,7 @@ impl ShapePlugin for Sphere {
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
+                    sh_frame.to_local(&-ray.dir()),
                     t,
                     p,
                     geo_frame,
@@ -128,6 +129,7 @@ impl ShapePlugin for Sphere {
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
+                    sh_frame.to_local(&-ray.dir()),
                     t,
                     p,
                     geo_frame,
