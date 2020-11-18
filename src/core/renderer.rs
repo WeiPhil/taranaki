@@ -1,4 +1,7 @@
-use super::{integrators::Integrator, sensors::SensorPlugin};
+use super::{
+    integrators::{Integrator, SamplingIntegratorPlugin},
+    sensors::SensorPlugin,
+};
 use crate::core::scene::Scene;
 use crate::{
     utils::{bitmap::Bitmap, random::PCG32, vector::*, Float, UInt},
@@ -66,7 +69,7 @@ impl Renderer {
         );
 
         match &self.scene.integrator {
-            Integrator::SamplingIntegrator(sampling_integrator) => {
+            Integrator::Sampling(sampling_integrator) => {
                 let batch_sample = |(x, y): &(Float, Float)| -> Color3f {
                     // If debugging only output non zero contributions for the pixel beeing debugged
                     if let Some(debug_pixel) = self.config.debug_pixel {
@@ -114,7 +117,7 @@ impl Renderer {
         );
 
         match &self.scene.integrator {
-            Integrator::SamplingIntegrator(sampling_integrator) => {
+            Integrator::Sampling(sampling_integrator) => {
                 let progression = |(x, y): (Float, Float), sample: UInt| -> Color3f {
                     let seed = x + im_res.x * (y + im_res.y * sample as Float);
                     let mut rng = PCG32::from(seed as UInt);

@@ -16,7 +16,7 @@ pub enum Sensor {
 }
 
 pub trait SensorPlugin {
-    // Returns the scattered ray on this material if any with the attenuation
+    /// Samples a ray from the sensor
     fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray;
 }
 
@@ -34,7 +34,6 @@ impl Display for Sensor {
 }
 
 impl SensorPlugin for Sensor {
-    #[inline(always)]
     fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray {
         match self {
             Sensor::Perspective(sensor) => sensor.get_ray(s, t, rng),

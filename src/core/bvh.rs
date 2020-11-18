@@ -54,7 +54,7 @@ impl BVH {
     /** Adds a shape to the bvh. Note that this does not update the BVH dynamically.
      *  Only thread-safe references to evry shape are stored in the BVH
      */
-    pub fn add_shape(&mut self, shape: Arc<Shape>) -> () {
+    pub fn add_shape(&mut self, shape: Arc<Shape>) {
         let num_prim_before = *self.shape_offsets.last().unwrap();
         let num_prim_after = num_prim_before + shape.get_num_primitives();
         self.shape_offsets.push(num_prim_after);
@@ -64,7 +64,7 @@ impl BVH {
     }
 
     /// Build the BVH with the shape that were added
-    pub fn build(&mut self, time_start: Float, time_end: Float, rng: &mut PCG32) -> () {
+    pub fn build(&mut self, time_start: Float, time_end: Float, rng: &mut PCG32) {
         info!(
             "Building a BVH containing {} primitives from {} shapes...",
             self.primitives.len(),
@@ -135,6 +135,12 @@ impl BVH {
     }
 }
 
+impl Default for BVH {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BVHElement {
     fn new(
         bvh: &BVH,
@@ -167,9 +173,8 @@ impl BVHElement {
             let mut right_prim_id = prim_ids.pop().unwrap();
 
             // last comparison
-            match box_compare(&left_prim_id, &right_prim_id) {
-                Ordering::Greater => (std::mem::swap(&mut left_prim_id, &mut right_prim_id)),
-                _ => (),
+            if let Ordering::Greater = box_compare(&left_prim_id, &right_prim_id) {
+                std::mem::swap(&mut left_prim_id, &mut right_prim_id);
             }
 
             let bbox = match (
@@ -181,11 +186,11 @@ impl BVHElement {
                 (Some(left_box), Some(right_box)) => left_box.expand(&right_box),
             };
 
-            return BVHElement::Node {
+            BVHElement::Node {
                 bbox,
                 left: Box::new(BVHElement::Leaf(bvh.get_shape_idx(left_prim_id))),
                 right: Box::new(BVHElement::Leaf(bvh.get_shape_idx(right_prim_id))),
-            };
+            }
         } else {
             // This sort function does not preserve ordering of equal elements.
             // In our case this makes no difference and is hence totally safe.
@@ -211,11 +216,7 @@ impl BVHElement {
                 (Some(left_box), Some(right_box)) => left_box.expand(&right_box),
             };
 
-            return BVHElement::Node {
-                bbox,
-                left: left,
-                right: right,
-            };
+            BVHElement::Node { bbox, left, right }
         }
     }
 }

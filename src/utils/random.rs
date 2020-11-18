@@ -40,6 +40,12 @@ impl PCG32 {
     }
 }
 
+impl Default for PCG32 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[test]
 fn random() {
     use super::vector::Vector3f;

@@ -29,7 +29,6 @@ impl Display for Emitter {
 }
 
 impl EmitterPlugin for Emitter {
-    #[inline(always)]
     fn eval(&self, rec: &ItsRecord) -> Color3f {
         match self {
             Emitter::Constant(emitter) => emitter.eval(rec),

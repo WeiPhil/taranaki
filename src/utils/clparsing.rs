@@ -167,14 +167,11 @@ pub fn parse_command_line() -> RenderConfiguration {
         None
     };
 
-    let scene_name = match matches.value_of("scene").unwrap() {
-        name => {
-            if possible_scenes.contains(&name) {
-                String::from(name)
-            } else {
-                panic!("Invalid scene name \"{}\" specified", name)
-            }
-        }
+    let scene_name_str = matches.value_of("scene").unwrap();
+    let scene_name = if possible_scenes.contains(&scene_name_str) {
+        String::from(scene_name_str)
+    } else {
+        panic!("Invalid scene name \"{}\" specified", scene_name_str)
     };
 
     let output_filename: String = match matches.value_of("output") {
@@ -184,14 +181,11 @@ pub fn parse_command_line() -> RenderConfiguration {
 
     let possible_log_levels = ["trace", "debug", "info", "warn", "error"];
 
-    let log_level = match matches.value_of("verbosity").unwrap() {
-        level => {
-            if possible_log_levels.contains(&level) {
-                level
-            } else {
-                panic!("Invalid log level")
-            }
-        }
+    let log_level_str = matches.value_of("verbosity").unwrap();
+    let log_level = if possible_log_levels.contains(&log_level_str) {
+        log_level_str
+    } else {
+        panic!("Invalid log level")
     };
 
     // setting the logger verbosity

@@ -22,9 +22,4 @@ superslice = "1.0.0" #As soon as https://github.com/rust-lang/rfcs/issues/2184 p
 approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats
 
 [profile.release]
-opt-level = 3
-lto = true
-
-# compilation features for recurrent debugging
-[features]
-pixel_debug = []
+lto = "thin"

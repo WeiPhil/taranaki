@@ -49,8 +49,8 @@ impl ShapePlugin for InstanceRot {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        let mut origin = ray.origin().clone();
-        let mut direction = ray.dir().clone();
+        let mut origin = *ray.origin();
+        let mut direction = *ray.dir();
 
         origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
         origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
@@ -66,7 +66,7 @@ impl ShapePlugin for InstanceRot {
             let mut p = rec.p;
 
             let shading_n = rec.sh_frame.n;
-            let mut transformed_n = rec.sh_frame.n.clone();
+            let mut transformed_n = rec.sh_frame.n;
 
             p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
             p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
@@ -75,7 +75,6 @@ impl ShapePlugin for InstanceRot {
             transformed_n.z = -self.sin_theta * shading_n.x + self.cos_theta * shading_n.z;
 
             rec.p = p;
-            rec.front_face = rotated_ray.dir().dot(&shading_n) < 0.0;
         }
 
         hit
@@ -88,8 +87,8 @@ impl ShapePlugin for InstanceRot {
         t_min: Float,
         t_max: Float,
     ) -> Option<ItsRecord> {
-        let mut origin = ray.origin().clone();
-        let mut direction = ray.dir().clone();
+        let mut origin = *ray.origin();
+        let mut direction = *ray.dir();
 
         origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
         origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
@@ -105,7 +104,7 @@ impl ShapePlugin for InstanceRot {
             let mut p = rec.p;
 
             let shading_n = rec.sh_frame.n;
-            let mut transformed_n = rec.sh_frame.n.clone();
+            let mut transformed_n = rec.sh_frame.n;
 
             p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
             p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
@@ -114,15 +113,14 @@ impl ShapePlugin for InstanceRot {
             transformed_n.z = -self.sin_theta * shading_n.x + self.cos_theta * shading_n.z;
 
             rec.p = p;
-            rec.front_face = rotated_ray.dir().dot(&shading_n) < 0.0;
         }
 
         hit
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let mut origin = ray.origin().clone();
-        let mut direction = ray.dir().clone();
+        let mut origin = *ray.origin();
+        let mut direction = *ray.dir();
 
         origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
         origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
@@ -136,6 +134,7 @@ impl ShapePlugin for InstanceRot {
             .shadow_ray_intersect(idx, &rotated_ray, t_min, t_max)
     }
 
+    #[allow(clippy::many_single_char_names)]
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
         if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
             let mut min = Point3f::new(INF, INF, INF);

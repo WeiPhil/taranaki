@@ -90,11 +90,11 @@ impl ShapePlugin for MovingSphere {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    #[inline(always)]
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.ray_intersect(0, ray, t_min, t_max)
     }
 
+    #[allow(clippy::many_single_char_names)]
     fn ray_intersect(
         &self,
         _idx: PrimIdx,
@@ -135,7 +135,6 @@ impl ShapePlugin for MovingSphere {
                     sh_frame,
                     self.get_uv(p),
                     &self.bsdf,
-                    front_face,
                     self.emitter(),
                 ));
             }
@@ -162,12 +161,11 @@ impl ShapePlugin for MovingSphere {
                     sh_frame,
                     self.get_uv(p),
                     &self.bsdf,
-                    front_face,
                     self.emitter(),
                 ));
             }
         }
-        return None;
+        None
     }
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
@@ -193,7 +191,7 @@ impl ShapePlugin for MovingSphere {
                 return true;
             }
         }
-        return false;
+        false
     }
 
     fn bbox(&self, _idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {

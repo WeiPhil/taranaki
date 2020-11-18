@@ -34,7 +34,7 @@ impl BsdfPlugin for Dielectric {
     // A simple labertian surface
     fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
         // vacuum / material or material / vacuum
-        let eta = if rec.front_face {
+        let eta = if ray.dir().dot(&rec.sh_frame.n) < 0.0 {
             self.inv_eta
         } else {
             self.eta

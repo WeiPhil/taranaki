@@ -33,6 +33,7 @@ pub struct RenderConfiguration {
 }
 
 impl RenderConfiguration {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         im_width: UInt,
         im_height: UInt,
@@ -64,7 +65,7 @@ pub fn render(config: RenderConfiguration) {
 
     let renderer = Renderer {
         use_progressive: config.progressive,
-        config: config,
+        config,
         scene: test_scene,
     };
 

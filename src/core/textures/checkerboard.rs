@@ -17,7 +17,7 @@ impl Checkerboard {
         Checkerboard {
             color0: ConstantTexture::new(color0),
             color1: ConstantTexture::new(color1),
-            uv_scale: uv_scale,
+            uv_scale,
         }
     }
 }

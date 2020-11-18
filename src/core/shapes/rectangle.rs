@@ -66,7 +66,7 @@ impl Rectangle {
         bsdf: Arc<Bsdf>,
     ) -> Rectangle {
         Rectangle {
-            shape_id: shape_id,
+            shape_id,
             axis,
             coords_0,
             coords_1,
@@ -121,7 +121,6 @@ impl ShapePlugin for Rectangle {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    #[inline(always)]
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.ray_intersect(0, ray, t_min, t_max)
     }
@@ -181,7 +180,6 @@ impl ShapePlugin for Rectangle {
             sh_frame,
             self.get_uv(p),
             &self.bsdf,
-            front_face,
             self.emitter(),
         ))
     }
@@ -212,7 +210,7 @@ impl ShapePlugin for Rectangle {
             return false;
         }
 
-        return true;
+        true
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {

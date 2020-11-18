@@ -105,13 +105,11 @@ impl Bitmap {
     pub fn write(&self, filename: &str, spp: UInt) {
         if filename.ends_with(".exr") {
             self.write_exr(filename, spp);
-        } else if filename.ends_with(".png") {
-            self.write_png_gif_jpg_tiff(filename, spp);
-        } else if filename.ends_with(".tiff") {
-            self.write_png_gif_jpg_tiff(filename, spp);
-        } else if filename.ends_with(".gif") {
-            self.write_png_gif_jpg_tiff(filename, spp);
-        } else if filename.ends_with(".jpg") {
+        } else if filename.ends_with(".png")
+            || filename.ends_with(".tiff")
+            || filename.ends_with(".gif")
+            || filename.ends_with(".jpg")
+        {
             self.write_png_gif_jpg_tiff(filename, spp);
         } else if filename.ends_with(".ppm") {
             self.write_exr(filename, spp);
@@ -253,12 +251,12 @@ fn linear_to_srgb(linear_color: Color3f) -> Color3f {
 /// See (https://en.wikipedia.org/wiki/SRGB)
 fn srgb_to_linear(srbg_color: Color3f) -> Color3f {
     let inv_gamma_function = |u: Float| -> Float {
-        let gamma_uncorrected = if u <= 0.04045 {
+        // Return uncorrected gamma
+        if u <= 0.04045 {
             u / 12.92
         } else {
             ((u + 0.055) / 1.055).powf(2.4)
-        };
-        gamma_uncorrected
+        }
     };
     srbg_color.map(inv_gamma_function)
 }

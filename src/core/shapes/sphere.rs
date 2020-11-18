@@ -46,7 +46,7 @@ impl Sphere {
     fn get_uv(&self, pos: Point3f) -> Point2f {
         let mut phi = pos.y.atan2(pos.x);
         if phi < 0.0 {
-            phi = phi + 2.0 * PI;
+            phi += 2.0 * PI;
         }
         let theta = (na::clamp(pos.z / self.radius, -1.0, 1.0)).acos();
         Point2f::new(phi * INV_2PI, theta * INV_PI)
@@ -63,11 +63,11 @@ impl ShapePlugin for Sphere {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    #[inline(always)]
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         self.ray_intersect(0, ray, t_min, t_max)
     }
 
+    #[allow(clippy::many_single_char_names)]
     fn ray_intersect(
         &self,
         _idx: PrimIdx,
@@ -108,7 +108,6 @@ impl ShapePlugin for Sphere {
                     sh_frame,
                     self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
-                    front_face,
                     self.emitter(),
                 ));
             }
@@ -135,12 +134,11 @@ impl ShapePlugin for Sphere {
                     sh_frame,
                     self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
                     &self.bsdf,
-                    front_face,
                     self.emitter(),
                 ));
             }
         }
-        return None;
+        None
     }
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
@@ -166,7 +164,7 @@ impl ShapePlugin for Sphere {
                 return true;
             }
         }
-        return false;
+        false
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {

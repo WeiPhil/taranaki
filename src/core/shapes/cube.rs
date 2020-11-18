@@ -39,7 +39,7 @@ impl Cube {
             Rectangle::new_as_primitive(shape_id,Axis::XZ,Vector2f::new(min.x, max.x),Vector2f::new(min.z, max.z),max.y,bsdf.clone()),
             Rectangle::new_as_primitive(shape_id,Axis::XZ,Vector2f::new(min.x, max.x),Vector2f::new(min.z, max.z),min.y,bsdf.clone()),
             Rectangle::new_as_primitive(shape_id,Axis::YZ,Vector2f::new(min.y, max.y),Vector2f::new(min.z, max.z),max.x, bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::YZ,Vector2f::new(min.y, max.y),Vector2f::new(min.z, max.z),min.x,bsdf.clone()),
+            Rectangle::new_as_primitive(shape_id,Axis::YZ,Vector2f::new(min.y, max.y),Vector2f::new(min.z, max.z),min.x,bsdf),
         ];
         sides
     }
@@ -49,7 +49,7 @@ impl Cube {
         let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
 
         Cube {
-            shape_id: shape_id,
+            shape_id,
             min,
             max,
             bsdf,
@@ -63,10 +63,10 @@ impl Cube {
         let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros())));
         let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
         Cube {
-            shape_id: shape_id,
+            shape_id,
             min,
             max,
-            bsdf: bsdf,
+            bsdf,
             emitter: Some(emitter),
             sides,
         }

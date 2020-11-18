@@ -102,7 +102,6 @@ impl ShapePlugin for Homogeneous {
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Point2f::zeros(),
                     &self.phase,
-                    true,
                     self.emitter(),
                 ));
             }

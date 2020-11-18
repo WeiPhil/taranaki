@@ -1,4 +1,4 @@
-use super::SamplingIntegrator;
+use super::SamplingIntegratorPlugin;
 use crate::core::{bsdfs::BsdfPlugin, emitters::EmitterPlugin, ray::Ray, scene::Scene};
 use crate::utils::{random::PCG32, vector::*, Float, UInt};
 
@@ -12,7 +12,13 @@ impl RaytracerLight {
     }
 }
 
-impl SamplingIntegrator for RaytracerLight {
+impl Default for RaytracerLight {
+    fn default() -> Self {
+        Self::new(Color3f::zeros())
+    }
+}
+
+impl SamplingIntegratorPlugin for RaytracerLight {
     fn sample(&self, mut ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
@@ -41,6 +47,6 @@ impl SamplingIntegrator for RaytracerLight {
             return result;
         }
 
-        return result;
+        result
     }
 }

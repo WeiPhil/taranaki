@@ -16,7 +16,7 @@ pub struct Triangle {
 
 impl Triangle {
     /// Ray-triangle intersection using the Moeller and Trumbore algorithm (https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm)
-    #[inline(always)]
+    #[allow(clippy::many_single_char_names)]
     pub fn ray_intersect<'a>(
         idx: PrimIdx,
         trimesh: &'a TriangleMesh,
@@ -108,7 +108,6 @@ impl Triangle {
                 sh_frame,
                 bary.yz(),
                 trimesh.bsdf(),
-                front_face,
                 trimesh.emitter(),
             ))
         } else {
@@ -116,7 +115,7 @@ impl Triangle {
         }
     }
 
-    #[inline(always)]
+    #[allow(clippy::many_single_char_names)]
     pub fn shadow_ray_intersect<'a>(
         idx: PrimIdx,
         trimesh: &'a TriangleMesh,
@@ -156,7 +155,7 @@ impl Triangle {
         // At this stage we can compute t to find out where the intersection point is on the line.
         let t = f * edge2.dot(&q);
 
-        return t > t_min && t < t_max;
+        t > t_min && t < t_max
     }
 }
 

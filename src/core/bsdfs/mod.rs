@@ -27,7 +27,7 @@ pub trait BsdfPlugin {
     // Returns the scattered ray on this material if any with the attenuation
     fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f);
 
-    // / Samples a direction from the BSDF and returns eval/pdf * cos(theta)
+    // /// Samples a direction from the BSDF and returns eval/pdf * cos(theta)
     // fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f;
 
     // /// Evaluates a given set of incoming and outgoing direction for the BSDF (no cos(theta) weighting)
@@ -56,7 +56,6 @@ impl Display for Bsdf {
 }
 
 impl BsdfPlugin for Bsdf {
-    #[inline(always)]
     fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
         match self {
             Bsdf::Dielectric(bsdf) => bsdf.scatter(ray, rec, sample),

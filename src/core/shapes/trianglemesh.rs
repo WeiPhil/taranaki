@@ -75,15 +75,15 @@ impl TriangleMesh {
 
         TriangleMesh {
             shape_id: Shape::gen_shape_id(),
-            triangles: triangles,
+            triangles,
             vertex_count,
             face_count,
-            vertex_positions: vertex_positions,
-            vertex_normals: vertex_normals,
-            vertex_text_coords: vertex_text_coords,
+            vertex_positions,
+            vertex_normals,
+            vertex_text_coords,
             emitter,
             bsdf,
-            bbox: bbox,
+            bbox,
         }
     }
 

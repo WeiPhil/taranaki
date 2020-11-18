@@ -48,9 +48,6 @@ pub struct ItsRecord<'a> {
     /// A refernce to the BSDF at the intersection point
     pub bsdf: &'a Bsdf,
 
-    /// TODO: remove
-    pub front_face: bool,
-
     /// TODO: Reference to the shape? A reference to an emitter if any
     pub emitter: &'a Option<Emitter>,
 }
@@ -113,6 +110,7 @@ impl Shape {
 }
 
 impl ShapePlugin for Shape {
+    #[inline(always)]
     fn get_num_primitives(&self) -> usize {
         match self {
             Shape::TriangleMesh(shape) => shape.get_num_primitives(),
@@ -128,6 +126,7 @@ impl ShapePlugin for Shape {
         }
     }
 
+    #[inline(always)]
     fn get_shape_id(&self) -> ShapeId {
         match self {
             Shape::TriangleMesh(shape) => shape.get_shape_id(),
@@ -144,6 +143,7 @@ impl ShapePlugin for Shape {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
+    #[inline(always)]
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         match self {
             Shape::TriangleMesh(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
@@ -159,6 +159,7 @@ impl ShapePlugin for Shape {
         }
     }
 
+    #[inline(always)]
     fn ray_intersect(
         &self,
         idx: PrimIdx,
@@ -179,6 +180,8 @@ impl ShapePlugin for Shape {
             },
         }
     }
+
+    #[inline(always)]
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         match self {
             Shape::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
@@ -194,6 +197,7 @@ impl ShapePlugin for Shape {
         }
     }
 
+    #[inline(always)]
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
         match self {
             Shape::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
@@ -209,6 +213,7 @@ impl ShapePlugin for Shape {
         }
     }
 
+    #[inline(always)]
     fn is_emitter(&self) -> bool {
         match self {
             Shape::TriangleMesh(shape) => shape.is_emitter(),
@@ -224,6 +229,7 @@ impl ShapePlugin for Shape {
         }
     }
 
+    #[inline(always)]
     fn emitter(&self) -> &Option<Emitter> {
         match self {
             Shape::TriangleMesh(shape) => shape.emitter(),
@@ -271,7 +277,6 @@ impl<'a> ItsRecord<'a> {
         sh_frame: Frame,
         uv: Point2f,
         bsdf: &'a Bsdf,
-        front_face: bool,
         emitter: &'a Option<Emitter>,
     ) -> ItsRecord<'a> {
         ItsRecord {
@@ -281,7 +286,6 @@ impl<'a> ItsRecord<'a> {
             sh_frame,
             uv,
             bsdf,
-            front_face,
             emitter,
         }
     }
@@ -297,14 +301,12 @@ impl<'a> Display for ItsRecord<'a> {
             geo_frame = {:?} 
             sh_frame = {:?} 
             uv = {:?},
-            front_face = {},
             emitter= {:?} ]",
             self.t,
             self.p.as_slice(),
             self.geo_frame,
             self.sh_frame,
             self.uv.as_slice(),
-            self.front_face,
             self.emitter,
         )
     }

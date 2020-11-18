@@ -28,9 +28,9 @@ impl BsdfPlugin for RoughMirror {
             ray.time(),
         );
         if scattered.dir().dot(&n) > 0.0 {
-            (Some(scattered), self.albedo.clone())
+            (Some(scattered), self.albedo)
         } else {
-            (None, self.albedo.clone())
+            (None, self.albedo)
         }
     }
 }
