@@ -1,0 +1,15 @@
+[package]
+name = "taranaki-cli"
+version = "0.1.0"
+authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
+edition = "2018"
+
+[[bin]]
+name = "taranaki-cli"
+path = "src/main.rs"
+
+[dependencies]
+taranaki-core = { path = "../core" }
+rayon = "1.5.0"
+log = "0.4"
+clap = "3.0.0-beta.2"

@@ -1,25 +1,5 @@
-[package]
-name = "taranaki"
-version = "0.1.0"
-authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
-edition = "2018"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
-[dependencies]
-rand = "0.7.3"
-rand_pcg = "0.2.1"
-nalgebra = "0.23.0"
-rayon = "1.5.0"
-exr = "0.9.0"
-smallvec = "1.4.0"
-image = "0.23.4"
-log = "0.4"
-env_logger = "0.7.1"
-clap = "3.0.0-beta.2"
-tobj = "2.0.2"
-superslice = "1.0.0" #As soon as https://github.com/rust-lang/rfcs/issues/2184 passes this can be removed
-approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats
+[workspace]
+members = ["cli", "gui", "core"]
 
 [profile.release]
 lto = "thin"
