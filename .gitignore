@@ -1,6 +1,4 @@
 /target
 /*.exr
-!/*/*.exr
 /*.png
-!/*/*.png
 .DS_Store

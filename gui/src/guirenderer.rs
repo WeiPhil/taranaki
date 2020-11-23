@@ -1,5 +1,6 @@
-use glium::{implement_vertex, texture, uniform, Surface};
-use log::{info, warn};
+use std::sync::mpsc::Sender;
+
+use log::{debug, error, info, warn};
 use rayon::prelude::*;
 use taranaki_core::{
     config::RenderConfiguration,
@@ -15,15 +16,7 @@ pub struct GuiRenderer {
     pub scene: Scene,
 }
 
-#[derive(Copy, Clone)]
-struct VertexGl {
-    position: [f32; 2],
-    tex_coords: [f32; 2],
-}
-
-implement_vertex!(VertexGl, position, tex_coords);
-
-pub fn render(config: RenderConfiguration, display: &glium::Display) {
+pub fn render(config: RenderConfiguration, render_tx: Sender<(u32, Vec<f32>)>) {
     let test_scene = Scene::from_config(&config);
 
     let guirenderer = GuiRenderer {
@@ -32,11 +25,11 @@ pub fn render(config: RenderConfiguration, display: &glium::Display) {
         scene: test_scene,
     };
 
-    guirenderer.render(display);
+    guirenderer.render(render_tx);
 }
 
 impl GuiRenderer {
-    pub fn render(&self, display: &glium::Display) {
+    pub fn render(&self, render_tx: Sender<(u32, Vec<f32>)>) {
         info!("Rendering to GUI... ");
 
         let mut positions;
@@ -74,7 +67,7 @@ impl GuiRenderer {
                 todo!();
             }
 
-            true => self.progressive_render(display, positions, &self.config.output_filename),
+            true => self.progressive_render(render_tx, positions, &self.config.output_filename),
         };
     }
 
@@ -128,7 +121,7 @@ impl GuiRenderer {
 
     fn progressive_render(
         &self,
-        display: &glium::Display,
+        render_tx: Sender<(u32, Vec<f32>)>,
         positions: Vec<(Float, Float)>,
         _filename: &str,
     ) {
@@ -171,7 +164,7 @@ impl GuiRenderer {
                         .zip(&progression_image)
                         .for_each(|(v1, v2)| *v1 += v2);
 
-                    info!("Rendered progression {} of {}", sample + 1, self.config.spp);
+                    debug!("Rendered progression {} of {}", sample + 1, self.config.spp);
 
                     let inv_samples = 1.0 / (sample as Float + 1.0);
                     let image_data: Vec<f32> = final_image
@@ -181,83 +174,15 @@ impl GuiRenderer {
                         .map(|e| (*e * inv_samples) as f32)
                         .collect();
 
-                    let image_dimensions = (im_res.x as u32, im_res.y as u32);
-                    let image = texture::RawImage2d::from_raw_rgb_reversed(
-                        image_data.as_slice(),
-                        image_dimensions,
-                    );
-                    let render_texture = glium::texture::Texture2d::new(display, image).unwrap();
-
-                    // Drawing
-                    let mut frame = display.draw();
-                    frame.clear_color(0.0, 0.0, 1.0, 1.0);
-
-                    // Vertex shader used by the program (input are vertex positions which are then transformed and processed by the pipeline)
-                    let vertex_shader_src = std::fs::read_to_string("data/shader.vert").unwrap();
-
-                    // For every position and the interpolated pixels inbetween this outputs a color after some computations
-                    let fragment_shader_src = std::fs::read_to_string("data/shader.frag").unwrap();
-
-                    // The program that creates
-                    let program = glium::Program::from_source(
-                        display,
-                        vertex_shader_src.as_ref(),
-                        fragment_shader_src.as_ref(),
-                        None,
-                    )
-                    .unwrap();
-
-                    let plane = glium::vertex::VertexBuffer::new(
-                        display,
-                        &[
-                            VertexGl {
-                                position: [-1.0, 1.0],
-                                tex_coords: [0.0, 1.0],
-                            },
-                            VertexGl {
-                                position: [-1.0, -1.0],
-                                tex_coords: [0.0, 0.0],
-                            },
-                            VertexGl {
-                                position: [1.0, -1.0],
-                                tex_coords: [1.0, 0.0],
-                            },
-                            VertexGl {
-                                position: [1.0, 1.0],
-                                tex_coords: [1.0, 1.0],
-                            },
-                        ],
-                    )
-                    .unwrap();
-
-                    let plane_indices = glium::IndexBuffer::new(
-                        display,
-                        glium::index::PrimitiveType::TrianglesList,
-                        &[0, 1, 2, 0, 2, 3u16],
-                    )
-                    .unwrap();
-
-                    frame
-                        .draw(
-                            &plane,
-                            &plane_indices,
-                            &program,
-                            &uniform! {
-                                samples: sample as f32 + 1.0,
-                                aspect_ratio: self.config.aspect_ratio,
-                                tex: &render_texture,
-                            }, //&glium::uniforms::EmptyUniforms,
-                            &Default::default(),
-                        )
-                        .unwrap();
-
-                    frame.finish().unwrap();
-
-                    // let image = Bitmap::new(
-                    //     final_image.clone(),
-                    //     Vector2u::new(im_res.x as UInt, im_res.y as UInt),
-                    // );
-                    // image.write(filename, sample + 1);
+                    match render_tx.send(((sample + 1) as u32, image_data)) {
+                        Ok(()) => debug!("Successfully Sent progression {} !", sample + 1),
+                        Err(err) => {
+                            error!(
+                                "Something went terribly wrong while sending the data : {}",
+                                err
+                            )
+                        }
+                    }
                 });
             }
         }
