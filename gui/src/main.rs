@@ -60,8 +60,8 @@ fn main() {
         match data_query {
             Ok((samples, image_data)) => {
                 debug!("Received new data!");
-                let image = glium::texture::RawImage2d::from_raw_rgb_reversed(
-                    image_data.as_slice(),
+                let image = glium::texture::RawImage2d::from_raw_rgb(
+                    image_data,
                     (config.im_width as u32, config.im_height as u32),
                 );
 

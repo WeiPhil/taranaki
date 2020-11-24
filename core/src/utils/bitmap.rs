@@ -111,19 +111,21 @@ impl Bitmap {
             || filename.ends_with(".jpg")
         {
             self.write_png_gif_jpg_tiff(filename, spp);
-        } else if filename.ends_with(".ppm") {
-            self.write_exr(filename, spp);
         } else {
             warn!("Did not found any compatible image format, falling back to .exr");
-            self.write_ppm(filename, spp);
+            self.write_exr(filename, spp);
         }
     }
 
     fn write_png_gif_jpg_tiff(&self, filename: &str, spp: UInt) {
         let weight = 1.0 / spp as Float;
+
+        // We make sure to invert the y axis to write the image correctly
         let buffer: Vec<u8> = self
             .data
-            .iter()
+            .chunks(self.resolution.x as usize)
+            .rev()
+            .flat_map(|row| row.iter())
             .flat_map::<Vec<Float>, _>(|&linear_color| {
                 (linear_to_srgb(linear_color * weight) * 255.0)
                     .iter()
@@ -133,54 +135,32 @@ impl Bitmap {
             .map(|value| value as u8)
             .collect();
 
-        // Nice for debuging pixel just add the pixels here
-        if !cfg!(feature = "pixel_debug") {
-            image::save_buffer(
-                filename,
-                &buffer[..],
-                self.resolution.x as u32,
-                self.resolution.y as u32,
-                image::ColorType::Rgb8,
-            )
-            .unwrap()
-        } else {
-            image::save_buffer(filename, &buffer[..], 1, 1, image::ColorType::Rgb8).unwrap()
-        }
-    }
-
-    fn write_ppm(&self, filename: &str, spp: UInt) {
-        let file = File::create(filename).expect("Problem creating the file");
-        // Using a BufWriter is ESSENTIAL, else a lock is taken at each write reducing speed a lot
-        let mut buf = BufWriter::new(file);
-
-        buf.write_all(format!("P3\n{} {}\n255\n", self.resolution.x, self.resolution.y).as_bytes())
-            .unwrap();
-
-        for color in &self.data {
-            let weight = 1.0 / spp as Float;
-            let mut pixel_color = weight * color;
-
-            pixel_color = 255.0 * linear_to_srgb(pixel_color);
-
-            buf.write_all(
-                format!(
-                    "{} {} {}\n",
-                    pixel_color[0] as UInt, pixel_color[1] as UInt, pixel_color[2] as UInt
-                )
-                .as_bytes(),
-            )
-            .unwrap();
-        }
+        image::save_buffer(
+            filename,
+            &buffer[..],
+            self.resolution.x as u32,
+            self.resolution.y as u32,
+            image::ColorType::Rgb8,
+        )
+        .unwrap()
     }
 
     /// Writes openexr format to the specified filename
     fn write_exr(&self, filename: &str, spp: UInt) {
         let weight = 1.0 / spp as Float;
 
+        // We make sure to invert the y axis to write the image correctly
+        let data_y_inverted: Vec<&Color3f> = self
+            .data
+            .chunks(self.resolution.x as usize)
+            .rev()
+            .flat_map(|row| row.iter())
+            .collect();
+
         let mut r_data = Vec::with_capacity(self.data.len());
         let mut g_data = Vec::with_capacity(self.data.len());
         let mut b_data = Vec::with_capacity(self.data.len());
-        for pixel in &self.data {
+        for pixel in data_y_inverted {
             let pixel = weight * pixel;
             r_data.push(pixel.x as f32);
             g_data.push(pixel.y as f32);

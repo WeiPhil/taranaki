@@ -55,7 +55,7 @@ impl GuiRenderer {
             Vec::with_capacity(self.config.im_height as usize * self.config.im_width as usize);
 
         // Creating position vector of the pixels
-        for y in (0..self.config.im_height).rev() {
+        for y in 0..self.config.im_height {
             for x in 0..self.config.im_width {
                 positions.push((x as Float, y as Float));
             }
