@@ -1,5 +1,5 @@
 use super::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     ray::Ray,
     shapes::ItsRecord,
     shapes::{PrimIdx, Shape},
@@ -31,7 +31,7 @@ pub struct BVH {
 enum BVHElement {
     /// Contains the bbox of the node aswell as pointers to the left and right child
     Node {
-        bbox: Bbox,
+        bbox: Bbox3f,
         left: Box<BVHElement>,
         right: Box<BVHElement>,
     },
@@ -96,7 +96,7 @@ impl BVH {
         }
     }
 
-    pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+    pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         if let Some(root) = &self.root {
             root.bbox(&self, time_start, time_end)
         } else {
@@ -111,7 +111,7 @@ impl BVH {
         prim_idx: PrimIdx,
         time_start: Float,
         time_end: Float,
-    ) -> Option<Bbox> {
+    ) -> Option<Bbox3f> {
         self.shapes[shape_idx].bbox(prim_idx, time_start, time_end)
     }
 
@@ -121,7 +121,7 @@ impl BVH {
         prim_id: PrimId,
         time_start: Float,
         time_end: Float,
-    ) -> Option<Bbox> {
+    ) -> Option<Bbox3f> {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         self.shapes[shape_idx].bbox(prim_idx, time_start, time_end)
@@ -165,7 +165,7 @@ impl BVHElement {
         ) {
             (None, _) => panic!("No bounding box in BVH construction!"),
             (_, None) => panic!("No bounding box in BVH construction!"),
-            (Some(a), Some(b)) => a.min()[axis].partial_cmp(&b.min()[axis]).unwrap(),
+            (Some(a), Some(b)) => a.min[axis].partial_cmp(&b.min[axis]).unwrap(),
         };
 
         if remaining_prims == 2 {
@@ -282,7 +282,7 @@ impl BVHElement {
         }
     }
 
-    fn bbox(&self, bvh: &BVH, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, bvh: &BVH, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         match self {
             BVHElement::Node {
                 bbox,

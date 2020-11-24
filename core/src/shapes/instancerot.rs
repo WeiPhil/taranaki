@@ -1,6 +1,6 @@
 use crate::{
     utils::{vector::*, Float, INF, NEG_INF},
-    {bbox::Bbox, emitters::Emitter, ray::Ray, shapes::Shape},
+    {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
 };
 use std::{fmt::Display, sync::Arc};
 
@@ -135,7 +135,7 @@ impl ShapePlugin for InstanceRot {
     }
 
     #[allow(clippy::many_single_char_names)]
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
             let mut min = Point3f::new(INF, INF, INF);
             let mut max = Point3f::new(NEG_INF, NEG_INF, NEG_INF);
@@ -144,9 +144,9 @@ impl ShapePlugin for InstanceRot {
                 for j in 0..2 {
                     for k in 0..2 {
                         let (i, j, k) = (i as Float, j as Float, k as Float);
-                        let x = i * bbox.max().x + (1.0 - i) * bbox.min().x;
-                        let y = j * bbox.max().y + (1.0 - j) * bbox.min().y;
-                        let z = k * bbox.max().z + (1.0 - k) * bbox.min().z;
+                        let x = i * bbox.max.x + (1.0 - i) * bbox.min.x;
+                        let y = j * bbox.max.y + (1.0 - j) * bbox.min.y;
+                        let z = k * bbox.max.z + (1.0 - k) * bbox.min.z;
 
                         let newx = self.cos_theta * x + self.sin_theta * z;
                         let newz = -self.sin_theta * x + self.cos_theta * z;
@@ -160,7 +160,7 @@ impl ShapePlugin for InstanceRot {
                     }
                 }
             }
-            return Some(Bbox::new(min, max));
+            return Some(Bbox3f::new(min, max));
         }
         None
     }

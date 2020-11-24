@@ -1,5 +1,5 @@
 use crate::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     ray::Ray,
@@ -212,17 +212,17 @@ impl ShapePlugin for Rectangle {
         true
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
         match self.axis {
-            Axis::XY => Some(Bbox::new(
+            Axis::XY => Some(Bbox3f::new(
                 Point3f::new(self.coords_0[0], self.coords_1[0], self.fixed - 1e-4),
                 Point3f::new(self.coords_0[1], self.coords_1[1], self.fixed + 1e-4),
             )),
-            Axis::XZ => Some(Bbox::new(
+            Axis::XZ => Some(Bbox3f::new(
                 Point3f::new(self.coords_0[0], self.fixed - 1e-4, self.coords_1[0]),
                 Point3f::new(self.coords_0[1], self.fixed + 1e-4, self.coords_1[1]),
             )),
-            Axis::YZ => Some(Bbox::new(
+            Axis::YZ => Some(Bbox3f::new(
                 Point3f::new(self.fixed - 1e-4, self.coords_0[0], self.coords_1[0]),
                 Point3f::new(self.fixed + 1e-4, self.coords_0[1], self.coords_1[1]),
             )),

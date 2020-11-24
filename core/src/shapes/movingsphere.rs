@@ -1,5 +1,5 @@
 use crate::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     ray::Ray,
@@ -194,12 +194,12 @@ impl ShapePlugin for MovingSphere {
         false
     }
 
-    fn bbox(&self, _idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
-        let bbox_start = Bbox::new(
+    fn bbox(&self, _idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
+        let bbox_start = Bbox3f::new(
             self.center(time_start) - Point3f::new(self.radius, self.radius, self.radius),
             self.center(time_start) + Point3f::new(self.radius, self.radius, self.radius),
         );
-        let bbox_end = Bbox::new(
+        let bbox_end = Bbox3f::new(
             self.center(time_end) - Point3f::new(self.radius, self.radius, self.radius),
             self.center(time_end) + Point3f::new(self.radius, self.radius, self.radius),
         );

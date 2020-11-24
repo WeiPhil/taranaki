@@ -1,5 +1,5 @@
 use crate::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     bsdfs::Bsdf,
     emitters::Emitter,
     ray::Ray,
@@ -46,7 +46,7 @@ pub struct TriangleMesh {
     bsdf: Arc<Bsdf>,
 
     /// The bounding box of the entire mesh
-    bbox: Bbox,
+    bbox: Bbox3f,
 }
 
 impl Clone for TriangleMesh {
@@ -193,14 +193,14 @@ impl TriangleMesh {
     }
 
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
-    pub fn mesh_bbox(&self) -> Bbox {
+    pub fn mesh_bbox(&self) -> Bbox3f {
         self.bbox.clone()
     }
 
     /// Computes the bounding box of the triangle mesh
-    fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox {
+    fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox3f {
         let (&first_vertex, rest) = vertex_positions.split_first().unwrap();
-        let mut bbox = Bbox::new_collapsed(first_vertex);
+        let mut bbox = Bbox3f::new_collapsed(first_vertex);
 
         for vertex_position in rest {
             bbox.expand_with(&vertex_position);
@@ -250,7 +250,7 @@ impl ShapePlugin for TriangleMesh {
         Triangle::shadow_ray_intersect(idx, &self, &ray, t_min, t_max)
     }
 
-    fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
         if idx > self.triangles.len() {
             warn!("An out of bound index has been requested for the bbox request");
             return None;
@@ -262,7 +262,7 @@ impl ShapePlugin for TriangleMesh {
         let p1: Point3f = self.vertex_positions[triangle.indexes[1]];
         let p2: Point3f = self.vertex_positions[triangle.indexes[2]];
 
-        let mut bbox = Bbox::new_collapsed(p0);
+        let mut bbox = Bbox3f::new_collapsed(p0);
         bbox.expand_with(&p1);
         bbox.expand_with(&p2);
 

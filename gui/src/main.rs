@@ -108,7 +108,8 @@ fn main() {
                 &plane_indices,
                 &program,
                 &uniform! {
-                    aspect_ratio: win_width as f32 / win_height as f32,
+                    win_aspect_ratio: win_width as f32 / win_height as f32,
+                    cam_aspect_ratio: config.aspect_ratio as f32,
                     tex: &render_texture,
                 }, //&glium::uniforms::EmptyUniforms,
                 &Default::default(),

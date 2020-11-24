@@ -1,5 +1,5 @@
 use crate::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     ray::Ray,
@@ -106,8 +106,8 @@ impl ShapePlugin for Cube {
         self.sides[idx].shadow_ray_intersect(idx, &ray, t_min, t_max)
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
-        Some(Bbox::new(self.min, self.max))
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
+        Some(Bbox3f::new(self.min, self.max))
     }
 
     fn is_emitter(&self) -> bool {

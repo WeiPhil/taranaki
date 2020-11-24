@@ -1,5 +1,5 @@
 use crate::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     bsdfs::Bsdf,
     emitters::Emitter,
     ray::Ray,
@@ -140,7 +140,7 @@ impl ShapePlugin for Homogeneous {
         false
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         self.boundary.bbox(idx, time_start, time_end)
     }
 

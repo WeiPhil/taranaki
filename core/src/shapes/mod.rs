@@ -11,7 +11,7 @@ pub use self::{
     cube::Cube, instance::Instance, instancerot::InstanceRot, movingsphere::MovingSphere,
     rectangle::Rectangle, sphere::Sphere, trianglemesh::TriangleMesh,
 };
-use super::{bbox::Bbox, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
+use super::{bbox::Bbox3f, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
 use crate::utils::{
     frame::Frame,
     vector::{Point2f, Point3f, Vector3f},
@@ -94,7 +94,7 @@ pub trait ShapePlugin {
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool;
 
     /// returns the enclosing bbox of the hittable between time_start and time_end
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox>;
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f>;
 
     /// is this an emitter ?
     fn is_emitter(&self) -> bool;
@@ -202,7 +202,7 @@ impl ShapePlugin for Shape {
     }
 
     #[inline(always)]
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         match self {
             Shape::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
             Shape::Sphere(shape) => shape.bbox(idx, time_start, time_end),

@@ -1,6 +1,6 @@
 use crate::{
     utils::{vector::*, Float},
-    {bbox::Bbox, emitters::Emitter, ray::Ray, shapes::Shape},
+    {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
 };
 use std::{fmt::Display, sync::Arc};
 
@@ -75,12 +75,9 @@ impl ShapePlugin for Instance {
             .shadow_ray_intersect(idx, &moved_ray, t_min, t_max)
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
-            return Some(Bbox::new(
-                bbox.min() + self.offset,
-                bbox.max() + self.offset,
-            ));
+            return Some(Bbox3f::new(bbox.min + self.offset, bbox.max + self.offset));
         }
         None
     }

@@ -3,7 +3,7 @@ pub mod scenes;
 use self::scenes::*;
 
 use super::{
-    bbox::Bbox, bvh::BVH, integrators::Integrator, ray::Ray, sensors::Sensor, shapes::ItsRecord,
+    bbox::Bbox3f, bvh::BVH, integrators::Integrator, ray::Ray, sensors::Sensor, shapes::ItsRecord,
 };
 use crate::{
     config::RenderConfiguration,
@@ -57,7 +57,7 @@ impl Scene {
         self.bvh.shadow_ray_intersect(ray, t_min, t_max)
     }
 
-    pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox> {
+    pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         self.bvh.bbox(time_start, time_end)
     }
 }

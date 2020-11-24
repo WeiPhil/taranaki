@@ -1,5 +1,5 @@
 use crate::{
-    bbox::Bbox,
+    bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     ray::Ray,
@@ -167,8 +167,8 @@ impl ShapePlugin for Sphere {
         false
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox> {
-        Some(Bbox::new(
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
+        Some(Bbox3f::new(
             self.center - Point3f::new(self.radius, self.radius, self.radius),
             self.center + Point3f::new(self.radius, self.radius, self.radius),
         ))
