@@ -1,3 +1,8 @@
+use std::{
+    rc::Rc,
+    sync::{Arc, Mutex},
+};
+
 use log::{info, warn};
 use rayon::prelude::*;
 use taranaki_core::{
@@ -13,7 +18,6 @@ use taranaki_core::{
 };
 
 const BLOCK_SIZE: Int = 32;
-
 pub struct Renderer {
     pub use_progressive: bool,
     pub config: RenderConfiguration,
@@ -46,25 +50,10 @@ impl Renderer {
             self.config.output_filename.clone(),
         );
 
-        // Compute number of tiles to use for parallel rendering
-        let sampling_extent = film.sampling_bounds.extent();
-
-        let num_blocks = Point2i::new(
-            (sampling_extent.x + BLOCK_SIZE - 1) / BLOCK_SIZE,
-            (sampling_extent.y + BLOCK_SIZE - 1) / BLOCK_SIZE,
-        );
-
-        let mut film_blocks_pos = Vec::with_capacity((num_blocks.x * num_blocks.y) as usize);
-        for y in 0..num_blocks.y {
-            for x in 0..num_blocks.x {
-                film_blocks_pos.push(Point2i::new(x, y));
-            }
-        }
-
         // Could later do other things using an enum
         match self.use_progressive {
             false => {
-                let bitmap = self.batch_render(film, num_blocks, film_blocks_pos);
+                let bitmap = self.batch_render(film);
                 info!("Done!");
                 info!("Writting {} to disk...", self.config.output_filename);
                 bitmap.write(&self.config.output_filename);
@@ -75,33 +64,35 @@ impl Renderer {
         };
     }
 
-    fn batch_render(
-        &self,
-        mut film: Film,
-        num_blocks: Point2i,
-        film_blocks_pos: Vec<Point2i>,
-    ) -> Bitmap {
-        println!("film.sampling_bounds(): {}", film.sampling_bounds);
+    fn batch_render(&self, mut film: Film) -> Bitmap {
+        let crop_res = film.cropped_res;
+        let inv_res = film.inv_resolution;
+
+        let sampling_extent = film.sampling_bounds.extent();
+
+        let num_blocks = (
+            (sampling_extent.x + BLOCK_SIZE - 1) / BLOCK_SIZE,
+            (sampling_extent.y + BLOCK_SIZE - 1) / BLOCK_SIZE,
+        );
+
+        let mut film_blocks_pos = Vec::with_capacity((num_blocks.0 * num_blocks.1) as usize);
+        for y in 0..num_blocks.1 {
+            for x in 0..num_blocks.0 {
+                film_blocks_pos.push(Point2i::new(x, y));
+            }
+        }
+
         match &self.scene.integrator {
             Integrator::Sampling(sampling_integrator) => {
-                let block_len = film_blocks_pos.len();
-
                 for film_block_pos in film_blocks_pos {
                     // Seed per block
-                    let seed = film_block_pos.x + (film_block_pos.y * num_blocks.y);
+                    let seed = (film_block_pos.x + (film_block_pos.y * num_blocks.1)) as UInt;
                     let mut rng = PCG32::from(seed as u64);
 
-                    let x_min = film.sampling_bounds.min.x + film_block_pos.x * BLOCK_SIZE;
-                    let x_max = std::cmp::min(x_min + BLOCK_SIZE, film.sampling_bounds.max.x);
-                    let y_min = film.sampling_bounds.min.y + film_block_pos.y * BLOCK_SIZE;
-                    let y_max = std::cmp::min(y_min + BLOCK_SIZE, film.sampling_bounds.max.y);
-                    let pixel_area_bounds =
-                        Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
-
-                    println!("film_block_pos: {}", film_block_pos);
+                    // println!("film_block_pos: {}", film_block_pos);
 
                     // The pixel_area_bounds represents the whole region which
-                    let mut film_block = film.next_film_block(pixel_area_bounds);
+                    let mut film_block = film.next_film_block(film_block_pos);
 
                     for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
                         for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
@@ -111,10 +102,7 @@ impl Renderer {
                                     y as Float + rng.next::<Float>(),
                                 );
 
-                                let (s, t) = (
-                                    pixel_pos.x * film.inv_resolution.x,
-                                    pixel_pos.y * film.inv_resolution.y,
-                                );
+                                let (s, t) = (pixel_pos.x * inv_res.x, pixel_pos.y * inv_res.y);
                                 let ray = self.scene.sensor.get_ray(s, t, &mut rng);
 
                                 let radiance_estimate = sampling_integrator.sample(
@@ -127,11 +115,11 @@ impl Renderer {
                             }
                         }
                     }
-                    info!(
-                        "Rendered {}%",
-                        100.0 * (film_block_pos.x + (film_block_pos.y * num_blocks.y)) as Float
-                            / block_len as Float
-                    );
+                    // info!(
+                    //     "Rendered {}%",
+                    //     100.0 * (film_block_pos.x + (film_block_pos.y * num_blocks.y)) as Float
+                    //         / block_len as Float
+                    // );
 
                     film.merge_film_block(film_block);
                 }
@@ -142,7 +130,7 @@ impl Renderer {
 
                 Bitmap::new(
                     film.get_current_image(),
-                    Vector2u::new(film.cropped_res.x as UInt, film.cropped_res.y as UInt),
+                    Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
                 )
             }
         }
