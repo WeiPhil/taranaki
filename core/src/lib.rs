@@ -16,6 +16,8 @@ pub mod bvh;
 pub mod common;
 pub mod config;
 pub mod emitters;
+pub mod film;
+pub mod filters;
 pub mod integrators;
 pub mod mediums;
 pub mod phases;

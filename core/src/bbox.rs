@@ -1,5 +1,8 @@
 use super::emitters::Emitter;
-use crate::{ray::Ray, utils::Float, utils::UInt};
+use crate::{
+    ray::Ray,
+    utils::{vector::Point2i, vector::Point3i, Float, Int, UInt},
+};
 use na::{
     allocator::Allocator, ClosedAdd, ClosedMul, ClosedSub, DefaultAllocator, DimName, Scalar,
     SimdPartialOrd, VectorN, U2, U3,
@@ -7,9 +10,11 @@ use na::{
 use std::{fmt::Display, iter::Product};
 
 pub type Bbox3f = Bbox<Float, U3>;
-pub type Bbox3i = Bbox<UInt, U3>;
+pub type Bbox3i = Bbox<Int, U3>;
+pub type Bbox3u = Bbox<UInt, U3>;
 pub type Bbox2f = Bbox<Float, U2>;
-pub type Bbox2i = Bbox<UInt, U2>;
+pub type Bbox2i = Bbox<Int, U2>;
+pub type Bbox2u = Bbox<UInt, U2>;
 
 //// A generic axis aligned bounding box defined by two N-dimensional min and a max points
 #[derive(Clone, Debug, PartialEq)]
@@ -50,15 +55,45 @@ where
             .product()
     }
 
+    /// Compute the diagonal of the bounding box
+    pub fn extent(&self) -> VectorN<N, R> {
+        self.max.clone() - self.min.clone()
+    }
+
     /// Expand the bounding box to contain another bounding box
     pub fn expand(&self, other: &Bbox<N, R>) -> Bbox<N, R> {
         Bbox::new(self.min.inf(&other.min), self.max.sup(&other.max))
+    }
+
+    /// Expand the bounding box to contain another bounding box
+    pub fn intersect(&self, other: &Bbox<N, R>) -> Bbox<N, R> {
+        Bbox::new(self.min.sup(&other.min), self.max.inf(&other.max))
     }
 
     /// Expand the bounding box to contain another point
     pub fn expand_with(&mut self, p: &VectorN<N, R>) {
         self.min = self.min.inf(&p);
         self.max = self.max.sup(&p);
+    }
+}
+
+/// Safe conversion from unsigned integer bbox
+impl From<Bbox2u> for Bbox2i {
+    fn from(bbox: Bbox2u) -> Self {
+        Bbox2i::new(
+            Point2i::new(bbox.min.x as Int, bbox.min.y as Int),
+            Point2i::new(bbox.max.x as Int, bbox.max.y as Int),
+        )
+    }
+}
+
+/// Safe conversion from unsigned integer bbox
+impl From<Bbox3u> for Bbox3i {
+    fn from(bbox: Bbox3u) -> Self {
+        Bbox3i::new(
+            Point3i::new(bbox.min.x as Int, bbox.min.y as Int, bbox.min.z as Int),
+            Point3i::new(bbox.max.x as Int, bbox.max.y as Int, bbox.max.z as Int),
+        )
     }
 }
 
@@ -139,4 +174,15 @@ fn bbox_volume() {
     let product = -28.0;
 
     assert_eq!(a.volume(), product);
+}
+
+#[test]
+fn bbox_intersect() {
+    use crate::utils::vector::Point2f;
+
+    let a = Bbox::new(Point2f::new(0.0, 0.0), Point2f::new(10.0, 8.0));
+    let b = Bbox::new(Point2f::new(1.0, 0.5), Point2f::new(12.0, 6.0));
+    let intersected = Bbox::new(Point2f::new(1.0, 0.5), Point2f::new(10.0, 6.0));
+
+    assert_eq!(a.intersect(&b), intersected);
 }

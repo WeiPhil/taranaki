@@ -102,24 +102,22 @@ impl Bitmap {
         self.data[(self.resolution.x * pos.y + pos.x) as usize]
     }
 
-    pub fn write(&self, filename: &str, spp: UInt) {
+    pub fn write(&self, filename: &str) {
         if filename.ends_with(".exr") {
-            self.write_exr(filename, spp);
+            self.write_exr(filename);
         } else if filename.ends_with(".png")
             || filename.ends_with(".tiff")
             || filename.ends_with(".gif")
             || filename.ends_with(".jpg")
         {
-            self.write_png_gif_jpg_tiff(filename, spp);
+            self.write_png_gif_jpg_tiff(filename);
         } else {
             warn!("Did not found any compatible image format, falling back to .exr");
-            self.write_exr(filename, spp);
+            self.write_exr(filename);
         }
     }
 
-    fn write_png_gif_jpg_tiff(&self, filename: &str, spp: UInt) {
-        let weight = 1.0 / spp as Float;
-
+    fn write_png_gif_jpg_tiff(&self, filename: &str) {
         // We make sure to invert the y axis to write the image correctly
         let buffer: Vec<u8> = self
             .data
@@ -127,7 +125,7 @@ impl Bitmap {
             .rev()
             .flat_map(|row| row.iter())
             .flat_map::<Vec<Float>, _>(|&linear_color| {
-                (linear_to_srgb(linear_color * weight) * 255.0)
+                (linear_to_srgb(linear_color) * 255.0)
                     .iter()
                     .cloned()
                     .collect()
@@ -146,9 +144,7 @@ impl Bitmap {
     }
 
     /// Writes openexr format to the specified filename
-    fn write_exr(&self, filename: &str, spp: UInt) {
-        let weight = 1.0 / spp as Float;
-
+    fn write_exr(&self, filename: &str) {
         // We make sure to invert the y axis to write the image correctly
         let data_y_inverted: Vec<&Color3f> = self
             .data
@@ -161,7 +157,6 @@ impl Bitmap {
         let mut g_data = Vec::with_capacity(self.data.len());
         let mut b_data = Vec::with_capacity(self.data.len());
         for pixel in data_y_inverted {
-            let pixel = weight * pixel;
             r_data.push(pixel.x as f32);
             g_data.push(pixel.y as f32);
             b_data.push(pixel.z as f32);
