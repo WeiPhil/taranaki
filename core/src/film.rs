@@ -5,8 +5,9 @@ use crate::{
     utils::vector::Color3f,
     utils::vector::Point2i,
     utils::{
+        vector::Point2u,
         vector::{Point2f, Vector2f, Vector2i, Vector2u},
-        Float, Int,
+        Float, Int, UInt,
     },
 };
 
@@ -18,9 +19,12 @@ pub struct Pixel {
 
 pub struct Film {
     pub resolution: Vector2u,
-    pub cropped_resolution: Vector2u,
+    pub cropped_res: Vector2u,
     pub inv_resolution: Vector2f,
-    pub film_bounds: Bbox2i,
+    /// The bounds of the resulting image
+    pub bounds: Bbox2i,
+    /// The bounds in which the image has to be sampled
+    pub sampling_bounds: Bbox2i,
     /// The splatted values
     pub pixels: Vec<Pixel>,
     pub _filename: String,
@@ -35,29 +39,35 @@ impl Film {
         _filename: String,
     ) -> Film {
         // TODO : Precompute filter weight table
-        let cropped_resolution = match crop_region.clone() {
+        let cropped_res = match crop_region.clone() {
             None => resolution,
             Some(bbox) => bbox.extent(),
         };
+
+        let bounds = match crop_region {
+            None => Bbox2i::new(
+                Point2i::zeros(),
+                Point2i::new(resolution.x as Int, resolution.y as Int),
+            ),
+            Some(bbox) => Bbox2i::from(bbox),
+        };
+
+        let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius);
+
         Film {
             resolution,
             inv_resolution: Vector2f::new(1.0 / resolution.x as Float, 1.0 / resolution.y as Float),
-            cropped_resolution: cropped_resolution,
-            film_bounds: match crop_region {
-                None => Bbox2i::new(
-                    Point2i::zeros(),
-                    Point2i::new(resolution.x as Int, resolution.y as Int),
-                ),
-                Some(bbox) => Bbox2i::from(bbox),
-            },
-            pixels: vec![Pixel::default(); (cropped_resolution.x * cropped_resolution.y) as usize],
+            cropped_res: cropped_res,
+            bounds: bounds,
+            sampling_bounds: sampling_bounds,
+            pixels: vec![Pixel::default(); (cropped_res.x * cropped_res.y) as usize],
             _filename,
             filter: rec_filter,
         }
     }
 
     /// Given an area of pixels that have to be sampled returns a film block with appropriate bounds
-    pub fn next_film_block(&self, pixel_area: &Bbox2i) -> FilmBlock {
+    pub fn next_film_block(&self, pixel_area: Bbox2i) -> FilmBlock {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Point2f::new(0.5, 0.5);
         let filter_radius = Point2f::new(self.filter.radius, self.filter.radius);
@@ -75,9 +85,9 @@ impl Film {
         );
 
         // Clip to film bounds
-        let clipped_block_bounds = block_bounds.intersect(&self.film_bounds);
+        let clipped_block_bounds = block_bounds.intersect(&self.bounds);
 
-        FilmBlock::new(clipped_block_bounds, self.filter.clone())
+        FilmBlock::new(clipped_block_bounds, pixel_area, self.filter.clone())
     }
 
     /** Compute the discrete pixel bounds to which samples can contribute to from two points in floating point value.
@@ -85,20 +95,16 @@ impl Film {
      *  and a negative shift for the maximum (x,y)). We then account for the filter radius (continuous)
      *  and finally convert back to discrete boundaries by rounding outward.
      */
-    pub fn sampling_bounds(&self) -> Bbox2i {
+    fn sampling_bounds(film_bounds: &Bbox2i, filter_radius: Float) -> Bbox2i {
         let half_pixel = Point2f::new(0.5, 0.5);
-        let filter_radius = Point2f::new(self.filter.radius, self.filter.radius);
-        let min_bound: Point2f = Point2f::new(
-            self.film_bounds.min.x as Float,
-            self.film_bounds.min.y as Float,
-        ) + half_pixel
-            - filter_radius;
+        let filter_radius = Point2f::new(filter_radius, filter_radius);
+        let min_bound: Point2f =
+            Point2f::new(film_bounds.min.x as Float, film_bounds.min.y as Float) + half_pixel
+                - filter_radius;
 
-        let max_bound: Point2f = Point2f::new(
-            self.film_bounds.max.x as Float,
-            self.film_bounds.max.y as Float,
-        ) - half_pixel
-            + filter_radius;
+        let max_bound: Point2f =
+            Point2f::new(film_bounds.max.x as Float, film_bounds.max.y as Float) - half_pixel
+                + filter_radius;
 
         Bbox2i::new(
             Point2i::new(min_bound.x.floor() as Int, min_bound.y.floor() as Int),
@@ -109,7 +115,7 @@ impl Film {
     /// Consumes a FilmBlock and writes its content to the main film and uploads it to the gpu
     pub fn merge_film_block(&mut self, film_block: FilmBlock) {
         let film_block_min_x = film_block.bounds.min.x as usize;
-        let film_width = (self.film_bounds.max.x - self.film_bounds.min.x) as usize;
+        let film_width = (self.bounds.max.x - self.bounds.min.x) as usize;
         let start_index = (film_block.bounds.min.y as usize) * film_width + film_block_min_x;
         let mut running_index = start_index;
 
@@ -142,6 +148,7 @@ pub struct FilmBlock {
     pub bounds: Bbox2i,
     pub bounds_width: usize,
     pub bounds_height: usize,
+    pub pixel_area: Bbox2i,
     pub filter: RecFilter, // filter_table : ..
 }
 
@@ -155,7 +162,7 @@ pub struct FilmBlockPixel {
 }
 
 impl FilmBlock {
-    pub fn new(bounds: Bbox2i, filter: RecFilter) -> FilmBlock {
+    pub fn new(bounds: Bbox2i, pixel_area: Bbox2i, filter: RecFilter) -> FilmBlock {
         let len = bounds.volume() as usize;
 
         let bounds_width = (bounds.max.x - bounds.min.x) as usize;
@@ -165,6 +172,7 @@ impl FilmBlock {
             bounds: bounds,
             bounds_width,
             bounds_height,
+            pixel_area,
             filter,
         }
     }
@@ -186,11 +194,9 @@ impl FilmBlock {
     /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras (1.0 for thinlens/perspective camera)
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
         // Compute discrete pixel bounds to which samples can contribute to
-
         let half_pixel = Point2f::new(0.5, 0.5);
         let filter_radius = Point2f::new(self.filter.radius, self.filter.radius);
         let min_bound: Point2f = pos - half_pixel - filter_radius;
-
         let max_bound: Point2f = pos - half_pixel + filter_radius;
 
         let block_bounds = Bbox2i::new(
@@ -205,6 +211,7 @@ impl FilmBlock {
         // TODO: Loop over filter support and add sample to pixel arrays
         // TODO: Precompute  and  filter table offsets
         // Update pixel values with filtered sample contribution
+        // println!("num_affected : {}", pos_bbox.volume());
         for y in pos_bbox.min.y..pos_bbox.max.y {
             for x in pos_bbox.min.x..pos_bbox.max.x {
                 // let pixel = self.pixel(Point2u::new(x, y));
@@ -219,5 +226,86 @@ impl FilmBlock {
                 );
             }
         }
+    }
+}
+
+struct FilmBlockGenerator<'a> {
+    film: &'a Film,
+    blocks_left: (UInt, UInt),
+    num_blocks: (UInt, UInt),
+}
+
+const BLOCK_SIZE: UInt = 32;
+
+impl<'a> FilmBlockGenerator<'a> {
+    pub fn new(film: &'a Film) -> FilmBlockGenerator<'a> {
+        // Compute number of tiles to use for parallel rendering
+        let sampling_extent = film.sampling_bounds.extent();
+
+        let num_blocks = (
+            (sampling_extent.x as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
+            (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
+        );
+
+        FilmBlockGenerator {
+            film,
+            blocks_left: num_blocks,
+            num_blocks,
+        }
+    }
+}
+
+impl<'a> Iterator for FilmBlockGenerator<'a> {
+    type Item = FilmBlock;
+    fn next(&mut self) -> Option<FilmBlock> {
+        let result = match self.blocks_left {
+            (0, 0) => None,
+            (x, 0) => {
+                let x_min = self.film.sampling_bounds.min.x + (x * BLOCK_SIZE) as Int;
+                let x_max =
+                    std::cmp::min(x_min + BLOCK_SIZE as Int, self.film.sampling_bounds.max.x);
+                let y_min = self.film.sampling_bounds.min.y;
+                let y_max =
+                    std::cmp::min(y_min + BLOCK_SIZE as Int, self.film.sampling_bounds.max.y);
+                let pixel_area_bounds =
+                    Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
+
+                self.blocks_left.0 -= 1;
+
+                Some(self.film.next_film_block(pixel_area_bounds))
+            }
+            (0, y) => {
+                let x_min = self.film.sampling_bounds.min.x;
+                let x_max =
+                    std::cmp::min(x_min + BLOCK_SIZE as Int, self.film.sampling_bounds.max.x);
+                let y_min = self.film.sampling_bounds.min.y + (y * BLOCK_SIZE) as Int;
+                let y_max =
+                    std::cmp::min(y_min + BLOCK_SIZE as Int, self.film.sampling_bounds.max.y);
+                let pixel_area_bounds =
+                    Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
+
+                self.blocks_left.1 -= 1;
+                self.blocks_left.0 = self.num_blocks.0;
+
+                Some(self.film.next_film_block(pixel_area_bounds))
+            }
+            (x, y) => {
+                let x_min = self.film.sampling_bounds.min.x + (x * BLOCK_SIZE) as Int;
+                let x_max =
+                    std::cmp::min(x_min + BLOCK_SIZE as Int, self.film.sampling_bounds.max.x);
+                let y_min = self.film.sampling_bounds.min.y + (y * BLOCK_SIZE) as Int;
+                let y_max =
+                    std::cmp::min(y_min + BLOCK_SIZE as Int, self.film.sampling_bounds.max.y);
+                let pixel_area_bounds =
+                    Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
+
+                self.blocks_left.0 -= 1;
+
+                Some(self.film.next_film_block(pixel_area_bounds))
+            }
+        };
+        println!("self.blocks_left {:?}", self.blocks_left);
+
+        result
     }
 }

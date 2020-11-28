@@ -42,42 +42,17 @@ impl Renderer {
                 Point2u::new(0, 0),
                 Point2u::new(self.config.im_width, self.config.im_height),
             )),
-            RecFilter { radius: 0.5 },
+            RecFilter { radius: 4.0 },
             self.config.output_filename.clone(),
         );
 
         // Compute number of tiles to use for parallel rendering
-        let sampling_bounds = film.sampling_bounds();
-        let sampling_extent = sampling_bounds.extent();
-
-        println!("sampling_bounds: {}", sampling_bounds);
-        println!("sampling_extent: {:?}", sampling_extent);
+        let sampling_extent = film.sampling_bounds.extent();
 
         let num_blocks = Point2i::new(
             (sampling_extent.x + BLOCK_SIZE - 1) / BLOCK_SIZE,
             (sampling_extent.y + BLOCK_SIZE - 1) / BLOCK_SIZE,
         );
-
-        // Convenience pixel debuging mode
-        // TODO
-        // if let Some(debug_pixel) = self.config.debug_pixel {
-        //     let debug_pixel = (debug_pixel.0 as Float, debug_pixel.1 as Float);
-        //     if debug_pixel.0 >= self.config.im_width as Float
-        //         || debug_pixel.0 < 0.0
-        //         || debug_pixel.1 >= self.config.im_height as Float
-        //         || debug_pixel.1 < 0.0
-        //     {
-        //         panic!(
-        //             "debug pixel is out of range for debugging, must be in [0 {}) x [0 {})",
-        //             self.config.im_width, self.config.im_height
-        //         );
-        //     }
-
-        //     warn!("Running in pixel debug mode! (batch rendering and singlethreaded was set automatically)");
-        // }
-        // We still add all the pixels even for debugging but will just output black pixels if not rendering the debug pixel
-
-        println!("n_tiles : {:?}", num_blocks);
 
         let mut film_blocks_pos = Vec::with_capacity((num_blocks.x * num_blocks.y) as usize);
         for y in 0..num_blocks.y {
@@ -106,38 +81,31 @@ impl Renderer {
         num_blocks: Point2i,
         film_blocks_pos: Vec<Point2i>,
     ) -> Bitmap {
-        println!("film.sampling_bounds(): {}", film.sampling_bounds());
+        println!("film.sampling_bounds(): {}", film.sampling_bounds);
         match &self.scene.integrator {
             Integrator::Sampling(sampling_integrator) => {
                 let block_len = film_blocks_pos.len();
+
                 for film_block_pos in film_blocks_pos {
                     // Seed per block
                     let seed = film_block_pos.x + (film_block_pos.y * num_blocks.y);
-                    // println!("seed : {}", seed);
                     let mut rng = PCG32::from(seed as u64);
 
-                    let x_min = film.sampling_bounds().min.x + film_block_pos.x * BLOCK_SIZE;
-                    let x_max = std::cmp::min(x_min + BLOCK_SIZE, film.sampling_bounds().max.x);
-                    let y_min = film.sampling_bounds().min.y + film_block_pos.y * BLOCK_SIZE;
-                    let y_max = std::cmp::min(y_min + BLOCK_SIZE, film.sampling_bounds().max.y);
+                    let x_min = film.sampling_bounds.min.x + film_block_pos.x * BLOCK_SIZE;
+                    let x_max = std::cmp::min(x_min + BLOCK_SIZE, film.sampling_bounds.max.x);
+                    let y_min = film.sampling_bounds.min.y + film_block_pos.y * BLOCK_SIZE;
+                    let y_max = std::cmp::min(y_min + BLOCK_SIZE, film.sampling_bounds.max.y);
                     let pixel_area_bounds =
                         Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
 
                     println!("film_block_pos: {}", film_block_pos);
-                    info!("Rendered {}%", 100.0 * seed as Float / block_len as Float);
 
                     // The pixel_area_bounds represents the whole region which
-                    let mut film_block = film.next_film_block(&pixel_area_bounds);
+                    let mut film_block = film.next_film_block(pixel_area_bounds);
 
-                    println!("desired pixel_area: {}", pixel_area_bounds);
-                    println!("film_block_bounds: {}", film_block.bounds);
-
-                    for y in film_block.bounds.min.y..film_block.bounds.max.y {
-                        for x in film_block.bounds.min.x..film_block.bounds.max.x {
+                    for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
+                        for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
                             for _ in 0..self.config.spp {
-                                // let seed = x as Float
-                                //     + im_res.x * (y as Float + im_res.y * sample as Float);
-                                // let mut rng = PCG32::from(seed as UInt);
                                 let pixel_pos = Point2f::new(
                                     x as Float + rng.next::<Float>(),
                                     y as Float + rng.next::<Float>(),
@@ -159,44 +127,13 @@ impl Renderer {
                             }
                         }
                     }
-
-                    let bitmap = Bitmap::new(
-                        film_block
-                            .data
-                            .iter()
-                            .map(|pixel_block| {
-                                pixel_block.weighted_radiance_estimate / pixel_block.filter_weights
-                            })
-                            .collect(),
-                        Vector2u::new(
-                            film_block.bounds.extent().x as UInt,
-                            film_block.bounds.extent().y as UInt,
-                        ),
-                    );
-                    bitmap.write(
-                        format!(
-                            "blocks/block_({}{}).png",
-                            film_block_pos.x, film_block_pos.y
-                        )
-                        .as_ref(),
+                    info!(
+                        "Rendered {}%",
+                        100.0 * (film_block_pos.x + (film_block_pos.y * num_blocks.y)) as Float
+                            / block_len as Float
                     );
 
                     film.merge_film_block(film_block);
-
-                    // Bitmap::new(
-                    //     film.get_current_image(),
-                    //     Vector2u::new(
-                    //         film.cropped_resolution.x as UInt,
-                    //         film.cropped_resolution.y as UInt,
-                    //     ),
-                    // )
-                    // .write(
-                    //     format!(
-                    //         "merged/mermerged_({}{}).png",
-                    //         film_block_pos.x, film_block_pos.y
-                    //     )
-                    //     .as_ref(),
-                    // );
                 }
 
                 // } else {
@@ -205,10 +142,7 @@ impl Renderer {
 
                 Bitmap::new(
                     film.get_current_image(),
-                    Vector2u::new(
-                        film.cropped_resolution.x as UInt,
-                        film.cropped_resolution.y as UInt,
-                    ),
+                    Vector2u::new(film.cropped_res.x as UInt, film.cropped_res.y as UInt),
                 )
             }
         }

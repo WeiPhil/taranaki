@@ -65,7 +65,7 @@ where
         Bbox::new(self.min.inf(&other.min), self.max.sup(&other.max))
     }
 
-    /// Expand the bounding box to contain another bounding box
+    /// Return the intersection between two bounding boxes
     pub fn intersect(&self, other: &Bbox<N, R>) -> Bbox<N, R> {
         Bbox::new(self.min.sup(&other.min), self.max.inf(&other.max))
     }
