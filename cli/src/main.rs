@@ -14,5 +14,5 @@ fn main() {
         config.spp, config.scene_name, config.output_filename, config.max_depth, config.im_width, config.im_height, config.single_threaded, config.progressive
     );
 
-    render(config);
+    render(config, None);
 }

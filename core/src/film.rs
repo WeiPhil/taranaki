@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{mpsc::Sender, Mutex};
 
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
@@ -29,7 +29,7 @@ pub struct Pixel {
 }
 
 pub struct Film {
-    pub resolution: Vector2u,
+    resolution: Vector2u,
     pub cropped_res: Vector2u,
     pub inv_resolution: Vector2f,
     /// The bounds of the final stored image
@@ -38,9 +38,10 @@ pub struct Film {
     /// i.e always larger or equal than the storage_bounds
     pub sampling_bounds: Bbox2i,
     /// The splatted values
-    pub pixels: Vec<Pixel>,
-    pub _filename: String,
+    pixels: Vec<Pixel>,
+    _filename: String,
     pub filter: RecFilter,
+    opt_gui_pipe: Option<Sender<Vec<f32>>>,
 }
 
 impl Film {
@@ -49,6 +50,7 @@ impl Film {
         crop_region: Option<Bbox2u>,
         rec_filter: RecFilter,
         _filename: String,
+        opt_gui_pipe: Option<Sender<Vec<f32>>>,
     ) -> Film {
         // TODO : Precompute filter weight table
         let cropped_res = match crop_region.clone() {
@@ -75,6 +77,7 @@ impl Film {
             pixels: vec![Pixel::default(); (cropped_res.x * cropped_res.y) as usize],
             _filename,
             filter: rec_filter,
+            opt_gui_pipe,
         }
     }
 
@@ -120,6 +123,33 @@ impl Film {
                 row_processed += 1;
             }
         }
+        if let Some(gui_pipe) = &self.opt_gui_pipe {
+            match gui_pipe.send(self.get_pixel_data()) {
+                Ok(()) => debug!("Successfully Sent "),
+                Err(err) => {
+                    error!(
+                        "Something went terribly wrong while sending the data : {}",
+                        err
+                    )
+                }
+            }
+        }
+    }
+
+    /// Returns the raw data stored in the film, storing the weights in the alpha channel
+    pub fn get_pixel_data(&self) -> Vec<f32> {
+        self.pixels
+            .iter()
+            .map(|p| {
+                vec![
+                    p.radiance_estimate.x as f32 / p.filter_weights as f32,
+                    p.radiance_estimate.y as f32 / p.filter_weights as f32,
+                    p.radiance_estimate.z as f32 / p.filter_weights as f32,
+                    p.filter_weights as f32,
+                ]
+            })
+            .flatten()
+            .collect::<Vec<f32>>()
     }
 
     pub fn get_current_image(&self) -> Vec<Color3f> {

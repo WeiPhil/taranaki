@@ -1,6 +1,6 @@
-use std::sync::Mutex;
+use std::sync::{mpsc::Sender, Mutex};
 
-use log::info;
+use log::{debug, error, info};
 use rayon::prelude::*;
 use taranaki_core::{
     bbox::Bbox2u,
@@ -20,7 +20,7 @@ pub struct Renderer {
     pub scene: Scene,
 }
 
-pub fn render(config: RenderConfiguration) {
+pub fn render(config: RenderConfiguration, opt_gui_pipe: Option<Sender<Vec<f32>>>) {
     let test_scene = Scene::from_config(&config);
 
     let renderer = Renderer {
@@ -29,11 +29,11 @@ pub fn render(config: RenderConfiguration) {
         scene: test_scene,
     };
 
-    renderer.render();
+    renderer.render(opt_gui_pipe);
 }
 
 impl Renderer {
-    pub fn render(&self) {
+    pub fn render(&self, opt_gui_pipe: Option<Sender<Vec<f32>>>) {
         info!("Rendering... ");
 
         let film = Film::new(
@@ -44,6 +44,7 @@ impl Renderer {
             )),
             RecFilter { radius: 4.0 },
             self.config.output_filename.clone(),
+            opt_gui_pipe,
         );
 
         // Could later do other things using an enum
@@ -104,7 +105,8 @@ impl Renderer {
                         self.render_block_batch(film_block, sampler, integrator, inv_res);
 
                     // Acquires the film and add the block's contributions to the final image
-                    mutex_film.lock().unwrap().merge_film_block(rendered_block);
+                    let mut acquired_film = mutex_film.lock().unwrap();
+                    acquired_film.merge_film_block(rendered_block);
                 };
 
                 if self.config.single_threaded {

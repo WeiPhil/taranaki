@@ -31,7 +31,7 @@ fn main() {
     let display = glium::Display::new(wb, cb, &events_loop).unwrap();
 
     // Create a communication channel between the UI thread and the rendering thread
-    let (render_tx, ui_rx) = mpsc::channel::<(u32, Vec<f32>)>();
+    let (render_tx, ui_rx) = mpsc::channel::<Vec<f32>>();
 
     let config_render = config.clone();
 
@@ -39,7 +39,7 @@ fn main() {
 
     // Spawn the main rendering thread
     std::thread::spawn(move || {
-        render(config_render, render_tx);
+        render(config_render, Some(render_tx));
     });
 
     let (program, plane_vertex_buffer, plane_indices) = prepare_render_frame(&display);
@@ -57,41 +57,44 @@ fn main() {
         let data_query = ui_rx.try_recv();
 
         // In case we queried data update the texture on the gpu
-        if let Ok((samples, image_data)) = data_query {
+        if let Ok(image_data) = data_query {
             debug!("Received new data!");
-            let image = glium::texture::RawImage2d::from_raw_rgb(
+            if image_data[40] > 10.0 {
+                println!("Hey");
+            }
+            let image = glium::texture::RawImage2d::from_raw_rgba(
                 image_data,
                 (config.im_width as u32, config.im_height as u32),
             );
 
             render_texture = glium::texture::Texture2d::new(&display, image).unwrap();
 
-            if samples < config.spp as u32 {
-                display.gl_window().window().set_title(
-                    format!(
-                        "Taranaki [Rendering progression {} of {}]",
-                        samples, config.spp
-                    )
-                    .as_str(),
-                );
-            } else {
-                let elapsed_time = render_time.elapsed().as_secs();
-                if elapsed_time > 60 {
-                    display.gl_window().window().set_title(
-                        format!(
-                            "Taranaki [Done in {}m{}]",
-                            elapsed_time / 60,
-                            elapsed_time % 60
-                        )
-                        .as_str(),
-                    );
-                } else {
-                    display
-                        .gl_window()
-                        .window()
-                        .set_title(format!("Taranaki [Done in {}s]", elapsed_time).as_str());
-                }
-            }
+            // if samples < config.spp as u32 {
+            //     display.gl_window().window().set_title(
+            //         format!(
+            //             "Taranaki [Rendering progression {} of {}]",
+            //              config.spp
+            //         )
+            //         .as_str(),
+            //     );
+            // } else {
+            //     let elapsed_time = render_time.elapsed().as_secs();
+            //     if elapsed_time > 60 {
+            //         display.gl_window().window().set_title(
+            //             format!(
+            //                 "Taranaki [Done in {}m{}]",
+            //                 elapsed_time / 60,
+            //                 elapsed_time % 60
+            //             )
+            //             .as_str(),
+            //         );
+            //     } else {
+            //         display
+            //             .gl_window()
+            //             .window()
+            //             .set_title(format!("Taranaki [Done in {}s]", elapsed_time).as_str());
+            //     }
+            // }
         }
 
         let (win_width, win_height) = (
