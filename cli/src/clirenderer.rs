@@ -1,23 +1,19 @@
-use std::{
-    rc::Rc,
-    sync::{Arc, Mutex},
-};
+use std::sync::Mutex;
 
-use log::{info, warn};
+use log::info;
 use rayon::prelude::*;
 use taranaki_core::{
-    bbox::{Bbox2i, Bbox2u},
+    bbox::Bbox2u,
     config::RenderConfiguration,
-    film::{Film, FilmBlock},
+    film::{Film, FilmBlock, FilmBlockGenerator},
     filters::RecFilter,
-    integrators::{Integrator, SamplingIntegratorPlugin},
+    integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
+    samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     sensors::SensorPlugin,
-    utils::Int,
-    utils::{bitmap::Bitmap, random::PCG32, vector::*, Float, UInt},
+    utils::{bitmap::Bitmap, vector::*, Float, UInt},
 };
 
-const BLOCK_SIZE: Int = 32;
 pub struct Renderer {
     pub use_progressive: bool,
     pub config: RenderConfiguration,
@@ -64,126 +60,68 @@ impl Renderer {
         };
     }
 
-    fn batch_render(&self, mut film: Film) -> Bitmap {
+    fn render_block_batch(
+        &self,
+        mut film_block: FilmBlock,
+        mut sampler: Sampler,
+        integrator: &SamplingIntegrator,
+        inv_res: Vector2f, // TODO:remove
+    ) -> FilmBlock {
+        for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
+            for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
+                for _ in 0..self.config.spp {
+                    let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
+
+                    let (s, t) = (pixel_pos.x * inv_res.x, pixel_pos.y * inv_res.y);
+                    let ray = self.scene.sensor.sample_ray(s, t, &mut sampler);
+
+                    let radiance_estimate =
+                        integrator.sample(ray, &self.scene, self.config.max_depth, &mut sampler);
+                    film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
+                }
+            }
+        }
+        film_block
+    }
+
+    fn batch_render(&self, film: Film) -> Bitmap {
         let crop_res = film.cropped_res;
         let inv_res = film.inv_resolution;
 
-        let sampling_extent = film.sampling_bounds.extent();
-
-        let num_blocks = (
-            (sampling_extent.x + BLOCK_SIZE - 1) / BLOCK_SIZE,
-            (sampling_extent.y + BLOCK_SIZE - 1) / BLOCK_SIZE,
+        let film_block_generator = FilmBlockGenerator::new(
+            film.filter.clone(),
+            film.sampling_bounds.clone(),
+            film.bounds.clone(),
         );
 
-        let mut film_blocks_pos = Vec::with_capacity((num_blocks.0 * num_blocks.1) as usize);
-        for y in 0..num_blocks.1 {
-            for x in 0..num_blocks.0 {
-                film_blocks_pos.push(Point2i::new(x, y));
-            }
-        }
+        let mutex_film = Mutex::new(film);
 
         match &self.scene.integrator {
-            Integrator::Sampling(sampling_integrator) => {
-                for film_block_pos in film_blocks_pos {
-                    // Seed per block
-                    let seed = (film_block_pos.x + (film_block_pos.y * num_blocks.1)) as UInt;
-                    let mut rng = PCG32::from(seed as u64);
+            Integrator::Sampling(integrator) => {
+                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
+                    // Render a block with spp samples
+                    let rendered_block =
+                        self.render_block_batch(film_block, sampler, integrator, inv_res);
 
-                    // println!("film_block_pos: {}", film_block_pos);
+                    // Acquires the film and add the block's contributions to the final image
+                    mutex_film.lock().unwrap().merge_film_block(rendered_block);
+                };
 
-                    // The pixel_area_bounds represents the whole region which
-                    let mut film_block = film.next_film_block(film_block_pos);
-
-                    for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
-                        for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
-                            for _ in 0..self.config.spp {
-                                let pixel_pos = Point2f::new(
-                                    x as Float + rng.next::<Float>(),
-                                    y as Float + rng.next::<Float>(),
-                                );
-
-                                let (s, t) = (pixel_pos.x * inv_res.x, pixel_pos.y * inv_res.y);
-                                let ray = self.scene.sensor.get_ray(s, t, &mut rng);
-
-                                let radiance_estimate = sampling_integrator.sample(
-                                    ray,
-                                    &self.scene,
-                                    self.config.max_depth,
-                                    &mut rng,
-                                );
-                                film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
-                            }
-                        }
-                    }
-                    // info!(
-                    //     "Rendered {}%",
-                    //     100.0 * (film_block_pos.x + (film_block_pos.y * num_blocks.y)) as Float
-                    //         / block_len as Float
-                    // );
-
-                    film.merge_film_block(film_block);
-                }
-
-                // } else {
-                //     positions.par_iter().map(batch_sample).collect()
-                // };
+                if self.config.single_threaded {
+                    Iterator::for_each(film_block_generator, render_block);
+                } else {
+                    ParallelIterator::for_each(film_block_generator, render_block);
+                };
 
                 Bitmap::new(
-                    film.get_current_image(),
+                    mutex_film.lock().unwrap().get_current_image(),
                     Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
                 )
             }
         }
     }
 
-    fn progressive_render(&self, positions: Vec<(Float, Float)>, filename: &str) {
-        let im_res = Vector2f::new(
-            self.config.im_width as Float,
-            self.config.im_height as Float,
-        );
-
-        match &self.scene.integrator {
-            Integrator::Sampling(sampling_integrator) => {
-                let progression = |(x, y): (Float, Float), sample: UInt| -> Color3f {
-                    let seed = x + im_res.x * (y + im_res.y * sample as Float);
-                    let mut rng = PCG32::from(seed as UInt);
-
-                    let (s, t) = (
-                        (x + rng.next::<Float>()) / (im_res.x - 1.0),
-                        (y + rng.next::<Float>()) / (im_res.y - 1.0),
-                    );
-                    let ray = self.scene.sensor.get_ray(s, t, &mut rng);
-
-                    sampling_integrator.sample(ray, &self.scene, self.config.max_depth, &mut rng)
-                };
-
-                let mut final_image = vec![Color3f::new(0.0, 0.0, 0.0); positions.len()];
-
-                (0..self.config.spp).for_each(|sample| {
-                    let progression_image: Vec<Color3f> = if self.config.single_threaded {
-                        positions
-                            .iter()
-                            .map(|(x, y)| progression((*x, *y), sample))
-                            .collect()
-                    } else {
-                        positions
-                            .par_iter()
-                            .map(|(x, y)| progression((*x, *y), sample))
-                            .collect()
-                    };
-                    final_image
-                        .iter_mut()
-                        .zip(&progression_image)
-                        .for_each(|(v1, v2)| *v1 += v2);
-
-                    info!("Rendered progression {} of {}", sample + 1, self.config.spp);
-                    let image = Bitmap::new(
-                        final_image.clone(),
-                        Vector2u::new(im_res.x as UInt, im_res.y as UInt),
-                    );
-                    image.write(filename);
-                });
-            }
-        }
+    fn _progressive_render(&self, _film: Film) {
+        todo!()
     }
 }

@@ -5,9 +5,11 @@ use rayon::prelude::*;
 use taranaki_core::{
     config::RenderConfiguration,
     integrators::{Integrator, SamplingIntegratorPlugin},
+    samplers::Independent,
+    samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     sensors::SensorPlugin,
-    utils::{bitmap::Bitmap, random::PCG32, vector::*, Float, UInt},
+    utils::{bitmap::Bitmap, vector::*, Float, UInt},
 };
 
 pub struct GuiRenderer {
@@ -79,10 +81,10 @@ impl GuiRenderer {
 
         match &self.scene.integrator {
             Integrator::Sampling(sampling_integrator) => {
-                let batch_sample = |(x, y): &(Float, Float)| -> Color3f {
+                let batch_sample = |(x, y): (Float, Float)| -> Color3f {
                     // If debugging only output non zero contributions for the pixel beeing debugged
                     if let Some(debug_pixel) = self.config.debug_pixel {
-                        if *x as UInt != debug_pixel.0 || *y as UInt != debug_pixel.1 {
+                        if x as UInt != debug_pixel.0 || y as UInt != debug_pixel.1 {
                             return Color3f::zeros();
                         }
                     }
@@ -90,28 +92,31 @@ impl GuiRenderer {
                     (0..self.config.spp)
                         .map(|sample| {
                             let seed = x + im_res.x * (y + im_res.y * sample as Float);
-                            let mut rng = PCG32::from(seed as UInt);
+                            let mut sampler = Sampler::Independent(Independent::new(seed as UInt));
+
+                            let pixel_pos = Point2f::new(x, y) + sampler.next_2d();
 
                             let (s, t) = (
-                                (x + rng.next::<Float>()) / (im_res.x - 1.0),
-                                (y + rng.next::<Float>()) / (im_res.y - 1.0),
+                                pixel_pos.x / (im_res.x - 1.0),
+                                pixel_pos.y / (im_res.y - 1.0),
                             );
-                            let ray = self.scene.sensor.get_ray(s, t, &mut rng);
+
+                            let ray = self.scene.sensor.sample_ray(s, t, &mut sampler);
 
                             sampling_integrator.sample(
                                 ray,
                                 &self.scene,
                                 self.config.max_depth,
-                                &mut rng,
+                                &mut sampler,
                             )
                         })
                         .sum()
                 };
 
                 let data = if self.config.single_threaded {
-                    positions.iter().map(batch_sample).collect()
+                    positions.into_iter().map(batch_sample).collect()
                 } else {
-                    positions.par_iter().map(batch_sample).collect()
+                    positions.into_par_iter().map(batch_sample).collect()
                 };
 
                 Bitmap::new(data, Vector2u::new(im_res.x as UInt, im_res.y as UInt))
@@ -134,15 +139,22 @@ impl GuiRenderer {
             Integrator::Sampling(sampling_integrator) => {
                 let progression = |(x, y): (Float, Float), sample: UInt| -> Color3f {
                     let seed = x + im_res.x * (y + im_res.y * sample as Float);
-                    let mut rng = PCG32::from(seed as UInt);
+                    let mut sampler = Sampler::Independent(Independent::new(seed as UInt));
+
+                    let pixel_pos = Point2f::new(x, y) + sampler.next_2d();
 
                     let (s, t) = (
-                        (x + rng.next::<Float>()) / (im_res.x - 1.0),
-                        (y + rng.next::<Float>()) / (im_res.y - 1.0),
+                        pixel_pos.x / (im_res.x - 1.0),
+                        pixel_pos.y / (im_res.y - 1.0),
                     );
-                    let ray = self.scene.sensor.get_ray(s, t, &mut rng);
+                    let ray = self.scene.sensor.sample_ray(s, t, &mut sampler);
 
-                    sampling_integrator.sample(ray, &self.scene, self.config.max_depth, &mut rng)
+                    sampling_integrator.sample(
+                        ray,
+                        &self.scene,
+                        self.config.max_depth,
+                        &mut sampler,
+                    )
                 };
 
                 let mut final_image = vec![Color3f::new(0.0, 0.0, 0.0); positions.len()];

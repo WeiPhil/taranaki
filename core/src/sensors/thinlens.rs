@@ -1,6 +1,9 @@
 use super::SensorPlugin;
-use crate::ray::Ray;
-use crate::utils::{random::PCG32, vector::*, warp, Float};
+use crate::{ray::Ray, samplers::Sampler};
+use crate::{
+    samplers::SamplerPlugin,
+    utils::{vector::*, warp, Float},
+};
 use std::fmt::Display;
 
 pub struct Thinlens {
@@ -61,14 +64,14 @@ impl Thinlens {
 }
 
 impl SensorPlugin for Thinlens {
-    fn get_ray(&self, s: Float, t: Float, rng: &mut PCG32) -> Ray {
-        let rd = self.lens_radius * warp::square_to_uniform_disk(rng.next::<Point2f>());
+    fn sample_ray(&self, s: Float, t: Float, sampler: &mut Sampler) -> Ray {
+        let rd = self.lens_radius * warp::square_to_uniform_disk(sampler.next_2d());
         let offset = rd[0] * self.u + rd[1] * self.v;
         let offset = Vector3f::new(offset[0], offset[1], 0.0);
         Ray::new(
             self.origin + offset,
             self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin - offset,
-            self.t_start + rng.next::<Float>() * (self.t_end - self.t_start),
+            self.t_start + sampler.next() * (self.t_end - self.t_start),
         )
     }
 }

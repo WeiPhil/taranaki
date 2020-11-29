@@ -39,7 +39,7 @@ pub fn square_to_uniform_disk(sample: Point2f) -> Point2f {
 
 pub fn random_in_unit_sphere(rng: &mut PCG32) -> Vector3f {
     loop {
-        let p = 2.0 * rng.next::<Vector3f>() - Vector3f::new(1.0, 1.0, 1.0);
+        let p = 2.0 * rng.gen::<Vector3f>() - Vector3f::new(1.0, 1.0, 1.0);
         if p.norm_squared() >= 1.0 {
             continue;
         }

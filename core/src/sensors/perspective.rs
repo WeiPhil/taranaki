@@ -1,6 +1,6 @@
 use super::SensorPlugin;
-use crate::ray::Ray;
-use crate::utils::{random::PCG32, vector::*, Float};
+use crate::utils::{vector::*, Float};
+use crate::{ray::Ray, samplers::Sampler};
 use std::fmt::Display;
 
 pub struct Perspective {
@@ -40,7 +40,7 @@ impl Perspective {
 }
 
 impl SensorPlugin for Perspective {
-    fn get_ray(&self, s: Float, t: Float, _rng: &mut PCG32) -> Ray {
+    fn sample_ray(&self, s: Float, t: Float, _sampler: &mut Sampler) -> Ray {
         Ray::new(
             self.origin,
             self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin,

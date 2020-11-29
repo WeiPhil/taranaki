@@ -1,9 +1,13 @@
 use super::SamplingIntegratorPlugin;
-use crate::utils::{random::PCG32, vector::*, Float, UInt};
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     ray::Ray,
+    samplers::SamplerPlugin,
     scene::Scene,
+};
+use crate::{
+    samplers::Sampler,
+    utils::{vector::*, Float, UInt},
 };
 
 pub struct Raytracer;
@@ -27,7 +31,13 @@ impl SamplingIntegratorPlugin for Raytracer {
      *  Note however that the convention in taranaki is that wi represents the incident ray (-ray.dir) and wo
      *  the outgoing direction of the ray once scattered
      */
-    fn sample(&self, mut ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
+    fn sample(
+        &self,
+        mut ray: Ray,
+        scene: &Scene,
+        max_depth: UInt,
+        sampler: &mut Sampler,
+    ) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
 
@@ -36,7 +46,7 @@ impl SamplingIntegratorPlugin for Raytracer {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 
                 // eval * cos(theta)
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, rng.next());
+                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
 
                 // update ray
                 ray.update_with(its.p, its.sh_frame.to_world(&bsdf_rec.wo));

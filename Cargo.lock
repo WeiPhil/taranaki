@@ -1613,6 +1613,7 @@ dependencies = [
  "nalgebra",
  "rand",
  "rand_pcg",
+ "rayon",
  "smallvec",
  "superslice",
  "tobj",

@@ -3,6 +3,7 @@ use rand::{Rng, SeedableRng};
 
 use rand::distributions::{uniform::SampleUniform, Distribution, Standard};
 
+#[derive(Debug)]
 pub struct PCG32 {
     rng_gen: rand_pcg::Pcg32,
 }
@@ -23,7 +24,7 @@ impl PCG32 {
     }
 
     /// Returns the next random number from the generator
-    pub fn next<T>(&mut self) -> T
+    pub fn gen<T>(&mut self) -> T
     where
         Standard: Distribution<T>,
     {
@@ -51,11 +52,11 @@ fn random() {
     use super::vector::Vector3f;
 
     let mut pcg32 = PCG32::new();
-    println!("Random Vector3f: {}", pcg32.next::<Vector3f>());
+    println!("Random Vector3f: {}", pcg32.gen::<Vector3f>());
 
     // either annotate the type
-    let vec: Vector3f = pcg32.next();
+    let vec: Vector3f = pcg32.gen();
     println!("Random Vector3f: {}", vec);
     // or explicitely add it to the next function
-    println!("Random Vector3f: {}", pcg32.next::<Vector3f>());
+    println!("Random Vector3f: {}", pcg32.gen::<Vector3f>());
 }

@@ -1,5 +1,8 @@
-use crate::utils::{random::PCG32, vector::Color3f, UInt};
 use crate::{ray::Ray, scene::Scene};
+use crate::{
+    samplers::Sampler,
+    utils::{vector::Color3f, UInt},
+};
 
 use self::normal::NormalIntegrator;
 use self::raytracer::Raytracer;
@@ -20,19 +23,21 @@ pub enum SamplingIntegrator {
 }
 
 pub trait SamplingIntegratorPlugin {
-    fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f;
+    fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, sampler: &mut Sampler) -> Color3f;
 }
 
 impl SamplingIntegratorPlugin for SamplingIntegrator {
-    fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
+    fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, sampler: &mut Sampler) -> Color3f {
         match self {
             SamplingIntegrator::RaytracerLight(integrator) => {
-                integrator.sample(ray, scene, max_depth, rng)
+                integrator.sample(ray, scene, max_depth, sampler)
             }
             SamplingIntegrator::Raytracer(integrator) => {
-                integrator.sample(ray, scene, max_depth, rng)
+                integrator.sample(ray, scene, max_depth, sampler)
             }
-            SamplingIntegrator::Normal(integrator) => integrator.sample(ray, scene, max_depth, rng),
+            SamplingIntegrator::Normal(integrator) => {
+                integrator.sample(ray, scene, max_depth, sampler)
+            }
         }
     }
 }

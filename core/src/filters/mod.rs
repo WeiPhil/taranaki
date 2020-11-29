@@ -1,4 +1,4 @@
-use crate::utils::{Float, Int};
+use crate::utils::Float;
 
 #[derive(Debug, Clone)]
 pub struct RecFilter {
@@ -6,7 +6,7 @@ pub struct RecFilter {
 }
 
 impl RecFilter {
-    pub fn eval(&self, _x: Int, _y: Int) -> Float {
+    pub fn eval(&self, _x: Float, _y: Float) -> Float {
         1.0
     }
 }

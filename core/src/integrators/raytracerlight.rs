@@ -1,10 +1,14 @@
 use super::SamplingIntegratorPlugin;
-use crate::utils::{random::PCG32, vector::*, Float, UInt};
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     emitters::EmitterPlugin,
     ray::Ray,
+    samplers::SamplerPlugin,
     scene::Scene,
+};
+use crate::{
+    samplers::Sampler,
+    utils::{vector::*, Float, UInt},
 };
 
 pub struct RaytracerLight {}
@@ -22,7 +26,13 @@ impl Default for RaytracerLight {
 }
 
 impl SamplingIntegratorPlugin for RaytracerLight {
-    fn sample(&self, mut ray: Ray, scene: &Scene, max_depth: UInt, rng: &mut PCG32) -> Color3f {
+    fn sample(
+        &self,
+        mut ray: Ray,
+        scene: &Scene,
+        max_depth: UInt,
+        sampler: &mut Sampler,
+    ) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
         let mut result = Vector3f::zeros();
@@ -39,7 +49,7 @@ impl SamplingIntegratorPlugin for RaytracerLight {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 
                 // eval * cos(theta)
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, rng.next());
+                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
                 ray.update_with(its.p, its.sh_frame.to_world(&bsdf_rec.wo));
 
                 throughput.component_mul_assign(&bsdf_value);

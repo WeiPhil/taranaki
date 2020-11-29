@@ -7,6 +7,7 @@ extern crate log;
 extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
+extern crate rayon;
 extern crate superslice;
 extern crate tobj;
 
@@ -22,6 +23,7 @@ pub mod integrators;
 pub mod mediums;
 pub mod phases;
 pub mod ray;
+pub mod samplers;
 pub mod scene;
 pub mod sensors;
 pub mod shapes;

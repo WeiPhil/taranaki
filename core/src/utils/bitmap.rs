@@ -1,10 +1,6 @@
 use crate::utils::{vector::*, Float, UInt};
 use exr::prelude::simple_image::*;
-use std::{
-    fmt::Display,
-    fs::File,
-    io::{BufReader, BufWriter, Write},
-};
+use std::{fmt::Display, fs::File, io::BufReader};
 
 #[derive(Debug, Clone)]
 pub struct Bitmap {

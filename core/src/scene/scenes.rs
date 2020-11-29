@@ -37,17 +37,17 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
     for a in -11..11 {
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
-            let choose_mat: Float = rng.next();
+            let choose_mat: Float = rng.gen();
             let center = Vector3f::new(
-                a + 0.9 * rng.next::<Float>(),
+                a + 0.9 * rng.gen::<Float>(),
                 0.2,
-                b + 0.9 * rng.next::<Float>(),
+                b + 0.9 * rng.gen::<Float>(),
             );
             if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
-                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
-                    let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let albedo = rng.gen::<Color3f>().component_mul(&rng.gen::<Color3f>());
+                    let size = rng.gen::<Float>() * 0.2 + 0.05;
 
                     let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
@@ -57,9 +57,9 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
                     bvh.add_shape(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
-                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
-                    let fuzz = rng.next::<Float>() * 0.5;
-                    let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let albedo = 0.5 * rng.gen::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
+                    let fuzz = rng.gen::<Float>() * 0.5;
+                    let size = rng.gen::<Float>() * 0.2 + 0.05;
 
                     let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
@@ -146,21 +146,21 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
     for a in -11..11 {
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
-            let choose_mat: Float = rng.next();
+            let choose_mat: Float = rng.gen();
             let center = Vector3f::new(
-                a + 0.9 * rng.next::<Float>(),
+                a + 0.9 * rng.gen::<Float>(),
                 0.2,
-                b + 0.9 * rng.next::<Float>(),
+                b + 0.9 * rng.gen::<Float>(),
             );
             if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
-                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
-                    let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let albedo = rng.gen::<Color3f>().component_mul(&rng.gen::<Color3f>());
+                    let size = rng.gen::<Float>() * 0.2 + 0.05;
 
                     let sphere = Arc::new(Shape::MovingSphere(MovingSphere::new(
                         center,
-                        center + Vector3f::new(0.0, rng.next::<Float>() * 0.5, 0.0),
+                        center + Vector3f::new(0.0, rng.gen::<Float>() * 0.5, 0.0),
                         size,
                         Arc::new(Bsdf::Diffuse(Diffuse::new(albedo))),
                         0.0,
@@ -169,9 +169,9 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
                     bvh.add_shape(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
-                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
-                    let fuzz = rng.next::<Float>() * 0.5;
-                    let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let albedo = 0.5 * rng.gen::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
+                    let fuzz = rng.gen::<Float>() * 0.5;
+                    let size = rng.gen::<Float>() * 0.2 + 0.05;
 
                     let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
@@ -254,17 +254,17 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
     for a in -11..11 {
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
-            let choose_mat: Float = rng.next();
+            let choose_mat: Float = rng.gen();
             let center = Vector3f::new(
-                a + 0.9 * rng.next::<Float>(),
+                a + 0.9 * rng.gen::<Float>(),
                 0.2,
-                b + 0.9 * rng.next::<Float>(),
+                b + 0.9 * rng.gen::<Float>(),
             );
             if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
-                    let albedo = rng.next::<Color3f>().component_mul(&rng.next::<Color3f>());
-                    let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let albedo = rng.gen::<Color3f>().component_mul(&rng.gen::<Color3f>());
+                    let size = rng.gen::<Float>() * 0.2 + 0.05;
 
                     let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
@@ -274,9 +274,9 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
                     bvh.add_shape(sphere);
                 } else if choose_mat < 0.95 {
                     // metal
-                    let albedo = 0.5 * rng.next::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
-                    let fuzz = rng.next::<Float>() * 0.5;
-                    let size = rng.next::<Float>() * 0.2 + 0.05;
+                    let albedo = 0.5 * rng.gen::<Color3f>() + Color3f::new(0.5, 0.5, 0.5);
+                    let fuzz = rng.gen::<Float>() * 0.5;
+                    let size = rng.gen::<Float>() * 0.2 + 0.05;
 
                     let sphere = Arc::new(Shape::Sphere(Sphere::new(
                         center,
@@ -590,7 +590,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
             let z0 = -1000.0 + j as Float * w;
             let y0 = 0.0;
             let x1 = x0 + w;
-            let y1 = 1.0 + rng.next::<Float>() * 100.0;
+            let y1 = 1.0 + rng.gen::<Float>() * 100.0;
             let z1 = z0 + w;
 
             let ground_cube = Arc::new(Shape::Cube(Cube::new(
@@ -710,7 +710,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
 
     for _ in 0..1000 {
         let sphere = Arc::new(Shape::Sphere(Sphere::new(
-            rng.next::<Vector3f>() * 165.0,
+            rng.gen::<Vector3f>() * 165.0,
             10.0,
             white.clone(),
         )));

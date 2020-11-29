@@ -57,44 +57,41 @@ fn main() {
         let data_query = ui_rx.try_recv();
 
         // In case we queried data update the texture on the gpu
-        match data_query {
-            Ok((samples, image_data)) => {
-                debug!("Received new data!");
-                let image = glium::texture::RawImage2d::from_raw_rgb(
-                    image_data,
-                    (config.im_width as u32, config.im_height as u32),
+        if let Ok((samples, image_data)) = data_query {
+            debug!("Received new data!");
+            let image = glium::texture::RawImage2d::from_raw_rgb(
+                image_data,
+                (config.im_width as u32, config.im_height as u32),
+            );
+
+            render_texture = glium::texture::Texture2d::new(&display, image).unwrap();
+
+            if samples < config.spp as u32 {
+                display.gl_window().window().set_title(
+                    format!(
+                        "Taranaki [Rendering progression {} of {}]",
+                        samples, config.spp
+                    )
+                    .as_str(),
                 );
-
-                render_texture = glium::texture::Texture2d::new(&display, image).unwrap();
-
-                if samples < config.spp as u32 {
+            } else {
+                let elapsed_time = render_time.elapsed().as_secs();
+                if elapsed_time > 60 {
                     display.gl_window().window().set_title(
                         format!(
-                            "Taranaki [Rendering progression {} of {}]",
-                            samples, config.spp
+                            "Taranaki [Done in {}m{}]",
+                            elapsed_time / 60,
+                            elapsed_time % 60
                         )
                         .as_str(),
                     );
                 } else {
-                    let elapsed_time = render_time.elapsed().as_secs();
-                    if elapsed_time > 60 {
-                        display.gl_window().window().set_title(
-                            format!(
-                                "Taranaki [Done in {}m{}]",
-                                elapsed_time / 60,
-                                elapsed_time % 60
-                            )
-                            .as_str(),
-                        );
-                    } else {
-                        display
-                            .gl_window()
-                            .window()
-                            .set_title(format!("Taranaki [Done in {}s]", elapsed_time).as_str());
-                    }
+                    display
+                        .gl_window()
+                        .window()
+                        .set_title(format!("Taranaki [Done in {}s]", elapsed_time).as_str());
                 }
             }
-            _ => (),
         }
 
         let (win_width, win_height) = (
@@ -125,18 +122,16 @@ fn main() {
             glutin::event::Event::WindowEvent { event, .. } => match event {
                 glutin::event::WindowEvent::CloseRequested => {
                     *control_flow = glutin::event_loop::ControlFlow::Exit;
-                    return;
                 }
                 glutin::event::WindowEvent::KeyboardInput { input, .. } => {
                     match input.virtual_keycode {
                         Some(VirtualKeyCode::Escape) => {
                             *control_flow = glutin::event_loop::ControlFlow::Exit;
-                            return;
                         }
-                        _ => return,
+                        _ => {}
                     }
                 }
-                _ => return,
+                _ => {}
             },
             _ => (),
         }
