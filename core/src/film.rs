@@ -1,4 +1,4 @@
-use std::sync::{mpsc::Sender, Mutex};
+use std::sync::{mpsc::Sender, Arc, Mutex};
 
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
@@ -41,7 +41,7 @@ pub struct Film {
     pixels: Vec<Pixel>,
     _filename: String,
     pub filter: RecFilter,
-    opt_gui_pipe: Option<Sender<Vec<f32>>>,
+    opt_gui_pipe: Option<Sender<Vec<Pixel>>>,
 }
 
 impl Film {
@@ -50,7 +50,7 @@ impl Film {
         crop_region: Option<Bbox2u>,
         rec_filter: RecFilter,
         _filename: String,
-        opt_gui_pipe: Option<Sender<Vec<f32>>>,
+        opt_gui_pipe: Option<Sender<Vec<Pixel>>>,
     ) -> Film {
         // TODO : Precompute filter weight table
         let cropped_res = match crop_region.clone() {
@@ -137,19 +137,19 @@ impl Film {
     }
 
     /// Returns the raw data stored in the film, storing the weights in the alpha channel
-    pub fn get_pixel_data(&self) -> Vec<f32> {
-        self.pixels
-            .iter()
-            .map(|p| {
-                vec![
-                    p.radiance_estimate.x as f32 / p.filter_weights as f32,
-                    p.radiance_estimate.y as f32 / p.filter_weights as f32,
-                    p.radiance_estimate.z as f32 / p.filter_weights as f32,
-                    p.filter_weights as f32,
-                ]
-            })
-            .flatten()
-            .collect::<Vec<f32>>()
+    pub fn get_pixel_data(&self) -> Vec<Pixel> {
+        self.pixels.clone()
+        // .iter()
+        // .map(|p| {z
+        //     vec![
+        //         p.radiance_estimate.x as f32,
+        //         p.radiance_estimate.y as f32,
+        //         p.radiance_estimate.z as f32,
+        //         p.filter_weights as f32,
+        //     ]
+        // })
+        // .flatten()
+        // .collect::<Vec<f32>>()
     }
 
     pub fn get_current_image(&self) -> Vec<Color3f> {
@@ -261,10 +261,15 @@ pub struct FilmBlockGenerator {
     processed_blocks: Mutex<Point2u>,
     num_blocks: Point2u,
     total_num_blocks: UInt,
+    /**
+     *  The number of times the block generator will process all the blocks.
+     *  When rendering in progressive mode this will correspond to the number of samples used.
+     */
+    num_rounds: UInt,
 }
 
 impl FilmBlockGenerator {
-    pub fn new(
+    pub fn new_batch(
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
@@ -277,8 +282,6 @@ impl FilmBlockGenerator {
             (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
         );
 
-        println!("num_blocks {:?}", num_blocks);
-
         FilmBlockGenerator {
             filter,
             sampling_bounds,
@@ -286,6 +289,32 @@ impl FilmBlockGenerator {
             processed_blocks: Mutex::new(Point2u::zeros()),
             num_blocks,
             total_num_blocks: num_blocks.x * num_blocks.y,
+            num_rounds: 1,
+        }
+    }
+
+    pub fn new_progressive(
+        filter: RecFilter,
+        sampling_bounds: Bbox2i,
+        film_bounds: Bbox2i,
+        spp: UInt,
+    ) -> FilmBlockGenerator {
+        // Compute number of tiles to use for parallel rendering
+        let sampling_extent = sampling_bounds.extent();
+
+        let num_blocks = Point2u::new(
+            (sampling_extent.x as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
+            (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
+        );
+
+        FilmBlockGenerator {
+            filter,
+            sampling_bounds,
+            film_bounds,
+            processed_blocks: Mutex::new(Point2u::zeros()),
+            num_blocks,
+            total_num_blocks: num_blocks.x * num_blocks.y * spp,
+            num_rounds: spp,
         }
     }
 
@@ -326,7 +355,14 @@ impl Iterator for FilmBlockGenerator {
     fn next(&mut self) -> Option<Self::Item> {
         let mut processed_blocks = self.processed_blocks.lock().unwrap();
 
+        // In case we finished a round reset the block generator for the next round
         if *processed_blocks == self.num_blocks - Point2u::new(1, 1) {
+            self.num_rounds -= 1;
+            processed_blocks.x = 0;
+            processed_blocks.y = 0;
+        }
+        // If all the rounds have been completed stop
+        if self.num_rounds == 0 {
             None
         } else {
             let (x, y) = (processed_blocks.x, processed_blocks.y);
@@ -356,7 +392,7 @@ impl ParallelIterator for FilmBlockGenerator {
     where
         C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>,
     {
-        (0..self.total_num_blocks)
+        (0..(self.total_num_blocks * self.num_rounds))
             .into_par_iter()
             .map(|_| {
                 let mut processed_blocks = self.processed_blocks.lock().unwrap();
@@ -373,6 +409,11 @@ impl ParallelIterator for FilmBlockGenerator {
                 if processed_blocks.x == self.num_blocks.x {
                     processed_blocks.x = 0;
                     processed_blocks.y += 1;
+                }
+                // When reaching the last block reset the processed blocks for the next round
+                if *processed_blocks == self.num_blocks - Point2u::new(1, 1) {
+                    processed_blocks.x = 0;
+                    processed_blocks.y = 0;
                 }
                 self.next_block(pixel_area_bounds, *processed_blocks)
             })

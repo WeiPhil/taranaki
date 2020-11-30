@@ -1,6 +1,6 @@
 use log::{debug, info};
-use taranaki_cli::{cliparsing::parse_command_line, clirenderer::render};
-use taranaki_core::utils::logger;
+use taranaki_cli::cliparsing::parse_command_line;
+use taranaki_core::{renderer::render, utils::logger};
 
 fn main() {
     let config = parse_command_line();

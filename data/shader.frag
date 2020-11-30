@@ -23,9 +23,7 @@ vec3 linear_to_srgb(vec3 color){
 void main() { 
     // Retrieve stored radiance sample and weights
     vec4 tex_color = texture(tex, v_tex_coords);
-    // tex_color.xyz /= tex_color.w;
-    // if (tex_color.x > 10 || tex_color.y > 10 || tex_color.y > 10 || tex_color.w > 10){
-    //     color = vec4(1,0,0,1);
-    // }
+    // Divide the radiance values by the alpha channel representing the weights
+    tex_color.xyz /= tex_color.w;
     color = vec4(tex_color.xyz,1.0);
 }

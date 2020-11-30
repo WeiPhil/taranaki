@@ -23,6 +23,7 @@ pub mod integrators;
 pub mod mediums;
 pub mod phases;
 pub mod ray;
+pub mod renderer;
 pub mod samplers;
 pub mod scene;
 pub mod sensors;

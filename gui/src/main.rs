@@ -6,8 +6,7 @@ use glium::{
 };
 use log::{debug, info};
 use taranaki_cli::cliparsing::parse_command_line;
-use taranaki_core::utils::logger;
-use taranaki_gui::guirenderer::render;
+use taranaki_core::{film::Pixel, renderer::render, utils::logger};
 
 fn main() {
     let config = parse_command_line();
@@ -31,11 +30,9 @@ fn main() {
     let display = glium::Display::new(wb, cb, &events_loop).unwrap();
 
     // Create a communication channel between the UI thread and the rendering thread
-    let (render_tx, ui_rx) = mpsc::channel::<Vec<f32>>();
+    let (render_tx, ui_rx) = mpsc::channel::<Vec<Pixel>>();
 
     let config_render = config.clone();
-
-    let render_time = Instant::now();
 
     // Spawn the main rendering thread
     std::thread::spawn(move || {
@@ -59,42 +56,30 @@ fn main() {
         // In case we queried data update the texture on the gpu
         if let Ok(image_data) = data_query {
             debug!("Received new data!");
-            if image_data[40] > 10.0 {
-                println!("Hey");
-            }
+            let data = image_data
+                .iter()
+                .map(|p| {
+                    vec![
+                        p.radiance_estimate.x as f32,
+                        p.radiance_estimate.y as f32,
+                        p.radiance_estimate.z as f32,
+                        p.filter_weights as f32,
+                    ]
+                })
+                .flatten()
+                .collect::<Vec<f32>>();
             let image = glium::texture::RawImage2d::from_raw_rgba(
-                image_data,
+                data,
                 (config.im_width as u32, config.im_height as u32),
             );
 
-            render_texture = glium::texture::Texture2d::new(&display, image).unwrap();
-
-            // if samples < config.spp as u32 {
-            //     display.gl_window().window().set_title(
-            //         format!(
-            //             "Taranaki [Rendering progression {} of {}]",
-            //              config.spp
-            //         )
-            //         .as_str(),
-            //     );
-            // } else {
-            //     let elapsed_time = render_time.elapsed().as_secs();
-            //     if elapsed_time > 60 {
-            //         display.gl_window().window().set_title(
-            //             format!(
-            //                 "Taranaki [Done in {}m{}]",
-            //                 elapsed_time / 60,
-            //                 elapsed_time % 60
-            //             )
-            //             .as_str(),
-            //         );
-            //     } else {
-            //         display
-            //             .gl_window()
-            //             .window()
-            //             .set_title(format!("Taranaki [Done in {}s]", elapsed_time).as_str());
-            //     }
-            // }
+            render_texture = glium::texture::Texture2d::with_format(
+                &display,
+                image,
+                glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                glium::texture::MipmapsOption::NoMipmap,
+            )
+            .unwrap();
         }
 
         let (win_width, win_height) = (
