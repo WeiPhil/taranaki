@@ -1,6 +1,11 @@
-use log::{debug, info};
+use std::sync::{Arc, Mutex};
+
+use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
-use taranaki_core::{renderer::render, utils::logger};
+use taranaki_core::{
+    bbox::Bbox2u, film::Film, filters::RecFilter, renderer::render, utils::logger,
+    utils::vector::Point2u,
+};
 
 fn main() {
     let config = parse_command_line();
@@ -9,10 +14,15 @@ fn main() {
 
     info!("Running in CLI mode");
 
-    debug!(
-        "Command line settings: spp {} , scene_name {} , output_filename {} , depth {}, width {}, height {}, single_threaded? {}, progressive? {}",
-        config.spp, config.scene_name, config.output_filename, config.max_depth, config.im_width, config.im_height, config.single_threaded, config.progressive
+    let film = Film::new(
+        Point2u::new(config.im_width, config.im_height),
+        Some(Bbox2u::new(
+            Point2u::new(0, 0),
+            Point2u::new(config.im_width, config.im_height),
+        )),
+        RecFilter { radius: 4.0 },
+        config.output_filename.clone(),
     );
 
-    render(config, None);
+    render(Arc::new(Mutex::new(film)), config);
 }

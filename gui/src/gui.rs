@@ -1,0 +1,180 @@
+use std::{sync::Arc, sync::Mutex, time::Instant};
+
+use glium::{
+    glutin::{self, event::VirtualKeyCode},
+    implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
+};
+use taranaki_core::{config::RenderConfiguration, film::Film, renderer::render};
+
+#[derive(Copy, Clone)]
+struct VertexGl {
+    position: [f32; 2],
+    tex_coords: [f32; 2],
+}
+
+implement_vertex!(VertexGl, position, tex_coords);
+
+pub struct Gui;
+
+impl Gui {
+    pub fn run(film: Film, config: RenderConfiguration) {
+        let film = Arc::new(Mutex::new(film));
+
+        // 1. The **winit::EventsLoop** for handling events.
+        let events_loop = glium::glutin::event_loop::EventLoop::new();
+        // 2. Parameters for building the Window.
+        let wb = glium::glutin::window::WindowBuilder::new()
+            .with_inner_size(glium::glutin::dpi::LogicalSize::new(
+                config.im_width as f32,
+                config.im_height as f32,
+            ))
+            .with_title("Taranaki");
+        // 3. Parameters for building the OpenGL context.
+        let cb = glium::glutin::ContextBuilder::new();
+        // 4. Build the Display with the given window and OpenGL context parameters and register the
+        //    window with the events_loop.
+        let display = glium::Display::new(wb, cb, &events_loop).unwrap();
+
+        // Create a communication channel between the UI thread and the rendering thread
+        // let (render_tx, ui_rx) = mpsc::channel::<Vec<Pixel>>();
+
+        let render_config = config.clone();
+        let cloned_film = film.clone();
+        // Spawn the main rendering thread
+        std::thread::spawn(move || {
+            render(cloned_film, render_config);
+        });
+
+        let (program, plane_vertex_buffer, plane_indices) = prepare_render_frame(&display);
+
+        let mut counter = 40;
+
+        events_loop.run(move |ev, _, control_flow| {
+            // Clear buffers
+            let mut frame = display.draw();
+            frame.clear_color(0.0, 0.0, 0.0, 1.0);
+
+            // Check if new data arrived
+            let data = film
+                .lock()
+                .unwrap()
+                .get_pixel_data()
+                .iter()
+                .map(|p| {
+                    vec![
+                        p.radiance_estimate.x as f32,
+                        p.radiance_estimate.y as f32,
+                        p.radiance_estimate.z as f32,
+                        p.filter_weights as f32,
+                    ]
+                })
+                .flatten()
+                .collect::<Vec<f32>>();
+            let image = glium::texture::RawImage2d::from_raw_rgba(
+                data,
+                (config.im_width as u32, config.im_height as u32),
+            );
+
+            let render_texture = glium::texture::Texture2d::with_format(
+                &display,
+                image,
+                glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                glium::texture::MipmapsOption::NoMipmap,
+            )
+            .unwrap();
+
+            let (win_width, win_height) = (
+                display.gl_window().window().inner_size().width,
+                display.gl_window().window().inner_size().height,
+            );
+
+            frame
+                .draw(
+                    &plane_vertex_buffer,
+                    &plane_indices,
+                    &program,
+                    &uniform! {
+                        win_aspect_ratio: win_width as f32 / win_height as f32,
+                        cam_aspect_ratio:  config.aspect_ratio as f32,
+                        tex: &render_texture,
+                    }, //&glium::uniforms::EmptyUniforms,
+                    &Default::default(),
+                )
+                .unwrap();
+
+            frame.finish().unwrap();
+
+            // Wait a bit until polling for window events
+            let next_frame_time = Instant::now() + std::time::Duration::from_nanos(16_666_667);
+            *control_flow = glutin::event_loop::ControlFlow::WaitUntil(next_frame_time);
+            match ev {
+                glutin::event::Event::WindowEvent { event, .. } => match event {
+                    glutin::event::WindowEvent::CloseRequested => {
+                        *control_flow = glutin::event_loop::ControlFlow::Exit;
+                    }
+                    glutin::event::WindowEvent::KeyboardInput { input, .. } => {
+                        match input.virtual_keycode {
+                            Some(VirtualKeyCode::Escape) => {
+                                *control_flow = glutin::event_loop::ControlFlow::Exit;
+                            }
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                },
+                _ => (),
+            }
+        });
+    }
+}
+
+fn prepare_render_frame(
+    display: &glium::Display,
+) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
+    // Vertex shader used by the program (input are vertex positions which are then transformed and processed by the pipeline)
+    let vertex_shader_src = std::fs::read_to_string("data/shader.vert").unwrap();
+
+    // For every position and the interpolated pixels inbetween this outputs a color after some computations
+    let fragment_shader_src = std::fs::read_to_string("data/shader.frag").unwrap();
+
+    // The program that creates
+    let program = glium::Program::from_source(
+        display,
+        vertex_shader_src.as_ref(),
+        fragment_shader_src.as_ref(),
+        None,
+    )
+    .unwrap();
+
+    let plane_vertex_buffer = VertexBuffer::new(
+        display,
+        &[
+            VertexGl {
+                position: [-1.0, 1.0],
+                tex_coords: [0.0, 1.0],
+            },
+            VertexGl {
+                position: [-1.0, -1.0],
+                tex_coords: [0.0, 0.0],
+            },
+            VertexGl {
+                position: [1.0, -1.0],
+                tex_coords: [1.0, 0.0],
+            },
+            VertexGl {
+                position: [1.0, 1.0],
+                tex_coords: [1.0, 1.0],
+            },
+        ],
+    )
+    .unwrap();
+
+    let plane_indices = IndexBuffer::new(
+        display,
+        glium::index::PrimitiveType::TrianglesList,
+        &[0, 1, 2, 0, 2, 3u16],
+    )
+    .unwrap();
+
+    (program, plane_vertex_buffer, plane_indices)
+}

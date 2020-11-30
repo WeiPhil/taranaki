@@ -1,13 +1,11 @@
 use std::{
-    sync::{mpsc::Sender, Arc, Mutex},
+    sync::{Arc, Mutex},
     time::Instant,
 };
 
 use crate::{
-    bbox::Bbox2u,
     config::RenderConfiguration,
-    film::{Film, FilmBlock, FilmBlockGenerator, Pixel},
-    filters::RecFilter,
+    film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
@@ -24,7 +22,7 @@ pub struct Renderer {
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
-pub fn render(config: RenderConfiguration, opt_gui_pipe: Option<Sender<Vec<Pixel>>>) {
+pub fn render(film: Arc<Mutex<Film>>, config: RenderConfiguration) {
     let test_scene = Scene::from_config(&config);
 
     let renderer = Renderer {
@@ -33,23 +31,12 @@ pub fn render(config: RenderConfiguration, opt_gui_pipe: Option<Sender<Vec<Pixel
         scene: test_scene,
     };
 
-    renderer.render(opt_gui_pipe);
+    renderer.render(film);
 }
 
 impl Renderer {
-    pub fn render(&self, opt_gui_pipe: Option<Sender<Vec<Pixel>>>) {
+    pub fn render(&self, film: Arc<Mutex<Film>>) {
         info!("Rendering... ");
-
-        let film = Film::new(
-            Point2u::new(self.config.im_width, self.config.im_height),
-            Some(Bbox2u::new(
-                Point2u::new(0, 0),
-                Point2u::new(self.config.im_width, self.config.im_height),
-            )),
-            RecFilter { radius: 4.0 },
-            self.config.output_filename.clone(),
-            opt_gui_pipe,
-        );
 
         let render_time = Instant::now();
 
@@ -97,17 +84,18 @@ impl Renderer {
         film_block
     }
 
-    fn batch_render(&self, film: Film) -> Bitmap {
-        let crop_res = film.cropped_res;
-        let inv_res = film.inv_resolution;
+    fn batch_render(&self, film: Arc<Mutex<Film>>) -> Bitmap {
+        let mutex_film = film.lock().unwrap();
+        let crop_res = mutex_film.cropped_res;
+        let inv_res = mutex_film.inv_resolution;
 
         let film_block_generator = FilmBlockGenerator::new_batch(
-            film.filter.clone(),
-            film.sampling_bounds.clone(),
-            film.bounds.clone(),
+            mutex_film.filter.clone(),
+            mutex_film.sampling_bounds.clone(),
+            mutex_film.bounds.clone(),
         );
 
-        let mutex_film = Mutex::new(film);
+        drop(mutex_film);
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
@@ -122,7 +110,7 @@ impl Renderer {
                     );
 
                     // Acquires the film and add the block's contributions to the final image
-                    let mut acquired_film = mutex_film.lock().unwrap();
+                    let mut acquired_film = film.lock().unwrap();
                     acquired_film.merge_film_block(rendered_block);
                 };
 
@@ -133,35 +121,37 @@ impl Renderer {
                 };
 
                 Bitmap::new(
-                    mutex_film.lock().unwrap().get_current_image(),
+                    film.lock().unwrap().get_current_image(),
                     Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
                 )
             }
         }
     }
 
-    fn progressive_render(&self, film: Film) -> Bitmap {
-        let crop_res = film.cropped_res;
-        let inv_res = film.inv_resolution;
+    fn progressive_render(&self, film: Arc<Mutex<Film>>) -> Bitmap {
+        let factor = 1;
+        let mutex_film = film.lock().unwrap();
+        let crop_res = mutex_film.cropped_res;
+        let inv_res = mutex_film.inv_resolution;
 
         let film_block_generator = FilmBlockGenerator::new_progressive(
-            film.filter.clone(),
-            film.sampling_bounds.clone(),
-            film.bounds.clone(),
-            self.config.spp / 8,
+            mutex_film.filter.clone(),
+            mutex_film.sampling_bounds.clone(),
+            mutex_film.bounds.clone(),
+            self.config.spp / factor,
         );
 
-        let mutex_film = Mutex::new(film);
+        drop(mutex_film);
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
                 let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
                     // Render a single progression for a block
                     let rendered_block =
-                        self.render_block(film_block, sampler, integrator, inv_res, 8);
+                        self.render_block(film_block, sampler, integrator, inv_res, factor);
 
                     // Acquires the film and add the block's contributions to the final image
-                    let mut acquired_film = mutex_film.lock().unwrap();
+                    let mut acquired_film = film.lock().unwrap();
                     acquired_film.merge_film_block(rendered_block);
                 };
 
@@ -172,7 +162,7 @@ impl Renderer {
                 };
 
                 Bitmap::new(
-                    mutex_film.lock().unwrap().get_current_image(),
+                    film.lock().unwrap().get_current_image(),
                     Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
                 )
             }

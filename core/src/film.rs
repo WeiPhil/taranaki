@@ -1,4 +1,4 @@
-use std::sync::{mpsc::Sender, Arc, Mutex};
+use std::sync::Mutex;
 
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
@@ -29,7 +29,7 @@ pub struct Pixel {
 }
 
 pub struct Film {
-    resolution: Vector2u,
+    _resolution: Vector2u,
     pub cropped_res: Vector2u,
     pub inv_resolution: Vector2f,
     /// The bounds of the final stored image
@@ -41,7 +41,6 @@ pub struct Film {
     pixels: Vec<Pixel>,
     _filename: String,
     pub filter: RecFilter,
-    opt_gui_pipe: Option<Sender<Vec<Pixel>>>,
 }
 
 impl Film {
@@ -50,7 +49,6 @@ impl Film {
         crop_region: Option<Bbox2u>,
         rec_filter: RecFilter,
         _filename: String,
-        opt_gui_pipe: Option<Sender<Vec<Pixel>>>,
     ) -> Film {
         // TODO : Precompute filter weight table
         let cropped_res = match crop_region.clone() {
@@ -69,7 +67,7 @@ impl Film {
         let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius);
 
         Film {
-            resolution,
+            _resolution: resolution,
             inv_resolution: Vector2f::new(1.0 / resolution.x as Float, 1.0 / resolution.y as Float),
             cropped_res,
             bounds,
@@ -77,7 +75,6 @@ impl Film {
             pixels: vec![Pixel::default(); (cropped_res.x * cropped_res.y) as usize],
             _filename,
             filter: rec_filter,
-            opt_gui_pipe,
         }
     }
 
@@ -123,33 +120,11 @@ impl Film {
                 row_processed += 1;
             }
         }
-        if let Some(gui_pipe) = &self.opt_gui_pipe {
-            match gui_pipe.send(self.get_pixel_data()) {
-                Ok(()) => debug!("Successfully Sent "),
-                Err(err) => {
-                    error!(
-                        "Something went terribly wrong while sending the data : {}",
-                        err
-                    )
-                }
-            }
-        }
     }
 
     /// Returns the raw data stored in the film, storing the weights in the alpha channel
-    pub fn get_pixel_data(&self) -> Vec<Pixel> {
-        self.pixels.clone()
-        // .iter()
-        // .map(|p| {z
-        //     vec![
-        //         p.radiance_estimate.x as f32,
-        //         p.radiance_estimate.y as f32,
-        //         p.radiance_estimate.z as f32,
-        //         p.filter_weights as f32,
-        //     ]
-        // })
-        // .flatten()
-        // .collect::<Vec<f32>>()
+    pub fn get_pixel_data(&self) -> &Vec<Pixel> {
+        &self.pixels
     }
 
     pub fn get_current_image(&self) -> Vec<Color3f> {
@@ -258,14 +233,17 @@ pub struct FilmBlockGenerator {
     filter: RecFilter,
     sampling_bounds: Bbox2i,
     film_bounds: Bbox2i,
-    processed_blocks: Mutex<Point2u>,
+    /// The currently processed block
+    processed_block: Mutex<Point2u>,
     num_blocks: Point2u,
     total_num_blocks: UInt,
     /**
      *  The number of times the block generator will process all the blocks.
      *  When rendering in progressive mode this will correspond to the number of samples used.
+     *  This member is also responsible for the thread-safe block generation.
      */
     num_rounds: UInt,
+    num_rounds_left: Mutex<UInt>,
 }
 
 impl FilmBlockGenerator {
@@ -286,10 +264,11 @@ impl FilmBlockGenerator {
             filter,
             sampling_bounds,
             film_bounds,
-            processed_blocks: Mutex::new(Point2u::zeros()),
+            processed_block: Mutex::new(Point2u::zeros()),
             num_blocks,
             total_num_blocks: num_blocks.x * num_blocks.y,
             num_rounds: 1,
+            num_rounds_left: Mutex::new(1),
         }
     }
 
@@ -311,15 +290,16 @@ impl FilmBlockGenerator {
             filter,
             sampling_bounds,
             film_bounds,
-            processed_blocks: Mutex::new(Point2u::zeros()),
+            processed_block: Mutex::new(Point2u::zeros()),
             num_blocks,
             total_num_blocks: num_blocks.x * num_blocks.y * spp,
             num_rounds: spp,
+            num_rounds_left: Mutex::new(spp),
         }
     }
 
     /// Given an area of pixels that have to be sampled returns a film block with appropriate bounds
-    fn next_block(&self, pixel_bounds: Bbox2i, processed_blocks: Point2u) -> (FilmBlock, Sampler) {
+    fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Point2f::new(0.5, 0.5);
         let filter_radius = Point2f::new(self.filter.radius, self.filter.radius);
@@ -340,12 +320,7 @@ impl FilmBlockGenerator {
         // Clip to film bounds
         let clipped_block_bounds = block_bounds.intersect(&self.film_bounds);
 
-        let seed = processed_blocks.x + (self.num_blocks.y * processed_blocks.y);
-
-        (
-            FilmBlock::new(clipped_block_bounds, pixel_bounds, self.filter.clone()),
-            Sampler::Independent(Independent::new(seed)),
-        )
+        FilmBlock::new(clipped_block_bounds, pixel_bounds, self.filter.clone())
     }
 }
 
@@ -353,19 +328,21 @@ impl FilmBlockGenerator {
 impl Iterator for FilmBlockGenerator {
     type Item = (FilmBlock, Sampler);
     fn next(&mut self) -> Option<Self::Item> {
-        let mut processed_blocks = self.processed_blocks.lock().unwrap();
+        // Those mutex are actually unecessary since this will only run single threaded
+        let mut num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
+        let mut processed_blocks_mutex = self.processed_block.lock().unwrap();
 
         // In case we finished a round reset the block generator for the next round
-        if *processed_blocks == self.num_blocks - Point2u::new(1, 1) {
-            self.num_rounds -= 1;
-            processed_blocks.x = 0;
-            processed_blocks.y = 0;
+        if *processed_blocks_mutex == self.num_blocks - Point2u::new(1, 1) {
+            *num_rounds_left_mutex -= 1;
+            processed_blocks_mutex.x = 0;
+            processed_blocks_mutex.y = 0;
         }
         // If all the rounds have been completed stop
-        if self.num_rounds == 0 {
+        if *num_rounds_left_mutex == 0 {
             None
         } else {
-            let (x, y) = (processed_blocks.x, processed_blocks.y);
+            let (x, y) = (processed_blocks_mutex.x, processed_blocks_mutex.y);
             let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE) as Int;
             let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
             let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE) as Int;
@@ -373,13 +350,24 @@ impl Iterator for FilmBlockGenerator {
             let pixel_area_bounds =
                 Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
 
-            processed_blocks.x += 1;
-            if processed_blocks.x == self.num_blocks.x {
-                processed_blocks.x = 0;
-                processed_blocks.y += 1;
+            processed_blocks_mutex.x += 1;
+            if processed_blocks_mutex.x == self.num_blocks.x {
+                processed_blocks_mutex.x = 0;
+                processed_blocks_mutex.y += 1;
             }
 
-            Some(self.next_block(pixel_area_bounds, *processed_blocks))
+            let seed = processed_blocks_mutex.x
+                + self.num_blocks.x
+                    * (processed_blocks_mutex.y + self.num_blocks.y * (*num_rounds_left_mutex));
+
+            // We can safely drop the lock on the mutex at that point
+            drop(num_rounds_left_mutex);
+            drop(processed_blocks_mutex);
+
+            Some((
+                self.next_block(pixel_area_bounds),
+                Sampler::Independent(Independent::new(seed)),
+            ))
         }
     }
 }
@@ -392,12 +380,15 @@ impl ParallelIterator for FilmBlockGenerator {
     where
         C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>,
     {
-        (0..(self.total_num_blocks * self.num_rounds))
+        (0..(self.total_num_blocks))
             .into_par_iter()
             .map(|_| {
-                let mut processed_blocks = self.processed_blocks.lock().unwrap();
+                // Ensure thread-safety of the following mutable calls on self
+                // let num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
+                let mut processed_blocks_mutex = self.processed_block.lock().unwrap();
+                let mut num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
 
-                let (x, y) = (processed_blocks.x, processed_blocks.y);
+                let (x, y) = (processed_blocks_mutex.x, processed_blocks_mutex.y);
                 let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE) as Int;
                 let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
                 let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE) as Int;
@@ -405,17 +396,35 @@ impl ParallelIterator for FilmBlockGenerator {
                 let pixel_area_bounds =
                     Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
 
-                processed_blocks.x += 1;
-                if processed_blocks.x == self.num_blocks.x {
-                    processed_blocks.x = 0;
-                    processed_blocks.y += 1;
+                processed_blocks_mutex.x += 1;
+                if processed_blocks_mutex.x == self.num_blocks.x {
+                    processed_blocks_mutex.x = 0;
+                    processed_blocks_mutex.y += 1;
                 }
                 // When reaching the last block reset the processed blocks for the next round
-                if *processed_blocks == self.num_blocks - Point2u::new(1, 1) {
-                    processed_blocks.x = 0;
-                    processed_blocks.y = 0;
+                if *processed_blocks_mutex == self.num_blocks - Point2u::new(1, 1) {
+                    processed_blocks_mutex.x = 0;
+                    processed_blocks_mutex.y = 0;
+                    *num_rounds_left_mutex -= 1;
+                    info!(
+                        "Rendered progression {} of {}",
+                        self.num_rounds - *num_rounds_left_mutex,
+                        self.num_rounds
+                    )
                 }
-                self.next_block(pixel_area_bounds, *processed_blocks)
+
+                let seed = processed_blocks_mutex.x
+                    + self.num_blocks.x
+                        * (processed_blocks_mutex.y + self.num_blocks.y * (*num_rounds_left_mutex));
+
+                // We can safely drop the lock on the mutex at that point
+                // drop(num_rounds_left_mutex);
+                drop(processed_blocks_mutex);
+
+                (
+                    self.next_block(pixel_area_bounds),
+                    Sampler::Independent(Independent::new(seed)),
+                )
             })
             .drive_unindexed(consumer)
     }
