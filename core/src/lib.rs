@@ -8,6 +8,7 @@ extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
 extern crate rayon;
+extern crate spin;
 extern crate superslice;
 extern crate tobj;
 

@@ -1,3 +1,4 @@
+use spin::RwLock;
 use std::sync::Mutex;
 
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -38,7 +39,7 @@ pub struct Film {
     /// i.e always larger or equal than the storage_bounds
     pub sampling_bounds: Bbox2i,
     /// The splatted values
-    pixels: Vec<Pixel>,
+    pixels: Vec<RwLock<Pixel>>,
     _filename: String,
     pub filter: RecFilter,
 }
@@ -66,13 +67,17 @@ impl Film {
 
         let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius);
 
+        let pixels = std::iter::repeat_with(|| RwLock::new(Pixel::default()))
+            .take((cropped_res.x * cropped_res.y) as usize)
+            .collect();
+
         Film {
             _resolution: resolution,
             inv_resolution: Vector2f::new(1.0 / resolution.x as Float, 1.0 / resolution.y as Float),
             cropped_res,
             bounds,
             sampling_bounds,
-            pixels: vec![Pixel::default(); (cropped_res.x * cropped_res.y) as usize],
+            pixels,
             _filename,
             filter: rec_filter,
         }
@@ -101,7 +106,7 @@ impl Film {
     }
 
     /// Consumes a FilmBlock and writes its content to the main film and uploads it to the gpu
-    pub fn merge_film_block(&mut self, film_block: FilmBlock) {
+    pub fn merge_film_block(&self, film_block: FilmBlock) {
         let film_block_min_x = film_block.bounds.min.x as usize;
         let film_width = (self.bounds.max.x - self.bounds.min.x) as usize;
         let start_index = (film_block.bounds.min.y as usize) * film_width + film_block_min_x;
@@ -109,8 +114,10 @@ impl Film {
 
         let mut row_processed = 0;
         for pixel in film_block.data {
-            self.pixels[running_index].radiance_estimate += pixel.radiance_estimate;
-            self.pixels[running_index].filter_weights += pixel.filter_weights;
+            let mut pixel_mutex = self.pixels[running_index].write();
+            pixel_mutex.radiance_estimate += pixel.radiance_estimate;
+            pixel_mutex.filter_weights += pixel.filter_weights;
+            drop(pixel_mutex);
 
             if row_processed == (film_block.bounds_width - 1) {
                 running_index += film_width - film_block.bounds_width + 1;
@@ -123,14 +130,17 @@ impl Film {
     }
 
     /// Returns the raw data stored in the film, storing the weights in the alpha channel
-    pub fn get_pixel_data(&self) -> &Vec<Pixel> {
+    pub fn get_pixel_data(&self) -> &Vec<RwLock<Pixel>> {
         &self.pixels
     }
 
     pub fn get_current_image(&self) -> Vec<Color3f> {
         self.pixels
             .iter()
-            .map(|p| p.radiance_estimate / p.filter_weights)
+            .map(|p| {
+                let pixel_read = p.read();
+                pixel_read.radiance_estimate / pixel_read.filter_weights
+            })
             .collect::<Vec<Color3f>>()
     }
 }

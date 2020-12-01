@@ -1,10 +1,22 @@
-use std::{sync::Arc, sync::Mutex, time::Instant};
+use std::{
+    sync::mpsc::{self, Sender},
+    sync::Arc,
+    thread,
+    time::Instant,
+};
 
 use glium::{
     glutin::{self, event::VirtualKeyCode},
-    implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
+    implement_vertex,
+    texture::RawImage2d,
+    uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
-use taranaki_core::{config::RenderConfiguration, film::Film, renderer::render};
+
+use taranaki_core::{
+    config::RenderConfiguration,
+    film::{Film, Pixel},
+    renderer::render,
+};
 
 #[derive(Copy, Clone)]
 struct VertexGl {
@@ -18,7 +30,7 @@ pub struct Gui;
 
 impl Gui {
     pub fn run(film: Film, config: RenderConfiguration) {
-        let film = Arc::new(Mutex::new(film));
+        let film = Arc::new(film);
 
         // 1. The **winit::EventsLoop** for handling events.
         let events_loop = glium::glutin::event_loop::EventLoop::new();
@@ -47,47 +59,52 @@ impl Gui {
 
         let (program, plane_vertex_buffer, plane_indices) = prepare_render_frame(&display);
 
-        let mut counter = 40;
+        let mut rendered_texture = glium::texture::Texture2d::empty(
+            &display,
+            config.im_width as u32,
+            config.im_height as u32,
+        )
+        .unwrap();
+
+        let (tex_sender, tex_receiver) = mpsc::channel();
+
+        let mut update_texture = true;
 
         events_loop.run(move |ev, _, control_flow| {
             // Clear buffers
             let mut frame = display.draw();
             frame.clear_color(0.0, 0.0, 0.0, 1.0);
 
-            // Check if new data arrived
-            let data = film
-                .lock()
-                .unwrap()
-                .get_pixel_data()
-                .iter()
-                .map(|p| {
-                    vec![
-                        p.radiance_estimate.x as f32,
-                        p.radiance_estimate.y as f32,
-                        p.radiance_estimate.z as f32,
-                        p.filter_weights as f32,
-                    ]
-                })
-                .flatten()
-                .collect::<Vec<f32>>();
-            let image = glium::texture::RawImage2d::from_raw_rgba(
-                data,
-                (config.im_width as u32, config.im_height as u32),
-            );
+            // Check if we need to update the texture again and if yes
+            if update_texture {
+                let film = film.clone();
+                let tex_sender = tex_sender.clone();
+                thread::spawn(move || {
+                    copy_texture(film, tex_sender);
+                });
+                // We block any further updates of the texture until job completion
+                update_texture = false;
+            }
 
-            let render_texture = glium::texture::Texture2d::with_format(
-                &display,
-                image,
-                glium::texture::UncompressedFloatFormat::F32F32F32F32,
-                glium::texture::MipmapsOption::NoMipmap,
-            )
-            .unwrap();
+            // Check if we received the new texture yet and update if yes
+            if let Ok(texture) = tex_receiver.try_recv() {
+                rendered_texture = glium::texture::Texture2d::with_format(
+                    &display,
+                    texture,
+                    glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                    glium::texture::MipmapsOption::NoMipmap,
+                )
+                .unwrap();
+                update_texture = true;
+            }
 
+            // Get the window size to adjust rendered texture format
             let (win_width, win_height) = (
                 display.gl_window().window().inner_size().width,
                 display.gl_window().window().inner_size().height,
             );
 
+            // Draw the texture
             frame
                 .draw(
                     &plane_vertex_buffer,
@@ -96,7 +113,7 @@ impl Gui {
                     &uniform! {
                         win_aspect_ratio: win_width as f32 / win_height as f32,
                         cam_aspect_ratio:  config.aspect_ratio as f32,
-                        tex: &render_texture,
+                        tex: &rendered_texture,
                     }, //&glium::uniforms::EmptyUniforms,
                     &Default::default(),
                 )
@@ -105,7 +122,7 @@ impl Gui {
             frame.finish().unwrap();
 
             // Wait a bit until polling for window events
-            let next_frame_time = Instant::now() + std::time::Duration::from_nanos(16_666_667);
+            let next_frame_time = Instant::now() + std::time::Duration::from_nanos(5 * 16_666_667);
             *control_flow = glutin::event_loop::ControlFlow::WaitUntil(next_frame_time);
             match ev {
                 glutin::event::Event::WindowEvent { event, .. } => match event {
@@ -125,6 +142,34 @@ impl Gui {
                 _ => (),
             }
         });
+    }
+}
+
+fn copy_texture(film: Arc<Film>, tex_sender: Sender<RawImage2d<f32>>) {
+    let data = film
+        .get_pixel_data()
+        .iter()
+        .flat_map(|p| {
+            let pixel = match p.try_read() {
+                Some(pix_mut) => (*pix_mut).clone(),
+                _ => Pixel::default(),
+            };
+            vec![
+                pixel.radiance_estimate.x as f32,
+                pixel.radiance_estimate.y as f32,
+                pixel.radiance_estimate.z as f32,
+                pixel.filter_weights as f32,
+            ]
+        })
+        .collect::<Vec<f32>>();
+
+    let texture = glium::texture::RawImage2d::from_raw_rgba(
+        data,
+        (film.cropped_res.x as u32, film.cropped_res.x as u32),
+    );
+
+    if let Err(err) = tex_sender.send(texture) {
+        println!("Couldn't send the texture: {}", err);
     }
 }
 

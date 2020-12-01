@@ -1,7 +1,4 @@
-use std::{
-    sync::{Arc, Mutex},
-    time::Instant,
-};
+use std::{sync::Arc, time::Instant};
 
 use crate::{
     config::RenderConfiguration,
@@ -22,7 +19,7 @@ pub struct Renderer {
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
-pub fn render(film: Arc<Mutex<Film>>, config: RenderConfiguration) {
+pub fn render(film: Arc<Film>, config: RenderConfiguration) {
     let test_scene = Scene::from_config(&config);
 
     let renderer = Renderer {
@@ -35,7 +32,7 @@ pub fn render(film: Arc<Mutex<Film>>, config: RenderConfiguration) {
 }
 
 impl Renderer {
-    pub fn render(&self, film: Arc<Mutex<Film>>) {
+    pub fn render(&self, film: Arc<Film>) {
         info!("Rendering... ");
 
         let render_time = Instant::now();
@@ -84,18 +81,15 @@ impl Renderer {
         film_block
     }
 
-    fn batch_render(&self, film: Arc<Mutex<Film>>) -> Bitmap {
-        let mutex_film = film.lock().unwrap();
-        let crop_res = mutex_film.cropped_res;
-        let inv_res = mutex_film.inv_resolution;
+    fn batch_render(&self, film: Arc<Film>) -> Bitmap {
+        let crop_res = film.cropped_res;
+        let inv_res = film.inv_resolution;
 
         let film_block_generator = FilmBlockGenerator::new_batch(
-            mutex_film.filter.clone(),
-            mutex_film.sampling_bounds.clone(),
-            mutex_film.bounds.clone(),
+            film.filter.clone(),
+            film.sampling_bounds.clone(),
+            film.bounds.clone(),
         );
-
-        drop(mutex_film);
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
@@ -110,8 +104,7 @@ impl Renderer {
                     );
 
                     // Acquires the film and add the block's contributions to the final image
-                    let mut acquired_film = film.lock().unwrap();
-                    acquired_film.merge_film_block(rendered_block);
+                    film.merge_film_block(rendered_block);
                 };
 
                 if self.config.single_threaded {
@@ -121,27 +114,25 @@ impl Renderer {
                 };
 
                 Bitmap::new(
-                    film.lock().unwrap().get_current_image(),
+                    film.get_current_image(),
                     Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
                 )
             }
         }
     }
 
-    fn progressive_render(&self, film: Arc<Mutex<Film>>) -> Bitmap {
+    fn progressive_render(&self, film: Arc<Film>) -> Bitmap {
         let factor = 1;
-        let mutex_film = film.lock().unwrap();
-        let crop_res = mutex_film.cropped_res;
-        let inv_res = mutex_film.inv_resolution;
+
+        let crop_res = film.cropped_res;
+        let inv_res = film.inv_resolution;
 
         let film_block_generator = FilmBlockGenerator::new_progressive(
-            mutex_film.filter.clone(),
-            mutex_film.sampling_bounds.clone(),
-            mutex_film.bounds.clone(),
+            film.filter.clone(),
+            film.sampling_bounds.clone(),
+            film.bounds.clone(),
             self.config.spp / factor,
         );
-
-        drop(mutex_film);
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
@@ -150,9 +141,7 @@ impl Renderer {
                     let rendered_block =
                         self.render_block(film_block, sampler, integrator, inv_res, factor);
 
-                    // Acquires the film and add the block's contributions to the final image
-                    let mut acquired_film = film.lock().unwrap();
-                    acquired_film.merge_film_block(rendered_block);
+                    film.merge_film_block(rendered_block);
                 };
 
                 if self.config.single_threaded {
@@ -162,7 +151,7 @@ impl Renderer {
                 };
 
                 Bitmap::new(
-                    film.lock().unwrap().get_current_image(),
+                    film.get_current_image(),
                     Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
                 )
             }

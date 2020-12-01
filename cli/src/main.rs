@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
@@ -24,5 +24,5 @@ fn main() {
         config.output_filename.clone(),
     );
 
-    render(Arc::new(Mutex::new(film)), config);
+    render(Arc::new(film), config);
 }

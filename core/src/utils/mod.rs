@@ -11,14 +11,17 @@ pub type Float = f64;
 pub type Int = i64;
 pub type UInt = u64;
 
+// use std::f32;
+// use std::f32::consts;
 use std::f64;
+use std::f64::consts;
 
-pub const PI: Float = f64::consts::PI;
-pub const INV_PI: Float = 1.0 / f64::consts::PI;
-pub const INV_2PI: Float = 1.0 / (2.0 * f64::consts::PI);
-pub const PI_2: Float = f64::consts::PI / 2.0;
-pub const INF: Float = std::f64::INFINITY;
-pub const NEG_INF: Float = std::f64::NEG_INFINITY;
+pub const PI: Float = consts::PI;
+pub const INV_PI: Float = 1.0 / consts::PI;
+pub const INV_2PI: Float = 1.0 as Float / (2.0 as Float * PI);
+pub const PI_2: Float = consts::PI / 2.0;
+pub const INF: Float = Float::INFINITY;
+pub const NEG_INF: Float = Float::NEG_INFINITY;
 
 #[allow(dead_code)]
-pub const PI_4: Float = f64::consts::PI / 4.0;
+pub const PI_4: Float = consts::PI / 4.0;
