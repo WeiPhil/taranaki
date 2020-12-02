@@ -1,7 +1,11 @@
 use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::{
-    bbox::Bbox2u, film::Film, filters::RecFilter, utils::logger, utils::vector::Point2u,
+    bbox::Bbox2u,
+    film::Film,
+    filters::{gaussian::Gaussian, RecFilter},
+    utils::logger,
+    utils::vector::Point2u,
 };
 use taranaki_gui::gui::Gui;
 
@@ -18,7 +22,8 @@ fn main() {
             Point2u::new(0, 0),
             Point2u::new(config.im_width, config.im_height),
         )),
-        RecFilter { radius: 4.0 },
+        // RecFilter::Mean(Mean::new().with_radius(4.0)),
+        RecFilter::Gaussian(Gaussian::new()),
         config.output_filename.clone(),
     );
 

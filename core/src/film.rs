@@ -1,12 +1,10 @@
+use spin::Mutex;
 use spin::RwLock;
-use std::sync::Mutex;
-
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 use crate::{
     bbox::Bbox2i,
     bbox::Bbox2u,
-    filters::RecFilter,
+    filters::{RecFilter, RecFilterPlugin},
     samplers::Independent,
     samplers::Sampler,
     utils::vector::Color3f,
@@ -17,6 +15,7 @@ use crate::{
         Float, Int, UInt,
     },
 };
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 const BLOCK_SIZE: UInt = 32;
 
@@ -65,7 +64,7 @@ impl Film {
             Some(bbox) => Bbox2i::from(bbox),
         };
 
-        let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius);
+        let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius());
 
         let pixels = std::iter::repeat_with(|| RwLock::new(Pixel::default()))
             .take((cropped_res.x * cropped_res.y) as usize)
@@ -189,7 +188,7 @@ impl FilmBlock {
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
         // Compute discrete pixel bounds to which samples can contribute to
         let half_pixel = Point2f::new(0.5, 0.5);
-        let filter_radius = Point2f::new(self.filter.radius, self.filter.radius);
+        let filter_radius = Point2f::new(self.filter.radius(), self.filter.radius());
         let min_bound: Point2f = pos - half_pixel - filter_radius;
         let max_bound: Point2f = pos - half_pixel + filter_radius;
 
@@ -212,10 +211,8 @@ impl FilmBlock {
             for x in pos_bbox.min.x..pos_bbox.max.x {
                 // let pixel = self.pixel(Point2u::new(x, y));
                 //  Bruteforce evaluate filter value at pixel (TODO : precompute later)
-                let filter_weight = self.filter.eval(
-                    x as Float - discrete_float_pos.x,
-                    y as Float - discrete_float_pos.y,
-                );
+                let filter_weight = self.filter.eval(x as Float - discrete_float_pos.x)
+                    * self.filter.eval(y as Float - discrete_float_pos.y);
                 let weighted_radiance_estimate = radiance_estimate * sample_weight * filter_weight;
                 // println!("Point2i::new(x, y) {}", Point2i::new(x, y));
                 self.add_contribution(
@@ -312,7 +309,7 @@ impl FilmBlockGenerator {
     fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Point2f::new(0.5, 0.5);
-        let filter_radius = Point2f::new(self.filter.radius, self.filter.radius);
+        let filter_radius = Point2f::new(self.filter.radius(), self.filter.radius());
         let min_bound: Point2f =
             Point2f::new(pixel_bounds.min.x as Float, pixel_bounds.min.y as Float)
                 - half_pixel
@@ -339,8 +336,8 @@ impl Iterator for FilmBlockGenerator {
     type Item = (FilmBlock, Sampler);
     fn next(&mut self) -> Option<Self::Item> {
         // Those mutex are actually unecessary since this will only run single threaded
-        let mut num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
-        let mut processed_blocks_mutex = self.processed_block.lock().unwrap();
+        let mut num_rounds_left_mutex = self.num_rounds_left.lock();
+        let mut processed_blocks_mutex = self.processed_block.lock();
 
         // In case we finished a round reset the block generator for the next round
         if *processed_blocks_mutex == self.num_blocks - Point2u::new(1, 1) {
@@ -395,8 +392,8 @@ impl ParallelIterator for FilmBlockGenerator {
             .map(|_| {
                 // Ensure thread-safety of the following mutable calls on self
                 // let num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
-                let mut processed_blocks_mutex = self.processed_block.lock().unwrap();
-                let mut num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
+                let mut processed_blocks_mutex = self.processed_block.lock();
+                let mut num_rounds_left_mutex = self.num_rounds_left.lock();
 
                 let (x, y) = (processed_blocks_mutex.x, processed_blocks_mutex.y);
                 let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE) as Int;
@@ -415,7 +412,9 @@ impl ParallelIterator for FilmBlockGenerator {
                 if *processed_blocks_mutex == self.num_blocks - Point2u::new(1, 1) {
                     processed_blocks_mutex.x = 0;
                     processed_blocks_mutex.y = 0;
-                    *num_rounds_left_mutex -= 1;
+                    if *num_rounds_left_mutex > 0 {
+                        *num_rounds_left_mutex -= 1;
+                    }
                     info!(
                         "Rendered progression {} of {}",
                         self.num_rounds - *num_rounds_left_mutex,
