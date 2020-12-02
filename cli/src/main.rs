@@ -3,7 +3,11 @@ use std::sync::Arc;
 use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::{
-    bbox::Bbox2u, film::Film, filters::RecFilter, renderer::render, utils::logger,
+    bbox::Bbox2u,
+    film::Film,
+    filters::{gaussian::Gaussian, RecFilter},
+    renderer::render,
+    utils::logger,
     utils::vector::Point2u,
 };
 
@@ -20,7 +24,7 @@ fn main() {
             Point2u::new(0, 0),
             Point2u::new(config.im_width, config.im_height),
         )),
-        RecFilter { radius: 4.0 },
+        RecFilter::Gaussian(Gaussian::new()),
         config.output_filename.clone(),
     );
 

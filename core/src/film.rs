@@ -17,7 +17,10 @@ use crate::{
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
+/// Film block size
 const BLOCK_SIZE: UInt = 32;
+/// Filter resolution used for the pre-calculated table
+const FILTER_RES: usize = 32;
 
 #[derive(Default, Debug, Clone)]
 pub struct Pixel {
@@ -25,9 +28,9 @@ pub struct Pixel {
     pub radiance_estimate: Color3f,
     // Sumed filter weights (sums to number of contributions for a box filter)
     pub filter_weights: Float,
-    // filter_table : ..
 }
 
+#[derive(Debug)]
 pub struct Film {
     _resolution: Vector2u,
     pub cropped_res: Vector2u,
@@ -41,6 +44,8 @@ pub struct Film {
     pixels: Vec<RwLock<Pixel>>,
     _filename: String,
     pub filter: RecFilter,
+    /// A precomputed table of filter values for fast lookup
+    filter_table: Vec<Float>,
 }
 
 impl Film {
@@ -70,6 +75,18 @@ impl Film {
             .take((cropped_res.x * cropped_res.y) as usize)
             .collect();
 
+        // Precompute the filter weights table asumming separable and radially symetric filters
+        let filter_table: Vec<Float> = (0..=FILTER_RES)
+            .map(|i| {
+                let pos = ((i as Float) * rec_filter.radius()) / FILTER_RES as Float;
+                if i == FILTER_RES {
+                    0.0
+                } else {
+                    rec_filter.eval(pos)
+                }
+            })
+            .collect();
+
         Film {
             _resolution: resolution,
             inv_resolution: Vector2f::new(1.0 / resolution.x as Float, 1.0 / resolution.y as Float),
@@ -79,6 +96,7 @@ impl Film {
             pixels,
             _filename,
             filter: rec_filter,
+            filter_table,
         }
     }
 
@@ -145,28 +163,39 @@ impl Film {
 }
 
 #[derive(Debug)]
-pub struct FilmBlock {
-    pub data: Vec<Pixel>,
-    pub bounds: Bbox2i,
-    pub bounds_width: usize,
-    pub bounds_height: usize,
+pub struct FilmBlock<'film> {
+    film: &'film Film,
+    data: Vec<Pixel>,
+    bounds: Bbox2i,
+    bounds_width: usize,
+    bounds_height: usize,
     pub pixel_area: Bbox2i,
-    pub filter: RecFilter, // filter_table : ..
+    /// Pre-allocated vector of weights used for pixel filtering
+    filter_weights_x: Vec<Float>,
+    /// Pre-allocated vector of weights used for pixel filtering
+    filter_weights_y: Vec<Float>,
+    filter_lookup_rescale: Float,
 }
 
-impl FilmBlock {
-    pub fn new(bounds: Bbox2i, pixel_area: Bbox2i, filter: RecFilter) -> FilmBlock {
+impl<'film> FilmBlock<'film> {
+    pub fn new(film: &'film Film, bounds: Bbox2i, pixel_area: Bbox2i) -> FilmBlock<'film> {
         let len = bounds.volume() as usize;
 
         let bounds_width = (bounds.max.x - bounds.min.x) as usize;
         let bounds_height = (bounds.max.y - bounds.min.y) as usize;
+
+        let pixel_filter_extent = (2.0 * film.filter.radius()).ceil() as usize + 1;
+
         FilmBlock {
+            film,
             data: vec![Pixel::default(); len], // use unsafe{std::mem::zeroed()} ?
             bounds,
             bounds_width,
             bounds_height,
             pixel_area,
-            filter,
+            filter_weights_x: vec![0.0; pixel_filter_extent],
+            filter_weights_y: vec![0.0; pixel_filter_extent],
+            filter_lookup_rescale: FILTER_RES as Float / film.filter.radius(),
         }
     }
 
@@ -188,7 +217,8 @@ impl FilmBlock {
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
         // Compute discrete pixel bounds to which samples can contribute to
         let half_pixel = Point2f::new(0.5, 0.5);
-        let filter_radius = Point2f::new(self.filter.radius(), self.filter.radius());
+        let filter_radius = self.film.filter.radius();
+        let filter_radius = Point2f::new(filter_radius, filter_radius);
         let min_bound: Point2f = pos - half_pixel - filter_radius;
         let max_bound: Point2f = pos - half_pixel + filter_radius;
 
@@ -199,25 +229,32 @@ impl FilmBlock {
         );
 
         // Clip to the block bounds
-        let pos_bbox = block_bounds.intersect(&Bbox2i::new(self.bounds.min, self.bounds.max));
+        let pos_bbox = block_bounds.intersect(&self.bounds);
 
-        let discrete_float_pos = pos - Point2f::new(0.5, 0.5);
+        let discrete_pos = pos - Point2f::new(0.5, 0.5);
 
-        // TODO: Loop over filter support and add sample to pixel arrays
-        // TODO: Precompute  and  filter table offsets
-        // Update pixel values with filtered sample contribution
-        // println!("num_affected : {}", pos_bbox.volume());
-        for y in pos_bbox.min.y..pos_bbox.max.y {
-            for x in pos_bbox.min.x..pos_bbox.max.x {
-                // let pixel = self.pixel(Point2u::new(x, y));
-                //  Bruteforce evaluate filter value at pixel (TODO : precompute later)
-                let filter_weight = self.filter.eval(x as Float - discrete_float_pos.x)
-                    * self.filter.eval(y as Float - discrete_float_pos.y);
-                let weighted_radiance_estimate = radiance_estimate * sample_weight * filter_weight;
-                // println!("Point2i::new(x, y) {}", Point2i::new(x, y));
+        // Pre-lookup needed filter weights values for the block
+        self.filter_weights_x = (pos_bbox.min.x..pos_bbox.max.x)
+            .map(|x| {
+                self.film.filter_table
+                    [((x as Float - discrete_pos.x).abs() * self.filter_lookup_rescale) as usize]
+            })
+            .collect();
+
+        self.filter_weights_y = (pos_bbox.min.y..pos_bbox.max.y)
+            .map(|y| {
+                self.film.filter_table
+                    [((y as Float - discrete_pos.y).abs() * self.filter_lookup_rescale) as usize]
+            })
+            .collect();
+
+        // Loop over filter support and update pixel values with filtered sample contribution
+        for (idx_y, y) in (pos_bbox.min.y..pos_bbox.max.y).enumerate() {
+            for (idx_x, x) in (pos_bbox.min.x..pos_bbox.max.x).enumerate() {
+                let filter_weight = self.filter_weights_x[idx_x] * self.filter_weights_y[idx_y];
                 self.add_contribution(
                     Point2i::new(x, y),
-                    weighted_radiance_estimate,
+                    radiance_estimate * sample_weight * filter_weight,
                     filter_weight,
                 );
             }
@@ -236,7 +273,8 @@ impl FilmBlock {
  *  is usually small in comparison to the overall render time as cache coherence is still
  *  well maintained.
  */
-pub struct FilmBlockGenerator {
+pub struct FilmBlockGenerator<'film> {
+    film: &'film Film,
     filter: RecFilter,
     sampling_bounds: Bbox2i,
     film_bounds: Bbox2i,
@@ -253,12 +291,13 @@ pub struct FilmBlockGenerator {
     num_rounds_left: Mutex<UInt>,
 }
 
-impl FilmBlockGenerator {
+impl<'film> FilmBlockGenerator<'film> {
     pub fn new_batch(
+        film: &'film Film,
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
-    ) -> FilmBlockGenerator {
+    ) -> FilmBlockGenerator<'film> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
@@ -268,6 +307,7 @@ impl FilmBlockGenerator {
         );
 
         FilmBlockGenerator {
+            film,
             filter,
             sampling_bounds,
             film_bounds,
@@ -280,6 +320,7 @@ impl FilmBlockGenerator {
     }
 
     pub fn new_progressive(
+        film: &'film Film,
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
@@ -294,6 +335,7 @@ impl FilmBlockGenerator {
         );
 
         FilmBlockGenerator {
+            film,
             filter,
             sampling_bounds,
             film_bounds,
@@ -306,7 +348,7 @@ impl FilmBlockGenerator {
     }
 
     /// Given an area of pixels that have to be sampled returns a film block with appropriate bounds
-    fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock {
+    fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock<'film> {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Point2f::new(0.5, 0.5);
         let filter_radius = Point2f::new(self.filter.radius(), self.filter.radius());
@@ -327,13 +369,13 @@ impl FilmBlockGenerator {
         // Clip to film bounds
         let clipped_block_bounds = block_bounds.intersect(&self.film_bounds);
 
-        FilmBlock::new(clipped_block_bounds, pixel_bounds, self.filter.clone())
+        FilmBlock::new(self.film, clipped_block_bounds, pixel_bounds)
     }
 }
 
 /// Implementation of the Iterator trait for a FilmBlockGenerator
-impl Iterator for FilmBlockGenerator {
-    type Item = (FilmBlock, Sampler);
+impl<'film> Iterator for FilmBlockGenerator<'film> {
+    type Item = (FilmBlock<'film>, Sampler);
     fn next(&mut self) -> Option<Self::Item> {
         // Those mutex are actually unecessary since this will only run single threaded
         let mut num_rounds_left_mutex = self.num_rounds_left.lock();
@@ -380,8 +422,8 @@ impl Iterator for FilmBlockGenerator {
 }
 
 /// Implementation of rayon's parallel variant of the Iterator trait for a FilmBlockGenerator
-impl ParallelIterator for FilmBlockGenerator {
-    type Item = (FilmBlock, Sampler);
+impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
+    type Item = (FilmBlock<'a>, Sampler);
 
     fn drive_unindexed<C>(self, consumer: C) -> C::Result
     where

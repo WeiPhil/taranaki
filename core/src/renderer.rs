@@ -56,14 +56,14 @@ impl Renderer {
         info!("Done!");
     }
 
-    fn render_block(
+    fn render_block<'film>(
         &self,
-        mut film_block: FilmBlock,
+        mut film_block: FilmBlock<'film>,
         mut sampler: Sampler,
         integrator: &SamplingIntegrator,
         inv_res: Vector2f, // TODO:remove
         spp: UInt,
-    ) -> FilmBlock {
+    ) -> FilmBlock<'film> {
         for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
             for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
                 for _ in 0..spp {
@@ -86,6 +86,7 @@ impl Renderer {
         let inv_res = film.inv_resolution;
 
         let film_block_generator = FilmBlockGenerator::new_batch(
+            &film,
             film.filter.clone(),
             film.sampling_bounds.clone(),
             film.bounds.clone(),
@@ -128,6 +129,7 @@ impl Renderer {
         let inv_res = film.inv_resolution;
 
         let film_block_generator = FilmBlockGenerator::new_progressive(
+            &film,
             film.filter.clone(),
             film.sampling_bounds.clone(),
             film.bounds.clone(),
