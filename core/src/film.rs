@@ -309,25 +309,25 @@ impl From<isize> for BlockDirection {
  *  well maintained.
  */
 pub struct FilmBlockGenerator<'film> {
+    lock: Mutex<()>,
     film: &'film Film,
     filter: RecFilter,
     sampling_bounds: Bbox2i,
     film_bounds: Bbox2i,
-    /// The currently processed block
+    /// The currently processed block, using signed integer for boundary
+    /// logic in spiral construction
     processed_block: Mutex<Point2i>,
-    num_blocks: Point2i,
+    num_blocks: Point2u,
     total_num_blocks: UInt,
     /**
      *  The number of times the block generator will process all the blocks.
      *  When rendering in progressive mode this will correspond to the number of samples used.
-     *  This member is also responsible for the thread-safe block generation.
      */
-    num_rounds: Int,
-    num_rounds_left: Mutex<Int>,
+    num_rounds_left: Mutex<UInt>,
     current_direction: Mutex<BlockDirection>,
-    left_steps: Mutex<Int>,
-    next_max_steps: Mutex<Int>,
-    round_blocks_left: Mutex<Int>,
+    left_steps: Mutex<UInt>,
+    next_max_steps: Mutex<UInt>,
+    round_blocks_left: Mutex<UInt>,
 }
 
 impl<'film> FilmBlockGenerator<'film> {
@@ -340,23 +340,23 @@ impl<'film> FilmBlockGenerator<'film> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
-        let num_blocks = Point2i::new(
-            (sampling_extent.x + BLOCK_SIZE as Int - 1) / BLOCK_SIZE as Int,
-            (sampling_extent.y + BLOCK_SIZE as Int - 1) / BLOCK_SIZE as Int,
+        let num_blocks = Point2u::new(
+            (sampling_extent.x as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
+            (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
         );
 
         FilmBlockGenerator {
+            lock: Mutex::new(()),
             film,
             filter,
             sampling_bounds,
             film_bounds,
             processed_block: Mutex::new(Point2i::new(
-                (num_blocks.x / 2) as Int,
-                (num_blocks.y / 2) as Int,
+                num_blocks.x as Int / 2,
+                num_blocks.y as Int / 2,
             )),
             num_blocks,
-            total_num_blocks: (num_blocks.x * num_blocks.y) as UInt,
-            num_rounds: 1,
+            total_num_blocks: num_blocks.x * num_blocks.y,
             num_rounds_left: Mutex::new(1),
             current_direction: Mutex::new(BlockDirection::Left),
             left_steps: Mutex::new(1),
@@ -375,24 +375,24 @@ impl<'film> FilmBlockGenerator<'film> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
-        let num_blocks = Point2i::new(
-            (sampling_extent.x + BLOCK_SIZE as Int - 1) / BLOCK_SIZE as Int,
-            (sampling_extent.y + BLOCK_SIZE as Int - 1) / BLOCK_SIZE as Int,
+        let num_blocks = Point2u::new(
+            (sampling_extent.x as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
+            (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
         );
 
         FilmBlockGenerator {
+            lock: Mutex::new(()),
             film,
             filter,
             sampling_bounds,
             film_bounds,
             processed_block: Mutex::new(Point2i::new(
-                (num_blocks.x / 2) as Int,
-                (num_blocks.y / 2) as Int,
+                num_blocks.x as Int / 2,
+                num_blocks.y as Int / 2,
             )),
             num_blocks,
-            total_num_blocks: (num_blocks.x * num_blocks.y * spp as Int) as UInt,
-            num_rounds: spp as Int,
-            num_rounds_left: Mutex::new(spp as Int),
+            total_num_blocks: num_blocks.x * num_blocks.y * spp,
+            num_rounds_left: Mutex::new(spp),
             current_direction: Mutex::new(BlockDirection::Left),
             left_steps: Mutex::new(1),
             next_max_steps: Mutex::new(1),
@@ -429,49 +429,6 @@ impl<'film> FilmBlockGenerator<'film> {
 /// Implementation of the Iterator trait for a FilmBlockGenerator
 impl<'film> Iterator for FilmBlockGenerator<'film> {
     type Item = (FilmBlock<'film>, Sampler);
-    // fn next(&mut self) -> Option<Self::Item> {
-    //     // Those mutex are actually unecessary since this will only run single threaded
-    //     let mut num_rounds_left_mutex = self.num_rounds_left.lock();
-    //     let mut processed_blocks_mutex = self.processed_block.lock();
-
-    //     // In case we finished a round reset the block generator for the next round
-    //     if *processed_blocks_mutex == self.num_blocks - Point2u::new(1, 1) {
-    //         *num_rounds_left_mutex -= 1;
-    //         processed_blocks_mutex.x = 0;
-    //         processed_blocks_mutex.y = 0;
-    //     }
-    //     // If all the rounds have been completed stop
-    //     if *num_rounds_left_mutex == 0 {
-    //         None
-    //     } else {
-    //         let (x, y) = (processed_blocks_mutex.x, processed_blocks_mutex.y);
-    //         let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE) as Int;
-    //         let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
-    //         let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE) as Int;
-    //         let y_max = std::cmp::min(y_min + BLOCK_SIZE as Int, self.sampling_bounds.max.y);
-    //         let pixel_area_bounds =
-    //             Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
-
-    //         processed_blocks_mutex.x += 1;
-    //         if processed_blocks_mutex.x == self.num_blocks.x {
-    //             processed_blocks_mutex.x = 0;
-    //             processed_blocks_mutex.y += 1;
-    //         }
-
-    //         let seed = processed_blocks_mutex.x
-    //             + self.num_blocks.x
-    //                 * (processed_blocks_mutex.y + self.num_blocks.y * (*num_rounds_left_mutex));
-
-    //         // We can safely drop the lock on the mutex at that point
-    //         drop(num_rounds_left_mutex);
-    //         drop(processed_blocks_mutex);
-
-    //         Some((
-    //             self.next_block(pixel_area_bounds),
-    //             Sampler::Independent(Independent::new(seed)),
-    //         ))
-    //     }
-    // }
 
     fn next(&mut self) -> Option<Self::Item> {
         // Those mutex are actually unecessary since this will only run single threaded
@@ -484,16 +441,15 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
             None
         } else {
             let (x, y) = (processed_block_mutex.x, processed_block_mutex.y);
-            let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int) as Int;
+            let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
             let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
-            let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int) as Int;
+            let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int);
             let y_max = std::cmp::min(y_min + BLOCK_SIZE as Int, self.sampling_bounds.max.y);
             let pixel_area_bounds =
                 Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
 
-            let seed = processed_block_mutex.x
-                + self.num_blocks.x
-                    * (processed_block_mutex.y + self.num_blocks.y * (*num_rounds_left_mutex));
+            let sampler_seed = x as UInt
+                + self.num_blocks.x * (y as UInt + self.num_blocks.y * (*num_rounds_left_mutex));
 
             *round_blocks_left_mutex -= 1;
 
@@ -534,8 +490,8 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
 
                     if processed_block_mutex.x >= 0
                         && processed_block_mutex.y >= 0
-                        && processed_block_mutex.x < self.num_blocks.x
-                        && processed_block_mutex.y < self.num_blocks.y
+                        && processed_block_mutex.x < self.num_blocks.x as Int
+                        && processed_block_mutex.y < self.num_blocks.y as Int
                     {
                         break;
                     }
@@ -544,8 +500,8 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
                 // In case we finished a round reset the block generator for the next round
                 *round_blocks_left_mutex = self.num_blocks.x * self.num_blocks.y;
                 *num_rounds_left_mutex -= 1;
-                processed_block_mutex.x = self.num_blocks.x / 2;
-                processed_block_mutex.y = self.num_blocks.y / 2;
+                processed_block_mutex.x = self.num_blocks.x as Int / 2;
+                processed_block_mutex.y = self.num_blocks.y as Int / 2;
                 *current_direction_mutex = BlockDirection::Left;
                 *next_max_steps_mutex = 1;
                 *left_steps_mutex = 1;
@@ -553,7 +509,7 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
 
             Some((
                 self.next_block(pixel_area_bounds),
-                Sampler::Independent(Independent::new(seed as UInt)),
+                Sampler::Independent(Independent::new(sampler_seed as UInt)),
             ))
         }
     }
@@ -563,66 +519,11 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
 impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
     type Item = (FilmBlock<'a>, Sampler);
 
-    // fn drive_unindexed<C>(self, consumer: C) -> C::Result
-    // where
-    //     C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>,
-    // {
-    //     (0..(self.total_num_blocks))
-    //         .into_par_iter()
-    //         .map(|_| {
-    //             // Ensure thread-safety of the following mutable calls on self
-    //             // let num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
-    //             let mut processed_blocks_mutex = self.processed_block.lock();
-    //             let mut num_rounds_left_mutex = self.num_rounds_left.lock();
-
-    //             let (x, y) = (processed_blocks_mutex.x, processed_blocks_mutex.y);
-    //             let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int) as Int;
-    //             let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
-    //             let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int) as Int;
-    //             let y_max = std::cmp::min(y_min + BLOCK_SIZE as Int, self.sampling_bounds.max.y);
-    //             let pixel_area_bounds =
-    //                 Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
-
-    //             processed_blocks_mutex.x += 1;
-    //             if processed_blocks_mutex.x == self.num_blocks.x {
-    //                 processed_blocks_mutex.x = 0;
-    //                 processed_blocks_mutex.y += 1;
-    //             }
-    //             // When reaching the last block reset the processed blocks for the next round
-    //             if *processed_blocks_mutex == self.num_blocks - Point2i::new(1, 1) {
-    //                 processed_blocks_mutex.x = 0;
-    //                 processed_blocks_mutex.y = 0;
-    //                 if *num_rounds_left_mutex > 0 {
-    //                     *num_rounds_left_mutex -= 1;
-    //                 }
-    //                 info!(
-    //                     "Rendered progression {} of {}",
-    //                     self.num_rounds - *num_rounds_left_mutex,
-    //                     self.num_rounds
-    //                 )
-    //             }
-
-    //             let seed = processed_blocks_mutex.x
-    //                 + self.num_blocks.x
-    //                     * (processed_blocks_mutex.y + self.num_blocks.y * (*num_rounds_left_mutex));
-
-    //             // We can safely drop the lock on the mutex at that point
-    //             // drop(num_rounds_left_mutex);
-    //             drop(processed_blocks_mutex);
-
-    //             (
-    //                 self.next_block(pixel_area_bounds),
-    //                 Sampler::Independent(Independent::new(seed as UInt)),
-    //             )
-    //         })
-    //         .drive_unindexed(consumer)
-    // }
-
     fn drive_unindexed<C>(self, consumer: C) -> C::Result
     where
         C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>,
     {
-        (0..(self.total_num_blocks))
+        (0..self.total_num_blocks)
             .into_par_iter()
             .map(|_| {
                 // Ensure thread-safety of the following mutable calls on self
@@ -632,12 +533,16 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                 let mut round_blocks_left_mutex = self.round_blocks_left.lock();
 
                 let (x, y) = (processed_block_mutex.x, processed_block_mutex.y);
-                let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int) as Int;
+                let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
+                let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int);
                 let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
-                let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int) as Int;
                 let y_max = std::cmp::min(y_min + BLOCK_SIZE as Int, self.sampling_bounds.max.y);
                 let pixel_area_bounds =
                     Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
+
+                let sampler_seed = x as UInt
+                    + self.num_blocks.x
+                        * (y as UInt + self.num_blocks.y * (*num_rounds_left_mutex));
 
                 let mut current_direction_mutex = self.current_direction.lock();
                 let mut left_steps_mutex = self.left_steps.lock();
@@ -678,8 +583,8 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                         if processed_block_mutex.x >= 0
                             && processed_block_mutex.y >= 0
-                            && processed_block_mutex.x < self.num_blocks.x
-                            && processed_block_mutex.y < self.num_blocks.y
+                            && processed_block_mutex.x < self.num_blocks.x as Int
+                            && processed_block_mutex.y < self.num_blocks.y as Int
                         {
                             break;
                         }
@@ -688,19 +593,16 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                     // In case we finished a round reset the block generator for the next round
                     *round_blocks_left_mutex = self.num_blocks.x * self.num_blocks.y;
                     *num_rounds_left_mutex -= 1;
-                    processed_block_mutex.x = self.num_blocks.x / 2;
-                    processed_block_mutex.y = self.num_blocks.y / 2;
+                    processed_block_mutex.x = self.num_blocks.x as Int / 2;
+                    processed_block_mutex.y = self.num_blocks.y as Int / 2;
                     *current_direction_mutex = BlockDirection::Left;
                     *next_max_steps_mutex = 1;
                     *left_steps_mutex = 1;
                 }
 
-                let seed =
-                    x + self.num_blocks.x * (y + self.num_blocks.y * (*num_rounds_left_mutex));
-
                 (
                     self.next_block(pixel_area_bounds),
-                    Sampler::Independent(Independent::new(seed as UInt)),
+                    Sampler::Independent(Independent::new(sampler_seed as UInt)),
                 )
             })
             .drive_unindexed(consumer)
