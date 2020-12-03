@@ -309,25 +309,29 @@ impl From<isize> for BlockDirection {
  *  well maintained.
  */
 pub struct FilmBlockGenerator<'film> {
-    lock: Mutex<()>,
     film: &'film Film,
     filter: RecFilter,
     sampling_bounds: Bbox2i,
     film_bounds: Bbox2i,
     /// The currently processed block, using signed integer for boundary
     /// logic in spiral construction
-    processed_block: Mutex<Point2i>,
     num_blocks: Point2u,
     total_num_blocks: UInt,
+    mutable_data: Mutex<FilmBlockGeneratorMutData>,
+}
+
+/// Internal data structure to hold
+struct FilmBlockGeneratorMutData {
+    pub processed_block: Point2i,
     /**
      *  The number of times the block generator will process all the blocks.
      *  When rendering in progressive mode this will correspond to the number of samples used.
      */
-    num_rounds_left: Mutex<UInt>,
-    current_direction: Mutex<BlockDirection>,
-    left_steps: Mutex<UInt>,
-    next_max_steps: Mutex<UInt>,
-    round_blocks_left: Mutex<UInt>,
+    pub num_rounds_left: UInt,
+    pub current_direction: BlockDirection,
+    pub left_steps: UInt,
+    pub next_max_steps: UInt,
+    pub round_blocks_left: UInt,
 }
 
 impl<'film> FilmBlockGenerator<'film> {
@@ -346,22 +350,20 @@ impl<'film> FilmBlockGenerator<'film> {
         );
 
         FilmBlockGenerator {
-            lock: Mutex::new(()),
             film,
             filter,
             sampling_bounds,
             film_bounds,
-            processed_block: Mutex::new(Point2i::new(
-                num_blocks.x as Int / 2,
-                num_blocks.y as Int / 2,
-            )),
             num_blocks,
             total_num_blocks: num_blocks.x * num_blocks.y,
-            num_rounds_left: Mutex::new(1),
-            current_direction: Mutex::new(BlockDirection::Left),
-            left_steps: Mutex::new(1),
-            next_max_steps: Mutex::new(1),
-            round_blocks_left: Mutex::new(num_blocks.x * num_blocks.y),
+            mutable_data: Mutex::new(FilmBlockGeneratorMutData {
+                processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
+                num_rounds_left: 1,
+                current_direction: BlockDirection::Left,
+                left_steps: 1,
+                next_max_steps: 1,
+                round_blocks_left: num_blocks.x * num_blocks.y,
+            }),
         }
     }
 
@@ -381,22 +383,20 @@ impl<'film> FilmBlockGenerator<'film> {
         );
 
         FilmBlockGenerator {
-            lock: Mutex::new(()),
             film,
             filter,
             sampling_bounds,
             film_bounds,
-            processed_block: Mutex::new(Point2i::new(
-                num_blocks.x as Int / 2,
-                num_blocks.y as Int / 2,
-            )),
             num_blocks,
             total_num_blocks: num_blocks.x * num_blocks.y * spp,
-            num_rounds_left: Mutex::new(spp),
-            current_direction: Mutex::new(BlockDirection::Left),
-            left_steps: Mutex::new(1),
-            next_max_steps: Mutex::new(1),
-            round_blocks_left: Mutex::new(num_blocks.x * num_blocks.y),
+            mutable_data: Mutex::new(FilmBlockGeneratorMutData {
+                processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
+                num_rounds_left: spp,
+                current_direction: BlockDirection::Left,
+                left_steps: 1,
+                next_max_steps: 1,
+                round_blocks_left: num_blocks.x * num_blocks.y,
+            }),
         }
     }
 
@@ -431,16 +431,15 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
     type Item = (FilmBlock<'film>, Sampler);
 
     fn next(&mut self) -> Option<Self::Item> {
-        // Those mutex are actually unecessary since this will only run single threaded
-        let mut num_rounds_left_mutex = self.num_rounds_left.lock();
-        let mut processed_block_mutex = self.processed_block.lock();
-        let mut round_blocks_left_mutex = self.round_blocks_left.lock();
+        // This locking is actually unecessary since this will only run single
+        // threaded but it will never fail locking hence not an issue either
+        let mut mut_data = self.mutable_data.lock();
 
         // If all the rounds have been completed stop
-        if *num_rounds_left_mutex == 0 {
+        if mut_data.num_rounds_left == 0 {
             None
         } else {
-            let (x, y) = (processed_block_mutex.x, processed_block_mutex.y);
+            let (x, y) = (mut_data.processed_block.x, mut_data.processed_block.y);
             let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
             let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
             let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int);
@@ -449,63 +448,61 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
                 Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));
 
             let sampler_seed = x as UInt
-                + self.num_blocks.x * (y as UInt + self.num_blocks.y * (*num_rounds_left_mutex));
+                + self.num_blocks.x * (y as UInt + self.num_blocks.y * (mut_data.num_rounds_left));
 
-            *round_blocks_left_mutex -= 1;
+            mut_data.round_blocks_left -= 1;
 
-            let mut current_direction_mutex = self.current_direction.lock();
-            let mut left_steps_mutex = self.left_steps.lock();
-            let mut next_max_steps_mutex = self.next_max_steps.lock();
-
-            if *round_blocks_left_mutex != 0 {
+            if mut_data.round_blocks_left != 0 {
                 loop {
-                    match *current_direction_mutex {
+                    match mut_data.current_direction {
                         BlockDirection::Left => {
-                            processed_block_mutex.x -= 1;
+                            mut_data.processed_block.x -= 1;
                         }
                         BlockDirection::Down => {
-                            processed_block_mutex.y += 1;
+                            mut_data.processed_block.y += 1;
                         }
                         BlockDirection::Right => {
-                            processed_block_mutex.x += 1;
+                            mut_data.processed_block.x += 1;
                         }
                         BlockDirection::Up => {
-                            processed_block_mutex.y -= 1;
+                            mut_data.processed_block.y -= 1;
                         }
                     }
 
-                    *left_steps_mutex -= 1;
+                    mut_data.left_steps -= 1;
 
-                    if *left_steps_mutex == 0 {
-                        *current_direction_mutex =
-                            BlockDirection::from((*current_direction_mutex as isize + 1) % 4);
+                    if mut_data.left_steps == 0 {
+                        mut_data.current_direction =
+                            BlockDirection::from((mut_data.current_direction as isize + 1) % 4);
 
-                        if *current_direction_mutex == BlockDirection::Left as isize
-                            || *current_direction_mutex == BlockDirection::Right as isize
+                        if mut_data.current_direction == BlockDirection::Left as isize
+                            || mut_data.current_direction == BlockDirection::Right as isize
                         {
-                            *next_max_steps_mutex += 1;
+                            mut_data.next_max_steps += 1;
                         }
-                        *left_steps_mutex = *next_max_steps_mutex;
+                        mut_data.left_steps = mut_data.next_max_steps;
                     }
 
-                    if processed_block_mutex.x >= 0
-                        && processed_block_mutex.y >= 0
-                        && processed_block_mutex.x < self.num_blocks.x as Int
-                        && processed_block_mutex.y < self.num_blocks.y as Int
+                    if mut_data.processed_block.x >= 0
+                        && mut_data.processed_block.y >= 0
+                        && mut_data.processed_block.x < self.num_blocks.x as Int
+                        && mut_data.processed_block.y < self.num_blocks.y as Int
                     {
                         break;
                     }
                 }
             } else {
                 // In case we finished a round reset the block generator for the next round
-                *round_blocks_left_mutex = self.num_blocks.x * self.num_blocks.y;
-                *num_rounds_left_mutex -= 1;
-                processed_block_mutex.x = self.num_blocks.x as Int / 2;
-                processed_block_mutex.y = self.num_blocks.y as Int / 2;
-                *current_direction_mutex = BlockDirection::Left;
-                *next_max_steps_mutex = 1;
-                *left_steps_mutex = 1;
+                mut_data.num_rounds_left -= 1;
+                mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
+                mut_data.processed_block.x = self.num_blocks.x as Int / 2;
+                mut_data.processed_block.y = self.num_blocks.y as Int / 2;
+                mut_data.current_direction = BlockDirection::Left;
+                mut_data.next_max_steps = 1;
+                mut_data.left_steps = 1;
             }
+
+            drop(mut_data);
 
             Some((
                 self.next_block(pixel_area_bounds),
@@ -526,13 +523,10 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
         (0..self.total_num_blocks)
             .into_par_iter()
             .map(|_| {
-                // Ensure thread-safety of the following mutable calls on self
-                // let num_rounds_left_mutex = self.num_rounds_left.lock().unwrap();
-                let mut num_rounds_left_mutex = self.num_rounds_left.lock();
-                let mut processed_block_mutex = self.processed_block.lock();
-                let mut round_blocks_left_mutex = self.round_blocks_left.lock();
+                // We ensure that the data is never modified at the same using a global lock on the mutable data
+                let mut mut_data = self.mutable_data.lock();
 
-                let (x, y) = (processed_block_mutex.x, processed_block_mutex.y);
+                let (x, y) = (mut_data.processed_block.x, mut_data.processed_block.y);
                 let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
                 let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int);
                 let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
@@ -542,63 +536,61 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                 let sampler_seed = x as UInt
                     + self.num_blocks.x
-                        * (y as UInt + self.num_blocks.y * (*num_rounds_left_mutex));
+                        * (y as UInt + self.num_blocks.y * (mut_data.num_rounds_left));
 
-                let mut current_direction_mutex = self.current_direction.lock();
-                let mut left_steps_mutex = self.left_steps.lock();
-                let mut next_max_steps_mutex = self.next_max_steps.lock();
+                mut_data.round_blocks_left -= 1;
 
-                *round_blocks_left_mutex -= 1;
-
-                if *round_blocks_left_mutex != 0 {
+                if mut_data.round_blocks_left != 0 {
                     loop {
-                        match *current_direction_mutex {
+                        match mut_data.current_direction {
                             BlockDirection::Left => {
-                                processed_block_mutex.x -= 1;
+                                mut_data.processed_block.x -= 1;
                             }
                             BlockDirection::Down => {
-                                processed_block_mutex.y += 1;
+                                mut_data.processed_block.y += 1;
                             }
                             BlockDirection::Right => {
-                                processed_block_mutex.x += 1;
+                                mut_data.processed_block.x += 1;
                             }
                             BlockDirection::Up => {
-                                processed_block_mutex.y -= 1;
+                                mut_data.processed_block.y -= 1;
                             }
                         }
 
-                        *left_steps_mutex -= 1;
+                        mut_data.left_steps -= 1;
 
-                        if *left_steps_mutex == 0 {
-                            *current_direction_mutex =
-                                BlockDirection::from((*current_direction_mutex as isize + 1) % 4);
+                        if mut_data.left_steps == 0 {
+                            mut_data.current_direction =
+                                BlockDirection::from((mut_data.current_direction as isize + 1) % 4);
 
-                            if *current_direction_mutex == BlockDirection::Left as isize
-                                || *current_direction_mutex == BlockDirection::Right as isize
+                            if mut_data.current_direction == BlockDirection::Left as isize
+                                || mut_data.current_direction == BlockDirection::Right as isize
                             {
-                                *next_max_steps_mutex += 1;
+                                mut_data.next_max_steps += 1;
                             }
-                            *left_steps_mutex = *next_max_steps_mutex;
+                            mut_data.left_steps = mut_data.next_max_steps;
                         }
 
-                        if processed_block_mutex.x >= 0
-                            && processed_block_mutex.y >= 0
-                            && processed_block_mutex.x < self.num_blocks.x as Int
-                            && processed_block_mutex.y < self.num_blocks.y as Int
+                        if mut_data.processed_block.x >= 0
+                            && mut_data.processed_block.y >= 0
+                            && mut_data.processed_block.x < self.num_blocks.x as Int
+                            && mut_data.processed_block.y < self.num_blocks.y as Int
                         {
                             break;
                         }
                     }
                 } else {
                     // In case we finished a round reset the block generator for the next round
-                    *round_blocks_left_mutex = self.num_blocks.x * self.num_blocks.y;
-                    *num_rounds_left_mutex -= 1;
-                    processed_block_mutex.x = self.num_blocks.x as Int / 2;
-                    processed_block_mutex.y = self.num_blocks.y as Int / 2;
-                    *current_direction_mutex = BlockDirection::Left;
-                    *next_max_steps_mutex = 1;
-                    *left_steps_mutex = 1;
+                    mut_data.num_rounds_left -= 1;
+                    mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
+                    mut_data.processed_block.x = self.num_blocks.x as Int / 2;
+                    mut_data.processed_block.y = self.num_blocks.y as Int / 2;
+                    mut_data.current_direction = BlockDirection::Left;
+                    mut_data.next_max_steps = 1;
+                    mut_data.left_steps = 1;
                 }
+
+                drop(mut_data);
 
                 (
                     self.next_block(pixel_area_bounds),
