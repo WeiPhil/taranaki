@@ -1,6 +1,6 @@
 #version 330
 
-in vec2 v_tex_coords;
+in vec2 tex_coord;
 out vec4 color;
 
 uniform sampler2D tex;
@@ -22,7 +22,7 @@ vec3 linear_to_srgb(vec3 color){
 
 void main() { 
     // Retrieve stored radiance sample and weights
-    vec4 tex_color = texture(tex, v_tex_coords);
+    vec4 tex_color = texture(tex, tex_coord);
     // Divide the radiance values by the alpha channel representing the weights
     tex_color.xyz /= tex_color.w;
     color = vec4(tex_color.xyz,1.0);

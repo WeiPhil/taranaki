@@ -977,9 +977,7 @@ dependencies = [
 
 [[package]]
 name = "nalgebra"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02f2c3d9ba22f24e44de8652a9745d5985ce158a5081b04e7e75a5091ba7ac43"
+version = "0.23.2"
 dependencies = [
  "approx",
  "generic-array",

@@ -21,10 +21,10 @@ use taranaki_core::{
 #[derive(Copy, Clone)]
 struct VertexGl {
     position: [f32; 2],
-    tex_coords: [f32; 2],
+    uv: [f32; 2],
 }
 
-implement_vertex!(VertexGl, position, tex_coords);
+implement_vertex!(VertexGl, position, uv);
 
 pub struct Gui;
 
@@ -195,20 +195,20 @@ fn prepare_render_frame(
         display,
         &[
             VertexGl {
-                position: [-1.0, 1.0],
-                tex_coords: [0.0, 1.0],
+                position: [1.0, 1.0], // top right
+                uv: [0.0, 0.0],
+            },
+            VertexGl {
+                position: [1.0, -1.0], // top left
+                uv: [0.0, 1.0],
             },
             VertexGl {
                 position: [-1.0, -1.0],
-                tex_coords: [0.0, 0.0],
+                uv: [1.0, 1.0], // bottom left
             },
             VertexGl {
-                position: [1.0, -1.0],
-                tex_coords: [1.0, 0.0],
-            },
-            VertexGl {
-                position: [1.0, 1.0],
-                tex_coords: [1.0, 1.0],
+                position: [-1.0, 1.0], // bottom right
+                uv: [1.0, 0.0],
             },
         ],
     )
@@ -217,7 +217,7 @@ fn prepare_render_frame(
     let plane_indices = IndexBuffer::new(
         display,
         glium::index::PrimitiveType::TrianglesList,
-        &[0, 1, 2, 0, 2, 3u16],
+        &[0, 1, 2, 2, 3, 0u16],
     )
     .unwrap();
 

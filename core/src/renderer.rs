@@ -20,7 +20,7 @@ pub struct Renderer {
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
 pub fn render(film: Arc<Film>, config: RenderConfiguration) {
-    let test_scene = Scene::from_config(&config);
+    let test_scene = Scene::from_config(&config, &film);
 
     let renderer = Renderer {
         use_progressive: config.progressive,
@@ -69,8 +69,11 @@ impl Renderer {
                 for _ in 0..spp {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
-                    let (s, t) = (pixel_pos.x * inv_res.x, pixel_pos.y * inv_res.y);
-                    let ray = self.scene.sensor.sample_ray(s, t, &mut sampler);
+                    // let (s, t) = (pixel_pos.x * inv_res.x, pixel_pos.y * inv_res.y);
+                    let ray = self
+                        .scene
+                        .sensor
+                        .sample_ray(pixel_pos.component_mul(&inv_res), &mut sampler);
 
                     let radiance_estimate =
                         integrator.sample(ray, &self.scene, self.config.max_depth, &mut sampler);

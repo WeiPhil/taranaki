@@ -3,6 +3,7 @@ use crate::{
     bvh::BVH,
     config::RenderConfiguration,
     emitters::{ConstantEmitter, Emitter},
+    film::Film,
     integrators::normal::NormalIntegrator,
     integrators::{
         raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator, SamplingIntegrator,
@@ -10,9 +11,13 @@ use crate::{
     mediums::{Homogeneous, Medium},
     phases::{Isotropic, PhaseFunction},
     scene::Scene,
+    sensors::Perspective,
     sensors::{Sensor, Thinlens},
     shapes::*,
     textures::{BitmapTexture, CheckerboardTexture, Texture},
+    utils::vector::Matrix4f,
+    utils::vector::Point3F,
+    utils::vector::Transform3f,
 };
 
 use crate::utils::{
@@ -22,7 +27,7 @@ use crate::utils::{
 };
 use std::sync::Arc;
 
-pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
+pub fn riowir_first_weekend(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut rng = PCG32::new();
 
     let mut bvh = BVH::new();
@@ -106,9 +111,9 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
     // Camera setup
     let sensor = Sensor::Thinlens(
         Thinlens::new(
-            Vector3f::new(13.0, 2.0, 3.0),
             Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
+            Vector3f::new(0.0, 0.0, 0.0),
+            Vector3f::new(0.0, 0.0, 0.0),
             40.0,
             config.aspect_ratio,
             0.1,
@@ -124,7 +129,7 @@ pub fn riowir_first_weekend(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
+pub fn riowir_second_weekend_moving(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut rng = PCG32::new();
 
     let mut bvh = BVH::new();
@@ -239,7 +244,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
+pub fn riowir_second_weekend_lights(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut rng = PCG32::new();
 
     let mut bvh = BVH::new();
@@ -338,7 +343,7 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn cornell_box(config: &RenderConfiguration) -> Scene {
+pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
@@ -426,19 +431,16 @@ pub fn cornell_box(config: &RenderConfiguration) -> Scene {
     )));
     bvh.add_shape(cube_two_rot_translated);
 
+    // While mitsuba is working in a right handed system the look_at transform it uses is left-handed
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3F::from(Vector3f::new(278.0, 278.0, -800.0)),
+        &Point3F::from(Vector3f::new(278.0, 278.0, 0.0)),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
     // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(278.0, 278.0, -800.0),
-            Vector3f::new(278.0, 278.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let sensor = Sensor::Perspective(Perspective::new(film, camera_to_world, 40.0));
 
     Scene {
         bvh,
@@ -447,7 +449,7 @@ pub fn cornell_box(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
+pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
@@ -575,7 +577,7 @@ pub fn cornell_box_smoke(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
+pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut rng = PCG32::new();
 
     let mut bvh = BVH::new();
@@ -745,7 +747,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn susanne_sss(config: &RenderConfiguration) -> Scene {
+pub fn susanne_sss(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
@@ -808,7 +810,7 @@ pub fn susanne_sss(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn susanne_instances(config: &RenderConfiguration) -> Scene {
+pub fn susanne_instances(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let diffuse_red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.7, 0.2, 0.1))));
@@ -869,7 +871,7 @@ pub fn susanne_instances(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn bunny_scene(config: &RenderConfiguration) -> Scene {
+pub fn bunny_scene(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let meshes = TriangleMesh::load_from_obj("data/bunny.obj", Arc::new(Bsdf::Null(Null)));
@@ -879,18 +881,15 @@ pub fn bunny_scene(config: &RenderConfiguration) -> Scene {
         bvh.add_shape(bunny);
     }
 
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(-0.0315182, 0.284011, 0.7331),
-            Vector3f::new(-0.0123771, 0.0540913, -0.239922),
-            Vector3f::new(0.00717446, 0.973206, -0.229822),
-            16.0,
-            config.aspect_ratio,
-            0.0,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    // While mitsuba is working in a right handed system the look_at transform it uses is left-handed
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3F::from(Vector3f::new(-0.0315182, 0.284011, 0.7331)),
+        &Point3F::from(Vector3f::new(-0.0123771, 0.0540913, -0.239922)),
+        &Vector3f::new(0.00717446, 0.973206, -0.229822),
+    ))
+    .inverse();
+
+    let sensor = Sensor::Perspective(Perspective::new(film, camera_to_world, 16.0));
 
     Scene {
         bvh,
@@ -899,7 +898,7 @@ pub fn bunny_scene(config: &RenderConfiguration) -> Scene {
     }
 }
 
-pub fn debug_scene(config: &RenderConfiguration) -> Scene {
+pub fn debug_scene(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let dielectric = Arc::new(Bsdf::Dielectric(Dielectric::new(1.5)));

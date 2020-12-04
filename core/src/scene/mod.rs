@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{
     config::RenderConfiguration,
+    film::Film,
     utils::{random::PCG32, Float},
 };
 use std::fmt::Display;
@@ -26,18 +27,18 @@ pub struct Scene {
 }
 
 impl Scene {
-    pub fn from_config(config: &RenderConfiguration) -> Scene {
+    pub fn from_config(config: &RenderConfiguration, film: &Film) -> Scene {
         let mut scene = match config.scene_name.as_ref() {
-            "debug_scene" => debug_scene(config),
-            "bunny_scene" => bunny_scene(config),
-            "susanne_sss" => susanne_sss(config),
-            "susanne_instances" => susanne_instances(config),
-            "cornell_box" => cornell_box(config),
-            "cornell_box_smoke" => cornell_box_smoke(config),
-            "riowir_first_weekend" => riowir_first_weekend(config),
-            "riowir_second_weekend_moving" => riowir_second_weekend_moving(config),
-            "riowir_second_weekend_lights" => riowir_second_weekend_lights(config),
-            "riowir_second_weekend_final" => riowir_second_weekend_final(config),
+            "debug_scene" => debug_scene(config, film),
+            "bunny_scene" => bunny_scene(config, film),
+            "susanne_sss" => susanne_sss(config, film),
+            "susanne_instances" => susanne_instances(config, film),
+            "cornell_box" => cornell_box(config, film),
+            "cornell_box_smoke" => cornell_box_smoke(config, film),
+            "riowir_first_weekend" => riowir_first_weekend(config, film),
+            "riowir_second_weekend_moving" => riowir_second_weekend_moving(config, film),
+            "riowir_second_weekend_lights" => riowir_second_weekend_lights(config, film),
+            "riowir_second_weekend_final" => riowir_second_weekend_final(config, film),
             _ => panic!("Unrecognised scene \"{}\"", config.scene_name),
         };
 

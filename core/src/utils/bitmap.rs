@@ -117,9 +117,7 @@ impl Bitmap {
         // We make sure to invert the y axis to write the image correctly
         let buffer: Vec<u8> = self
             .data
-            .chunks(self.resolution.x as usize)
-            .rev()
-            .flat_map(|row| row.iter())
+            .iter()
             .flat_map::<Vec<Float>, _>(|&linear_color| {
                 (linear_to_srgb(linear_color) * 255.0)
                     .iter()
@@ -141,18 +139,10 @@ impl Bitmap {
 
     /// Writes openexr format to the specified filename
     fn write_exr(&self, filename: &str) {
-        // We make sure to invert the y axis to write the image correctly
-        let data_y_inverted: Vec<&Color3f> = self
-            .data
-            .chunks(self.resolution.x as usize)
-            .rev()
-            .flat_map(|row| row.iter())
-            .collect();
-
         let mut r_data = Vec::with_capacity(self.data.len());
         let mut g_data = Vec::with_capacity(self.data.len());
         let mut b_data = Vec::with_capacity(self.data.len());
-        for pixel in data_y_inverted {
+        for pixel in &self.data {
             r_data.push(pixel.x as f32);
             g_data.push(pixel.y as f32);
             b_data.push(pixel.z as f32);

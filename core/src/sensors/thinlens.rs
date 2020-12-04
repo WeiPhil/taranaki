@@ -64,15 +64,18 @@ impl Thinlens {
 }
 
 impl SensorPlugin for Thinlens {
-    fn sample_ray(&self, s: Float, t: Float, sampler: &mut Sampler) -> Ray {
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
         let rd = self.lens_radius * warp::square_to_uniform_disk(sampler.next_2d());
         let offset = rd[0] * self.u + rd[1] * self.v;
         let offset = Vector3f::new(offset[0], offset[1], 0.0);
         Ray::new(
             self.origin + offset,
-            self.lower_left_corner + s * self.horizontal + t * self.vertical - self.origin - offset,
+            self.lower_left_corner + sample_pos.x * self.horizontal + sample_pos.y * self.vertical
+                - self.origin
+                - offset,
             self.t_start + sampler.next() * (self.t_end - self.t_start),
         )
+        // todo!()
     }
 }
 
