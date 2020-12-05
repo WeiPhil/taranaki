@@ -31,12 +31,12 @@ impl Cube {
     ) -> [Rectangle; 6] {
         #[rustfmt::skip]
         let sides = [
-            Rectangle::new_as_primitive(shape_id,Axis::XY,Vector2f::new(min.x, max.x),Vector2f::new(min.y, max.y),max.z,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::XY,Vector2f::new(min.x, max.x),Vector2f::new(min.y, max.y),min.z,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::XZ,Vector2f::new(min.x, max.x),Vector2f::new(min.z, max.z),max.y,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::XZ,Vector2f::new(min.x, max.x),Vector2f::new(min.z, max.z),min.y,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::YZ,Vector2f::new(min.y, max.y),Vector2f::new(min.z, max.z),max.x, bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::YZ,Vector2f::new(min.y, max.y),Vector2f::new(min.z, max.z),min.x,bsdf),
+            Rectangle::new_as_primitive(shape_id,Axis::XY,Point2f::new(min.x, max.x),Point2f::new(min.y, max.y),max.z,bsdf.clone()),
+            Rectangle::new_as_primitive(shape_id,Axis::XY,Point2f::new(min.x, max.x),Point2f::new(min.y, max.y),min.z,bsdf.clone()),
+            Rectangle::new_as_primitive(shape_id,Axis::XZ,Point2f::new(min.x, max.x),Point2f::new(min.z, max.z),max.y,bsdf.clone()),
+            Rectangle::new_as_primitive(shape_id,Axis::XZ,Point2f::new(min.x, max.x),Point2f::new(min.z, max.z),min.y,bsdf.clone()),
+            Rectangle::new_as_primitive(shape_id,Axis::YZ,Point2f::new(min.y, max.y),Point2f::new(min.z, max.z),max.x, bsdf.clone()),
+            Rectangle::new_as_primitive(shape_id,Axis::YZ,Point2f::new(min.y, max.y),Point2f::new(min.z, max.z),min.x,bsdf),
         ];
         sides
     }
@@ -128,8 +128,8 @@ impl Display for Cube {
             max = {:?} 
             bsdf = {}]",
             // bbox = {}
-            self.min.as_slice(),
-            self.max.as_slice(),
+            self.min.coords.as_slice(),
+            self.max.coords.as_slice(),
             self.bsdf,
             // self.bbox(0, 0.0, 0.0).unwrap(),
         )

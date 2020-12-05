@@ -40,7 +40,7 @@ fn test() {
 
 impl BsdfPlugin for Dielectric {
     // A simple labertian surface
-    // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+    // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
     //     // vacuum / material or material / vacuum
     //     let eta = if ray.dir().dot(&its.sh_frame.n) < 0.0 {
     //         self.inv_eta
@@ -85,11 +85,11 @@ impl BsdfPlugin for Dielectric {
     //     )
     // }
 
-    fn sample(&self, _bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> Color3f {
+    fn sample(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
         todo!()
     }
 
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
         todo!()
     }
 

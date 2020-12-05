@@ -4,8 +4,8 @@ use crate::{
     utils::{vector::Point2i, vector::Point3i, Float, Int, UInt},
 };
 use na::{
-    allocator::Allocator, ClosedAdd, ClosedMul, ClosedSub, DefaultAllocator, DimName, Scalar,
-    SimdPartialOrd, VectorN, U2, U3,
+    allocator::Allocator, ClosedAdd, ClosedMul, ClosedSub, DefaultAllocator, DimName, Point,
+    Scalar, SimdPartialOrd, VectorN, U2, U3,
 };
 use std::{fmt::Display, iter::Product};
 
@@ -24,8 +24,8 @@ where
     N: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<N>,
     DefaultAllocator: Allocator<N, R>,
 {
-    pub min: VectorN<N, R>,
-    pub max: VectorN<N, R>,
+    pub min: Point<N, R>,
+    pub max: Point<N, R>,
 }
 
 impl<N, R> Bbox<N, R>
@@ -35,12 +35,12 @@ where
     DefaultAllocator: Allocator<N, R>,
 {
     /// Creates a new bounding box from two positions (no check is made regarding the validity of the bbox)
-    pub fn new(min: VectorN<N, R>, max: VectorN<N, R>) -> Bbox<N, R> {
+    pub fn new(min: Point<N, R>, max: Point<N, R>) -> Bbox<N, R> {
         Bbox { min, max }
     }
 
     /// Creates a new collpsed bounding box from a single point
-    pub fn new_collapsed(p: VectorN<N, R>) -> Bbox<N, R> {
+    pub fn new_collapsed(p: Point<N, R>) -> Bbox<N, R> {
         Bbox {
             min: p.clone(),
             max: p,
@@ -71,7 +71,7 @@ where
     }
 
     /// Expand the bounding box to contain another point
-    pub fn expand_with(&mut self, p: &VectorN<N, R>) {
+    pub fn expand_with(&mut self, p: &Point<N, R>) {
         self.min = self.min.inf(&p);
         self.max = self.max.sup(&p);
     }
@@ -109,8 +109,8 @@ where
             fmt,
             "\nBbox [ min = {:?}
        max = {:?} ]",
-            self.min.as_slice(),
-            self.max.as_slice()
+            self.min.coords.as_slice(),
+            self.max.coords.as_slice()
         )
     }
 }

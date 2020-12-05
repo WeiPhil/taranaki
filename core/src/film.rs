@@ -63,7 +63,7 @@ impl Film {
 
         let bounds = match crop_region {
             None => Bbox2i::new(
-                Point2i::zeros(),
+                Point2i::origin(),
                 Point2i::new(resolution.x as Int, resolution.y as Int),
             ),
             Some(bbox) => Bbox2i::from(bbox),
@@ -106,14 +106,14 @@ impl Film {
      *  and finally convert back to discrete boundaries by rounding outward.
      */
     fn sampling_bounds(film_bounds: &Bbox2i, filter_radius: Float) -> Bbox2i {
-        let half_pixel = Point2f::new(0.5, 0.5);
-        let filter_radius = Point2f::new(filter_radius, filter_radius);
-        let min_bound: Point2f =
-            Point2f::new(film_bounds.min.x as Float, film_bounds.min.y as Float) + half_pixel
+        let half_pixel = Vector2f::new(0.5, 0.5);
+        let filter_radius = Vector2f::new(filter_radius, filter_radius);
+        let min_bound: Vector2f =
+            Vector2f::new(film_bounds.min.x as Float, film_bounds.min.y as Float) + half_pixel
                 - filter_radius;
 
-        let max_bound: Point2f =
-            Point2f::new(film_bounds.max.x as Float, film_bounds.max.y as Float) - half_pixel
+        let max_bound: Vector2f =
+            Vector2f::new(film_bounds.max.x as Float, film_bounds.max.y as Float) - half_pixel
                 + filter_radius;
 
         Bbox2i::new(
@@ -216,16 +216,18 @@ impl<'film> FilmBlock<'film> {
     /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras (1.0 for thinlens/perspective camera)
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
         // Compute discrete pixel bounds to which samples can contribute to
-        let half_pixel = Point2f::new(0.5, 0.5);
+        let half_pixel = Vector2f::new(0.5, 0.5);
         let filter_radius = self.film.filter.radius();
-        let filter_radius = Point2f::new(filter_radius, filter_radius);
-        let min_bound: Point2f = pos - half_pixel - filter_radius;
-        let max_bound: Point2f = pos - half_pixel + filter_radius;
+        let filter_radius = Vector2f::new(filter_radius, filter_radius);
+        let min_bound = pos - half_pixel - filter_radius;
+        let max_bound = pos - half_pixel + filter_radius;
 
         let block_bounds = Bbox2i::new(
             Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),
-            Point2i::new(max_bound.x.floor() as Int, max_bound.y.floor() as Int)
-                + Point2i::new(1, 1),
+            Point2i::new(
+                max_bound.x.floor() as Int + 1,
+                max_bound.y.floor() as Int + 1,
+            ),
         );
 
         // Clip to the block bounds
@@ -403,20 +405,22 @@ impl<'film> FilmBlockGenerator<'film> {
     /// Given an area of pixels that have to be sampled returns a film block with appropriate bounds
     fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock<'film> {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
-        let half_pixel = Point2f::new(0.5, 0.5);
-        let filter_radius = Point2f::new(self.filter.radius(), self.filter.radius());
-        let min_bound: Point2f =
-            Point2f::new(pixel_bounds.min.x as Float, pixel_bounds.min.y as Float)
+        let half_pixel = Vector2f::new(0.5, 0.5);
+        let filter_radius = Vector2f::new(self.filter.radius(), self.filter.radius());
+        let min_bound: Vector2f =
+            Vector2f::new(pixel_bounds.min.x as Float, pixel_bounds.min.y as Float)
                 - half_pixel
                 - filter_radius;
 
-        let max_bound: Point2f =
-            Point2f::new(pixel_bounds.max.x as Float, pixel_bounds.max.y as Float) - half_pixel
+        let max_bound: Vector2f =
+            Vector2f::new(pixel_bounds.max.x as Float, pixel_bounds.max.y as Float) - half_pixel
                 + filter_radius;
         let block_bounds = Bbox2i::new(
             Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),
-            Point2i::new(max_bound.x.floor() as Int, max_bound.y.floor() as Int)
-                + Point2i::new(1, 1),
+            Point2i::new(
+                max_bound.x.floor() as Int + 1,
+                max_bound.y.floor() as Int + 1,
+            ),
         );
 
         // Clip to film bounds

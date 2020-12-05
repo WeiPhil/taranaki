@@ -43,7 +43,7 @@ impl<'a> BsdfRecord<'a> {
 
 pub trait BsdfPlugin {
     /// Samples a direction from the BSDF and returns a BSDFRecord and eval/pdf * cos(theta)
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f;
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f;
 
     /// Evaluates a given set of incoming and outgoing direction for the BSDF (no cos(theta) weighting)
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f;
@@ -52,7 +52,7 @@ pub trait BsdfPlugin {
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float;
 
     /// Samples a direction from the BSDF and returns the pdf as a byproduct, usefull when using multiple importance sampling
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> (Color3f, Float);
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float);
 }
 
 impl Display for Bsdf {
@@ -74,7 +74,7 @@ impl Display for Bsdf {
 }
 
 impl BsdfPlugin for Bsdf {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         match self {
             Bsdf::Dielectric(bsdf) => bsdf.sample(bsdf_rec, sample),
             Bsdf::Diffuse(bsdf) => bsdf.sample(bsdf_rec, sample),
@@ -86,7 +86,7 @@ impl BsdfPlugin for Bsdf {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
         match self {
             Bsdf::Dielectric(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),
             Bsdf::Diffuse(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),

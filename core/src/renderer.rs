@@ -70,10 +70,10 @@ impl Renderer {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
                     // let (s, t) = (pixel_pos.x * inv_res.x, pixel_pos.y * inv_res.y);
-                    let ray = self
-                        .scene
-                        .sensor
-                        .sample_ray(pixel_pos.component_mul(&inv_res), &mut sampler);
+                    let ray = self.scene.sensor.sample_ray(
+                        Point2f::from(pixel_pos.coords.component_mul(&inv_res)),
+                        &mut sampler,
+                    );
 
                     let radiance_estimate =
                         integrator.sample(ray, &self.scene, self.config.max_depth, &mut sampler);

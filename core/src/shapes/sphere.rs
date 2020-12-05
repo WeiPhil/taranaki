@@ -105,7 +105,7 @@ impl ShapePlugin for Sphere {
                     p,
                     geo_frame,
                     sh_frame,
-                    self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
+                    self.get_uv(Point3f::from((p - self.center) / self.radius)), // transforming into zero center unit sphere
                     &self.bsdf,
                     self.emitter(),
                 ));
@@ -132,7 +132,7 @@ impl ShapePlugin for Sphere {
                     p,
                     geo_frame,
                     sh_frame,
-                    self.get_uv((p - self.center) / self.radius), // transforming into zero center unit sphere
+                    self.get_uv(Point3f::from((p - self.center) / self.radius)), // transforming into zero center unit sphere
                     &self.bsdf,
                     self.emitter(),
                 ));
@@ -169,8 +169,8 @@ impl ShapePlugin for Sphere {
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
         Some(Bbox3f::new(
-            self.center - Point3f::new(self.radius, self.radius, self.radius),
-            self.center + Point3f::new(self.radius, self.radius, self.radius),
+            self.center - Vector3f::new(self.radius, self.radius, self.radius),
+            self.center + Vector3f::new(self.radius, self.radius, self.radius),
         ))
     }
 
@@ -192,7 +192,7 @@ impl Display for Sphere {
             radius = {} 
             bsdf = {}
             bbox = {} ]",
-            self.center.as_slice(),
+            self.center.coords.as_slice(),
             self.radius,
             self.bsdf,
             self.bbox(0, 0.0, 0.0).unwrap(),

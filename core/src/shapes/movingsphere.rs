@@ -196,12 +196,12 @@ impl ShapePlugin for MovingSphere {
 
     fn bbox(&self, _idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         let bbox_start = Bbox3f::new(
-            self.center(time_start) - Point3f::new(self.radius, self.radius, self.radius),
-            self.center(time_start) + Point3f::new(self.radius, self.radius, self.radius),
+            self.center(time_start) - Vector3f::new(self.radius, self.radius, self.radius),
+            self.center(time_start) + Vector3f::new(self.radius, self.radius, self.radius),
         );
         let bbox_end = Bbox3f::new(
-            self.center(time_end) - Point3f::new(self.radius, self.radius, self.radius),
-            self.center(time_end) + Point3f::new(self.radius, self.radius, self.radius),
+            self.center(time_end) - Vector3f::new(self.radius, self.radius, self.radius),
+            self.center(time_end) + Vector3f::new(self.radius, self.radius, self.radius),
         );
 
         Some(bbox_start.expand(&bbox_end))
@@ -227,8 +227,8 @@ impl Display for MovingSphere {
             bsdf = \n\t{} 
             time = ({}, {}) ,
             bbox = {} ]",
-            self.center_start.as_slice(),
-            self.center_end.as_slice(),
+            self.center_start.coords.as_slice(),
+            self.center_end.coords.as_slice(),
             self.radius,
             self.bsdf,
             self.time_start,

@@ -1,5 +1,5 @@
 use super::SensorPlugin;
-use crate::{ray::Ray, samplers::Sampler};
+use crate::{film::Film, ray::Ray, samplers::Sampler};
 use crate::{
     samplers::SamplerPlugin,
     utils::{vector::*, warp, Float},
@@ -7,75 +7,107 @@ use crate::{
 use std::fmt::Display;
 
 pub struct Thinlens {
-    origin: Point3f,
-    horizontal: Vector3f,
-    vertical: Vector3f,
-    lower_left_corner: Point3f,
-    u: Vector3f,
-    v: Vector3f,
-    _w: Vector3f,
+    /// The lens radius, i.e. half of its aperture
     lens_radius: Float,
-    t_start: Float,
-    t_end: Float,
+    /// The distance (z) at which the focus plane is located
+    focus_dist: Float,
+    /// Transformation to be applied to any ray sent by the camera
+    camera_to_world: Transform3f,
+    /// Transformation from normalized image plane coordinates to camera space.
+    sample_to_camera: Transform3f,
+    /// Transformation from camera space to normalized image plane coordinates.
+    camera_to_sample: Transform3f,
+    /// Shutter open time for motion blur
+    shutter_start: Float,
+    /// Shutter close time for motion blur
+    shutter_end: Float,
 }
 
 impl Thinlens {
     pub fn new(
-        lookfrom: Point3f,
-        lookat: Point3f,
-        vup: Vector3f,
-        vfov: Float, // vertical field-of-view in degrees
-        aspect_ratio: Float,
+        film: &Film,
+        camera_to_world: Transform3f,
+        fov: Float,
         aperture: Float,
         focus_dist: Float,
     ) -> Thinlens {
-        let lens_radius = aperture / 2.0;
-        let theta = vfov.to_radians();
-        let half_height = (theta / 2.0).tan();
-        let half_width = aspect_ratio * half_height;
+        // TODO: check that aperture is positive non zero when creating a thinlens
 
-        // w oriented negatively from where we look at so looking at -z in camera space
-        let w = (lookfrom - lookat).normalize();
-        let u = vup.cross(&w).normalize();
-        let v = w.cross(&u).normalize();
+        let z_near = 0.0001;
+        let z_far = 10000.0;
 
-        let lower_left_corner =
-            lookfrom - half_width * focus_dist * u - half_height * focus_dist * v - focus_dist * w;
+        let aspect_ratio = film.cropped_res.x as Float / film.cropped_res.y as Float;
+
+        // A perspective projection transform to transform the perspective frustum into a cube
+        let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
+            aspect_ratio,
+            fov.to_radians(),
+            z_near,
+            z_far,
+        ));
+
+        // After projecting into clip space we rescale the image space between 0 and 1 and make sure
+        // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
+        let to_ndc = Transform3f::from_matrix_unchecked(
+            Matrix4f::new_nonuniform_scaling(&Vector3f::new(0.5, -0.5 * aspect_ratio, 1.0))
+                * Matrix4f::new_translation(&Vector3f::new(1.0, -1.0 / aspect_ratio, 0.0)),
+        );
+
+        /* Applies a perspective projection followed by a translation and
+        scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
+        let camera_to_sample = to_ndc * perspective;
+        let sample_to_camera = camera_to_sample.inverse();
 
         Thinlens {
-            origin: lookfrom,
-            horizontal: 2.0 * half_width * focus_dist * u,
-            vertical: 2.0 * half_height * focus_dist * v,
-            lower_left_corner,
-            u,
-            v,
-            _w: w,
-            lens_radius,
-            t_start: 0.0,
-            t_end: 0.0,
+            lens_radius: aperture * 0.5,
+            focus_dist,
+            camera_to_world,
+            sample_to_camera,
+            camera_to_sample,
+            shutter_start: 0.0,
+            shutter_end: 0.0,
         }
     }
 
-    pub fn with_time(mut self, t_start: Float, t_end: Float) -> Thinlens {
-        self.t_start = t_start;
-        self.t_end = t_end;
+    pub fn with_time(mut self, start: Float, end: Float) -> Thinlens {
+        self.shutter_start = start;
+        self.shutter_end = end;
         self
     }
 }
 
 impl SensorPlugin for Thinlens {
     fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
-        let rd = self.lens_radius * warp::square_to_uniform_disk(sampler.next_2d());
-        let offset = rd[0] * self.u + rd[1] * self.v;
-        let offset = Vector3f::new(offset[0], offset[1], 0.0);
+        // Point on the near plane (at z=0)
+        let near_p: Point3f = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
+
+        /*
+         *  Two ingredients allow us to easilly model a thin-lens camera:
+         *      1. Any ray passing through the center of the lens is unaltered. We can thus use the ray
+         *         that a pinhole camera would have sampled and use it to find the intersection on the
+         *         focus plane.
+         *      2. Any ray passing through that point that hits an object will correctly focus the object
+         *         on the film irrespective of which point on the lens has been sampled. We can thus construct
+         *         such a ray by setting the direction of the ray as (point_on_focus_plane - point_on_the_lens)
+         */
+        let point_lens: Vector2f =
+            self.lens_radius * warp::square_to_uniform_disk(sampler.next_2d());
+        let point_lens = Point3f::new(point_lens.x, point_lens.y, 0.0);
+
+        // Get the intersection point on the focus plane using fact 1.
+        // (i.e. ray_at( t = self.focus_dist / -near_p.z) = o + dir * t = Point(0,0,0) + near_p * t)
+        let point_focus: Point3f = near_p * (self.focus_dist / -near_p.z);
+
+        // Get the direction of the ray using fact 2.
+        let dir = (point_focus - point_lens).normalize();
+
+        // Construct the ray after converting the origin and direction from camera to world space
+        // Additionally sample a point in time in the given shutter open/close time
         Ray::new(
-            self.origin + offset,
-            self.lower_left_corner + sample_pos.x * self.horizontal + sample_pos.y * self.vertical
-                - self.origin
-                - offset,
-            self.t_start + sampler.next() * (self.t_end - self.t_start),
+            self.camera_to_world * point_lens,
+            self.camera_to_world * dir,
+            warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
         )
-        // todo!()
     }
 }
 
@@ -84,16 +116,16 @@ impl Display for Thinlens {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "ThinLens [ origin            = {:?}
-          horizontal        = {:?} 
-          vertical          = {:?} 
-          lower_left_corner = {:?} 
-          lens_radius       = {} ]",
-            self.origin.as_slice(),
-            self.horizontal.as_slice(),
-            self.vertical.as_slice(),
-            self.lower_left_corner.as_slice(),
-            self.lens_radius
+            "Perspective [ aperture = {},
+             focus_dist = {},
+             camera_to_world = {},
+             sample_to_camera = {},
+             camera_to_sample = {} ]",
+            self.lens_radius * 2.0,
+            self.focus_dist,
+            self.camera_to_world.matrix(),
+            self.sample_to_camera.matrix(),
+            self.camera_to_sample.matrix(),
         )
     }
 }

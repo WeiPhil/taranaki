@@ -45,7 +45,7 @@ impl Ray {
     }
 
     /// update the position, the direction
-    pub fn update_with(&mut self, origin: Point3f, dir: Point3f) {
+    pub fn update_with(&mut self, origin: Point3f, dir: Vector3f) {
         self.origin = origin;
         self.dir = dir;
         self.inv_dir = Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z);
@@ -59,7 +59,7 @@ impl Display for Ray {
             fmt,
             "\nRay [ origin = {:?}
       dir    = {:?} ]",
-            self.origin.as_slice(),
+            self.origin.coords.as_slice(),
             self.dir.as_slice()
         )
     }
@@ -68,7 +68,7 @@ impl Display for Ray {
 #[test]
 fn at_test() {
     let ray = Ray::new(
-        Vector3f::new(0.0, 0.0, -1.0),
+        Point3f::new(0.0, 0.0, -1.0),
         Vector3f::new(0.0, 0.0, -1.0),
         0.0,
     );

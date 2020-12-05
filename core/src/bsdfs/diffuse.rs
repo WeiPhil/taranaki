@@ -27,7 +27,7 @@ impl Diffuse {
 
 impl BsdfPlugin for Diffuse {
     /// A simple labertian surface
-    // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+    // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
     //     let n = its.sh_frame.n;
     //     let scatter_direction = n + warp::square_to_random_unit_vector(sample);
     //     let scattered = Ray::new(its.p, scatter_direction, ray.time());
@@ -35,12 +35,12 @@ impl BsdfPlugin for Diffuse {
     // }
 
     /// Sample a lambertian bsdf (eval / pdf * cos(theta))
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         bsdf_rec.wo = warp::square_to_cosine_hemisphere(sample);
         self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.p)
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
         bsdf_rec.wo = warp::square_to_cosine_hemisphere(sample);
         (
             self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.p),

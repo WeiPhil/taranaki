@@ -6,6 +6,7 @@ use taranaki_core::{
     filters::{gaussian::Gaussian, RecFilter},
     utils::logger,
     utils::vector::Point2u,
+    utils::vector::Vector2u,
 };
 use taranaki_gui::gui::Gui;
 
@@ -17,7 +18,7 @@ fn main() {
     info!("Running in GUI mode");
 
     let film = Film::new(
-        Point2u::new(config.im_width, config.im_height),
+        Vector2u::new(config.im_width, config.im_height),
         Some(Bbox2u::new(
             Point2u::new(0, 0),
             Point2u::new(config.im_width, config.im_height),

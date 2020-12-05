@@ -69,7 +69,8 @@ impl Triangle {
             let front_face = ray.dir().dot(&n) < 0.0;
 
             // For better precision calculate p using barycentric coordinates
-            let p = bary.x * p0 + bary.y * p1 + bary.z * p2;
+            let p =
+                Point3f::from((bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords);
 
             let geo_frame = if front_face {
                 Frame::from_vector(n)
@@ -105,7 +106,7 @@ impl Triangle {
                 p,
                 geo_frame,
                 sh_frame,
-                bary.yz(),
+                Point2f::from(bary.yz()),
                 trimesh.bsdf(),
                 trimesh.emitter(),
             ))

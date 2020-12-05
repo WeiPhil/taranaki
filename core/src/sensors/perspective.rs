@@ -1,6 +1,3 @@
-use env_logger::init_from_env;
-use na::{Point3, Point4};
-
 use super::SensorPlugin;
 use crate::{
     film::Film,
@@ -27,15 +24,13 @@ impl Perspective {
         let aspect_ratio = film.cropped_res.x as Float / film.cropped_res.y as Float;
 
         // A perspective projection transform to transform the perspective frustum into a cube
-        let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective_rh(
+        let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
             aspect_ratio,
             fov.to_radians(),
             z_near,
             z_far,
         ));
-
-        println!("perspective {}",perspective.matrix());
-
+        
         // After projecting into clip space we rescale the image space between 0 and 1 and make sure
         // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
         let to_ndc = Transform3f::from_matrix_unchecked(
@@ -59,15 +54,15 @@ impl Perspective {
 impl SensorPlugin for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
     fn sample_ray(&self, sample_pos: Point2f, _sampler: &mut Sampler) -> Ray {
-        let near_p = self.sample_to_camera * Point3::<Float>::new(sample_pos.x, sample_pos.y, 0.0);
-
-        let origin = self.camera_to_world * Point3::<Float>::new(0.0, 0.0, 0.0);
-
-        let dir = self.camera_to_world * (near_p - Point3::<Float>::new(0.0, 0.0, 0.0)).normalize();
+        let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
         // Create a new ray at passing through the near_p point on the plane
         // and transform it to world coordinate
-        Ray::new(Point3f::new(origin.x, origin.y, origin.z), dir, 0.0)
+        Ray::new(
+            self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
+            self.camera_to_world * near_p.coords.normalize(),
+            0.0,
+        )
     }
 }
 

@@ -15,16 +15,12 @@ use crate::{
     sensors::{Sensor, Thinlens},
     shapes::*,
     textures::{BitmapTexture, CheckerboardTexture, Texture},
-    utils::vector::Matrix4f,
-    utils::vector::Point3F,
-    utils::vector::Transform3f,
+    utils::random::PCG32,
+    utils::vector::Point2f,
+    utils::vector::{Color3f, Matrix4f, Point3f, Transform3f, Vector2f, Vector3f},
+    utils::Float,
 };
 
-use crate::utils::{
-    random::PCG32,
-    vector::{Color3f, Point3f, Vector2f, Vector3f},
-    Float,
-};
 use std::sync::Arc;
 
 pub fn riowir_first_weekend(config: &RenderConfiguration, film: &Film) -> Scene {
@@ -33,9 +29,9 @@ pub fn riowir_first_weekend(config: &RenderConfiguration, film: &Film) -> Scene 
     let mut bvh = BVH::new();
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, -1000.0, 0.0),
+        Point3f::new(0.0, -1000.0, 0.0),
         1000.0,
-        Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
+        Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.9, 0.3, 0.1)))),
     )));
     bvh.add_shape(sphere);
 
@@ -43,12 +39,12 @@ pub fn riowir_first_weekend(config: &RenderConfiguration, film: &Film) -> Scene 
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
             let choose_mat: Float = rng.gen();
-            let center = Vector3f::new(
+            let center = Point3f::new(
                 a + 0.9 * rng.gen::<Float>(),
                 0.2,
                 b + 0.9 * rng.gen::<Float>(),
             );
-            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
+            if (center - Point3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
                     let albedo = rng.gen::<Color3f>().component_mul(&rng.gen::<Color3f>());
@@ -85,14 +81,14 @@ pub fn riowir_first_weekend(config: &RenderConfiguration, film: &Film) -> Scene 
     }
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(-4.0, 1.0, 0.0),
+        Point3f::new(-4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.2, 0.4, 0.7)))),
     )));
     bvh.add_shape(sphere);
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(4.0, 1.0, 0.0),
+        Point3f::new(4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
             Vector3f::new(0.8, 0.8, 0.8),
@@ -102,25 +98,20 @@ pub fn riowir_first_weekend(config: &RenderConfiguration, film: &Film) -> Scene 
     bvh.add_shape(sphere);
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, 1.0, 0.0),
+        Point3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
     bvh.add_shape(sphere);
 
-    // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 0.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(13.0, 2.0, 3.0),
+        &Point3f::new(0.0, 0.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.1, 10.0));
 
     Scene {
         bvh,
@@ -135,7 +126,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration, film: &Film) -
     let mut bvh = BVH::new();
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, -1000.0, 0.0),
+        Point3f::new(0.0, -1000.0, 0.0),
         1000.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
             CheckerboardTexture::new(
@@ -152,12 +143,12 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration, film: &Film) -
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
             let choose_mat: Float = rng.gen();
-            let center = Vector3f::new(
+            let center = Point3f::new(
                 a + 0.9 * rng.gen::<Float>(),
                 0.2,
                 b + 0.9 * rng.gen::<Float>(),
             );
-            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
+            if (center - Point3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
                     let albedo = rng.gen::<Color3f>().component_mul(&rng.gen::<Color3f>());
@@ -197,7 +188,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration, film: &Film) -
     }
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(-4.0, 1.0, 0.0),
+        Point3f::new(-4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
             BitmapTexture::new("data/earthmap.jpg"),
@@ -206,7 +197,7 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration, film: &Film) -
     bvh.add_shape(sphere);
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(4.0, 1.0, 0.0),
+        Point3f::new(4.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
             Vector3f::new(0.8, 0.8, 0.8),
@@ -217,25 +208,20 @@ pub fn riowir_second_weekend_moving(config: &RenderConfiguration, film: &Film) -
     bvh.add_shape(sphere);
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, 1.0, 0.0),
+        Point3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
     bvh.add_shape(sphere);
 
-    // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(13.0, 2.0, 3.0),
-            Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(13.0, 2.0, 3.0),
+        &Point3f::new(0.0, 0.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.1, 10.0));
 
     Scene {
         bvh,
@@ -250,7 +236,7 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration, film: &Film) -
     let mut bvh = BVH::new();
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, -1000.0, 0.0),
+        Point3f::new(0.0, -1000.0, 0.0),
         1000.0,
         Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::new(0.9, 0.3, 0.1)))),
     )));
@@ -260,12 +246,12 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration, film: &Film) -
         for b in -11..11 {
             let (a, b) = (a as Float, b as Float);
             let choose_mat: Float = rng.gen();
-            let center = Vector3f::new(
+            let center = Point3f::new(
                 a + 0.9 * rng.gen::<Float>(),
                 0.2,
                 b + 0.9 * rng.gen::<Float>(),
             );
-            if (center - Vector3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
+            if (center - Point3f::new(4.0, 0.2, 0.0)).norm() > 0.9 {
                 if choose_mat < 0.8 {
                     // diffuse
                     let albedo = rng.gen::<Color3f>().component_mul(&rng.gen::<Color3f>());
@@ -302,39 +288,35 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration, film: &Film) -
     }
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new_as_emitter(
-        Vector3f::new(-4.0, 1.0, 0.0),
+        Point3f::new(-4.0, 1.0, 0.0),
         1.0,
         Emitter::Constant(ConstantEmitter::new(Color3f::new(1.0, 1.0, 1.0))),
     )));
     bvh.add_shape(sphere);
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, 1.0, 0.0),
+        Point3f::new(0.0, 1.0, 0.0),
         1.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
     bvh.add_shape(sphere);
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new_as_emitter(
-        Vector3f::new(4.0, 1.0, 0.0),
+        Point3f::new(4.0, 1.0, 0.0),
         1.0,
         Emitter::Constant(ConstantEmitter::new(Color3f::new(0.8, 0.8, 1.0))),
     )));
     bvh.add_shape(sphere);
 
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(13.0, 2.0, 3.0),
+        &Point3f::new(0.0, 0.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
     // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(13.0, 2.0, 3.0),
-            Vector3f::new(0.0, 0.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.1, 10.0));
 
     Scene {
         bvh,
@@ -343,7 +325,7 @@ pub fn riowir_second_weekend_lights(config: &RenderConfiguration, film: &Film) -
     }
 }
 
-pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
+pub fn cornell_box(_config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 
     let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
@@ -353,8 +335,8 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
-        Vector2f::new(213.0, 343.0),
-        Vector2f::new(227.0, 332.0),
+        Point2f::new(213.0, 343.0),
+        Point2f::new(227.0, 332.0),
         554.0,
         light,
     )));
@@ -362,8 +344,8 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         555.0,
         green,
     )));
@@ -371,8 +353,8 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         0.0,
         red,
     )));
@@ -380,8 +362,8 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         0.0,
         white.clone(),
     )));
@@ -389,8 +371,8 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         555.0,
         white.clone(),
     )));
@@ -398,8 +380,8 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XY,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         555.0,
         white.clone(),
     )));
@@ -420,21 +402,20 @@ pub fn cornell_box(config: &RenderConfiguration, film: &Film) -> Scene {
     let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
     let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_one_rot,
-        Point3f::new(265.0, 0.0, 295.0),
+        Vector3f::new(265.0, 0.0, 295.0),
     )));
     bvh.add_shape(cube_one_rot_translated);
 
     let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
     let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_two_rot,
-        Point3f::new(130.0, 0.0, 65.0),
+        Vector3f::new(130.0, 0.0, 65.0),
     )));
     bvh.add_shape(cube_two_rot_translated);
 
-    // While mitsuba is working in a right handed system the look_at transform it uses is left-handed
     let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
-        &Point3F::from(Vector3f::new(278.0, 278.0, -800.0)),
-        &Point3F::from(Vector3f::new(278.0, 278.0, 0.0)),
+        &Point3f::new(278.0, 278.0, -800.0),
+        &Point3f::new(278.0, 278.0, 0.0),
         &Vector3f::new(0.0, 1.0, 0.0),
     ))
     .inverse();
@@ -459,8 +440,8 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
-        Vector2f::new(113.0, 443.0),
-        Vector2f::new(127.0, 432.0),
+        Point2f::new(113.0, 443.0),
+        Point2f::new(127.0, 432.0),
         554.0,
         light,
     )));
@@ -468,8 +449,8 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         555.0,
         green,
     )));
@@ -477,8 +458,8 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::YZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         0.0,
         red,
     )));
@@ -486,8 +467,8 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         0.0,
         white.clone(),
     )));
@@ -495,8 +476,8 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         555.0,
         white.clone(),
     )));
@@ -504,8 +485,8 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XY,
-        Vector2f::new(0.0, 555.0),
-        Vector2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
         555.0,
         white,
     )));
@@ -526,13 +507,13 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
     let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
     let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_one_rot,
-        Point3f::new(265.0, 0.0, 295.0),
+        Vector3f::new(265.0, 0.0, 295.0),
     )));
 
     let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
     let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
         cube_two_rot,
-        Point3f::new(130.0, 0.0, 65.0),
+        Vector3f::new(130.0, 0.0, 65.0),
     )));
 
     let smoke = Arc::new(Bsdf::PhaseFunction(PhaseFunction::Isotropic(
@@ -556,19 +537,15 @@ pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
     bvh.add_shape(cube_smoke);
     bvh.add_shape(cube_fog);
 
-    // Camera setup
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(278.0, 278.0, -800.0),
-            Vector3f::new(278.0, 278.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.1,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(278.0, 278.0, -800.0),
+        &Point3f::new(278.0, 278.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor =
+        Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.1, 10.0).with_time(0.0, 1.0));
 
     Scene {
         bvh,
@@ -609,8 +586,8 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
-        Vector2f::new(123.0, 423.0),
-        Vector2f::new(147.0, 412.0),
+        Point2f::new(123.0, 423.0),
+        Point2f::new(147.0, 412.0),
         554.0,
         light,
     )));
@@ -632,14 +609,14 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
     bvh.add_shape(moving_sphere);
 
     let diel_sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(260.0, 150.0, 45.0),
+        Point3f::new(260.0, 150.0, 45.0),
         50.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
     bvh.add_shape(diel_sphere);
 
     let metal_sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, 150.0, 145.0),
+        Point3f::new(0.0, 150.0, 145.0),
         50.0,
         Arc::new(Bsdf::RoughMirror(RoughMirror::new(
             Color3f::new(0.8, 0.8, 0.9),
@@ -649,7 +626,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
     bvh.add_shape(metal_sphere);
 
     let diel_boundary_sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(360.0, 150.0, 145.0),
+        Point3f::new(360.0, 150.0, 145.0),
         70.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
@@ -665,14 +642,14 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
     bvh.add_shape(sphere_subsurface);
 
     let diel_boundary_sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(360.0, 150.0, 145.0),
+        Point3f::new(360.0, 150.0, 145.0),
         70.0,
         Arc::new(Bsdf::Dielectric(Dielectric::new(1.5))),
     )));
     bvh.add_shape(diel_boundary_sphere);
 
     let sphere_fog_boundary = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(0.0, 0.0, 0.0),
+        Point3f::new(0.0, 0.0, 0.0),
         5000.0,
         Arc::new(Bsdf::Null(Null)),
     )));
@@ -687,7 +664,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
     bvh.add_shape(sphere_fog);
 
     let wood_sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(400.0, 200.0, 400.0),
+        Point3f::new(400.0, 200.0, 400.0),
         100.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Bitmap(
             BitmapTexture::new("data/kitchen_wood_diff_2k.png"),
@@ -696,7 +673,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
     bvh.add_shape(wood_sphere);
 
     let checker_sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(220.0, 280.0, 300.0),
+        Point3f::new(220.0, 280.0, 300.0),
         80.0,
         Arc::new(Bsdf::Diffuse(Diffuse::from_texture(Texture::Checkerboard(
             CheckerboardTexture::new(
@@ -712,7 +689,7 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
 
     for _ in 0..1000 {
         let sphere = Arc::new(Shape::Sphere(Sphere::new(
-            rng.gen::<Vector3f>() * 165.0,
+            rng.gen::<Point3f>() * 165.0,
             10.0,
             white.clone(),
         )));
@@ -720,25 +697,22 @@ pub fn riowir_second_weekend_final(config: &RenderConfiguration, film: &Film) ->
         let sphere_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(sphere, 15.0)));
         let sphere_rot_translated = Arc::new(Shape::Instance(Instance::new(
             sphere_rot,
-            Point3f::new(-100.0, 270.0, 395.0),
+            Vector3f::new(-100.0, 270.0, 395.0),
         )));
 
         bvh.add_shape(sphere_rot_translated);
     }
 
     // final scene view
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(478.0, 278.0, -600.0),
-            Vector3f::new(278.0, 278.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.0,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(478.0, 278.0, -600.0),
+        &Point3f::new(278.0, 278.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor =
+        Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.0, 10.0).with_time(0.0, 1.0));
 
     Scene {
         bvh,
@@ -774,8 +748,8 @@ pub fn susanne_sss(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
-        Vector2f::new(-2.0, 2.0),
-        Vector2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
         4.0,
         light,
     )));
@@ -783,25 +757,22 @@ pub fn susanne_sss(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let plane = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(-3.0, 3.0),
-        Vector2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
         0.0,
         blue,
     )));
     bvh.add_shape(plane);
 
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(0.0, 4.0, 10.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.0,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(0.0, 4.0, 10.0),
+        &Point3f::new(0.0, 1.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor =
+        Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.0, 10.0).with_time(0.0, 1.0));
 
     Scene {
         bvh,
@@ -822,10 +793,10 @@ pub fn susanne_instances(config: &RenderConfiguration, film: &Film) -> Scene {
     for mesh in meshes {
         let susanne = Arc::new(Shape::TriangleMesh(mesh));
 
-        for (offset_x, offset_z) in &[(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)] {
+        for (offset_x, offset_z) in [(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)].iter() {
             let susanne_copy = Arc::new(Shape::Instance(Instance::new(
                 susanne.clone(),
-                Point3f::new(*offset_x, 0.0, *offset_z),
+                Vector3f::new(*offset_x, 0.0, *offset_z),
             )));
 
             bvh.add_shape(susanne_copy);
@@ -835,8 +806,8 @@ pub fn susanne_instances(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
-        Vector2f::new(-2.0, 2.0),
-        Vector2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
         4.0,
         light,
     )));
@@ -844,25 +815,22 @@ pub fn susanne_instances(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let plane = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(-3.0, 3.0),
-        Vector2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
         0.0,
         blue,
     )));
     bvh.add_shape(plane);
 
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(0.0, 4.0, 10.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.0,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(0.0, 4.0, 10.0),
+        &Point3f::new(0.0, 1.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor =
+        Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.5, 10.0).with_time(0.0, 1.0));
 
     Scene {
         bvh,
@@ -881,15 +849,14 @@ pub fn bunny_scene(config: &RenderConfiguration, film: &Film) -> Scene {
         bvh.add_shape(bunny);
     }
 
-    // While mitsuba is working in a right handed system the look_at transform it uses is left-handed
     let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
-        &Point3F::from(Vector3f::new(-0.0315182, 0.284011, 0.7331)),
-        &Point3F::from(Vector3f::new(-0.0123771, 0.0540913, -0.239922)),
+        &Point3f::new(-0.0315182, 0.284011, 0.7331),
+        &Point3f::new(-0.0123771, 0.0540913, -0.239922),
         &Vector3f::new(0.00717446, 0.973206, -0.229822),
     ))
     .inverse();
 
-    let sensor = Sensor::Perspective(Perspective::new(film, camera_to_world, 16.0));
+    let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 16.0, 0.0, 0.0001));
 
     Scene {
         bvh,
@@ -906,7 +873,7 @@ pub fn debug_scene(config: &RenderConfiguration, film: &Film) -> Scene {
     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
 
     let sphere = Arc::new(Shape::Sphere(Sphere::new(
-        Vector3f::new(2.0, 1.0, 0.0),
+        Point3f::new(2.0, 1.0, 0.0),
         1.0,
         dielectric.clone(),
     )));
@@ -928,8 +895,8 @@ pub fn debug_scene(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
         rectangle::Axis::XZ,
-        Vector2f::new(-2.0, 2.0),
-        Vector2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
         4.0,
         light,
     )));
@@ -937,25 +904,22 @@ pub fn debug_scene(config: &RenderConfiguration, film: &Film) -> Scene {
 
     let plane = Arc::new(Shape::Rectangle(Rectangle::new(
         rectangle::Axis::XZ,
-        Vector2f::new(-3.0, 3.0),
-        Vector2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
         0.0,
         blue,
     )));
     bvh.add_shape(plane);
 
-    let sensor = Sensor::Thinlens(
-        Thinlens::new(
-            Vector3f::new(0.0, 4.0, 10.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            Vector3f::new(0.0, 1.0, 0.0),
-            40.0,
-            config.aspect_ratio,
-            0.0,
-            10.0,
-        )
-        .with_time(0.0, 1.0),
-    );
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(0.0, 4.0, 10.0),
+        &Point3f::new(0.0, 1.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
+
+    let sensor =
+        Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.0, 10.0).with_time(0.0, 1.0));
 
     Scene {
         bvh,

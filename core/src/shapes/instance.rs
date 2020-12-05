@@ -16,7 +16,7 @@ pub struct Instance {
 }
 
 impl Instance {
-    pub fn new(shape: Arc<Shape>, offset: Point3f) -> Instance {
+    pub fn new(shape: Arc<Shape>, offset: Vector3f) -> Instance {
         Instance {
             shape_id: Shape::gen_shape_id(),
             shape,
@@ -24,7 +24,7 @@ impl Instance {
         }
     }
 
-    pub fn new_as_emitter(shape: Arc<Shape>, offset: Point3f) -> Instance {
+    pub fn new_as_emitter(shape: Arc<Shape>, offset: Vector3f) -> Instance {
         Instance {
             shape_id: Shape::gen_shape_id(),
             shape,

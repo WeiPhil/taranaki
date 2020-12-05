@@ -98,7 +98,7 @@ impl ShapePlugin for Homogeneous {
                     ray.at(t),
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
-                    Point2f::zeros(),
+                    Point2f::origin(),
                     &self.phase,
                     self.emitter(),
                 ));

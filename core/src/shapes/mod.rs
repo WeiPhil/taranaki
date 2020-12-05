@@ -311,10 +311,10 @@ impl<'a> Display for ItsRecord<'a> {
             emitter= {:?} ]",
             self.wi,
             self.t,
-            self.p.as_slice(),
+            self.p.coords.as_slice(),
             self.geo_frame,
             self.sh_frame,
-            self.uv.as_slice(),
+            self.uv.coords.as_slice(),
             self.emitter,
         )
     }

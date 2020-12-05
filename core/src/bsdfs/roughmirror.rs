@@ -24,7 +24,7 @@ impl RoughMirror {
 
 impl BsdfPlugin for RoughMirror {
     // A simple labertian surface
-    // fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Point2f) -> (Option<Ray>, Color3f) {
+    // fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
     //     let n = rec.sh_frame.n;
     //     let scatter_direction = reflect(ray.dir(), &n);
     //     let scattered = Ray::new(
@@ -39,7 +39,7 @@ impl BsdfPlugin for RoughMirror {
     //     }
     // }
 
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Point2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         bsdf_rec.wo =
             Self::reflect(&bsdf_rec.wi) + self.fuzziness * warp::square_to_uniform_sphere(sample);
 
@@ -50,7 +50,7 @@ impl BsdfPlugin for RoughMirror {
         }
     }
 
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Point2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
         todo!()
     }
 

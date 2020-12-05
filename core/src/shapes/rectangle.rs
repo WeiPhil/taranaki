@@ -248,8 +248,8 @@ impl Display for Rectangle {
             fixed = {}
             bsdf = {}
             bbox = {} ]",
-            self.coords_0.as_slice(),
-            self.coords_1.as_slice(),
+            self.coords_0.coords.as_slice(),
+            self.coords_1.coords.as_slice(),
             self.fixed,
             self.bsdf,
             self.bbox(0, 0.0, 0.0).unwrap(),
