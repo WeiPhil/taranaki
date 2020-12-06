@@ -31,6 +31,10 @@ impl SamplerPlugin for Independent {
     fn next_2d(&mut self) -> Vector2f {
         self.rng.gen::<Vector2f>()
     }
+
+    fn in_range(&mut self, min: usize, max: usize) -> usize {
+        self.rng.in_range(min, max)
+    }
 }
 
 /// Printing Diffuse

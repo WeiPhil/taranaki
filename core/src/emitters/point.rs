@@ -29,7 +29,15 @@ impl EmitterPlugin for Point {
         emit_direct_rec: &mut EmitterDirectRecord,
         sample: Vector2f,
     ) -> (Color3f, Float) {
-        todo!()
+        let dir = emit_direct_rec.ref_its.pos - self.position;
+        let dir_norm = dir.norm();
+        let inv_dist = 1.0 / dir_norm;
+        emit_direct_rec.dist = Some(dir_norm);
+        emit_direct_rec.dir = Some(dir.normalize());
+        emit_direct_rec.emit_n = Some(Normal3f::zeros());
+        emit_direct_rec.emit_pos = Some(self.position);
+        emit_direct_rec.emitter = None;
+        (self.intensity * inv_dist * inv_dist, 1.0)
     }
 
     fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {

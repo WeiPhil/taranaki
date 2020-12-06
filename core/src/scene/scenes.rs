@@ -6,6 +6,7 @@ use crate::{
     emitters::{ConstantEmitter, Emitter},
     film::Film,
     integrators::normal::NormalIntegrator,
+    integrators::simple::SimpleIntegrator,
     integrators::{
         raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator, SamplingIntegrator,
     },
@@ -875,7 +876,7 @@ pub fn ajax_simple(config: &RenderConfiguration, film: &Film) -> Scene {
     .inverse();
 
     let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 30.0, 0.0, 0.0001));
-    let integrator = Integrator::Sampling(SamplingIntegrator::Normal(NormalIntegrator::new()));
+    let integrator = Integrator::Sampling(SamplingIntegrator::Simple(SimpleIntegrator::new()));
     let mut scene = Scene::empty(sensor, integrator);
 
     // Scene construction //

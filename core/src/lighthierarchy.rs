@@ -1,15 +1,9 @@
 use std::sync::Arc;
 
 use crate::{
-    bvh::{BVHShapeIdx, BVH},
-    emitters::Emitter,
-    emitters::EmitterDirectRecord,
-    scene::Scene,
-    shapes::Shape,
-    utils::vector::Color3f,
-    utils::{vector::Vector2f, Float},
+    emitters::Emitter, emitters::EmitterDirectRecord, emitters::EmitterPlugin, samplers::Sampler,
+    samplers::SamplerPlugin, utils::vector::Color3f, utils::Float,
 };
-
 /**
  *  A simplistic light hierarchy to sample lights efficiently.
  *  
@@ -47,20 +41,28 @@ impl LightHierarchy {
      *  direction towards the reference point).
      *  The function returns both the incident radiance and the pdf as a by-product
      */
-    fn sample_direct(
+    pub fn sample_direct(
         &self,
         emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
         check_visibility: bool,
+        sampler: &mut Sampler,
     ) -> (Color3f, Float) {
-        todo!()
+        let idx = sampler.in_range(0, self.emitters.len());
+        let emitter = &self.emitters[idx];
+        let pdf = 1.0 / self.emitters.len() as Float;
+        let (value, pdf_emitter) = emitter.sample_direct(emit_direct_rec, sampler.next_2d());
+        (value, pdf * pdf_emitter)
     }
 
     /**
      *  Evaluates the incident radiance arriving at a reference point given a filled
      *  emitter direct record.
      */
-    fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
+    pub fn eval_direct(
+        &self,
+        emit_direct_rec: &EmitterDirectRecord,
+        check_visibility: bool,
+    ) -> Color3f {
         todo!()
     }
 
@@ -68,7 +70,7 @@ impl LightHierarchy {
      *  Returns the probability of sampling the filled in direction using the current
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    pub fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

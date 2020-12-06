@@ -5,6 +5,7 @@ use crate::{
     ray::Ray,
     utils::{vector::*, Float},
 };
+use core::panic;
 use std::{fmt::Display, sync::Arc};
 
 use super::{primitives::Triangle, ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
@@ -92,7 +93,10 @@ impl TriangleMesh {
 
     pub fn load_from_obj(obj_file: &str, bsdf: Arc<Bsdf>) -> Vec<TriangleMesh> {
         // Load triangulated meshes
-        let (models, _) = tobj::load_obj(obj_file, true).expect("Failed to load obj file");
+        let models = match tobj::load_obj(obj_file, true) {
+            Ok((models, _)) => models,
+            Err(load_error) => panic!("{}", load_error),
+        };
 
         let mut meshes = Vec::new();
 

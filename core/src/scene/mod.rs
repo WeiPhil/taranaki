@@ -39,7 +39,7 @@ pub struct Scene {
 impl Scene {
     pub fn from_config(config: &RenderConfiguration, film: &Film) -> Scene {
         let mut scene = match config.scene_name.as_ref() {
-            "ajax_scene" => ajax_simple(config, film),
+            "ajax_simple" => ajax_simple(config, film),
             // "debug_scene" => debug_scene(config, film),
             "bunny_scene" => bunny_scene(config, film),
             // "susanne_sss" => susanne_sss(config, film),

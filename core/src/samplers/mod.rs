@@ -17,6 +17,9 @@ pub trait SamplerPlugin {
 
     /// Samples a vector of two uniform random number in [0,1) from the underlying sampler
     fn next_2d(&mut self) -> Vector2f;
+
+    /// Sample an integer in the range [min,max)
+    fn in_range(&mut self, min: usize, max: usize) -> usize;
 }
 
 impl Display for Sampler {
@@ -37,9 +40,16 @@ impl SamplerPlugin for Sampler {
             Sampler::Independent(sampler) => sampler.next(),
         }
     }
+
     fn next_2d(&mut self) -> Vector2f {
         match self {
             Sampler::Independent(sampler) => sampler.next_2d(),
+        }
+    }
+
+    fn in_range(&mut self, min: usize, max: usize) -> usize {
+        match self {
+            Sampler::Independent(sampler) => sampler.in_range(min, max),
         }
     }
 }

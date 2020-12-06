@@ -1,7 +1,7 @@
 use super::SamplingIntegratorPlugin;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
-    emitters::{EmitterDirectRecord, EmitterPlugin},
+    emitters::{EmitterDirectRecord, EmitterMeasure, EmitterPlugin},
     ray::Ray,
     samplers::SamplerPlugin,
     scene::Scene,
@@ -38,28 +38,22 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
         let mut bounces = 0;
         let mut result = Vector3f::zeros();
 
-        while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
-            if let Some(emitter) = its.shape.emitter() {
-                // we hit a light, add it's contribution and return
-                let mut emitter_rec =
-                    EmitterDirectRecord::from(&its, crate::emitters::EmitterMeasure::Area);
-                throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
-                result += throughput;
-                return result;
-            }
+        if let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+            let mut emit_direct_rec = EmitterDirectRecord::from(&its, EmitterMeasure::Area);
 
-            if bounces < max_depth {
-                let mut bsdf_rec = BsdfRecord::from(&its);
+            let (value, _pdf) =
+                scene
+                    .lighthierarchy
+                    .sample_direct(&mut emit_direct_rec, false, sampler);
 
-                // eval * cos(theta)
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
+            let mut bsdf_rec = BsdfRecord::from(&its);
 
-                throughput.component_mul_assign(&bsdf_value);
-                bounces += 1;
-                continue;
-            }
-            return result;
+            // eval * cos(theta)
+            let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+            ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
+
+            throughput.component_mul_assign(&value.component_mul(&bsdf_value));
+            result += throughput;
         }
 
         result
