@@ -1,16 +1,18 @@
 use super::SamplingIntegratorPlugin;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
+    emitters::{EmitterDirectRecord, EmitterPlugin},
     ray::Ray,
     samplers::SamplerPlugin,
     scene::Scene,
 };
 use crate::{
     samplers::Sampler,
+    shapes::ShapePlugin,
     utils::{vector::*, Float, UInt},
 };
 
-pub struct SimpleIntegrator;
+pub struct SimpleIntegrator {}
 
 impl SimpleIntegrator {
     pub fn new() -> SimpleIntegrator {
@@ -25,12 +27,6 @@ impl Default for SimpleIntegrator {
 }
 
 impl SamplingIntegratorPlugin for SimpleIntegrator {
-    /**
-     *  Samples the incident light for a given incident ray in the scene.
-     *  We are sampling Li(camera,wi) = Lo(x,wo) = Le(x,wo) + int{hemisphere} Li * f(wi,wo) * cos(theta_wi) dw
-     *  Note however that the convention in taranaki is that wi represents the incident ray (-ray.dir) and wo
-     *  the outgoing direction of the ray once scattered
-     */
     fn sample(
         &self,
         mut ray: Ray,
@@ -40,29 +36,32 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
     ) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
+        let mut result = Vector3f::zeros();
 
         while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+            if let Some(emitter) = its.shape.emitter() {
+                // we hit a light, add it's contribution and return
+                let mut emitter_rec =
+                    EmitterDirectRecord::from(&its, crate::emitters::EmitterMeasure::Area);
+                throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
+                result += throughput;
+                return result;
+            }
+
             if bounces < max_depth {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 
                 // eval * cos(theta)
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-
-                // update ray
                 ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
 
-                // update throughput
                 throughput.component_mul_assign(&bsdf_value);
                 bounces += 1;
                 continue;
             }
-            return Vector3f::zeros();
+            return result;
         }
 
-        let unit_direction = ray.dir().normalize();
-        let t = 0.5 * (unit_direction[1] + 1.0);
-        let envmap_color =
-            (1. - t) * Vector3f::new(1.0, 1.0, 1.0) + t * Vector3f::new(0.5, 0.7, 1.0);
-        throughput.component_mul(&envmap_color)
+        result
     }
 }

@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use crate::{
     bvh::{BVHShapeIdx, BVH},
     emitters::Emitter,
     emitters::EmitterDirectRecord,
     scene::Scene,
+    shapes::Shape,
     utils::vector::Color3f,
     utils::{vector::Vector2f, Float},
 };
@@ -14,16 +17,25 @@ use crate::{
  *  in a scene, for example uniformly at random in the scene or based
  *  on the light's overall contribution to the scene.
  */
-pub struct LightHierarchy<'scene> {
-    /// An internal list of
-    emitters: Vec<(Emitter, Option<BVHShapeIdx>)>,
-    scene: &'scene Scene,
+pub struct LightHierarchy {
+    /// An list of references to the emitters
+    emitters: Vec<Arc<Emitter>>,
 }
 
 // TODO: in the future we will both need to be able to sample positions and directions on lights
 // e.g. for light tracing. The differenc is that sampling a position doesn't depend on a reference
 // Direction could also
-impl LightHierarchy<'_> {
+impl LightHierarchy {
+    pub fn new() -> LightHierarchy {
+        LightHierarchy {
+            emitters: Vec::new(),
+        }
+    }
+
+    pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitters.push(emitter);
+    }
+
     /**
      *  This sampling method first samples a light in the scene (e.g. uniformly at random).
      *  Subsequently, it samples a point on that light, check if it is visible from the reference point
@@ -59,6 +71,4 @@ impl LightHierarchy<'_> {
     fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
-
-    pub fn add_emitter(&mut self) {}
 }

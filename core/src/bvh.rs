@@ -64,7 +64,8 @@ impl BVH {
     }
 
     /// Build the BVH with the shape that were added
-    pub fn build(&mut self, time_start: Float, time_end: Float, rng: &mut PCG32) {
+    pub fn build(&mut self) {
+        let mut rng = PCG32::new();
         info!(
             "Building a BVH containing {} primitives from {} shapes...",
             self.primitives.len(),
@@ -73,9 +74,9 @@ impl BVH {
         self.root = Some(BVHElement::new(
             &self,
             self.primitives.clone(), // TODO: for now clone but we can improve this easilly by passing slices
-            time_start,
-            time_end,
-            rng,
+            0.0,
+            1.0,
+            &mut rng,
         ));
         info!("Done!");
     }
