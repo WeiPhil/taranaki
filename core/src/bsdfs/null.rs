@@ -9,12 +9,12 @@ pub struct Null;
 
 impl BsdfPlugin for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
-        bsdf_rec.wo = -bsdf_rec.its.wi;
+        bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         Color3f::new(1.0, 1.0, 1.0)
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
-        bsdf_rec.wo = -bsdf_rec.its.wi;
+        bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         (Color3f::new(1.0, 1.0, 1.0), 1.0)
     }
 

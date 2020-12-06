@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, ShapeRef};
 
 /// An instance of a shape
 #[derive(Debug)]
@@ -48,7 +48,9 @@ impl ShapePlugin for Instance {
         let mut hit = self.shape.ray_intersect_shape(&moved_ray, t_min, t_max);
 
         if let Some(rec) = &mut hit {
-            rec.p += self.offset;
+            // change reference to current instance
+            rec.shape = ShapeRef::Instance(self);
+            rec.pos += self.offset;
         }
         hit
     }
@@ -64,7 +66,7 @@ impl ShapePlugin for Instance {
         let mut hit = self.shape.ray_intersect(idx, &moved_ray, t_min, t_max);
 
         if let Some(rec) = &mut hit {
-            rec.p += self.offset;
+            rec.pos += self.offset;
         }
         hit
     }
@@ -86,8 +88,8 @@ impl ShapePlugin for Instance {
         self.shape.is_emitter()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.shape.emitter()
+    fn emitter(&self) -> Option<&Emitter> {
+        self.shape.emitter()
     }
 }
 

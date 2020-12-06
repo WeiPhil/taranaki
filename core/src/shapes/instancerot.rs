@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, ShapeRef};
 
 /// An instance of a shape
 #[derive(Debug)]
@@ -63,18 +63,18 @@ impl ShapePlugin for InstanceRot {
         let mut hit = self.shape.ray_intersect_shape(&rotated_ray, t_min, t_max);
 
         if let Some(rec) = &mut hit {
-            let mut p = rec.p;
+            let mut pos = rec.pos;
 
             let shading_n = rec.sh_frame.n;
             let mut transformed_n = rec.sh_frame.n;
 
-            p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
-            p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
+            pos.x = self.cos_theta * rec.pos.x + self.sin_theta * rec.pos.z;
+            pos.z = -self.sin_theta * rec.pos.x + self.cos_theta * rec.pos.z;
 
             transformed_n.x = self.cos_theta * shading_n.x + self.sin_theta * shading_n.z;
             transformed_n.z = -self.sin_theta * shading_n.x + self.cos_theta * shading_n.z;
 
-            rec.p = p;
+            rec.pos = pos;
         }
 
         hit
@@ -101,18 +101,20 @@ impl ShapePlugin for InstanceRot {
         let mut hit = self.shape.ray_intersect(idx, &rotated_ray, t_min, t_max);
 
         if let Some(rec) = &mut hit {
-            let mut p = rec.p;
+            // change reference to current instance
+            rec.shape = ShapeRef::InstanceRot(self);
+            let mut pos = rec.pos;
 
             let shading_n = rec.sh_frame.n;
             let mut transformed_n = rec.sh_frame.n;
 
-            p.x = self.cos_theta * rec.p.x + self.sin_theta * rec.p.z;
-            p.z = -self.sin_theta * rec.p.x + self.cos_theta * rec.p.z;
+            pos.x = self.cos_theta * rec.pos.x + self.sin_theta * rec.pos.z;
+            pos.z = -self.sin_theta * rec.pos.x + self.cos_theta * rec.pos.z;
 
             transformed_n.x = self.cos_theta * shading_n.x + self.sin_theta * shading_n.z;
             transformed_n.z = -self.sin_theta * shading_n.x + self.cos_theta * shading_n.z;
 
-            rec.p = p;
+            rec.pos = pos;
         }
 
         hit
@@ -169,8 +171,8 @@ impl ShapePlugin for InstanceRot {
         self.shape.is_emitter()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.shape.emitter()
+    fn emitter(&self) -> Option<&Emitter> {
+        self.shape.emitter()
     }
 }
 

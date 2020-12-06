@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 #[derive(Debug)]
 pub struct Sphere {
     /// Unique shape id added at creation
@@ -107,7 +107,7 @@ impl ShapePlugin for Sphere {
                     sh_frame,
                     self.get_uv(Point3f::from((p - self.center) / self.radius)), // transforming into zero center unit sphere
                     &self.bsdf,
-                    self.emitter(),
+                    ShapeRef::Sphere(&self),
                 ));
             }
 
@@ -134,7 +134,7 @@ impl ShapePlugin for Sphere {
                     sh_frame,
                     self.get_uv(Point3f::from((p - self.center) / self.radius)), // transforming into zero center unit sphere
                     &self.bsdf,
-                    self.emitter(),
+                    ShapeRef::Sphere(&self),
                 ));
             }
         }
@@ -178,8 +178,8 @@ impl ShapePlugin for Sphere {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.emitter
+    fn emitter(&self) -> Option<&Emitter> {
+        self.emitter.as_ref()
     }
 }
 

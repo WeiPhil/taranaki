@@ -273,8 +273,8 @@ impl ShapePlugin for TriangleMesh {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.emitter
+    fn emitter(&self) -> Option<&Emitter> {
+        self.emitter.as_ref()
     }
 }
 

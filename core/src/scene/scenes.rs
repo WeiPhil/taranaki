@@ -865,6 +865,37 @@ pub fn bunny_scene(config: &RenderConfiguration, film: &Film) -> Scene {
     }
 }
 
+pub fn ajax_simple(config: &RenderConfiguration, film: &Film) -> Scene {
+    let mut bvh = BVH::new();
+
+    let grey = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.5, 0.5, 0.5))));
+    let meshes = TriangleMesh::load_from_obj("data/ajax.obj", Arc::new(Bsdf::Null(Null)));
+
+    for mesh in meshes {
+        let bunny = Arc::new(Shape::TriangleMesh(mesh));
+        bvh.add_shape(bunny);
+    }
+
+    // point lights not stored in the bvh but only in the bvh
+
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(-65.6055, 47.5762, 24.3583),
+        &Point3f::new(-64.8161, 47.2211, 23.8576),
+        &Vector3f::new(0.299858, 0.934836, -0.190177),
+    ))
+    .inverse();
+
+    let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 30.0, 0.0, 0.0001));
+
+    // let light_hierarchy = LightHierarchy::new();
+
+    Scene {
+        bvh,
+        sensor,
+        integrator: Integrator::Sampling(SamplingIntegrator::Normal(NormalIntegrator::new())),
+    }
+}
+
 pub fn debug_scene(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut bvh = BVH::new();
 

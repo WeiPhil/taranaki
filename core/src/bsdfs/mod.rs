@@ -19,24 +19,24 @@ pub enum Bsdf {
     Null(Null),
 }
 
-pub struct BsdfRecord<'a> {
+pub struct BsdfRecord<'its> {
+    /// Reference to the intersection record
+    pub its: &'its ItsRecord<'its>,
+
     /// Incident direction in local coordinates
     pub wi: Vector3f,
 
     /// Outgoing sampled direction in local coordinates
-    pub wo: Vector3f,
-
-    /// Reference to the intersection record
-    pub its: &'a ItsRecord<'a>,
+    pub wo: Option<Vector3f>,
 }
 
-impl<'a> BsdfRecord<'a> {
+impl<'its> BsdfRecord<'its> {
     /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
-    pub fn from(its: &'a ItsRecord) -> BsdfRecord<'a> {
+    pub fn from(its: &'its ItsRecord) -> BsdfRecord<'its> {
         BsdfRecord {
-            wi: its.wi,
-            wo: Vector3f::zeros(),
             its,
+            wi: its.wi,
+            wo: None,
         }
     }
 }

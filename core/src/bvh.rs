@@ -10,16 +10,16 @@ use crate::utils::{random::PCG32, Float};
 use std::{cmp::Ordering, fmt::Debug, fmt::Display, sync::Arc};
 
 /// BVH internal unique primitive id
-type PrimId = usize;
+type BVHPrimId = usize;
 /// BVH internal shape index
-type ShapeIdx = usize;
+pub type BVHShapeIdx = usize;
 
 #[derive(Debug)]
 pub struct BVH {
     /// The root of the BVH once built otherwise None
     root: Option<BVHElement>,
     /// List of the primitives indices to index into their corresponding shape
-    primitives: Vec<PrimId>,
+    primitives: Vec<BVHPrimId>,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
     shapes: Vec<Arc<Shape>>,
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
@@ -35,8 +35,8 @@ enum BVHElement {
         left: Box<BVHElement>,
         right: Box<BVHElement>,
     },
-    /// Contains the shape id with the index of an internal primitive
-    Leaf((ShapeIdx, PrimIdx)),
+    /// Contains the internal shape idx with the index of an inner primitive
+    Leaf((BVHShapeIdx, PrimIdx)),
 }
 
 /// Implementation of a simple Bounding Volume Hierarchy (BVH)
@@ -52,7 +52,7 @@ impl BVH {
     }
 
     /** Adds a shape to the bvh. Note that this does not update the BVH dynamically.
-     *  Only thread-safe references to evry shape are stored in the BVH
+     *  Only thread-safe references to every shape are stored in the BVH
      */
     pub fn add_shape(&mut self, shape: Arc<Shape>) {
         let num_prim_before = *self.shape_offsets.last().unwrap();
@@ -107,7 +107,7 @@ impl BVH {
     /// Returns the bbox of the queried primitive id or None if non-existent
     pub fn get_bbox(
         &self,
-        shape_idx: ShapeIdx,
+        shape_idx: BVHShapeIdx,
         prim_idx: PrimIdx,
         time_start: Float,
         time_end: Float,
@@ -118,7 +118,7 @@ impl BVH {
     /// Returns the bbox of the queried primitive id or None if non-existent
     pub fn get_bbox_from_id(
         &self,
-        prim_id: PrimId,
+        prim_id: BVHPrimId,
         time_start: Float,
         time_end: Float,
     ) -> Option<Bbox3f> {
@@ -128,7 +128,7 @@ impl BVH {
     }
 
     /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
-    pub fn get_shape_idx(&self, prim_id: PrimId) -> (ShapeIdx, PrimIdx) {
+    pub fn get_shape_idx(&self, prim_id: BVHPrimId) -> (BVHShapeIdx, PrimIdx) {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         (shape_idx, prim_idx)
@@ -144,7 +144,7 @@ impl Default for BVH {
 impl BVHElement {
     fn new(
         bvh: &BVH,
-        mut prim_ids: Vec<PrimId>,
+        mut prim_ids: Vec<BVHPrimId>,
         time_start: Float,
         time_end: Float,
         rng: &mut PCG32,
@@ -159,7 +159,7 @@ impl BVHElement {
 
         let axis = rng.in_range::<usize>(0, 3);
 
-        let box_compare = |prim_a: &PrimId, prim_b: &PrimId| match (
+        let box_compare = |prim_a: &BVHPrimId, prim_b: &BVHPrimId| match (
             bvh.get_bbox_from_id(*prim_a, time_start, time_end),
             bvh.get_bbox_from_id(*prim_b, time_start, time_end),
         ) {

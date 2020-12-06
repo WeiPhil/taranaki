@@ -40,10 +40,11 @@ impl BsdfPlugin for RoughMirror {
     // }
 
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
-        bsdf_rec.wo =
-            Self::reflect(&bsdf_rec.wi) + self.fuzziness * warp::square_to_uniform_sphere(sample);
+        let wo = Some(
+            Self::reflect(&bsdf_rec.wi) + self.fuzziness * warp::square_to_uniform_sphere(sample),
+        );
 
-        if Frame::cos_theta(&bsdf_rec.wo) > 0.0 {
+        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) > 0.0 {
             self.albedo
         } else {
             Color3f::zeros()

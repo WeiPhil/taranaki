@@ -1,13 +1,14 @@
 use super::SamplingIntegratorPlugin;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
-    emitters::EmitterPlugin,
+    emitters::{EmitterDirectRecord, EmitterPlugin},
     ray::Ray,
     samplers::SamplerPlugin,
     scene::Scene,
 };
 use crate::{
     samplers::Sampler,
+    shapes::ShapePlugin,
     utils::{vector::*, Float, UInt},
 };
 
@@ -38,9 +39,11 @@ impl SamplingIntegratorPlugin for RaytracerLight {
         let mut result = Vector3f::zeros();
 
         while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
-            if let Some(emitter) = its.emitter {
+            if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
-                throughput.component_mul_assign(&emitter.eval(&its));
+                let mut emitter_rec =
+                    EmitterDirectRecord::from(&its, crate::emitters::EmitterMeasure::Area);
+                throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
                 result += throughput;
                 return result;
             }
@@ -50,7 +53,7 @@ impl SamplingIntegratorPlugin for RaytracerLight {
 
                 // eval * cos(theta)
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-                ray.update_with(its.p, its.sh_frame.to_world(&bsdf_rec.wo));
+                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
 
                 throughput.component_mul_assign(&bsdf_value);
                 bounces += 1;

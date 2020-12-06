@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 #[derive(Debug)]
 pub struct MovingSphere {
@@ -134,7 +134,7 @@ impl ShapePlugin for MovingSphere {
                     sh_frame,
                     self.get_uv(p),
                     &self.bsdf,
-                    self.emitter(),
+                    ShapeRef::MovingSphere(&self),
                 ));
             }
 
@@ -161,7 +161,7 @@ impl ShapePlugin for MovingSphere {
                     sh_frame,
                     self.get_uv(p),
                     &self.bsdf,
-                    self.emitter(),
+                    ShapeRef::MovingSphere(&self),
                 ));
             }
         }
@@ -211,8 +211,8 @@ impl ShapePlugin for MovingSphere {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.emitter
+    fn emitter(&self) -> Option<&Emitter> {
+        self.emitter.as_ref()
     }
 }
 

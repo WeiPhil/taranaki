@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 #[derive(Debug)]
 pub enum Axis {
@@ -179,7 +179,7 @@ impl ShapePlugin for Rectangle {
             sh_frame,
             self.get_uv(p),
             &self.bsdf,
-            self.emitter(),
+            ShapeRef::Rectangle(&self),
         ))
     }
 
@@ -233,8 +233,8 @@ impl ShapePlugin for Rectangle {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.emitter
+    fn emitter(&self) -> Option<&Emitter> {
+        self.emitter.as_ref()
     }
 }
 

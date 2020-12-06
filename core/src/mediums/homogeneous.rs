@@ -6,12 +6,15 @@ use crate::{
     shapes::ItsRecord,
     shapes::PrimIdx,
     shapes::Shape,
+    shapes::ShapeRef,
     shapes::{ShapeId, ShapePlugin},
     utils::frame::Frame,
     utils::{vector::*, Float, INF, NEG_INF},
 };
 use rand::thread_rng;
 use std::{fmt::Display, sync::Arc};
+
+use super::MediumRef;
 
 /// A homogenous participating medium
 #[derive(Debug)]
@@ -100,7 +103,7 @@ impl ShapePlugin for Homogeneous {
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Point2f::origin(),
                     &self.phase,
-                    self.emitter(),
+                    ShapeRef::Medium(MediumRef::Homogeneous(self)),
                 ));
             }
         }
@@ -148,8 +151,8 @@ impl ShapePlugin for Homogeneous {
         self.boundary.is_emitter()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.boundary.emitter()
+    fn emitter(&self) -> Option<&Emitter> {
+        self.boundary.emitter()
     }
 }
 

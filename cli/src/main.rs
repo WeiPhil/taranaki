@@ -9,6 +9,7 @@ use taranaki_core::{
     renderer::render,
     utils::logger,
     utils::vector::Point2u,
+    utils::vector::Vector2u,
 };
 
 fn main() {
@@ -19,7 +20,7 @@ fn main() {
     info!("Running in CLI mode");
 
     let film = Film::new(
-        Point2u::new(config.im_width, config.im_height),
+        Vector2u::new(config.im_width, config.im_height),
         Some(Bbox2u::new(
             Point2u::new(0, 0),
             Point2u::new(config.im_width, config.im_height),

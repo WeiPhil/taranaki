@@ -12,10 +12,13 @@ pub use self::{
     rectangle::Rectangle, sphere::Sphere, trianglemesh::TriangleMesh,
 };
 use super::{bbox::Bbox3f, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
-use crate::utils::{
-    frame::Frame,
-    vector::{Point2f, Point3f, Vector3f},
-    Float,
+use crate::{
+    mediums::MediumRef,
+    utils::{
+        frame::Frame,
+        vector::{Point2f, Point3f, Vector3f},
+        Float,
+    },
 };
 use crate::{ray::Ray, utils::UInt};
 
@@ -29,8 +32,8 @@ pub type PrimIdx = usize;
 
 /// An intersection record storing all the relevant information  representing the data at the intersection.
 /// This should never outlive the bsdf it refers too
-#[derive(Clone)]
-pub struct ItsRecord<'a> {
+// #[derive(Clone)]
+pub struct ItsRecord<'its> {
     /// The incident ray's direction (in local coordinates)
     pub wi: Vector3f,
 
@@ -38,7 +41,7 @@ pub struct ItsRecord<'a> {
     pub t: Float,
 
     /// The position in world coordinates of the intersection
-    pub p: Point3f,
+    pub pos: Point3f,
 
     /// The geometric frame of the intersection using the true geometry normal
     pub geo_frame: Frame,
@@ -50,10 +53,10 @@ pub struct ItsRecord<'a> {
     pub uv: Point2f,
 
     /// A refernce to the BSDF at the intersection point
-    pub bsdf: &'a Bsdf,
+    pub bsdf: &'its Bsdf,
 
-    /// TODO: Reference to the shape? A reference to an emitter if any
-    pub emitter: &'a Option<Emitter>,
+    /// A reference to the underlying shape if any
+    pub shape: ShapeRef<'its>,
 }
 
 /// A generic shape enum to store concrete types that implement the ShapePlugin trait
@@ -67,6 +70,19 @@ pub enum Shape {
     Instance(Instance),
     InstanceRot(InstanceRot),
     Medium(Medium),
+}
+
+/// A reference wrapper to a generic shape
+#[derive(Debug)]
+pub enum ShapeRef<'shape> {
+    TriangleMesh(&'shape TriangleMesh),
+    Sphere(&'shape Sphere),
+    MovingSphere(&'shape MovingSphere),
+    Rectangle(&'shape Rectangle),
+    Cube(&'shape Cube),
+    Instance(&'shape Instance),
+    InstanceRot(&'shape InstanceRot),
+    Medium(MediumRef<'shape>),
 }
 
 /// A trait that any shape should implement
@@ -100,7 +116,7 @@ pub trait ShapePlugin {
     fn is_emitter(&self) -> bool;
 
     /// returns a reference to the associated emitter or None if none are associated
-    fn emitter(&self) -> &Option<Emitter>;
+    fn emitter(&self) -> Option<&Emitter>;
 }
 
 /** Shape **/
@@ -114,7 +130,7 @@ impl Shape {
 }
 
 impl ShapePlugin for Shape {
-    #[inline(always)]
+    #[inline]
     fn get_num_primitives(&self) -> usize {
         match self {
             Shape::TriangleMesh(shape) => shape.get_num_primitives(),
@@ -130,7 +146,7 @@ impl ShapePlugin for Shape {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     fn get_shape_id(&self) -> ShapeId {
         match self {
             Shape::TriangleMesh(shape) => shape.get_shape_id(),
@@ -147,7 +163,7 @@ impl ShapePlugin for Shape {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    #[inline(always)]
+    #[inline]
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
         match self {
             Shape::TriangleMesh(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
@@ -163,7 +179,7 @@ impl ShapePlugin for Shape {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     fn ray_intersect(
         &self,
         idx: PrimIdx,
@@ -185,7 +201,7 @@ impl ShapePlugin for Shape {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
         match self {
             Shape::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
@@ -201,7 +217,7 @@ impl ShapePlugin for Shape {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         match self {
             Shape::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
@@ -217,7 +233,7 @@ impl ShapePlugin for Shape {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     fn is_emitter(&self) -> bool {
         match self {
             Shape::TriangleMesh(shape) => shape.is_emitter(),
@@ -233,8 +249,8 @@ impl ShapePlugin for Shape {
         }
     }
 
-    #[inline(always)]
-    fn emitter(&self) -> &Option<Emitter> {
+    #[inline]
+    fn emitter(&self) -> Option<&Emitter> {
         match self {
             Shape::TriangleMesh(shape) => shape.emitter(),
             Shape::Sphere(shape) => shape.emitter(),
@@ -271,34 +287,194 @@ impl Display for Shape {
     }
 }
 
-/** Intersection Record **/
+impl ShapePlugin for ShapeRef<'_> {
+    #[inline]
+    fn get_num_primitives(&self) -> usize {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.get_num_primitives(),
+            ShapeRef::Sphere(shape) => shape.get_num_primitives(),
+            ShapeRef::MovingSphere(shape) => shape.get_num_primitives(),
+            ShapeRef::Rectangle(shape) => shape.get_num_primitives(),
+            ShapeRef::Cube(shape) => shape.get_num_primitives(),
+            ShapeRef::Instance(shape) => shape.get_num_primitives(),
+            ShapeRef::InstanceRot(shape) => shape.get_num_primitives(),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.get_num_primitives(),
+            },
+        }
+    }
 
-/// An intersection record filled when tracing against the acceleration datastructure
-impl<'a> ItsRecord<'a> {
-    pub fn new(
-        wi: Vector3f,
-        t: Float,
-        p: Point3f,
-        geo_frame: Frame,
-        sh_frame: Frame,
-        uv: Point2f,
-        bsdf: &'a Bsdf,
-        emitter: &'a Option<Emitter>,
-    ) -> ItsRecord<'a> {
-        ItsRecord {
-            wi,
-            t,
-            p,
-            geo_frame,
-            sh_frame,
-            uv,
-            bsdf,
-            emitter,
+    #[inline]
+    fn get_shape_id(&self) -> ShapeId {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.get_shape_id(),
+            ShapeRef::Sphere(shape) => shape.get_shape_id(),
+            ShapeRef::MovingSphere(shape) => shape.get_shape_id(),
+            ShapeRef::Rectangle(shape) => shape.get_shape_id(),
+            ShapeRef::Cube(shape) => shape.get_shape_id(),
+            ShapeRef::Instance(shape) => shape.get_shape_id(),
+            ShapeRef::InstanceRot(shape) => shape.get_shape_id(),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.get_shape_id(),
+            },
+        }
+    }
+
+    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
+    #[inline]
+    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::Sphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::MovingSphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::InstanceRot(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.ray_intersect_shape(ray, t_min, t_max),
+            },
+        }
+    }
+
+    #[inline]
+    fn ray_intersect(
+        &self,
+        idx: PrimIdx,
+        ray: &Ray,
+        t_min: Float,
+        t_max: Float,
+    ) -> Option<ItsRecord> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::MovingSphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::InstanceRot(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.ray_intersect(idx, ray, t_min, t_max),
+            },
+        }
+    }
+
+    #[inline]
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => {
+                    medium.shadow_ray_intersect(idx, ray, t_min, t_max)
+                }
+            },
+        }
+    }
+
+    #[inline]
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::Sphere(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::MovingSphere(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::InstanceRot(shape) => shape.bbox(idx, time_start, time_end),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.bbox(idx, time_start, time_end),
+            },
+        }
+    }
+
+    #[inline]
+    fn is_emitter(&self) -> bool {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.is_emitter(),
+            ShapeRef::Sphere(shape) => shape.is_emitter(),
+            ShapeRef::MovingSphere(shape) => shape.is_emitter(),
+            ShapeRef::Rectangle(shape) => shape.is_emitter(),
+            ShapeRef::Cube(shape) => shape.is_emitter(),
+            ShapeRef::Instance(shape) => shape.is_emitter(),
+            ShapeRef::InstanceRot(shape) => shape.is_emitter(),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.is_emitter(),
+            },
+        }
+    }
+
+    #[inline]
+    fn emitter(&self) -> Option<&Emitter> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.emitter(),
+            ShapeRef::Sphere(shape) => shape.emitter(),
+            ShapeRef::MovingSphere(shape) => shape.emitter(),
+            ShapeRef::Rectangle(shape) => shape.emitter(),
+            ShapeRef::Cube(shape) => shape.emitter(),
+            ShapeRef::Instance(shape) => shape.emitter(),
+            ShapeRef::InstanceRot(shape) => shape.emitter(),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.emitter(),
+            },
         }
     }
 }
 
-impl<'a> Display for ItsRecord<'a> {
+impl Display for ShapeRef<'_> {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "{}",
+            match self {
+                ShapeRef::TriangleMesh(shape) => shape.to_string(),
+                ShapeRef::Sphere(shape) => shape.to_string(),
+                ShapeRef::MovingSphere(shape) => shape.to_string(),
+                ShapeRef::Rectangle(shape) => shape.to_string(),
+                ShapeRef::Cube(shape) => shape.to_string(),
+                ShapeRef::Instance(shape) => shape.to_string(),
+                ShapeRef::InstanceRot(shape) => shape.to_string(),
+                ShapeRef::Medium(shape) => match shape {
+                    MediumRef::Homogeneous(medium) => medium.to_string(),
+                },
+            }
+        )
+    }
+}
+
+/** Intersection Record **/
+
+/// An intersection record filled when tracing against the acceleration datastructure
+impl<'its> ItsRecord<'its> {
+    pub fn new(
+        wi: Vector3f,
+        t: Float,
+        pos: Point3f,
+        geo_frame: Frame,
+        sh_frame: Frame,
+        uv: Point2f,
+        bsdf: &'its Bsdf,
+        shape: ShapeRef<'its>,
+    ) -> ItsRecord<'its> {
+        ItsRecord {
+            wi,
+            t,
+            pos,
+            geo_frame,
+            sh_frame,
+            uv,
+            bsdf,
+            shape,
+        }
+    }
+}
+
+impl Display for ItsRecord<'_> {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
@@ -308,14 +484,14 @@ impl<'a> Display for ItsRecord<'a> {
             geo_frame = {:?} 
             sh_frame = {:?} 
             uv = {:?},
-            emitter= {:?} ]",
+            shape = {:?} ]",
             self.wi,
             self.t,
-            self.p.coords.as_slice(),
+            self.pos.coords.as_slice(),
             self.geo_frame,
             self.sh_frame,
             self.uv.coords.as_slice(),
-            self.emitter,
+            self.shape,
         )
     }
 }

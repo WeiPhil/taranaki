@@ -36,25 +36,29 @@ impl BsdfPlugin for Diffuse {
 
     /// Sample a lambertian bsdf (eval / pdf * cos(theta))
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
-        bsdf_rec.wo = warp::square_to_cosine_hemisphere(sample);
-        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.p)
+        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
+        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos)
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        bsdf_rec.wo = warp::square_to_cosine_hemisphere(sample);
+        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         (
-            self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.p),
-            warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo),
+            self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos),
+            warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
         )
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
-        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.p) * INV_PI
+        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos) * INV_PI
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         // We importance sample the lambertian bsdf with a cosine weighted hemisphere pdf
-        warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo)
+        if let Some(wo) = &bsdf_rec.wo {
+            warp::square_to_cosine_hemisphere_pdf(wo)
+        } else {
+            panic!("Cannot evaluate pdf for the unkown outgoing direction")
+        }
     }
 }
 

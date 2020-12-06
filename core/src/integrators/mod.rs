@@ -7,10 +7,12 @@ use crate::{
 use self::normal::NormalIntegrator;
 use self::raytracer::Raytracer;
 use self::raytracerlight::RaytracerLight;
+use self::simple::SimpleIntegrator;
 
 pub mod normal;
 pub mod raytracer;
 pub mod raytracerlight;
+pub mod simple;
 
 pub enum Integrator {
     Sampling(SamplingIntegrator),
@@ -20,6 +22,7 @@ pub enum SamplingIntegrator {
     RaytracerLight(RaytracerLight), // TODO : remove
     Raytracer(Raytracer),           // TODO : remove
     Normal(NormalIntegrator),
+    Simple(SimpleIntegrator),
 }
 
 pub trait SamplingIntegratorPlugin {
@@ -36,6 +39,9 @@ impl SamplingIntegratorPlugin for SamplingIntegrator {
                 integrator.sample(ray, scene, max_depth, sampler)
             }
             SamplingIntegrator::Normal(integrator) => {
+                integrator.sample(ray, scene, max_depth, sampler)
+            }
+            SamplingIntegrator::Simple(integrator) => {
                 integrator.sample(ray, scene, max_depth, sampler)
             }
         }

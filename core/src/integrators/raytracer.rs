@@ -49,7 +49,7 @@ impl SamplingIntegratorPlugin for Raytracer {
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
 
                 // update ray
-                ray.update_with(its.p, its.sh_frame.to_world(&bsdf_rec.wo));
+                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
 
                 // update throughput
                 throughput.component_mul_assign(&bsdf_value);

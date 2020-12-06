@@ -8,7 +8,7 @@ use crate::{
 };
 use std::{fmt::Display, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin};
+use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 /// A z axis aligned rectangle
 #[derive(Debug)]
@@ -99,7 +99,13 @@ impl ShapePlugin for Cube {
         t_min: Float,
         t_max: Float,
     ) -> Option<ItsRecord> {
-        self.sides[idx].ray_intersect(idx, &ray, t_min, t_max)
+        let mut hit = self.sides[idx].ray_intersect(idx, &ray, t_min, t_max);
+
+        if let Some(rec) = &mut hit {
+            // change reference to current shape
+            rec.shape = ShapeRef::Cube(self);
+        }
+        hit
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
@@ -114,8 +120,8 @@ impl ShapePlugin for Cube {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> &Option<Emitter> {
-        &self.emitter
+    fn emitter(&self) -> Option<&Emitter> {
+        self.emitter.as_ref()
     }
 }
 

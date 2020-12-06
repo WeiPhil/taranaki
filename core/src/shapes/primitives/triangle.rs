@@ -1,4 +1,4 @@
-use crate::shapes::{PrimIdx, ShapePlugin};
+use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
 use crate::{
     ray::Ray,
     shapes::{ItsRecord, TriangleMesh},
@@ -15,13 +15,13 @@ pub struct Triangle {
 impl Triangle {
     /// Ray-triangle intersection using the Moeller and Trumbore algorithm (https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm)
     #[allow(clippy::many_single_char_names)]
-    pub fn ray_intersect<'a>(
+    pub fn ray_intersect<'its>(
         idx: PrimIdx,
-        trimesh: &'a TriangleMesh,
+        trimesh: &'its TriangleMesh,
         ray: &Ray,
         t_min: Float,
         t_max: Float,
-    ) -> Option<ItsRecord<'a>> {
+    ) -> Option<ItsRecord<'its>> {
         let triangle = &trimesh.triangles()[idx];
 
         let idx0 = triangle.indexes[0];
@@ -108,7 +108,7 @@ impl Triangle {
                 sh_frame,
                 Point2f::from(bary.yz()),
                 trimesh.bsdf(),
-                trimesh.emitter(),
+                ShapeRef::TriangleMesh(trimesh),
             ))
         } else {
             None
