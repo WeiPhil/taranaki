@@ -80,26 +80,20 @@ impl ShapePlugin for Cube {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         let mut intersection = None;
-        let mut closest_so_far = t_max;
+        let mut ray = ray.clone();
         for object in self.sides.iter() {
-            if let Some(temp_rec) = object.ray_intersect(0, &ray, t_min, closest_so_far) {
-                closest_so_far = temp_rec.t;
+            if let Some(temp_rec) = object.ray_intersect(0, &ray) {
+                ray.max_t = temp_rec.t;
                 intersection = Some(temp_rec);
             }
         }
         intersection
     }
 
-    fn ray_intersect(
-        &self,
-        idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
-        let mut hit = self.sides[idx].ray_intersect(idx, &ray, t_min, t_max);
+    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
+        let mut hit = self.sides[idx].ray_intersect(idx, ray);
 
         if let Some(rec) = &mut hit {
             // change reference to current shape
@@ -108,8 +102,8 @@ impl ShapePlugin for Cube {
         hit
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        self.sides[idx].shadow_ray_intersect(idx, &ray, t_min, t_max)
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+        self.sides[idx].shadow_ray_intersect(idx, &ray)
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {

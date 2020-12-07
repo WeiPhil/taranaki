@@ -43,9 +43,9 @@ impl ShapePlugin for Instance {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        let moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
-        let mut hit = self.shape.ray_intersect_shape(&moved_ray, t_min, t_max);
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+        let mut moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
+        let mut hit = self.shape.ray_intersect_shape(&mut moved_ray);
 
         if let Some(rec) = &mut hit {
             // change reference to current instance
@@ -55,15 +55,9 @@ impl ShapePlugin for Instance {
         hit
     }
 
-    fn ray_intersect(
-        &self,
-        idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         let moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
-        let mut hit = self.shape.ray_intersect(idx, &moved_ray, t_min, t_max);
+        let mut hit = self.shape.ray_intersect(idx, &moved_ray);
 
         if let Some(rec) = &mut hit {
             rec.pos += self.offset;
@@ -71,10 +65,9 @@ impl ShapePlugin for Instance {
         hit
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
         let moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
-        self.shape
-            .shadow_ray_intersect(idx, &moved_ray, t_min, t_max)
+        self.shape.shadow_ray_intersect(idx, &moved_ray)
     }
 
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {

@@ -81,17 +81,17 @@ impl BVH {
         info!("Done!");
     }
 
-    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         if let Some(root) = &self.root {
-            root.ray_intersect(&self, ray, t_min, t_max)
+            root.ray_intersect(&self, ray)
         } else {
             panic!("The BVH has not yet been built");
         }
     }
 
-    pub fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    pub fn shadow_ray_intersect(&self, ray: &Ray) -> bool {
         if let Some(root) = &self.root {
-            root.shadow_ray_intersect(&self, ray, t_min, t_max)
+            root.shadow_ray_intersect(&self, ray)
         } else {
             panic!("The BVH has not yet been built");
         }
@@ -224,61 +224,55 @@ impl BVHElement {
 
 impl BVHElement {
     /// Traverses the BVH and returns the intersection in the leaf node
-    fn ray_intersect<'a>(
-        &'a self,
-        bvh: &'a BVH,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect<'a>(&'a self, bvh: &'a BVH, ray: &Ray) -> Option<ItsRecord> {
         match self {
             BVHElement::Node { bbox, left, right } => {
                 let mut hit_record = None;
 
                 // intersects this node? if yes continue to look into childrens
-                if bbox.ray_intersect(ray, t_min, t_max) {
-                    let mut closest_so_far = t_max;
+                if bbox.ray_intersect(ray) {
+                    let mut cloned_ray = ray.clone();
+                    // let mut closest_so_far = ray.max_t;
                     // we don't set hit_record to rec as at least one of the child will set it correctly
 
                     // intersect the left first
-                    if let Some(left_record) = left.ray_intersect(bvh, ray, t_min, closest_so_far) {
-                        closest_so_far = left_record.t;
+                    if let Some(left_record) = left.ray_intersect(bvh, &cloned_ray) {
+                        cloned_ray.max_t = left_record.t;
                         hit_record = Some(left_record);
                     }
 
                     // intersect the right after
-                    if let Some(right_record) = right.ray_intersect(bvh, ray, t_min, closest_so_far)
-                    {
+                    if let Some(right_record) = right.ray_intersect(bvh, &cloned_ray) {
                         hit_record = Some(right_record);
                     }
                 }
                 hit_record
             }
             BVHElement::Leaf((shape_idx, prim_idx)) => {
-                bvh.shapes[*shape_idx].ray_intersect(*prim_idx, ray, t_min, t_max)
+                bvh.shapes[*shape_idx].ray_intersect(*prim_idx, ray)
             }
         }
     }
 
-    fn shadow_ray_intersect(&self, bvh: &BVH, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, bvh: &BVH, ray: &Ray) -> bool {
         match self {
             BVHElement::Node { bbox, left, right } => {
                 // not hitting this bbox?
-                if !bbox.ray_intersect(ray, t_min, t_max) {
+                if !bbox.ray_intersect(ray) {
                     return false;
                 }
 
                 // we now check recursively until reaching the node to know if a hit happened really
 
                 // something was hit in the left child, stop
-                if left.shadow_ray_intersect(bvh, ray, t_min, t_max) {
+                if left.shadow_ray_intersect(bvh, ray) {
                     return true;
                 }
                 // we still need to check the right node as this node could also return false
-                right.shadow_ray_intersect(bvh, ray, t_min, t_max)
+                right.shadow_ray_intersect(bvh, ray)
             }
             BVHElement::Leaf((shape_idx, prim_idx)) => {
-                bvh.shapes[*shape_idx].shadow_ray_intersect(*prim_idx, ray, t_min, t_max)
+                bvh.shapes[*shape_idx].shadow_ray_intersect(*prim_idx, ray)
             }
         }
     }

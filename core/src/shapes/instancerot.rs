@@ -48,7 +48,7 @@ impl ShapePlugin for InstanceRot {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         let mut origin = ray.origin;
         let mut direction = ray.dir;
 
@@ -58,9 +58,9 @@ impl ShapePlugin for InstanceRot {
         direction.x = self.cos_theta * ray.dir.x - self.sin_theta * ray.dir.z;
         direction.z = self.sin_theta * ray.dir.x + self.cos_theta * ray.dir.z;
 
-        let rotated_ray = Ray::new(origin, direction, ray.time);
+        let mut rotated_ray = Ray::new(origin, direction, ray.time);
 
-        let mut hit = self.shape.ray_intersect_shape(&rotated_ray, t_min, t_max);
+        let mut hit = self.shape.ray_intersect_shape(&mut rotated_ray);
 
         if let Some(rec) = &mut hit {
             let mut pos = rec.pos;
@@ -80,13 +80,7 @@ impl ShapePlugin for InstanceRot {
         hit
     }
 
-    fn ray_intersect(
-        &self,
-        idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         let mut origin = ray.origin;
         let mut direction = ray.dir;
 
@@ -98,7 +92,7 @@ impl ShapePlugin for InstanceRot {
 
         let rotated_ray = Ray::new(origin, direction, ray.time);
 
-        let mut hit = self.shape.ray_intersect(idx, &rotated_ray, t_min, t_max);
+        let mut hit = self.shape.ray_intersect(idx, &rotated_ray);
 
         if let Some(rec) = &mut hit {
             // change reference to current instance
@@ -120,7 +114,7 @@ impl ShapePlugin for InstanceRot {
         hit
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
         let mut origin = ray.origin;
         let mut direction = ray.dir;
 
@@ -132,8 +126,7 @@ impl ShapePlugin for InstanceRot {
 
         let rotated_ray = Ray::new(origin, direction, ray.time);
 
-        self.shape
-            .shadow_ray_intersect(idx, &rotated_ray, t_min, t_max)
+        self.shape.shadow_ray_intersect(idx, &rotated_ray)
     }
 
     #[allow(clippy::many_single_char_names)]

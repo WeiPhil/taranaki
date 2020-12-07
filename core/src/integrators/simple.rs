@@ -38,7 +38,7 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
 
         let mut result = Vector3f::zeros();
 
-        if let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+        if let Some(its) = scene.ray_intersect(&mut ray) {
             let mut emit_direct_rec = EmitterDirectRecord::from(&its, EmitterMeasure::Area);
 
             let (value, _pdf) =

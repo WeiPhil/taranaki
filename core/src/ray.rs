@@ -6,7 +6,7 @@ pub const RAY_EPSILON: Float = 1e-4;
 /// Epsilon to not intersect the geometry for which we are testing visibility
 pub const SHADOW_RAY_EPSILON: Float = 1e-3;
 
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 pub struct Ray {
     /// Ray origin
     pub origin: Point3f,
@@ -35,14 +35,11 @@ impl Ray {
         }
     }
 
-    /// Creates a new shadow ray with appropriate minimum and maximum t to account for the scene's size
-    pub fn new_shadow(
-        origin: Point3f,
-        dir: Vector3f,
-        min_t: Float,
-        max_t: Float,
-        dist: Float,
-    ) -> Ray {
+    /**
+     *  Creates a new shadow ray given the desired unocluded distance.
+     *  The ray also accounts for the scene's size setting appropriate minimum and maximum t.
+     */
+    pub fn new_shadow(origin: Point3f, dir: Vector3f, dist: Float) -> Ray {
         Ray {
             origin,
             dir,

@@ -27,18 +27,13 @@ impl Default for RaytracerLight {
 }
 
 impl SamplingIntegratorPlugin for RaytracerLight {
-    fn sample(
-        &self,
-        mut ray: Ray,
-        scene: &Scene,
-        max_depth: UInt,
-        sampler: &mut Sampler,
-    ) -> Color3f {
+    fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
         let mut result = Vector3f::zeros();
 
-        while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+        let mut ray = ray.clone();
+        while let Some(its) = scene.ray_intersect(&ray) {
             if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
                 let emitter_rec =

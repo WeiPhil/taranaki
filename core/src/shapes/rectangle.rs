@@ -119,17 +119,11 @@ impl ShapePlugin for Rectangle {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        self.ray_intersect(0, ray, t_min, t_max)
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+        self.ray_intersect(0, ray)
     }
 
-    fn ray_intersect(
-        &self,
-        _idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
@@ -140,7 +134,7 @@ impl ShapePlugin for Rectangle {
 
         let t = (self.fixed - swizzled_origin.z) / swizzled_dir.z;
 
-        if t < t_min || t > t_max {
+        if t < ray.min_t || t > ray.max_t {
             return None;
         }
 
@@ -183,7 +177,7 @@ impl ShapePlugin for Rectangle {
         ))
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> bool {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
@@ -194,7 +188,7 @@ impl ShapePlugin for Rectangle {
 
         let t = (self.fixed - swizzled_origin.z) / swizzled_dir.z;
 
-        if t < t_min || t > t_max {
+        if t < ray.min_t || t > ray.max_t {
             return false;
         }
 

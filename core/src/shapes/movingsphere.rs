@@ -88,18 +88,12 @@ impl ShapePlugin for MovingSphere {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        self.ray_intersect(0, ray, t_min, t_max)
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+        self.ray_intersect(0, ray)
     }
 
     #[allow(clippy::many_single_char_names)]
-    fn ray_intersect(
-        &self,
-        _idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         let oc = ray.origin - self.center(ray.time);
         let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization
@@ -112,7 +106,7 @@ impl ShapePlugin for MovingSphere {
 
             // the possible intersection on one side of the sphere
             let t = (-half_b - root) / a;
-            if t < t_max && t > t_min {
+            if t < ray.max_t && t > ray.min_t {
                 // an intersection occured
                 let p = ray.at(t);
                 let n = (p - self.center(ray.time)) / self.radius;
@@ -140,7 +134,7 @@ impl ShapePlugin for MovingSphere {
 
             // or the other side of the sphere
             let t = (-half_b + root) / a;
-            if t < t_max && t > t_min {
+            if t < ray.max_t && t > ray.min_t {
                 let p = ray.at(t);
                 let n = (p - self.center(ray.time)) / self.radius;
                 let front_face = ray.dir.dot(&n) < 0.0;
@@ -168,7 +162,7 @@ impl ShapePlugin for MovingSphere {
         None
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> bool {
         let oc = ray.origin - self.center(ray.time);
         let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization
@@ -181,13 +175,13 @@ impl ShapePlugin for MovingSphere {
 
             // the possible intersection on one side of the sphere
             let t = (-half_b - root) / a;
-            if t < t_max && t > t_min {
+            if t < ray.max_t && t > ray.min_t {
                 return true;
             }
 
             // or the other side of the sphere
             let t = (-half_b + root) / a;
-            if t < t_max && t > t_min {
+            if t < ray.max_t && t > ray.min_t {
                 return true;
             }
         }

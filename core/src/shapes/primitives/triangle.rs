@@ -19,8 +19,6 @@ impl Triangle {
         idx: PrimIdx,
         trimesh: &'its TriangleMesh,
         ray: &Ray,
-        t_min: Float,
-        t_max: Float,
     ) -> Option<ItsRecord<'its>> {
         let triangle = &trimesh.triangles()[idx];
 
@@ -58,7 +56,7 @@ impl Triangle {
         let t = f * edge2.dot(&q);
         // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
-        if t > t_min && t < t_max {
+        if t > ray.min_t && t < ray.max_t {
             let n = edge1.cross(&edge2).normalize();
             // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
@@ -116,13 +114,7 @@ impl Triangle {
     }
 
     #[allow(clippy::many_single_char_names)]
-    pub fn shadow_ray_intersect<'a>(
-        idx: PrimIdx,
-        trimesh: &'a TriangleMesh,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> bool {
+    pub fn shadow_ray_intersect<'a>(idx: PrimIdx, trimesh: &'a TriangleMesh, ray: &Ray) -> bool {
         let triangle = &trimesh.triangles()[idx];
 
         let idx0 = triangle.indexes[0];
@@ -155,7 +147,7 @@ impl Triangle {
         // At this stage we can compute t to find out where the intersection point is on the line.
         let t = f * edge2.dot(&q);
 
-        t > t_min && t < t_max
+        t > ray.min_t && t < ray.max_t
     }
 }
 

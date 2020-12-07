@@ -94,20 +94,18 @@ pub trait ShapePlugin {
     fn get_shape_id(&self) -> ShapeId;
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord>;
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord>;
 
     /// A ray intersection with the hittable returning a complete record
     fn ray_intersect(
         &self,
         idx: PrimIdx, //> non-unique index inside the shape (triangle index for example)
         ray: &Ray,
-        t_min: Float,
-        t_max: Float,
     ) -> Option<ItsRecord>;
 
     /// A shadow ray intersection returning just if there was any intersection
     /// without further information about where and on what
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool;
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool;
 
     /// returns the enclosing bbox of the hittable between time_start and time_end
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f>;
@@ -164,55 +162,49 @@ impl ShapePlugin for Shape {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
     #[inline]
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         match self {
-            Shape::TriangleMesh(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            Shape::Sphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            Shape::MovingSphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            Shape::Rectangle(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            Shape::Cube(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            Shape::Instance(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            Shape::InstanceRot(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            Shape::TriangleMesh(shape) => shape.ray_intersect_shape(ray),
+            Shape::Sphere(shape) => shape.ray_intersect_shape(ray),
+            Shape::MovingSphere(shape) => shape.ray_intersect_shape(ray),
+            Shape::Rectangle(shape) => shape.ray_intersect_shape(ray),
+            Shape::Cube(shape) => shape.ray_intersect_shape(ray),
+            Shape::Instance(shape) => shape.ray_intersect_shape(ray),
+            Shape::InstanceRot(shape) => shape.ray_intersect_shape(ray),
             Shape::Medium(shape) => match shape {
-                Medium::Homogeneous(medium) => medium.ray_intersect_shape(ray, t_min, t_max),
+                Medium::Homogeneous(medium) => medium.ray_intersect_shape(ray),
             },
         }
     }
 
     #[inline]
-    fn ray_intersect(
-        &self,
-        idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         match self {
-            Shape::TriangleMesh(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            Shape::Sphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            Shape::MovingSphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            Shape::Rectangle(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            Shape::Cube(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            Shape::Instance(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            Shape::InstanceRot(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            Shape::TriangleMesh(shape) => shape.ray_intersect(idx, ray),
+            Shape::Sphere(shape) => shape.ray_intersect(idx, ray),
+            Shape::MovingSphere(shape) => shape.ray_intersect(idx, ray),
+            Shape::Rectangle(shape) => shape.ray_intersect(idx, ray),
+            Shape::Cube(shape) => shape.ray_intersect(idx, ray),
+            Shape::Instance(shape) => shape.ray_intersect(idx, ray),
+            Shape::InstanceRot(shape) => shape.ray_intersect(idx, ray),
             Shape::Medium(shape) => match shape {
-                Medium::Homogeneous(medium) => medium.ray_intersect(idx, ray, t_min, t_max),
+                Medium::Homogeneous(medium) => medium.ray_intersect(idx, ray),
             },
         }
     }
 
     #[inline]
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
         match self {
-            Shape::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            Shape::Sphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            Shape::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            Shape::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            Shape::Cube(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            Shape::Instance(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            Shape::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            Shape::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
+            Shape::Sphere(shape) => shape.shadow_ray_intersect(idx, ray),
+            Shape::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray),
+            Shape::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
+            Shape::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
+            Shape::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
+            Shape::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray),
             Shape::Medium(shape) => match shape {
-                Medium::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray, t_min, t_max),
+                Medium::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray),
             },
         }
     }
@@ -322,57 +314,49 @@ impl ShapePlugin for ShapeRef<'_> {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
     #[inline]
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            ShapeRef::Sphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            ShapeRef::MovingSphere(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
-            ShapeRef::InstanceRot(shape) => shape.ray_intersect_shape(ray, t_min, t_max),
+            ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::Sphere(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::MovingSphere(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::InstanceRot(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.ray_intersect_shape(ray, t_min, t_max),
+                MediumRef::Homogeneous(medium) => medium.ray_intersect_shape(ray),
             },
         }
     }
 
     #[inline]
-    fn ray_intersect(
-        &self,
-        idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
+    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::MovingSphere(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::InstanceRot(shape) => shape.ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::MovingSphere(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::InstanceRot(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.ray_intersect(idx, ray, t_min, t_max),
+                MediumRef::Homogeneous(medium) => medium.ray_intersect(idx, ray),
             },
         }
     }
 
     #[inline]
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
-            ShapeRef::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray, t_min, t_max),
+            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => {
-                    medium.shadow_ray_intersect(idx, ray, t_min, t_max)
-                }
+                MediumRef::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray),
             },
         }
     }

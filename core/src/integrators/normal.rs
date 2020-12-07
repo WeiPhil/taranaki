@@ -20,8 +20,14 @@ impl Default for NormalIntegrator {
 }
 
 impl SamplingIntegratorPlugin for NormalIntegrator {
-    fn sample(&self, ray: Ray, scene: &Scene, _max_depth: UInt, _sampler: &mut Sampler) -> Color3f {
-        if let Some(rec) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+    fn sample(
+        &self,
+        mut ray: Ray,
+        scene: &Scene,
+        _max_depth: UInt,
+        _sampler: &mut Sampler,
+    ) -> Color3f {
+        if let Some(rec) = scene.ray_intersect(&mut ray) {
             rec.sh_frame.n.abs()
         } else {
             Color3f::zeros()

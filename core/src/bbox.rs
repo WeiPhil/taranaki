@@ -116,9 +116,9 @@ where
 }
 
 impl Bbox3f {
-    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let mut t_min = t_min;
-        let mut t_max = t_max;
+    pub fn ray_intersect(&self, ray: &Ray) -> bool {
+        let mut t_min = ray.min_t;
+        let mut t_max = ray.max_t;
 
         for axis in 0..3 {
             let mut t0 = (self.min[axis] - ray.origin[axis]) * ray.inv_dir[axis];

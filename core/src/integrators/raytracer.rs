@@ -41,7 +41,7 @@ impl SamplingIntegratorPlugin for Raytracer {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
 
-        while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
+        while let Some(its) = scene.ray_intersect(&mut ray) {
             if bounces < max_depth {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 

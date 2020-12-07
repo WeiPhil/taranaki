@@ -55,19 +55,17 @@ impl ShapePlugin for Homogeneous {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        self.boundary.ray_intersect_shape(ray, t_min, t_max)
+    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+        self.boundary.ray_intersect_shape(ray)
     }
 
-    fn ray_intersect(
-        &self,
-        idx: PrimIdx,
-        ray: &Ray,
-        t_min: Float,
-        t_max: Float,
-    ) -> Option<ItsRecord> {
-        if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
-            if let Some(rec2) = &mut self.boundary.ray_intersect_shape(ray, rec1.t + 1e-4, INF) {
+    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
+        let t_min = ray.min_t;
+        let t_max = ray.max_t;
+        let mut ray = ray.clone();
+        if let Some(rec1) = &mut self.boundary.ray_intersect(idx, &ray) {
+            ray.min_t = rec1.t + 1e-4;
+            if let Some(rec2) = &mut self.boundary.ray_intersect_shape(&ray) {
                 if rec1.t < t_min {
                     rec1.t = t_min
                 };
@@ -110,37 +108,8 @@ impl ShapePlugin for Homogeneous {
         None
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        if let Some(rec1) = &mut self.boundary.ray_intersect(idx, ray, NEG_INF, INF) {
-            if let Some(rec2) = &mut self.boundary.ray_intersect(idx, ray, rec1.t + 1e-4, INF) {
-                if rec1.t < t_min {
-                    rec1.t = t_min
-                };
-                if rec2.t > t_max {
-                    rec2.t = t_max
-                };
-
-                if rec1.t >= rec2.t {
-                    return false;
-                }
-
-                if rec1.t < 0.0 {
-                    rec1.t = 0.0;
-                }
-                let mut rng = thread_rng();
-                use crate::rand::Rng;
-
-                let ray_length = ray.dir.norm();
-                let distance_inside_boundary = (rec2.t - rec1.t) * ray_length;
-                let hit_distance = self.neg_inv_density * rng.gen::<Float>().ln();
-
-                if hit_distance > distance_inside_boundary {
-                    return false;
-                }
-                return true;
-            }
-        }
-        false
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+        todo!()
     }
 
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {

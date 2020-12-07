@@ -79,12 +79,12 @@ impl Scene {
         self.emitters.push(emitter);
     }
 
-    pub fn ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        self.bvh.ray_intersect(ray, t_min, t_max)
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
+        self.bvh.ray_intersect(ray)
     }
 
-    pub fn shadow_ray_intersect(&self, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        self.bvh.shadow_ray_intersect(ray, t_min, t_max)
+    pub fn shadow_ray_intersect(&self, ray: &Ray) -> bool {
+        self.bvh.shadow_ray_intersect(ray)
     }
 
     pub fn bbox(&self, time_start: Float, time_end: Float) -> Option<Bbox3f> {
