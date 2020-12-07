@@ -59,7 +59,7 @@ impl SamplingIntegratorPlugin for Raytracer {
             return Vector3f::zeros();
         }
 
-        let unit_direction = ray.dir().normalize();
+        let unit_direction = ray.dir.normalize();
         let t = 0.5 * (unit_direction[1] + 1.0);
         let envmap_color =
             (1. - t) * Vector3f::new(1.0, 1.0, 1.0) + t * Vector3f::new(0.5, 0.7, 1.0);

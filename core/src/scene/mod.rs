@@ -6,12 +6,8 @@ use super::{
     bbox::Bbox3f, bvh::BVH, integrators::Integrator, ray::Ray, sensors::Sensor, shapes::ItsRecord,
 };
 use crate::{
-    config::RenderConfiguration,
-    emitters::Emitter,
-    film::Film,
-    lighthierarchy::LightHierarchy,
-    shapes::Shape,
-    utils::{random::PCG32, Float},
+    config::RenderConfiguration, emitters::Emitter, film::Film, lighthierarchy::LightHierarchy,
+    shapes::Shape, utils::Float,
 };
 use std::{fmt::Display, sync::Arc};
 
@@ -43,8 +39,8 @@ impl Scene {
             // "debug_scene" => debug_scene(config, film),
             "bunny_scene" => bunny_scene(config, film),
             // "susanne_sss" => susanne_sss(config, film),
-            // "susanne_instances" => susanne_instances(config, film),
-            // "cornell_box" => cornell_box(config, film),
+            "susanne_instances" => susanne_instances(config, film),
+            "cornell_box" => cornell_box(config, film),
             // "cornell_box_smoke" => cornell_box_smoke(config, film),
             // "riowir_first_weekend" => riowir_first_weekend(config, film),
             // "riowir_second_weekend_moving" => riowir_second_weekend_moving(config, film),
@@ -69,7 +65,7 @@ impl Scene {
     }
 
     fn init(&mut self) {
-        self.bvh.build()
+        self.bvh.build();
     }
 
     ///Adds a shape to the scene and to the underlying acceleration datastructure

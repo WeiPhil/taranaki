@@ -49,16 +49,16 @@ impl ShapePlugin for InstanceRot {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray, t_min: Float, t_max: Float) -> Option<ItsRecord> {
-        let mut origin = *ray.origin();
-        let mut direction = *ray.dir();
+        let mut origin = ray.origin;
+        let mut direction = ray.dir;
 
-        origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
-        origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
+        origin.x = self.cos_theta * ray.origin.x - self.sin_theta * ray.origin.z;
+        origin.z = self.sin_theta * ray.origin.x + self.cos_theta * ray.origin.z;
 
-        direction.x = self.cos_theta * ray.dir().x - self.sin_theta * ray.dir().z;
-        direction.z = self.sin_theta * ray.dir().x + self.cos_theta * ray.dir().z;
+        direction.x = self.cos_theta * ray.dir.x - self.sin_theta * ray.dir.z;
+        direction.z = self.sin_theta * ray.dir.x + self.cos_theta * ray.dir.z;
 
-        let rotated_ray = Ray::new(origin, direction, ray.time());
+        let rotated_ray = Ray::new(origin, direction, ray.time);
 
         let mut hit = self.shape.ray_intersect_shape(&rotated_ray, t_min, t_max);
 
@@ -87,16 +87,16 @@ impl ShapePlugin for InstanceRot {
         t_min: Float,
         t_max: Float,
     ) -> Option<ItsRecord> {
-        let mut origin = *ray.origin();
-        let mut direction = *ray.dir();
+        let mut origin = ray.origin;
+        let mut direction = ray.dir;
 
-        origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
-        origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
+        origin.x = self.cos_theta * ray.origin.x - self.sin_theta * ray.origin.z;
+        origin.z = self.sin_theta * ray.origin.x + self.cos_theta * ray.origin.z;
 
-        direction.x = self.cos_theta * ray.dir().x - self.sin_theta * ray.dir().z;
-        direction.z = self.sin_theta * ray.dir().x + self.cos_theta * ray.dir().z;
+        direction.x = self.cos_theta * ray.dir.x - self.sin_theta * ray.dir.z;
+        direction.z = self.sin_theta * ray.dir.x + self.cos_theta * ray.dir.z;
 
-        let rotated_ray = Ray::new(origin, direction, ray.time());
+        let rotated_ray = Ray::new(origin, direction, ray.time);
 
         let mut hit = self.shape.ray_intersect(idx, &rotated_ray, t_min, t_max);
 
@@ -121,16 +121,16 @@ impl ShapePlugin for InstanceRot {
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let mut origin = *ray.origin();
-        let mut direction = *ray.dir();
+        let mut origin = ray.origin;
+        let mut direction = ray.dir;
 
-        origin.x = self.cos_theta * ray.origin().x - self.sin_theta * ray.origin().z;
-        origin.z = self.sin_theta * ray.origin().x + self.cos_theta * ray.origin().z;
+        origin.x = self.cos_theta * ray.origin.x - self.sin_theta * ray.origin.z;
+        origin.z = self.sin_theta * ray.origin.x + self.cos_theta * ray.origin.z;
 
-        direction.x = self.cos_theta * ray.dir().x - self.sin_theta * ray.dir().z;
-        direction.z = self.sin_theta * ray.dir().x + self.cos_theta * ray.dir().z;
+        direction.x = self.cos_theta * ray.dir.x - self.sin_theta * ray.dir.z;
+        direction.z = self.sin_theta * ray.dir.x + self.cos_theta * ray.dir.z;
 
-        let rotated_ray = Ray::new(origin, direction, ray.time());
+        let rotated_ray = Ray::new(origin, direction, ray.time);
 
         self.shape
             .shadow_ray_intersect(idx, &rotated_ray, t_min, t_max)

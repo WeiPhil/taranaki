@@ -133,9 +133,9 @@ impl ShapePlugin for Rectangle {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
-            Axis::XY => (ray.origin().xyz(), ray.dir().xyz()),
-            Axis::XZ => (ray.origin().xzy(), ray.dir().xzy()),
-            Axis::YZ => (ray.origin().yzx(), ray.dir().yzx()),
+            Axis::XY => (ray.origin.xyz(), ray.dir.xyz()),
+            Axis::XZ => (ray.origin.xzy(), ray.dir.xzy()),
+            Axis::YZ => (ray.origin.yzx(), ray.dir.yzx()),
         };
 
         let t = (self.fixed - swizzled_origin.z) / swizzled_dir.z;
@@ -160,7 +160,7 @@ impl ShapePlugin for Rectangle {
             return None;
         }
 
-        let front_face = ray.dir().dot(&n) < 0.0;
+        let front_face = ray.dir.dot(&n) < 0.0;
         let p = ray.at(t);
 
         // Both the shading and geometric frame are equivalent for rectangles
@@ -172,7 +172,7 @@ impl ShapePlugin for Rectangle {
         let geo_frame = sh_frame.clone();
 
         Some(ItsRecord::new(
-            sh_frame.to_local(&-ray.dir()),
+            sh_frame.to_local(&-ray.dir),
             t,
             p,
             geo_frame,
@@ -187,9 +187,9 @@ impl ShapePlugin for Rectangle {
         // instead of rewritting the whole function we just order the component accordingly to the plane's orientation
         // the base algorithm is the one for XY aligned planes
         let (swizzled_origin, swizzled_dir) = match self.axis {
-            Axis::XY => (ray.origin().xyz(), ray.dir().xyz()),
-            Axis::XZ => (ray.origin().xzy(), ray.dir().xzy()),
-            Axis::YZ => (ray.origin().yzx(), ray.dir().yzx()),
+            Axis::XY => (ray.origin.xyz(), ray.dir.xyz()),
+            Axis::XZ => (ray.origin.xzy(), ray.dir.xzy()),
+            Axis::YZ => (ray.origin.yzx(), ray.dir.yzx()),
         };
 
         let t = (self.fixed - swizzled_origin.z) / swizzled_dir.z;

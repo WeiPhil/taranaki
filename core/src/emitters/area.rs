@@ -1,13 +1,7 @@
 use std::fmt::Display;
 
 use super::{EmitterDirectRecord, EmitterPlugin};
-use crate::{
-    shapes::ItsRecord,
-    shapes::Shape,
-    textures::{ConstantTexture, Texture, TexturePlugin},
-    utils::vector::*,
-    utils::Float,
-};
+use crate::{shapes::Shape, utils::vector::*, utils::Float};
 
 #[derive(Debug, Clone)]
 pub struct Area {

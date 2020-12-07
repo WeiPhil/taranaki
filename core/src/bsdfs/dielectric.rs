@@ -42,7 +42,7 @@ impl BsdfPlugin for Dielectric {
     // A simple labertian surface
     // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
     //     // vacuum / material or material / vacuum
-    //     let eta = if ray.dir().dot(&its.sh_frame.n) < 0.0 {
+    //     let eta = if ray.dir.dot(&its.sh_frame.n) < 0.0 {
     //         self.inv_eta
     //     } else {
     //         self.eta
@@ -50,7 +50,7 @@ impl BsdfPlugin for Dielectric {
 
     //     let n = its.sh_frame.n;
 
-    //     let normed_ray = ray.dir().normalize();
+    //     let normed_ray = ray.dir.normalize();
 
     //     let cos_theta = -normed_ray.dot(&n).min(1.0);
     //     let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
@@ -59,7 +59,7 @@ impl BsdfPlugin for Dielectric {
     //     if eta * sin_theta > 1.0 {
     //         let reflected = reflect(&normed_ray, &n);
     //         return (
-    //             Some(Ray::new(its.p, reflected, ray.time())),
+    //             Some(Ray::new(its.p, reflected, ray.time)),
     //             Color3f::new(1.0, 1.0, 1.0),
     //         );
     //     }
@@ -72,7 +72,7 @@ impl BsdfPlugin for Dielectric {
     //         // println!("{} {} ", sample, approx_fresnel);
     //         let reflected = reflect(&normed_ray, &n);
     //         return (
-    //             Some(Ray::new(its.p, reflected, ray.time())),
+    //             Some(Ray::new(its.p, reflected, ray.time)),
     //             Color3f::new(1.0, 1.0, 1.0),
     //         );
     //     }
@@ -80,7 +80,7 @@ impl BsdfPlugin for Dielectric {
     //     let refracted = refract(&normed_ray, &n, eta);
 
     //     (
-    //         Some(Ray::new(its.p, refracted, ray.time())),
+    //         Some(Ray::new(its.p, refracted, ray.time)),
     //         Color3f::new(1.0, 1.0, 1.0),
     //     )
     // }

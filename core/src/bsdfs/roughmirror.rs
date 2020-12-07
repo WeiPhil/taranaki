@@ -26,11 +26,11 @@ impl BsdfPlugin for RoughMirror {
     // A simple labertian surface
     // fn scatter(&self, ray: &Ray, rec: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
     //     let n = rec.sh_frame.n;
-    //     let scatter_direction = reflect(ray.dir(), &n);
+    //     let scatter_direction = reflect(ray.dir, &n);
     //     let scattered = Ray::new(
     //         rec.p,
     //         scatter_direction + self.fuzziness * warp::square_to_uniform_sphere(sample),
-    //         ray.time(),
+    //         ray.time,
     //     );
     //     if scattered.dir().dot(&n) > 0.0 {
     //         (Some(scattered), self.albedo)

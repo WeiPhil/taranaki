@@ -7,15 +7,15 @@ pub mod vector;
 pub mod warp;
 
 // Defining the Float,Int and Uint type that will later be made compilation dependent
-pub type Float = f64;
+pub type Float = f32;
 #[allow(dead_code)]
-pub type Int = i64;
-pub type UInt = u64;
+pub type Int = i32;
+pub type UInt = u32;
 
-// use std::f32;
-// use std::f32::consts;
-use std::f64;
-use std::f64::consts;
+use std::f32;
+use std::f32::consts;
+// use std::f64;
+// use std::f64::consts;
 
 pub const PI: Float = consts::PI;
 pub const INV_PI: Float = consts::FRAC_1_PI;

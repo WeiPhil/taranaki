@@ -23,7 +23,7 @@ use crate::{
 use crate::{ray::Ray, utils::UInt};
 
 use std::sync::atomic::Ordering;
-use std::{fmt::Display, sync::atomic::AtomicU64};
+use std::{fmt::Display, sync::atomic::AtomicU32};
 
 /// Unique shape id
 pub type ShapeId = UInt;
@@ -124,7 +124,7 @@ pub trait ShapePlugin {
 impl Shape {
     /// Returns a unique shape id starting from 0
     pub fn gen_shape_id() -> ShapeId {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
         COUNTER.fetch_add(1, Ordering::Relaxed)
     }
 }

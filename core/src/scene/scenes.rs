@@ -1,6 +1,5 @@
 use crate::{
     bsdfs::*,
-    bvh::BVH,
     config::RenderConfiguration,
     emitters::PointEmitter,
     emitters::{ConstantEmitter, Emitter},
@@ -10,7 +9,6 @@ use crate::{
     integrators::{
         raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator, SamplingIntegrator,
     },
-    lighthierarchy::LightHierarchy,
     mediums::{Homogeneous, Medium},
     phases::{Isotropic, PhaseFunction},
     scene::Scene,
@@ -331,110 +329,106 @@ use std::sync::Arc;
 //     }
 // }
 
-// pub fn cornell_box(_config: &RenderConfiguration, film: &Film) -> Scene {
-//     let mut bvh = BVH::new();
+pub fn cornell_box(_config: &RenderConfiguration, film: &Film) -> Scene {
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(278.0, 278.0, -800.0),
+        &Point3f::new(278.0, 278.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
 
-//     let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
-//     let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
-//     let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.45, 0.15))));
-//     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(15.0, 15.0, 15.0)));
+    let sensor = Sensor::Perspective(Perspective::new(film, camera_to_world, 40.0));
+    let integrator =
+        Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new()));
+    let mut scene = Scene::empty(sensor, integrator);
 
-//     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
-//         rectangle::Axis::XZ,
-//         Point2f::new(213.0, 343.0),
-//         Point2f::new(227.0, 332.0),
-//         554.0,
-//         light,
-//     )));
-//     bvh.add_shape(light);
+    let red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.65, 0.05, 0.05))));
+    let white = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.73, 0.73, 0.73))));
+    let green = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.45, 0.15))));
+    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(15.0, 15.0, 15.0)));
 
-//     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-//         rectangle::Axis::YZ,
-//         Point2f::new(0.0, 555.0),
-//         Point2f::new(0.0, 555.0),
-//         555.0,
-//         green,
-//     )));
-//     bvh.add_shape(rectangle);
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
+        rectangle::Axis::XZ,
+        Point2f::new(213.0, 343.0),
+        Point2f::new(227.0, 332.0),
+        554.0,
+        light,
+    )));
+    scene.add_shape(light);
 
-//     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-//         rectangle::Axis::YZ,
-//         Point2f::new(0.0, 555.0),
-//         Point2f::new(0.0, 555.0),
-//         0.0,
-//         red,
-//     )));
-//     bvh.add_shape(rectangle);
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::YZ,
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        555.0,
+        green,
+    )));
+    scene.add_shape(rectangle);
 
-//     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-//         rectangle::Axis::XZ,
-//         Point2f::new(0.0, 555.0),
-//         Point2f::new(0.0, 555.0),
-//         0.0,
-//         white.clone(),
-//     )));
-//     bvh.add_shape(rectangle);
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::YZ,
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        0.0,
+        red,
+    )));
+    scene.add_shape(rectangle);
 
-//     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-//         rectangle::Axis::XZ,
-//         Point2f::new(0.0, 555.0),
-//         Point2f::new(0.0, 555.0),
-//         555.0,
-//         white.clone(),
-//     )));
-//     bvh.add_shape(rectangle);
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        0.0,
+        white.clone(),
+    )));
+    scene.add_shape(rectangle);
 
-//     let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
-//         rectangle::Axis::XY,
-//         Point2f::new(0.0, 555.0),
-//         Point2f::new(0.0, 555.0),
-//         555.0,
-//         white.clone(),
-//     )));
-//     bvh.add_shape(rectangle);
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        555.0,
+        white.clone(),
+    )));
+    scene.add_shape(rectangle);
 
-//     let cube_one = Arc::new(Shape::Cube(Cube::new(
-//         Point3f::new(0.0, 0.0, 0.0),
-//         Point3f::new(165.0, 330.0, 165.0),
-//         white.clone(),
-//     )));
+    let rectangle = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XY,
+        Point2f::new(0.0, 555.0),
+        Point2f::new(0.0, 555.0),
+        555.0,
+        white.clone(),
+    )));
+    scene.add_shape(rectangle);
 
-//     let cube_two = Arc::new(Shape::Cube(Cube::new(
-//         Point3f::new(0.0, 0.0, 0.0),
-//         Point3f::new(165.0, 165.0, 165.0),
-//         white,
-//     )));
+    let cube_one = Arc::new(Shape::Cube(Cube::new(
+        Point3f::new(0.0, 0.0, 0.0),
+        Point3f::new(165.0, 330.0, 165.0),
+        white.clone(),
+    )));
 
-//     let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
-//     let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
-//         cube_one_rot,
-//         Vector3f::new(265.0, 0.0, 295.0),
-//     )));
-//     bvh.add_shape(cube_one_rot_translated);
+    let cube_two = Arc::new(Shape::Cube(Cube::new(
+        Point3f::new(0.0, 0.0, 0.0),
+        Point3f::new(165.0, 165.0, 165.0),
+        white,
+    )));
 
-//     let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
-//     let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
-//         cube_two_rot,
-//         Vector3f::new(130.0, 0.0, 65.0),
-//     )));
-//     bvh.add_shape(cube_two_rot_translated);
+    let cube_one_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_one, 15.0)));
+    let cube_one_rot_translated = Arc::new(Shape::Instance(Instance::new(
+        cube_one_rot,
+        Vector3f::new(265.0, 0.0, 295.0),
+    )));
+    scene.add_shape(cube_one_rot_translated);
 
-//     let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
-//         &Point3f::new(278.0, 278.0, -800.0),
-//         &Point3f::new(278.0, 278.0, 0.0),
-//         &Vector3f::new(0.0, 1.0, 0.0),
-//     ))
-//     .inverse();
+    let cube_two_rot = Arc::new(Shape::InstanceRot(InstanceRot::new(cube_two, -18.0)));
+    let cube_two_rot_translated = Arc::new(Shape::Instance(Instance::new(
+        cube_two_rot,
+        Vector3f::new(130.0, 0.0, 65.0),
+    )));
+    scene.add_shape(cube_two_rot_translated);
 
-//     // Camera setup
-//     let sensor = Sensor::Perspective(Perspective::new(film, camera_to_world, 40.0));
-
-//     Scene {
-//         bvh,
-//         sensor,
-//         integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
-//     }
-// }
+    scene
+}
 
 // pub fn cornell_box_smoke(config: &RenderConfiguration, film: &Film) -> Scene {
 //     let mut bvh = BVH::new();
@@ -787,65 +781,63 @@ use std::sync::Arc;
 //     }
 // }
 
-// pub fn susanne_instances(config: &RenderConfiguration, film: &Film) -> Scene {
-//     let mut bvh = BVH::new();
+pub fn susanne_instances(_config: &RenderConfiguration, film: &Film) -> Scene {
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(0.0, 4.0, 10.0),
+        &Point3f::new(0.0, 1.0, 0.0),
+        &Vector3f::new(0.0, 1.0, 0.0),
+    ))
+    .inverse();
 
-//     let diffuse_red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.7, 0.2, 0.1))));
-//     let meshes = TriangleMesh::load_from_obj("data/susanne.obj", diffuse_red);
+    let sensor =
+        Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.5, 10.0).with_time(0.0, 1.0));
 
-//     let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
-//     let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
+    let integrator =
+        Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new()));
+    let mut scene = Scene::empty(sensor, integrator);
 
-//     for mesh in meshes {
-//         let susanne = Arc::new(Shape::TriangleMesh(mesh));
+    let diffuse_red = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.7, 0.2, 0.1))));
+    let meshes = TriangleMesh::load_from_obj("data/susanne.obj", diffuse_red);
 
-//         for (offset_x, offset_z) in [(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)].iter() {
-//             let susanne_copy = Arc::new(Shape::Instance(Instance::new(
-//                 susanne.clone(),
-//                 Vector3f::new(*offset_x, 0.0, *offset_z),
-//             )));
+    let blue = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.12, 0.35, 0.75))));
+    let light = Emitter::Constant(ConstantEmitter::new(Color3f::new(7.0, 7.0, 7.0)));
 
-//             bvh.add_shape(susanne_copy);
-//         }
-//         bvh.add_shape(susanne);
-//     }
+    for mesh in meshes {
+        let susanne = Arc::new(Shape::TriangleMesh(mesh));
 
-//     let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
-//         rectangle::Axis::XZ,
-//         Point2f::new(-2.0, 2.0),
-//         Point2f::new(-2.0, 2.0),
-//         4.0,
-//         light,
-//     )));
-//     bvh.add_shape(light);
+        for (offset_x, offset_z) in [(-2.0, -2.0), (2.0, 2.0), (-2.0, 2.0), (2.0, -2.0)].iter() {
+            let susanne_copy = Arc::new(Shape::Instance(Instance::new(
+                susanne.clone(),
+                Vector3f::new(*offset_x, 0.0, *offset_z),
+            )));
 
-//     let plane = Arc::new(Shape::Rectangle(Rectangle::new(
-//         rectangle::Axis::XZ,
-//         Point2f::new(-3.0, 3.0),
-//         Point2f::new(-3.0, 3.0),
-//         0.0,
-//         blue,
-//     )));
-//     bvh.add_shape(plane);
+            scene.add_shape(susanne_copy);
+        }
+        scene.add_shape(susanne);
+    }
 
-//     let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
-//         &Point3f::new(0.0, 4.0, 10.0),
-//         &Point3f::new(0.0, 1.0, 0.0),
-//         &Vector3f::new(0.0, 1.0, 0.0),
-//     ))
-//     .inverse();
+    let light = Arc::new(Shape::Rectangle(Rectangle::new_as_emitter(
+        rectangle::Axis::XZ,
+        Point2f::new(-2.0, 2.0),
+        Point2f::new(-2.0, 2.0),
+        4.0,
+        light,
+    )));
+    scene.add_shape(light);
 
-//     let sensor =
-//         Sensor::Thinlens(Thinlens::new(film, camera_to_world, 40.0, 0.5, 10.0).with_time(0.0, 1.0));
+    let plane = Arc::new(Shape::Rectangle(Rectangle::new(
+        rectangle::Axis::XZ,
+        Point2f::new(-3.0, 3.0),
+        Point2f::new(-3.0, 3.0),
+        0.0,
+        blue,
+    )));
+    scene.add_shape(plane);
 
-//     Scene {
-//         bvh,
-//         sensor,
-//         integrator: Integrator::Sampling(SamplingIntegrator::RaytracerLight(RaytracerLight::new())),
-//     }
-// }
+    scene
+}
 
-pub fn bunny_scene(config: &RenderConfiguration, film: &Film) -> Scene {
+pub fn bunny_scene(_config: &RenderConfiguration, film: &Film) -> Scene {
     let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
         &Point3f::new(-0.0315182, 0.284011, 0.7331),
         &Point3f::new(-0.0123771, 0.0540913, -0.239922),

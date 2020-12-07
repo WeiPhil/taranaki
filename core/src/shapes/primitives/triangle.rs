@@ -1,4 +1,4 @@
-use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
+use crate::shapes::{PrimIdx, ShapeRef};
 use crate::{
     ray::Ray,
     shapes::{ItsRecord, TriangleMesh},
@@ -34,14 +34,14 @@ impl Triangle {
 
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir().cross(&edge2);
+        let h: Vector3f = ray.dir.cross(&edge2);
 
         let det = edge1.dot(&h);
         if det > -1.0e-8 && det < 1.0e-8 {
             return None; // If This ray is parallel to this triangle.
         }
         let f = 1.0 / det;
-        let s: Vector3f = ray.origin() - p0;
+        let s: Vector3f = ray.origin - p0;
 
         // Using barycentric coordinates u and v check for intersection
         let u = f * s.dot(&h);
@@ -49,7 +49,7 @@ impl Triangle {
             return None;
         }
         let q = s.cross(&edge1);
-        let v = f * ray.dir().dot(&q);
+        let v = f * ray.dir.dot(&q);
         if v < 0.0 || u + v > 1.0 {
             return None;
         }
@@ -66,7 +66,7 @@ impl Triangle {
             // Get the barycentric coordinates
             let bary = Vector3f::new(1.0 - (u + v), u, v);
 
-            let front_face = ray.dir().dot(&n) < 0.0;
+            let front_face = ray.dir.dot(&n) < 0.0;
 
             // For better precision calculate p using barycentric coordinates
             let p =
@@ -101,7 +101,7 @@ impl Triangle {
             // TODO : replace U,V with the given texture coordinates!
 
             Some(ItsRecord::new(
-                sh_frame.to_local(&-ray.dir()), // TODO: Add condition if flat normals
+                sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
                 t,
                 p,
                 geo_frame,
@@ -135,19 +135,19 @@ impl Triangle {
 
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir().cross(&edge2);
+        let h: Vector3f = ray.dir.cross(&edge2);
         let a = edge1.dot(&h);
         if a > -Float::EPSILON && a < Float::EPSILON {
             return false; // This ray is parallel to this triangle.
         }
         let f = 1.0 / a;
-        let s: Vector3f = ray.origin() - p0;
+        let s: Vector3f = ray.origin - p0;
         let u = f * s.dot(&h);
         if u < 0.0 || u > 1.0 {
             return false;
         }
         let q = s.cross(&edge1);
-        let v = f * ray.dir().dot(&q);
+        let v = f * ray.dir.dot(&q);
         if v < 0.0 || u + v > 1.0 {
             return false;
         }

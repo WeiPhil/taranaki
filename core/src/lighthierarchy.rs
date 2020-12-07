@@ -1,4 +1,6 @@
-use std::sync::Arc;
+use crate::ray::Ray;
+use crate::{bvh::BVH, scene::Scene};
+use std::{rc::Rc, sync::Arc};
 
 use crate::{
     emitters::Emitter, emitters::EmitterDirectRecord, emitters::EmitterPlugin, samplers::Sampler,
@@ -43,6 +45,7 @@ impl LightHierarchy {
      */
     pub fn sample_direct(
         &self,
+        scene: &Scene,
         emit_direct_rec: &mut EmitterDirectRecord,
         check_visibility: bool,
         sampler: &mut Sampler,
@@ -51,6 +54,12 @@ impl LightHierarchy {
         let emitter = &self.emitters[idx];
         let pdf = 1.0 / self.emitters.len() as Float;
         let (value, pdf_emitter) = emitter.sample_direct(emit_direct_rec, sampler.next_2d());
+
+        if check_visibility {
+            // let shadow_ray = Ray::new()
+            // scene.ray_intersect_shadow(ray, t_min, t_max)
+        }
+
         (value, pdf * pdf_emitter)
     }
 
@@ -60,6 +69,7 @@ impl LightHierarchy {
      */
     pub fn eval_direct(
         &self,
+        scene: &Scene,
         emit_direct_rec: &EmitterDirectRecord,
         check_visibility: bool,
     ) -> Color3f {

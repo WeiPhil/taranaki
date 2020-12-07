@@ -85,7 +85,7 @@ impl ShapePlugin for Homogeneous {
                 let mut rng = thread_rng();
                 use crate::rand::Rng;
 
-                let ray_length = ray.dir().norm();
+                let ray_length = ray.dir.norm();
                 let distance_inside_boundary = (rec2.t - rec1.t) * ray_length;
                 let hit_distance = self.neg_inv_density * rng.gen::<Float>().ln();
 
@@ -96,7 +96,7 @@ impl ShapePlugin for Homogeneous {
                 // Filling dummy values except phase function
                 let t = rec1.t + hit_distance / ray_length;
                 return Some(ItsRecord::new(
-                    rec1.sh_frame.to_local(&-ray.dir()), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
+                    rec1.sh_frame.to_local(&-ray.dir), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
                     t,
                     ray.at(t),
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
@@ -130,7 +130,7 @@ impl ShapePlugin for Homogeneous {
                 let mut rng = thread_rng();
                 use crate::rand::Rng;
 
-                let ray_length = ray.dir().norm();
+                let ray_length = ray.dir.norm();
                 let distance_inside_boundary = (rec2.t - rec1.t) * ray_length;
                 let hit_distance = self.neg_inv_density * rng.gen::<Float>().ln();
 

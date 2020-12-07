@@ -510,7 +510,7 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
 
             Some((
                 self.next_block(pixel_area_bounds),
-                Sampler::Independent(Independent::new(sampler_seed as UInt)),
+                Sampler::Independent(Independent::new(sampler_seed as u64)),
             ))
         }
     }
@@ -598,7 +598,7 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                 (
                     self.next_block(pixel_area_bounds),
-                    Sampler::Independent(Independent::new(sampler_seed as UInt)),
+                    Sampler::Independent(Independent::new(sampler_seed as u64)),
                 )
             })
             .drive_unindexed(consumer)

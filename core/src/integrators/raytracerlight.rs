@@ -41,7 +41,7 @@ impl SamplingIntegratorPlugin for RaytracerLight {
         while let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
             if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
-                let mut emitter_rec =
+                let emitter_rec =
                     EmitterDirectRecord::from(&its, crate::emitters::EmitterMeasure::Area);
                 throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
                 result += throughput;

@@ -30,7 +30,7 @@ impl BsdfPlugin for Diffuse {
     // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
     //     let n = its.sh_frame.n;
     //     let scatter_direction = n + warp::square_to_random_unit_vector(sample);
-    //     let scattered = Ray::new(its.p, scatter_direction, ray.time());
+    //     let scattered = Ray::new(its.p, scatter_direction, ray.time);
     //     (Some(scattered), self.albedo.eval(its.uv, its.p))
     // }
 

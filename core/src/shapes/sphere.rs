@@ -73,10 +73,10 @@ impl ShapePlugin for Sphere {
         t_min: Float,
         t_max: Float,
     ) -> Option<ItsRecord> {
-        let oc = ray.origin() - self.center;
-        let a = ray.dir().norm_squared();
+        let oc = ray.origin - self.center;
+        let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization
-        let half_b = oc.dot(ray.dir());
+        let half_b = oc.dot(&ray.dir);
         let c = oc.dot(&oc) - self.radius * self.radius;
         let delta = half_b * half_b - a * c;
 
@@ -89,7 +89,7 @@ impl ShapePlugin for Sphere {
                 // an intersection occured
                 let p = ray.at(t);
                 let n = (p - self.center) / self.radius;
-                let front_face = ray.dir().dot(&n) < 0.0;
+                let front_face = ray.dir.dot(&n) < 0.0;
 
                 // Both the shading and geometric frame are equivalent for spheres
                 let sh_frame = if front_face {
@@ -100,7 +100,7 @@ impl ShapePlugin for Sphere {
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
-                    sh_frame.to_local(&-ray.dir()),
+                    sh_frame.to_local(&-ray.dir),
                     t,
                     p,
                     geo_frame,
@@ -116,7 +116,7 @@ impl ShapePlugin for Sphere {
             if t < t_max && t > t_min {
                 let p = ray.at(t);
                 let n = (p - self.center) / self.radius;
-                let front_face = ray.dir().dot(&n) < 0.0;
+                let front_face = ray.dir.dot(&n) < 0.0;
 
                 // Both the shading and geometric frame are equivalent for spheres
                 let sh_frame = if front_face {
@@ -127,7 +127,7 @@ impl ShapePlugin for Sphere {
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
-                    sh_frame.to_local(&-ray.dir()),
+                    sh_frame.to_local(&-ray.dir),
                     t,
                     p,
                     geo_frame,
@@ -142,10 +142,10 @@ impl ShapePlugin for Sphere {
     }
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray, t_min: Float, t_max: Float) -> bool {
-        let oc = ray.origin() - self.center;
-        let a = ray.dir().norm_squared();
+        let oc = ray.origin - self.center;
+        let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization
-        let half_b = oc.dot(ray.dir());
+        let half_b = oc.dot(&ray.dir);
         let c = oc.dot(&oc) - self.radius * self.radius;
         let delta = half_b * half_b - a * c;
 

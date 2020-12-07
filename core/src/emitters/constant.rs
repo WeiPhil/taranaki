@@ -1,6 +1,5 @@
 use super::{EmitterDirectRecord, EmitterPlugin};
 use crate::{
-    shapes::ItsRecord,
     textures::{ConstantTexture, Texture, TexturePlugin},
     utils::vector::*,
     utils::Float,

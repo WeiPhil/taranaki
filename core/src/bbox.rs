@@ -121,9 +121,9 @@ impl Bbox3f {
         let mut t_max = t_max;
 
         for axis in 0..3 {
-            let mut t0 = (self.min[axis] - ray.origin()[axis]) * ray.inv_dir()[axis];
-            let mut t1 = (self.max[axis] - ray.origin()[axis]) * ray.inv_dir()[axis];
-            if ray.inv_dir()[axis] < 0.0 {
+            let mut t0 = (self.min[axis] - ray.origin[axis]) * ray.inv_dir[axis];
+            let mut t1 = (self.max[axis] - ray.origin[axis]) * ray.inv_dir[axis];
+            if ray.inv_dir[axis] < 0.0 {
                 std::mem::swap(&mut t0, &mut t1);
             }
 

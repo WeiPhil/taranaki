@@ -31,11 +31,11 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
         &self,
         mut ray: Ray,
         scene: &Scene,
-        max_depth: UInt,
+        _max_depth: UInt,
         sampler: &mut Sampler,
     ) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
-        let mut bounces = 0;
+
         let mut result = Vector3f::zeros();
 
         if let Some(its) = scene.ray_intersect(&ray, 0.001, Float::MAX) {
@@ -44,7 +44,7 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
             let (value, _pdf) =
                 scene
                     .lighthierarchy
-                    .sample_direct(&mut emit_direct_rec, false, sampler);
+                    .sample_direct(scene, &mut emit_direct_rec, true, sampler);
 
             let mut bsdf_rec = BsdfRecord::from(&its);
 
