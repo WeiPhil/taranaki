@@ -1,0 +1,47 @@
+# This is a scene configuration file for Taranaki
+name = "A test scene"
+
+[sampler]
+name = "independent"
+spp = 5
+
+[integrator]
+name = "ao"
+
+[sensor]
+name = "perspective"
+transform = [
+  [0.0, 1.0, 2.0, 3.0],
+  [0.0, 1.0, 2.0, 3.0],
+  [0.0, 1.0, 2.0, 3.0],
+  [0.0, 1.0, 2.0, 3.0],
+]
+
+  [sensor.film]
+  height = 500
+  width = 200
+
+  [sensor.filter]
+  name = "gaussian"
+  radius = 0.1
+
+
+[[shape]]
+type = "Sphere"
+name = "test"
+albedo = [0.0, 1.0, 2.0]
+
+[[shape]]
+type = "Cube"
+name = "test"
+albedo = [0.0, 1.0, 2.0]
+
+# [[shape]]
+# Cube = "diffuse"
+
+
+# [[shape]]
+# sphere = { albedo = [0.1, 0.2, 0.4], name = "diffuse" }
+
+# [[shape]]
+# cube = { albedo = [0.1, 0.2, 0.4], name = "diffuse" }

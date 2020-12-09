@@ -1,0 +1,16 @@
+[package]
+authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
+edition = "2018"
+name = "taranaki-parser"
+version = "0.1.0"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[[bin]]
+name = "taranaki-parser"
+path = "src/main.rs"
+
+[dependencies]
+nalgebra = {version = "0.23.1", features = ["serde-serialize"]}
+serde = {version = "1.0", features = ["derive"]}
+toml = "0.5.7"
