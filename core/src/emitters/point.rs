@@ -2,13 +2,13 @@ use std::fmt::Display;
 
 use super::{EmitterDirectRecord, EmitterPlugin};
 use crate::{
-    textures::{ConstantTexture, Texture},
-    utils::vector::*,
     utils::Float,
+    utils::{vector::*, INV_4PI},
 };
 
 #[derive(Debug, Clone)]
 pub struct Point {
+    /// The intensity of the point light or equivalently its power / 4Pi
     intensity: Color3f,
     position: Point3f,
 }
@@ -24,27 +24,23 @@ impl Point {
 }
 
 impl EmitterPlugin for Point {
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
-        let dir = emit_direct_rec.ref_its.pos - self.position;
+    fn sample_direct(&self, rec: &mut EmitterDirectRecord, _sample: Vector2f) -> (Color3f, Float) {
+        let dir = rec.ref_its.pos - self.position;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
-        emit_direct_rec.dist = Some(dir_norm);
-        emit_direct_rec.dir = Some(dir.normalize());
-        emit_direct_rec.emit_n = Some(Normal3f::zeros());
-        emit_direct_rec.emit_pos = Some(self.position);
-        emit_direct_rec.emitter = None;
-        (self.intensity * inv_dist * inv_dist, 1.0)
+        rec.dist = Some(dir_norm);
+        rec.dir = Some(dir.normalize());
+        rec.emit_n = Some(Normal3f::zeros());
+        rec.emit_pos = Some(self.position);
+        rec.emitter = None;
+        (self.intensity * INV_4PI * inv_dist * inv_dist, 1.0)
     }
 
-    fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
+    fn eval_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Color3f {
         todo!()
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

@@ -1,5 +1,5 @@
 use super::{BsdfPlugin, BsdfRecord};
-use crate::utils::{frame::Frame, vector::*, warp, Float};
+use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
 #[derive(Debug)]
@@ -17,7 +17,7 @@ impl RoughMirror {
 impl RoughMirror {
     /// Reflects a directions in local coordinates
     #[inline(always)]
-    fn reflect(w: &Vector3f) -> Vector3f {
+    fn _reflect(w: &Vector3f) -> Vector3f {
         Vector3f::new(-w.x, -w.y, w.z)
     }
 }
@@ -39,16 +39,8 @@ impl BsdfPlugin for RoughMirror {
     //     }
     // }
 
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
-        let wo = Some(
-            Self::reflect(&bsdf_rec.wi) + self.fuzziness * warp::square_to_uniform_sphere(sample),
-        );
-
-        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) > 0.0 {
-            self.albedo
-        } else {
-            Color3f::zeros()
-        }
+    fn sample(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
+        todo!()
     }
 
     fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {

@@ -57,7 +57,7 @@ impl Bitmap {
                 panic!("Unsuported format");
             }
         }
-        let image = image.into_rgb();
+        let image = image.into_rgb8();
         let resolution = Vector2u::new(image.width() as UInt, image.height() as UInt);
         let raw_data = image.into_raw();
         let data = raw_data

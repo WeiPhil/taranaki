@@ -9,7 +9,7 @@ use crate::{
 use crate::{
     samplers::Sampler,
     shapes::ShapePlugin,
-    utils::{vector::*, Float, UInt},
+    utils::{vector::*, UInt},
 };
 
 pub struct RaytracerLight {}
@@ -27,12 +27,17 @@ impl Default for RaytracerLight {
 }
 
 impl SamplingIntegratorPlugin for RaytracerLight {
-    fn sample(&self, ray: Ray, scene: &Scene, max_depth: UInt, sampler: &mut Sampler) -> Color3f {
+    fn sample(
+        &self,
+        mut ray: Ray,
+        scene: &Scene,
+        max_depth: UInt,
+        sampler: &mut Sampler,
+    ) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
         let mut result = Vector3f::zeros();
 
-        let mut ray = ray.clone();
         while let Some(its) = scene.ray_intersect(&ray) {
             if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
@@ -48,7 +53,7 @@ impl SamplingIntegratorPlugin for RaytracerLight {
 
                 // eval * cos(theta)
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
+                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()), true);
 
                 throughput.component_mul_assign(&bsdf_value);
                 bounces += 1;

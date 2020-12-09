@@ -9,7 +9,7 @@ use crate::{
     shapes::ShapeRef,
     shapes::{ShapeId, ShapePlugin},
     utils::frame::Frame,
-    utils::{vector::*, Float, INF, NEG_INF},
+    utils::{vector::*, Float},
 };
 use rand::thread_rng;
 use std::{fmt::Display, sync::Arc};
@@ -108,7 +108,7 @@ impl ShapePlugin for Homogeneous {
         None
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &Ray) -> bool {
         todo!()
     }
 

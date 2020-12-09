@@ -231,18 +231,18 @@ impl BVHElement {
 
                 // intersects this node? if yes continue to look into childrens
                 if bbox.ray_intersect(ray) {
-                    let mut cloned_ray = ray.clone();
+                    let mut mut_ray = ray.clone();
                     // let mut closest_so_far = ray.max_t;
                     // we don't set hit_record to rec as at least one of the child will set it correctly
 
                     // intersect the left first
-                    if let Some(left_record) = left.ray_intersect(bvh, &cloned_ray) {
-                        cloned_ray.max_t = left_record.t;
+                    if let Some(left_record) = left.ray_intersect(bvh, &mut_ray) {
+                        mut_ray.max_t = left_record.t;
                         hit_record = Some(left_record);
                     }
 
                     // intersect the right after
-                    if let Some(right_record) = right.ray_intersect(bvh, &cloned_ray) {
+                    if let Some(right_record) = right.ray_intersect(bvh, &mut_ray) {
                         hit_record = Some(right_record);
                     }
                 }

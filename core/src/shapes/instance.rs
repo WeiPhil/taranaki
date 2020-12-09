@@ -44,8 +44,9 @@ impl ShapePlugin for Instance {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
-        let mut moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
-        let mut hit = self.shape.ray_intersect_shape(&mut moved_ray);
+        let mut moved_ray = ray.clone();
+        moved_ray.origin -= self.offset;
+        let mut hit = self.shape.ray_intersect_shape(&moved_ray);
 
         if let Some(rec) = &mut hit {
             // change reference to current instance
@@ -56,7 +57,8 @@ impl ShapePlugin for Instance {
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        let moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
+        let mut moved_ray = ray.clone();
+        moved_ray.origin -= self.offset;
         let mut hit = self.shape.ray_intersect(idx, &moved_ray);
 
         if let Some(rec) = &mut hit {
@@ -66,7 +68,8 @@ impl ShapePlugin for Instance {
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
-        let moved_ray = Ray::new(ray.origin - self.offset, ray.dir, ray.time);
+        let mut moved_ray = ray.clone();
+        moved_ray.origin -= self.offset;
         self.shape.shadow_ray_intersect(idx, &moved_ray)
     }
 

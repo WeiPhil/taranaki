@@ -2,7 +2,7 @@ use super::SamplingIntegratorPlugin;
 use crate::{ray::Ray, scene::Scene};
 use crate::{
     samplers::Sampler,
-    utils::{vector::*, Float, UInt},
+    utils::{vector::*, UInt},
 };
 
 pub struct NormalIntegrator;
@@ -20,14 +20,8 @@ impl Default for NormalIntegrator {
 }
 
 impl SamplingIntegratorPlugin for NormalIntegrator {
-    fn sample(
-        &self,
-        mut ray: Ray,
-        scene: &Scene,
-        _max_depth: UInt,
-        _sampler: &mut Sampler,
-    ) -> Color3f {
-        if let Some(rec) = scene.ray_intersect(&mut ray) {
+    fn sample(&self, ray: Ray, scene: &Scene, _max_depth: UInt, _sampler: &mut Sampler) -> Color3f {
+        if let Some(rec) = scene.ray_intersect(&ray) {
             rec.sh_frame.n.abs()
         } else {
             Color3f::zeros()

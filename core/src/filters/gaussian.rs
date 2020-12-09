@@ -14,19 +14,17 @@ pub struct Gaussian {
 }
 
 impl Gaussian {
-    /// Constructs a default gaussian filter with radius 1.0 and standard deviation 0.5
-    pub fn new() -> Self {
+    /// Constructs a default gaussian filter with radius 2.0 and standard deviation 0.5
+    pub fn default() -> Self {
         Gaussian {
-            radius: 1.0,
+            radius: 2.0,
             std_dev: 0.5,
         }
     }
 
-    /// Sets the radius and standard deviation of the filter to a user-defined one
-    pub fn with_params(mut self, radius: Float, std_dev: Float) -> Self {
-        self.radius = radius;
-        self.std_dev = std_dev;
-        self
+    /// Constructs a gaussian filter with custom radius standard deviation 0.5
+    pub fn new(radius: Float, std_dev: Float) -> Self {
+        Gaussian { radius, std_dev }
     }
 
     /// Returns the standard deviation of the filter

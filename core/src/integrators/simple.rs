@@ -1,15 +1,14 @@
 use super::SamplingIntegratorPlugin;
+use crate::utils::frame::Frame;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
-    emitters::{EmitterDirectRecord, EmitterMeasure, EmitterPlugin},
+    emitters::{EmitterDirectRecord, EmitterMeasure},
     ray::Ray,
-    samplers::SamplerPlugin,
     scene::Scene,
 };
 use crate::{
     samplers::Sampler,
-    shapes::ShapePlugin,
-    utils::{vector::*, Float, UInt},
+    utils::{vector::*, UInt},
 };
 
 pub struct SimpleIntegrator {}
@@ -27,18 +26,12 @@ impl Default for SimpleIntegrator {
 }
 
 impl SamplingIntegratorPlugin for SimpleIntegrator {
-    fn sample(
-        &self,
-        mut ray: Ray,
-        scene: &Scene,
-        _max_depth: UInt,
-        sampler: &mut Sampler,
-    ) -> Color3f {
+    fn sample(&self, ray: Ray, scene: &Scene, _max_depth: UInt, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
 
         let mut result = Vector3f::zeros();
 
-        if let Some(its) = scene.ray_intersect(&mut ray) {
+        if let Some(its) = scene.ray_intersect(&ray) {
             let mut emit_direct_rec = EmitterDirectRecord::from(&its, EmitterMeasure::Area);
 
             let (value, _pdf) =
@@ -46,11 +39,11 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
                     .lighthierarchy
                     .sample_direct(scene, &mut emit_direct_rec, true, sampler);
 
-            let mut bsdf_rec = BsdfRecord::from(&its);
+            let bsdf_rec = BsdfRecord::from(&its);
 
             // eval * cos(theta)
-            let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-            ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
+            let cosine = Frame::cos_theta(&its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
+            let bsdf_value = its.bsdf.eval(&bsdf_rec) * cosine;
 
             throughput.component_mul_assign(&value.component_mul(&bsdf_value));
             result += throughput;

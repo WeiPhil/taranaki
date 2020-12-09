@@ -4,11 +4,13 @@ use crate::{
     utils::{vector::Color3f, UInt},
 };
 
+use self::ao::AmbientOcclusionIntegrator;
 use self::normal::NormalIntegrator;
 use self::raytracer::Raytracer;
 use self::raytracerlight::RaytracerLight;
 use self::simple::SimpleIntegrator;
 
+pub mod ao;
 pub mod normal;
 pub mod raytracer;
 pub mod raytracerlight;
@@ -23,6 +25,7 @@ pub enum SamplingIntegrator {
     Raytracer(Raytracer),           // TODO : remove
     Normal(NormalIntegrator),
     Simple(SimpleIntegrator),
+    AmbientOcclusion(AmbientOcclusionIntegrator),
 }
 
 pub trait SamplingIntegratorPlugin {
@@ -42,6 +45,9 @@ impl SamplingIntegratorPlugin for SamplingIntegrator {
                 integrator.sample(ray, scene, max_depth, sampler)
             }
             SamplingIntegrator::Simple(integrator) => {
+                integrator.sample(ray, scene, max_depth, sampler)
+            }
+            SamplingIntegrator::AmbientOcclusion(integrator) => {
                 integrator.sample(ray, scene, max_depth, sampler)
             }
         }

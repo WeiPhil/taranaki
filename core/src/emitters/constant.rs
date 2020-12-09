@@ -30,7 +30,7 @@ impl EmitterPlugin for Constant {
     fn sample_direct(
         &self,
         emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
+        _sample: Vector2f,
     ) -> (Color3f, Float) {
         (
             self.intensity
@@ -44,7 +44,7 @@ impl EmitterPlugin for Constant {
             .eval(emit_direct_rec.ref_its.uv, emit_direct_rec.ref_its.pos)
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

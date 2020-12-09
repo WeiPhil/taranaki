@@ -22,3 +22,6 @@ tobj = "2.0.2"
 
 [dev-dependencies]
 approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats
+
+[features]
+double_precision = []

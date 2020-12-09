@@ -1,6 +1,6 @@
 use crate::ray::Ray;
-use crate::{bvh::BVH, scene::Scene};
-use std::{rc::Rc, sync::Arc};
+use crate::scene::Scene;
+use std::sync::Arc;
 
 use crate::{
     emitters::Emitter, emitters::EmitterDirectRecord, emitters::EmitterPlugin, samplers::Sampler,
@@ -22,10 +22,16 @@ pub struct LightHierarchy {
 // e.g. for light tracing. The differenc is that sampling a position doesn't depend on a reference
 // Direction could also
 impl LightHierarchy {
-    pub fn new() -> LightHierarchy {
+    /// Constructs an empty light hierarchy
+    pub fn default() -> LightHierarchy {
         LightHierarchy {
             emitters: Vec::new(),
         }
+    }
+
+    /// Constructs a light hierarchy with the given list of emitters
+    pub fn new(emitters: Vec<Arc<Emitter>>) -> LightHierarchy {
+        LightHierarchy { emitters }
     }
 
     pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
@@ -46,20 +52,22 @@ impl LightHierarchy {
     pub fn sample_direct(
         &self,
         scene: &Scene,
-        emit_direct_rec: &mut EmitterDirectRecord,
+        rec: &mut EmitterDirectRecord,
         check_visibility: bool,
         sampler: &mut Sampler,
     ) -> (Color3f, Float) {
         let idx = sampler.in_range(0, self.emitters.len());
         let emitter = &self.emitters[idx];
         let pdf = 1.0 / self.emitters.len() as Float;
-        let (value, pdf_emitter) = emitter.sample_direct(emit_direct_rec, sampler.next_2d());
+        let (value, pdf_emitter) = emitter.sample_direct(rec, sampler.next_2d());
 
         if check_visibility {
-            // let shadow_ray = Ray::new()
-            // scene.ray_intersect_shadow(ray, t_min, t_max)
+            let shadow_ray =
+                Ray::new_shadow(rec.emit_pos.unwrap(), rec.dir.unwrap(), rec.dist.unwrap());
+            if scene.shadow_ray_intersect(&shadow_ray) {
+                return (Color3f::zeros(), 0.0);
+            }
         }
-
         (value, pdf * pdf_emitter)
     }
 
@@ -69,9 +77,9 @@ impl LightHierarchy {
      */
     pub fn eval_direct(
         &self,
-        scene: &Scene,
-        emit_direct_rec: &EmitterDirectRecord,
-        check_visibility: bool,
+        _scene: &Scene,
+        _emit_direct_rec: &EmitterDirectRecord,
+        _check_visibility: bool,
     ) -> Color3f {
         todo!()
     }
@@ -80,7 +88,7 @@ impl LightHierarchy {
      *  Returns the probability of sampling the filled in direction using the current
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
-    pub fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    pub fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

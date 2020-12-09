@@ -7,19 +7,15 @@ use crate::{
     integrators::normal::NormalIntegrator,
     integrators::simple::SimpleIntegrator,
     integrators::{
-        raytracer::Raytracer, raytracerlight::RaytracerLight, Integrator, SamplingIntegrator,
+        ao::AmbientOcclusionIntegrator, raytracerlight::RaytracerLight, Integrator,
+        SamplingIntegrator,
     },
-    mediums::{Homogeneous, Medium},
-    phases::{Isotropic, PhaseFunction},
     scene::Scene,
     sensors::Perspective,
     sensors::{Sensor, Thinlens},
     shapes::*,
-    textures::{BitmapTexture, CheckerboardTexture, Texture},
-    utils::random::PCG32,
     utils::vector::Point2f,
-    utils::vector::{Color3f, Matrix4f, Point3f, Transform3f, Vector2f, Vector3f},
-    utils::Float,
+    utils::vector::{Color3f, Matrix4f, Point3f, Transform3f, Vector3f},
 };
 
 use std::sync::Arc;
@@ -859,7 +855,7 @@ pub fn bunny_scene(_config: &RenderConfiguration, film: &Film) -> Scene {
     scene
 }
 
-pub fn ajax_simple(config: &RenderConfiguration, film: &Film) -> Scene {
+pub fn ajax_simple(_config: &RenderConfiguration, film: &Film) -> Scene {
     let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
         &Point3f::new(-65.6055, 47.5762, 24.3583),
         &Point3f::new(-64.8161, 47.2211, 23.8576),
@@ -872,7 +868,39 @@ pub fn ajax_simple(config: &RenderConfiguration, film: &Film) -> Scene {
     let mut scene = Scene::empty(sensor, integrator);
 
     // Scene construction //
-    let grey = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(0.5, 0.5, 0.5))));
+    let grey = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(1.0, 1.0, 1.0))));
+    let meshes = TriangleMesh::load_from_obj("data/ajax.obj", grey);
+
+    for mesh in meshes {
+        let bunny = Arc::new(Shape::TriangleMesh(mesh));
+        scene.add_shape(bunny);
+    }
+
+    let point_light = Arc::new(Emitter::Point(PointEmitter::new(
+        Color3f::new(3.76e4, 3.76e4, 3.76e4),
+        Point3f::new(-20.0, 40.0, 20.0),
+    )));
+    scene.add_emitter(point_light);
+
+    scene
+}
+
+pub fn ajax_ao(_config: &RenderConfiguration, film: &Film) -> Scene {
+    let camera_to_world = Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
+        &Point3f::new(-65.6055, 47.5762, 24.3583),
+        &Point3f::new(-64.8161, 47.2211, 23.8576),
+        &Vector3f::new(0.299858, 0.934836, -0.190177),
+    ))
+    .inverse();
+
+    let sensor = Sensor::Thinlens(Thinlens::new(film, camera_to_world, 30.0, 0.0, 0.0001));
+    let integrator = Integrator::Sampling(SamplingIntegrator::AmbientOcclusion(
+        AmbientOcclusionIntegrator::new(),
+    ));
+    let mut scene = Scene::empty(sensor, integrator);
+
+    // Scene construction //
+    let grey = Arc::new(Bsdf::Diffuse(Diffuse::new(Color3f::new(1.0, 1.0, 1.0))));
     let meshes = TriangleMesh::load_from_obj("data/ajax.obj", grey);
 
     for mesh in meshes {

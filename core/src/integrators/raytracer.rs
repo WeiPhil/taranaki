@@ -7,7 +7,7 @@ use crate::{
 };
 use crate::{
     samplers::Sampler,
-    utils::{vector::*, Float, UInt},
+    utils::{vector::*, UInt},
 };
 
 pub struct Raytracer;
@@ -41,7 +41,7 @@ impl SamplingIntegratorPlugin for Raytracer {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
 
-        while let Some(its) = scene.ray_intersect(&mut ray) {
+        while let Some(its) = scene.ray_intersect(&ray) {
             if bounces < max_depth {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 
@@ -49,7 +49,7 @@ impl SamplingIntegratorPlugin for Raytracer {
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
 
                 // update ray
-                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()));
+                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()), true);
 
                 // update throughput
                 throughput.component_mul_assign(&bsdf_value);

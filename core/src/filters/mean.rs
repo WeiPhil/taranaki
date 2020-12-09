@@ -16,14 +16,13 @@ pub struct Mean {
 
 impl Mean {
     /// Constructs a default box filter with radius 0.5
-    pub fn new() -> Self {
+    pub fn default() -> Self {
         Mean { radius: 0.5 }
     }
 
-    /// Sets the radius of the filter to a user-defined one
-    pub fn with_radius(mut self, radius: Float) -> Self {
-        self.radius = radius;
-        self
+    /// Constructs a box filter with custom radius
+    pub fn new(radius: Float) -> Self {
+        Mean { radius }
     }
 }
 

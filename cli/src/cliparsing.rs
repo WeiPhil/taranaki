@@ -5,6 +5,7 @@ use taranaki_core::{config::RenderConfiguration, utils::UInt};
 pub fn parse_command_line() -> RenderConfiguration {
     let possible_scenes = [
         "ajax_simple",
+        "ajax_ao",
         "debug_scene",
         "bunny_scene",
         "susanne_sss",

@@ -24,7 +24,7 @@ fn main() {
             Point2u::new(config.im_width, config.im_height),
         )),
         // RecFilter::Mean(Mean::new().with_radius(4.0)),
-        RecFilter::Gaussian(Gaussian::new()),
+        RecFilter::Gaussian(Gaussian::default()),
         config.output_filename.clone(),
     );
 

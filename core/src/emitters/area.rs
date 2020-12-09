@@ -20,17 +20,17 @@ impl Area {
 impl EmitterPlugin for Area {
     fn sample_direct(
         &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
+        _emit_direct_rec: &mut EmitterDirectRecord,
+        _sample: Vector2f,
     ) -> (Color3f, Float) {
         todo!()
     }
 
-    fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
+    fn eval_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Color3f {
         todo!()
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 

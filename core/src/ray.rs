@@ -1,10 +1,18 @@
+use na::UniformNorm;
+
 use crate::utils::{vector::*, Float, INF};
 use std::fmt::Display;
 
 /// Epsilon to not self-intersect the geometry at the origin
+#[cfg(not(feature = "double_precision"))]
 pub const RAY_EPSILON: Float = 1e-4;
+#[cfg(feature = "double_precision")]
+pub const RAY_EPSILON: Float = 1e-7;
 /// Epsilon to not intersect the geometry for which we are testing visibility
+#[cfg(not(feature = "double_precision"))]
 pub const SHADOW_RAY_EPSILON: Float = 1e-3;
+#[cfg(feature = "double_precision")]
+pub const SHADOW_RAY_EPSILON: Float = 1e-5;
 
 #[derive(Clone)]
 pub struct Ray {
@@ -25,12 +33,13 @@ pub struct Ray {
 impl Ray {
     /// Creates a new ray with default minimum and maximum t
     pub fn new(origin: Point3f, dir: Vector3f, time: Float) -> Ray {
+        // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
             origin,
             dir,
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             time,
-            min_t: RAY_EPSILON,
+            min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
             max_t: INF,
         }
     }
@@ -40,12 +49,13 @@ impl Ray {
      *  The ray also accounts for the scene's size setting appropriate minimum and maximum t.
      */
     pub fn new_shadow(origin: Point3f, dir: Vector3f, dist: Float) -> Ray {
+        // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
         Ray {
             origin,
             dir,
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             time: 0.0,
-            min_t: RAY_EPSILON * (1.0 + origin.coords.norm()),
+            min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
             max_t: dist * (1.0 - SHADOW_RAY_EPSILON),
         }
     }
@@ -56,10 +66,15 @@ impl Ray {
     }
 
     /// Update the position, the direction and the reciprocal of the direction
-    pub fn update_with(&mut self, origin: Point3f, dir: Vector3f) {
+    pub fn update_with(&mut self, origin: Point3f, dir: Vector3f, rescale_min_t: bool) {
         self.origin = origin;
+        // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
         self.dir = dir;
         self.inv_dir = Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z);
+        // We only rescale the minimum t if it is smaller
+        if rescale_min_t {
+            self.min_t = RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm))
+        }
     }
 }
 

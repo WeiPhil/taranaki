@@ -77,7 +77,7 @@ impl<'its, 'emitter> EmitterDirectRecord<'its, 'emitter> {
     }
 
     /// Fills an emitter direct record from an emitter intersection (e.g. obtained by bsdf sampling)
-    pub fn to_query(
+    pub fn new_query_from(
         mut self,
         emit_its: &'emitter ItsRecord,
     ) -> EmitterDirectRecord<'its, 'emitter> {
