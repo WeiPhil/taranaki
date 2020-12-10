@@ -4,6 +4,7 @@ use taranaki_core::{
     bbox::Bbox2u,
     film::Film,
     filters::{gaussian::Gaussian, RecFilter},
+    parser::TnkiParser,
     utils::logger,
     utils::vector::Point2u,
     utils::vector::Vector2u,

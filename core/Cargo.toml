@@ -11,7 +11,7 @@ env_logger = "0.7.1"
 exr = "0.9.0" 
 image = "0.23.12" 
 log = "0.4" 
-nalgebra = "0.23.1" 
+nalgebra = { version = "0.23.1", features = ["serde-serialize"] } 
 rand = "0.7.3" 
 rand_pcg = "0.2.1" 
 rayon = "1.5.0" 
@@ -19,6 +19,8 @@ smallvec = "1.4.0"
 spin = "0.7.0" 
 superslice = "1.0.0" #As soon as https://github.com/rust-lang/rfcs/issues/2184 passes this can be removed
 tobj = "2.0.2" 
+serde = { version = "1.0", features = ["derive"] } 
+toml = "0.5.7" 
 
 [dev-dependencies]
 approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats

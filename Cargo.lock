@@ -1620,10 +1620,12 @@ dependencies = [
  "rand",
  "rand_pcg",
  "rayon",
+ "serde",
  "smallvec",
  "spin",
  "superslice",
  "tobj",
+ "toml",
 ]
 
 [[package]]

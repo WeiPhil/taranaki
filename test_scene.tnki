@@ -9,39 +9,53 @@ spp = 5
 name = "ao"
 
 [sensor]
-name = "perspective"
-transform = [
-  [0.0, 1.0, 2.0, 3.0],
-  [0.0, 1.0, 2.0, 3.0],
-  [0.0, 1.0, 2.0, 3.0],
-  [0.0, 1.0, 2.0, 3.0],
+to_world = [
+  { matrix = [
+    [0.0, 1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0, 7.0],
+    [8.0, 9.0, 10.0, 11.0],
+    [12.0, 13.0, 14.0, 15.0],
+  ] },
+  { scale = [0, 1, 2] },
+  { translate = [0, 1, 2] },
+  { lookat = { eye = [0, 1, 2], target = [0, 1, 2], up = [0, 1, 2] } },
 ]
 
-  [sensor.film]
-  height = 500
-  width = 200
 
-  [sensor.filter]
-  name = "gaussian"
-  radius = 0.1
+[sensor.film]
+height = 500
+width = 200
+
+[sensor.filter]
+name = "gaussian"
+radius = 0.1
 
 
 [[shape]]
-type = "Sphere"
-name = "test"
-albedo = [0.0, 1.0, 2.0]
+type = "sphere"
+position = [10, 20, 10]
+[shape.bsdf]
+type = "diffuse"
+
 
 [[shape]]
-type = "Cube"
-name = "test"
+type = "cube"
 albedo = [0.0, 1.0, 2.0]
-
-# [[shape]]
-# Cube = "diffuse"
-
-
-# [[shape]]
-# sphere = { albedo = [0.1, 0.2, 0.4], name = "diffuse" }
-
-# [[shape]]
-# cube = { albedo = [0.1, 0.2, 0.4], name = "diffuse" }
+[shape.bsdf]
+type = "dielectric"
+ior = 1.5
+name = "perspective"
+[[shape.instance]]
+matrix = [
+  [0.0, 1.0, 2.0, 3.0],
+  [4.0, 5.0, 6.0, 7.0],
+  [8.0, 9.0, 10.0, 11.0],
+  [12.0, 13.0, 14.0, 15.0],
+]
+[[shape.instance]]
+matrix = [
+  [0.0, 1.0, 2.0, 3.0],
+  [4.0, 5.0, 6.0, 7.0],
+  [8.0, 9.0, 10.0, 11.0],
+  [12.0, 13.0, 14.0, 15.0],
+]

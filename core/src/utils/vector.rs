@@ -5,7 +5,8 @@ use na::{
 };
 
 /// Typedefs of the different n-dimensional vectors used
-pub type Color4f = Vector4<Float>;
+pub type Vector4f = Vector4<Float>;
+pub type Color4f = Vector4f;
 pub type Vector3f = Vector3<Float>;
 pub type Normal3f = Vector3f;
 pub type Color3f = Vector3f;
