@@ -1,5 +1,5 @@
 use super::SamplerPlugin;
-use crate::utils::{random::PCG32, vector::*, Float};
+use crate::utils::{random::PCG32, vector::*, Float, UInt};
 use std::fmt::Display;
 
 /**
@@ -11,17 +11,25 @@ use std::fmt::Display;
 pub struct Independent {
     rng: PCG32,
     seed: u64,
+    sample_count: UInt,
 }
 
 impl Independent {
     /// Creates a new independent sampler from a seed value
-    pub fn new(seed: u64) -> Independent {
+    pub fn new(seed: u64, sample_count: UInt) -> Self {
         Independent {
             rng: PCG32::from(seed),
             seed,
+            sample_count,
         }
     }
 }
+
+// impl Clone for Independent {
+//     fn clone(&self) -> Self {
+//         todo!()
+//     }
+// }
 
 impl SamplerPlugin for Independent {
     fn next(&mut self) -> Float {
@@ -34,6 +42,18 @@ impl SamplerPlugin for Independent {
 
     fn in_range(&mut self, min: usize, max: usize) -> usize {
         self.rng.in_range(min, max)
+    }
+
+    fn sample_count(&self) -> UInt {
+        self.sample_count
+    }
+
+    fn clone_with(&self, seed: u64) -> Self {
+        Independent {
+            rng: PCG32::from(seed),
+            seed,
+            sample_count: self.sample_count(),
+        }
     }
 }
 

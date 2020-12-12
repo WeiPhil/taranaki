@@ -103,7 +103,7 @@ enum Transforms {
 
 #[derive(Deserialize, Serialize, Debug)]
 struct Lookat {
-    eye: Point3f,
+    origin: Point3f,
     target: Point3f,
     up: Vector3f,
 }

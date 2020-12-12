@@ -1,0 +1,34 @@
+# This is a scene configuration file for Taranaki
+name = "Ajax ambient occlusion"
+
+[sampler]
+type = "independent"
+sample_count = 128
+seed = 0
+
+[integrator]
+type = "ao"
+
+[sensor]
+type = "perspective"
+to_world = [
+  { lookat = { origin = [-65.6055, 47.5762, 24.3583], target = [-64.8161, 47.2211, 23.8576], up = [0.299858, 0.934836, -0.190177] } },
+]
+fov = 30.0
+
+  [sensor.film]
+  height = 500
+  width = 500
+
+  [sensor.filter]
+  type = "gaussian"
+  radius = 2.0
+  std_dev = 0.5
+
+
+[[shape]]
+type = "obj"
+filename = "data/ajax.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = { constant = [1.0, 1.0, 1.0] }

@@ -1,6 +1,6 @@
 use crate::utils::{vector::*, Float, UInt};
 use exr::prelude::simple_image::*;
-use std::{fmt::Display, fs::File, io::BufReader};
+use std::{fmt::Display, fs::File, io::BufReader, path::PathBuf};
 
 #[derive(Debug, Clone)]
 pub struct Bitmap {
@@ -98,22 +98,28 @@ impl Bitmap {
         self.data[(self.resolution.x * pos.y + pos.x) as usize]
     }
 
-    pub fn write(&self, filename: &str) {
-        if filename.ends_with(".exr") {
-            self.write_exr(filename);
-        } else if filename.ends_with(".png")
-            || filename.ends_with(".tiff")
-            || filename.ends_with(".gif")
-            || filename.ends_with(".jpg")
+    pub fn write(&self, filename: &PathBuf) {
+        let mut filename = filename.clone();
+        if filename
+            .extension()
+            .map(|ext| ext == "exr")
+            .unwrap_or(false)
         {
-            self.write_png_gif_jpg_tiff(filename);
+            self.write_exr(&filename);
+        } else if filename
+            .extension()
+            .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
+            .unwrap_or(false)
+        {
+            self.write_png_gif_jpg_tiff(&filename);
         } else {
             warn!("Did not found any compatible image format, falling back to .exr");
-            self.write_exr(filename);
+            filename.set_extension("exr");
+            self.write_exr(&filename);
         }
     }
 
-    fn write_png_gif_jpg_tiff(&self, filename: &str) {
+    fn write_png_gif_jpg_tiff(&self, filename: &PathBuf) {
         // We make sure to invert the y axis to write the image correctly
         let buffer: Vec<u8> = self
             .data
@@ -138,7 +144,7 @@ impl Bitmap {
     }
 
     /// Writes openexr format to the specified filename
-    fn write_exr(&self, filename: &str) {
+    fn write_exr(&self, filename: &PathBuf) {
         let mut r_data = Vec::with_capacity(self.data.len());
         let mut g_data = Vec::with_capacity(self.data.len());
         let mut b_data = Vec::with_capacity(self.data.len());

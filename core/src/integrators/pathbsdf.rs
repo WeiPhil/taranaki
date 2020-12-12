@@ -12,28 +12,25 @@ use crate::{
     utils::{vector::*, UInt},
 };
 
-pub struct RaytracerLight {}
+pub struct PathBsdfIntegrator {
+    /// Maximum number of bounces before terminating a path
+    max_depth: UInt,
+}
 
-impl RaytracerLight {
-    pub fn new() -> RaytracerLight {
-        RaytracerLight {}
+impl PathBsdfIntegrator {
+    pub fn new(max_depth: UInt) -> PathBsdfIntegrator {
+        PathBsdfIntegrator { max_depth }
     }
 }
 
-impl Default for RaytracerLight {
+impl Default for PathBsdfIntegrator {
     fn default() -> Self {
-        Self::new()
+        Self::new(5)
     }
 }
 
-impl SamplingIntegratorPlugin for RaytracerLight {
-    fn sample(
-        &self,
-        mut ray: Ray,
-        scene: &Scene,
-        max_depth: UInt,
-        sampler: &mut Sampler,
-    ) -> Color3f {
+impl SamplingIntegratorPlugin for PathBsdfIntegrator {
+    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut bounces = 0;
         let mut result = Vector3f::zeros();
@@ -48,7 +45,7 @@ impl SamplingIntegratorPlugin for RaytracerLight {
                 return result;
             }
 
-            if bounces < max_depth {
+            if bounces < self.max_depth {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 
                 // eval * cos(theta)

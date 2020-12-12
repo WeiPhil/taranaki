@@ -6,10 +6,7 @@ use crate::{
     ray::Ray,
     scene::Scene,
 };
-use crate::{
-    samplers::Sampler,
-    utils::{vector::*, UInt},
-};
+use crate::{samplers::Sampler, utils::vector::*};
 
 pub struct SimpleIntegrator {}
 
@@ -26,7 +23,7 @@ impl Default for SimpleIntegrator {
 }
 
 impl SamplingIntegratorPlugin for SimpleIntegrator {
-    fn sample(&self, ray: Ray, scene: &Scene, _max_depth: UInt, sampler: &mut Sampler) -> Color3f {
+    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
 
         let mut result = Vector3f::zeros();

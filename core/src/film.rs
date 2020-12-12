@@ -5,8 +5,8 @@ use crate::{
     bbox::Bbox2i,
     bbox::Bbox2u,
     filters::{RecFilter, RecFilterPlugin},
-    samplers::Independent,
     samplers::Sampler,
+    samplers::SamplerPlugin,
     utils::vector::Color3f,
     utils::vector::Point2i,
     utils::{
@@ -32,6 +32,7 @@ pub struct Pixel {
 
 #[derive(Debug)]
 pub struct Film {
+    pub aspect_ratio: Float,
     _resolution: Vector2u,
     pub cropped_res: Vector2u,
     pub inv_resolution: Vector2f,
@@ -71,6 +72,8 @@ impl Film {
 
         let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius());
 
+        let aspect_ratio = cropped_res.x as Float / cropped_res.y as Float;
+
         let pixels = std::iter::repeat_with(|| RwLock::new(Pixel::default()))
             .take((cropped_res.x * cropped_res.y) as usize)
             .collect();
@@ -88,6 +91,7 @@ impl Film {
             .collect();
 
         Film {
+            aspect_ratio,
             _resolution: resolution,
             inv_resolution: Vector2f::new(1.0 / resolution.x as Float, 1.0 / resolution.y as Float),
             cropped_res,
@@ -312,6 +316,7 @@ impl From<isize> for BlockDirection {
  */
 pub struct FilmBlockGenerator<'film> {
     film: &'film Film,
+    sampler: &'film Sampler,
     filter: RecFilter,
     sampling_bounds: Bbox2i,
     film_bounds: Bbox2i,
@@ -319,6 +324,7 @@ pub struct FilmBlockGenerator<'film> {
     /// logic in spiral construction
     num_blocks: Point2u,
     total_num_blocks: UInt,
+
     mutable_data: Mutex<FilmBlockGeneratorMutData>,
 }
 
@@ -336,13 +342,14 @@ struct FilmBlockGeneratorMutData {
     pub round_blocks_left: UInt,
 }
 
-impl<'film> FilmBlockGenerator<'film> {
+impl<'sampler> FilmBlockGenerator<'sampler> {
     pub fn new_batch(
-        film: &'film Film,
+        film: &'sampler Film,
+        sampler: &'sampler Sampler,
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
-    ) -> FilmBlockGenerator<'film> {
+    ) -> FilmBlockGenerator<'sampler> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
@@ -353,6 +360,7 @@ impl<'film> FilmBlockGenerator<'film> {
 
         FilmBlockGenerator {
             film,
+            sampler,
             filter,
             sampling_bounds,
             film_bounds,
@@ -370,12 +378,12 @@ impl<'film> FilmBlockGenerator<'film> {
     }
 
     pub fn new_progressive(
-        film: &'film Film,
+        film: &'sampler Film,
+        sampler: &'sampler Sampler,
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
-        spp: UInt,
-    ) -> FilmBlockGenerator {
+    ) -> FilmBlockGenerator<'sampler> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
@@ -386,14 +394,15 @@ impl<'film> FilmBlockGenerator<'film> {
 
         FilmBlockGenerator {
             film,
+            sampler,
             filter,
             sampling_bounds,
             film_bounds,
             num_blocks,
-            total_num_blocks: num_blocks.x * num_blocks.y * spp,
+            total_num_blocks: num_blocks.x * num_blocks.y * sampler.sample_count(),
             mutable_data: Mutex::new(FilmBlockGeneratorMutData {
                 processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
-                num_rounds_left: spp,
+                num_rounds_left: sampler.sample_count(),
                 current_direction: BlockDirection::Left,
                 left_steps: 1,
                 next_max_steps: 1,
@@ -403,7 +412,7 @@ impl<'film> FilmBlockGenerator<'film> {
     }
 
     /// Given an area of pixels that have to be sampled returns a film block with appropriate bounds
-    fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock<'film> {
+    fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock<'sampler> {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Vector2f::new(0.5, 0.5);
         let filter_radius = Vector2f::new(self.filter.radius(), self.filter.radius());
@@ -431,8 +440,8 @@ impl<'film> FilmBlockGenerator<'film> {
 }
 
 /// Implementation of the Iterator trait for a FilmBlockGenerator
-impl<'film> Iterator for FilmBlockGenerator<'film> {
-    type Item = (FilmBlock<'film>, Sampler);
+impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
+    type Item = (FilmBlock<'sampler>, Sampler);
 
     fn next(&mut self) -> Option<Self::Item> {
         // This locking is actually unecessary since this will only run single
@@ -510,7 +519,7 @@ impl<'film> Iterator for FilmBlockGenerator<'film> {
 
             Some((
                 self.next_block(pixel_area_bounds),
-                Sampler::Independent(Independent::new(sampler_seed as u64)),
+                self.sampler.clone_with(sampler_seed as u64),
             ))
         }
     }
@@ -598,7 +607,7 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                 (
                     self.next_block(pixel_area_bounds),
-                    Sampler::Independent(Independent::new(sampler_seed as u64)),
+                    self.sampler.clone_with(sampler_seed as u64),
                 )
             })
             .drive_unindexed(consumer)

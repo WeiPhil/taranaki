@@ -2,7 +2,7 @@ pub mod independent;
 
 pub use self::independent::Independent;
 
-use crate::utils::{vector::*, Float};
+use crate::utils::{vector::*, Float, UInt};
 use std::fmt::Display;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
@@ -20,6 +20,12 @@ pub trait SamplerPlugin {
 
     /// Sample an integer in the range [min,max)
     fn in_range(&mut self, min: usize, max: usize) -> usize;
+
+    /// Returns the configured number of samples
+    fn sample_count(&self) -> UInt;
+
+    /// Returns a clone of that sampler with a specific seed
+    fn clone_with(&self, seed: u64) -> Self;
 }
 
 impl Display for Sampler {
@@ -50,6 +56,18 @@ impl SamplerPlugin for Sampler {
     fn in_range(&mut self, min: usize, max: usize) -> usize {
         match self {
             Sampler::Independent(sampler) => sampler.in_range(min, max),
+        }
+    }
+
+    fn sample_count(&self) -> UInt {
+        match self {
+            Sampler::Independent(sampler) => sampler.sample_count(),
+        }
+    }
+
+    fn clone_with(&self, seed: u64) -> Self {
+        match self {
+            Sampler::Independent(sampler) => Sampler::Independent(sampler.clone_with(seed)),
         }
     }
 }

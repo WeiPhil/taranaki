@@ -21,11 +21,9 @@ impl Perspective {
         let z_near = 0.0001;
         let z_far = 10000.0;
 
-        let aspect_ratio = film.cropped_res.x as Float / film.cropped_res.y as Float;
-
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
-            aspect_ratio,
+            film.aspect_ratio,
             fov.to_radians(),
             z_near,
             z_far,
@@ -34,8 +32,8 @@ impl Perspective {
         // After projecting into clip space we rescale the image space between 0 and 1 and make sure
         // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
         let to_ndc = Transform3f::from_matrix_unchecked(
-            Matrix4f::new_nonuniform_scaling(&Vector3f::new(0.5, -0.5 * aspect_ratio, 1.0))
-                * Matrix4f::new_translation(&Vector3f::new(1.0, -1.0 / aspect_ratio, 0.0)),
+            Matrix4f::new_nonuniform_scaling(&Vector3f::new(0.5, -0.5, 1.0))
+                * Matrix4f::new_translation(&Vector3f::new(1.0, -1.0, 0.0)),
         );
 
         /* Applies a perspective projection followed by a translation and

@@ -1,0 +1,35 @@
+# This is a scene configuration file for Taranaki
+name = "Cornell Box Unfinished"
+
+[sampler]
+type = "independent"
+sample_count = 128
+seed = 0
+
+[integrator]
+type = "path_bsdf"
+
+[sensor]
+type = "perspective"
+to_world = [
+  { lookat = { origin = [-0.0315182, 0.284011, 0.7331], target = [-0.0123771, 0.0540913, -0.239922], up = [0.00717446, 0.973206, -0.229822] } },
+]
+fov = 16
+
+  [sensor.film]
+  width = 768
+  height = 768
+
+
+  [sensor.filter]
+  type = "gaussian"
+  radius = 2.0
+  std_dev = 0.5
+
+
+[[shape]]
+type = "cube"
+filename = "../data/bunny.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = { constant = [1.0, 1.0, 1.0] }

@@ -16,6 +16,7 @@ use taranaki_core::{
     config::RenderConfiguration,
     film::{Film, Pixel},
     renderer::render,
+    scene::Scene,
 };
 
 #[derive(Copy, Clone)]
@@ -29,7 +30,7 @@ implement_vertex!(VertexGl, position, uv);
 pub struct Gui;
 
 impl Gui {
-    pub fn run(film: Film, config: RenderConfiguration) {
+    pub fn run(scene: Scene, film: Film, config: RenderConfiguration) {
         let film = Arc::new(film);
 
         // 1. The **winit::EventsLoop** for handling events.
@@ -37,8 +38,8 @@ impl Gui {
         // 2. Parameters for building the Window.
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
-                config.im_width as f32,
-                config.im_height as f32,
+                film.cropped_res.x as f32,
+                film.cropped_res.y as f32,
             ))
             .with_title("Taranaki");
         // 3. Parameters for building the OpenGL context.
@@ -50,19 +51,18 @@ impl Gui {
         // Create a communication channel between the UI thread and the rendering thread
         // let (render_tx, ui_rx) = mpsc::channel::<Vec<Pixel>>();
 
-        let render_config = config.clone();
         let cloned_film = film.clone();
         // Spawn the main rendering thread
         std::thread::spawn(move || {
-            render(cloned_film, render_config);
+            render(scene, cloned_film, config);
         });
 
         let (program, plane_vertex_buffer, plane_indices) = prepare_render_frame(&display);
 
         let mut rendered_texture = glium::texture::Texture2d::empty(
             &display,
-            config.im_width as u32,
-            config.im_height as u32,
+            film.cropped_res.x as u32,
+            film.cropped_res.y as u32,
         )
         .unwrap();
 
@@ -112,7 +112,7 @@ impl Gui {
                     &program,
                     &uniform! {
                         win_aspect_ratio: win_width as f32 / win_height as f32,
-                        cam_aspect_ratio:  config.aspect_ratio as f32,
+                        cam_aspect_ratio:  film.aspect_ratio as f32,
                         tex: &rendered_texture,
                     }, //&glium::uniforms::EmptyUniforms,
                     &Default::default(),
@@ -165,7 +165,7 @@ fn copy_texture(film: Arc<Film>, tex_sender: Sender<RawImage2d<f32>>) {
 
     let texture = glium::texture::RawImage2d::from_raw_rgba(
         data,
-        (film.cropped_res.x as u32, film.cropped_res.x as u32),
+        (film.cropped_res.x as u32, film.cropped_res.y as u32),
     );
 
     if let Err(err) = tex_sender.send(texture) {

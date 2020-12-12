@@ -1,13 +1,9 @@
-pub mod scenes;
-
-use self::scenes::*;
-
 use super::{
     bbox::Bbox3f, bvh::BVH, integrators::Integrator, ray::Ray, sensors::Sensor, shapes::ItsRecord,
 };
 use crate::{
-    config::RenderConfiguration, emitters::Emitter, film::Film, lighthierarchy::LightHierarchy,
-    shapes::Shape, utils::Float,
+    emitters::Emitter, lighthierarchy::LightHierarchy, samplers::Sampler, shapes::Shape,
+    utils::Float,
 };
 use std::{fmt::Display, sync::Arc};
 
@@ -24,6 +20,9 @@ pub struct Scene {
     /// The integrator used to render the scene
     pub integrator: Integrator,
 
+    /// The sampler used to render the scene
+    pub sampler: Sampler,
+
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
@@ -33,31 +32,11 @@ pub struct Scene {
 }
 
 impl Scene {
-    pub fn from_config(config: &RenderConfiguration, film: &Film) -> Scene {
-        let mut scene = match config.scene_name.as_ref() {
-            "ajax_simple" => ajax_simple(config, film),
-            "ajax_ao" => ajax_ao(config, film),
-            // "debug_scene" => debug_scene(config, film),
-            "bunny_scene" => bunny_scene(config, film),
-            // "susanne_sss" => susanne_sss(config, film),
-            "susanne_instances" => susanne_instances(config, film),
-            "cornell_box" => cornell_box(config, film),
-            // "cornell_box_smoke" => cornell_box_smoke(config, film),
-            // "riowir_first_weekend" => riowir_first_weekend(config, film),
-            // "riowir_second_weekend_moving" => riowir_second_weekend_moving(config, film),
-            // "riowir_second_weekend_lights" => riowir_second_weekend_lights(config, film),
-            // "riowir_second_weekend_final" => riowir_second_weekend_final(config, film),
-            _ => panic!("Unrecognised scene \"{}\"", config.scene_name),
-        };
-
-        scene.init();
-        scene
-    }
-
-    pub fn empty(sensor: Sensor, integrator: Integrator) -> Scene {
+    pub fn empty(sensor: Sensor, integrator: Integrator, sampler: Sampler) -> Scene {
         Scene {
             sensor,
             integrator,
+            sampler,
             bvh: BVH::new(),
             lighthierarchy: LightHierarchy::default(),
             shapes: Vec::new(),
@@ -65,7 +44,8 @@ impl Scene {
         }
     }
 
-    fn init(&mut self) {
+    /// Initializes the scene components including the construction of the BVH
+    pub fn init(&mut self) {
         self.bvh.build();
     }
 
