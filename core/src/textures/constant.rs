@@ -1,4 +1,5 @@
 use super::TexturePlugin;
+use crate::gen_struct_config;
 use crate::utils::vector::*;
 use std::fmt::Display;
 
@@ -7,6 +8,8 @@ use std::fmt::Display;
 pub struct Constant {
     color: Color3f,
 }
+
+gen_struct_config!(ConstantConfig, { color: Color3f = Color3f::default() });
 
 impl Constant {
     /// Create a new constant texture with the given color

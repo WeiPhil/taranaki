@@ -2,10 +2,14 @@ pub mod bitmap;
 pub mod checkerboard;
 pub mod constant;
 
+use crate::gen_enum_config;
 use crate::utils::vector::*;
 pub use bitmap::Bitmap as BitmapTexture;
+pub use bitmap::BitmapConfig as BitmapTextureConfig;
 pub use checkerboard::Checkerboard as CheckerboardTexture;
+pub use checkerboard::CheckerboardConfig as CheckerboardTextureConfig;
 pub use constant::Constant as ConstantTexture;
+pub use constant::ConstantConfig as ConstantTextureConfig;
 use std::fmt::Display;
 
 #[derive(Debug, Clone)]
@@ -14,6 +18,12 @@ pub enum Texture {
     Checkerboard(CheckerboardTexture),
     Bitmap(BitmapTexture),
 }
+
+gen_enum_config!(TextureConfig, {
+    Constant as "constant" : ConstantTextureConfig,
+    Checkerboard as "checkerboard" : CheckerboardTextureConfig,
+    Bitmap as "bitmap" : BitmapTextureConfig,
+});
 
 pub trait TexturePlugin {
     // Returns the scattered ray on this material if any with the attenuation

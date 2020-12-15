@@ -1,4 +1,5 @@
 use super::{BsdfPlugin, BsdfRecord};
+use crate::gen_struct_config;
 use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
@@ -6,6 +7,8 @@ use std::fmt::Display;
 /// This can be usefull in some situations where boundaries have no interaction effect
 #[derive(Debug)]
 pub struct Null;
+
+gen_struct_config!(NullConfig);
 
 impl BsdfPlugin for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {

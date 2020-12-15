@@ -32,4 +32,4 @@ type = "cube"
 filename = "../data/bunny.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = { constant = [1.0, 1.0, 1.0] }
+  albedo = [1.0, 1.0, 1.0]

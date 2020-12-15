@@ -3,9 +3,11 @@ pub mod diffuse;
 pub mod null;
 pub mod roughmirror;
 
-pub use self::{dielectric::Dielectric, diffuse::Diffuse, null::Null, roughmirror::RoughMirror};
+pub use self::{dielectric::*, diffuse::*, null::*, roughmirror::*};
 
 use super::{phases::PhaseFunction, shapes::ItsRecord};
+use crate::gen_enum_config;
+use crate::phases::PhaseFunctionConfig;
 use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
@@ -18,6 +20,14 @@ pub enum Bsdf {
     PhaseFunction(PhaseFunction),
     Null(Null),
 }
+
+gen_enum_config!(BsdfConfig, {
+    Dieletric as "dielectric" : DielectricConfig,
+    Diffuse as "diffuse" : DiffuseConfig,
+    RoughMirror as "roughmirror" : RoughMirrorConfig,
+    PhaseFunction as "phase" : PhaseFunctionConfig,
+    Null as "null" : NullConfig,
+});
 
 pub struct BsdfRecord<'its> {
     /// Reference to the intersection record

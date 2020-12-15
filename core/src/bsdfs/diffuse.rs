@@ -1,9 +1,21 @@
 use super::{BsdfPlugin, BsdfRecord};
+use crate::textures::ConstantTextureConfig;
+use crate::textures::TextureConfig;
+use crate::utils::parsing::from_texture_or_array;
 use crate::{
+    gen_struct_config,
     textures::{ConstantTexture, Texture, TexturePlugin},
     utils::{vector::*, warp, Float, INV_PI},
 };
+use nalgebra::ArrayStorage;
+use serde::de::value::MapAccessDeserializer;
+use serde::de::MapAccess;
+use serde::de::SeqAccess;
+use serde::de::Visitor;
+use serde::Deserialize;
+use serde::Deserializer;
 use std::fmt::Display;
+use std::marker::PhantomData;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
 /// If created with a color sets a constant texture
@@ -11,6 +23,10 @@ use std::fmt::Display;
 pub struct Diffuse {
     albedo: Texture,
 }
+
+gen_struct_config!(DiffuseConfig, {
+    albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()) => "from_texture_or_array"
+});
 
 impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo

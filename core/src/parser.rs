@@ -1,3 +1,6 @@
+use crate::bsdfs::BsdfConfig;
+use crate::textures::CheckerboardTexture;
+use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox2u,
     bsdfs::{Bsdf, Dielectric, Diffuse},
@@ -146,23 +149,6 @@ struct MeanConfig {
 
 #[derive(Deserialize, Serialize, Debug)]
 #[serde(tag = "type")]
-enum BsdfConfig {
-    #[serde(rename = "diffuse")]
-    Diffuse(DiffuseConfig),
-    #[serde(rename = "dielectric")]
-    Dieletric(DielectricConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-enum TextureConfig {
-    #[serde(rename = "bitmap")]
-    Bitmap(String),
-    #[serde(rename = "constant")]
-    Constant(Color3f),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
 enum ShapeConfig {
     #[serde(rename = "sphere")]
     SphereConfig(SphereConfig),
@@ -239,15 +225,6 @@ struct CubeConfig {
     max: Point3f,
     bsdf: BsdfConfig,
     instance: Option<Vec<TransformConfig>>,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct DiffuseConfig {
-    albedo: TextureConfig,
-}
-#[derive(Deserialize, Serialize, Debug)]
-struct DielectricConfig {
-    eta: Float,
 }
 
 impl TnkiParser {
@@ -426,14 +403,22 @@ impl TnkiParser {
             BsdfConfig::Dieletric(dielectric_config) => {
                 Bsdf::Dielectric(Dielectric::new(dielectric_config.eta))
             }
+            _ => todo!(),
         }
     }
 
     fn parse_texture_config(texture_config: TextureConfig) -> Texture {
         match texture_config {
-            TextureConfig::Constant(color) => Texture::Constant(ConstantTexture::new(color)),
-            TextureConfig::Bitmap(filename) => {
-                Texture::Bitmap(BitmapTexture::new(filename.as_ref()))
+            TextureConfig::Constant(config) => {
+                Texture::Constant(ConstantTexture::new(config.color))
+            }
+            TextureConfig::Checkerboard(config) => Texture::Checkerboard(CheckerboardTexture::new(
+                config.color0,
+                config.color1,
+                config.uv_scale,
+            )),
+            TextureConfig::Bitmap(config) => {
+                Texture::Bitmap(BitmapTexture::new(config.filename.as_ref()))
             }
         }
     }

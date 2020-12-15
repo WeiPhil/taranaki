@@ -1,4 +1,5 @@
 use super::{ConstantTexture, TexturePlugin};
+use crate::gen_struct_config;
 use crate::utils::vector::*;
 use std::fmt::Display;
 
@@ -10,6 +11,12 @@ pub struct Checkerboard {
     color1: ConstantTexture,
     uv_scale: Vector2f,
 }
+
+gen_struct_config!(CheckerboardConfig, {
+    color0: Color3f = Color3f::default() ,
+    color1: Color3f = Color3f::default() ,
+    uv_scale: Vector2f = Vector2f::new(1.0,1.0)
+});
 
 impl Checkerboard {
     /// Create a new diffuse BSDF with the given albedo

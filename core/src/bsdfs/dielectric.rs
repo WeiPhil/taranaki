@@ -1,4 +1,5 @@
 use super::{BsdfPlugin, BsdfRecord};
+use crate::gen_struct_config;
 use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
@@ -7,6 +8,8 @@ pub struct Dielectric {
     eta: Float,
     inv_eta: Float,
 }
+
+gen_struct_config!(DielectricConfig, { eta: Float = 1.5 });
 
 impl Dielectric {
     pub fn new(eta: Float) -> Dielectric {

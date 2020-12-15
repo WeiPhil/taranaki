@@ -1,4 +1,5 @@
 use super::TexturePlugin;
+use crate::gen_struct_config;
 use crate::utils;
 use crate::utils::vector::*;
 use std::fmt::Display;
@@ -9,6 +10,8 @@ use utils::{Float, UInt};
 pub struct Bitmap {
     bitmap: utils::bitmap::Bitmap,
 }
+
+gen_struct_config!(BitmapConfig, { filename: String = String::from("") });
 
 impl Bitmap {
     /// Create a new constant texture with the given color

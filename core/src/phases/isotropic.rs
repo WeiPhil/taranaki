@@ -1,6 +1,7 @@
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
-    textures::{ConstantTexture, Texture, TexturePlugin},
+    gen_struct_config,
+    textures::*,
     utils::{vector::*, warp, Float},
 };
 use std::fmt::Display;
@@ -11,6 +12,10 @@ use std::fmt::Display;
 pub struct Isotropic {
     albedo: Texture,
 }
+
+gen_struct_config!(IsotropicConfig, {
+    albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
+});
 
 impl Isotropic {
     /// Create a new diffuse BSDF with the given albedo

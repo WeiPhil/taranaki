@@ -1,4 +1,5 @@
 use super::{BsdfPlugin, BsdfRecord};
+use crate::gen_struct_config;
 use crate::utils::{vector::*, Float};
 use std::fmt::Display;
 
@@ -7,6 +8,11 @@ pub struct RoughMirror {
     albedo: Color3f,
     fuzziness: Float,
 }
+
+gen_struct_config!(RoughMirrorConfig, {
+    albedo: Color3f = Color3f::default(),
+    fuzziness: Float = 1.0
+});
 
 impl RoughMirror {
     pub fn new(albedo: Color3f, fuzziness: Float) -> RoughMirror {
