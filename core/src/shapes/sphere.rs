@@ -1,3 +1,4 @@
+use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
@@ -34,7 +35,9 @@ impl Sphere {
             shape_id: Shape::gen_shape_id(),
             center,
             radius,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(
+                TextureConfig::from(Color3f::zeros()).into(),
+            ))),
             emitter: Some(emitter),
         }
     }

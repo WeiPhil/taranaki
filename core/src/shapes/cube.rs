@@ -1,3 +1,4 @@
+use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
@@ -57,7 +58,9 @@ impl Cube {
 
     pub fn new_as_emitter(min: Point3f, max: Point3f, emitter: Emitter) -> Cube {
         let shape_id = Shape::gen_shape_id();
-        let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros())));
+        let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(
+            TextureConfig::from(Color3f::zeros()).into(),
+        )));
         let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
         Cube {
             shape_id,

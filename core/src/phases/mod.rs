@@ -9,7 +9,7 @@ pub enum PhaseFunction {
     Isotropic(Isotropic),
 }
 
-gen_enum_config!(PhaseFunctionConfig, {
+gen_enum_config!(PhaseFunctionConfig for PhaseFunction, {
     Isotropic as "isotropic" : IsotropicConfig,
 });
 

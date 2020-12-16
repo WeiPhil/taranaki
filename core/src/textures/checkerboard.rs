@@ -12,7 +12,7 @@ pub struct Checkerboard {
     uv_scale: Vector2f,
 }
 
-gen_struct_config!(CheckerboardConfig, {
+gen_struct_config!(CheckerboardConfig for Checkerboard, {
     color0: Color3f = Color3f::default() ,
     color1: Color3f = Color3f::default() ,
     uv_scale: Vector2f = Vector2f::new(1.0,1.0)

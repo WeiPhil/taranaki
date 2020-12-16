@@ -9,7 +9,7 @@ pub struct Dielectric {
     inv_eta: Float,
 }
 
-gen_struct_config!(DielectricConfig, { eta: Float = 1.5 });
+gen_struct_config!(DielectricConfig for Dielectric, { eta: Float = 1.5 });
 
 impl Dielectric {
     pub fn new(eta: Float) -> Dielectric {

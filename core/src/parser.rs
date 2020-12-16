@@ -1,9 +1,7 @@
 use crate::bsdfs::BsdfConfig;
-use crate::textures::CheckerboardTexture;
-use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox2u,
-    bsdfs::{Bsdf, Dielectric, Diffuse},
+    bsdfs::Bsdf,
     emitters::{AreaEmitter, ConstantEmitter, Emitter, PointEmitter},
     filters::mean::Mean,
     integrators::{
@@ -12,7 +10,6 @@ use crate::{
     },
     samplers::{Independent, Sampler},
     shapes::{Cube, Shape, Sphere, TriangleMesh},
-    textures::{BitmapTexture, ConstantTexture},
     utils::{
         parsing::*,
         vector::{Color3f, Matrix4f, Point3f, Vector3f},
@@ -22,7 +19,6 @@ use crate::{
 use crate::{film::Film, scene::Scene};
 use crate::{
     filters::{gaussian::Gaussian, RecFilter},
-    textures::Texture,
     utils::vector::{Point2u, Vector2u},
 };
 use crate::{sensors::Sensor, utils::Float};
@@ -396,31 +392,7 @@ impl TnkiParser {
     }
 
     fn parse_bsdf_config(bsdf_config: BsdfConfig) -> Bsdf {
-        match bsdf_config {
-            BsdfConfig::Diffuse(diffuse_config) => Bsdf::Diffuse(Diffuse::from_texture(
-                TnkiParser::parse_texture_config(diffuse_config.albedo),
-            )),
-            BsdfConfig::Dieletric(dielectric_config) => {
-                Bsdf::Dielectric(Dielectric::new(dielectric_config.eta))
-            }
-            _ => todo!(),
-        }
-    }
-
-    fn parse_texture_config(texture_config: TextureConfig) -> Texture {
-        match texture_config {
-            TextureConfig::Constant(config) => {
-                Texture::Constant(ConstantTexture::new(config.color))
-            }
-            TextureConfig::Checkerboard(config) => Texture::Checkerboard(CheckerboardTexture::new(
-                config.color0,
-                config.color1,
-                config.uv_scale,
-            )),
-            TextureConfig::Bitmap(config) => {
-                Texture::Bitmap(BitmapTexture::new(config.filename.as_ref()))
-            }
-        }
+        bsdf_config.into()
     }
 
     fn parse_transform(transform_configs: Vec<TransformConfig>) -> Transform3f {

@@ -8,7 +8,7 @@ use std::fmt::Display;
 #[derive(Debug)]
 pub struct Null;
 
-gen_struct_config!(NullConfig);
+gen_struct_config!(NullConfig for Null);
 
 impl BsdfPlugin for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {

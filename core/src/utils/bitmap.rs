@@ -20,7 +20,7 @@ impl Bitmap {
     }
 
     /// Create a bitmap from an image file
-    pub fn from_file(filename: &str) -> Bitmap {
+    pub fn from_file(filename: &PathBuf) -> Bitmap {
         let file = File::open(filename).expect("Problem opening the image file");
         // Using a BufWriter is ESSENTIAL, else a lock is taken at each write reducing speed a lot
 

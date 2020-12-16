@@ -3,6 +3,7 @@ use crate::{
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     ray::Ray,
+    textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float, *},
 };
 use std::{fmt::Display, sync::Arc};
@@ -56,7 +57,9 @@ impl MovingSphere {
             center_start,
             center_end,
             radius,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(
+                TextureConfig::from(Color3f::zeros()).into(),
+            ))),
             time_start,
             time_end,
             emitter: Some(emitter),

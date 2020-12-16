@@ -308,7 +308,7 @@ enum BsdfConfig {
     #[serde(rename = "diffuse")]
     Diffuse(DiffuseConfig),
     #[serde(rename = "dielectric")]
-    Dieletric(DielectricConfig),
+    Dielectric(DielectricConfig),
 }
 
 // #[derive(Deserialize, Serialize, Debug)]
@@ -346,7 +346,7 @@ struct Dielectric {
 //     #[serde(rename = "diffuse")]
 //     Diffuse(DiffuseConfig),
 //     #[serde(rename = "dielectric")]
-//     Dieletric(DielectricConfig),
+//     Dielectric(DielectricConfig),
 // }
 
 fn main() {

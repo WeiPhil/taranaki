@@ -3,6 +3,7 @@ use crate::{
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     ray::Ray,
+    textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
@@ -88,7 +89,9 @@ impl Rectangle {
             coords_0,
             coords_1,
             fixed,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(Vector3f::zeros()))),
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(
+                TextureConfig::from(Color3f::zeros()).into(),
+            ))),
             emitter: Some(emitter),
             is_primitive: false,
         }

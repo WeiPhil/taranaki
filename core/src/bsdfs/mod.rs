@@ -4,8 +4,9 @@ pub mod null;
 pub mod roughmirror;
 
 pub use self::{dielectric::*, diffuse::*, null::*, roughmirror::*};
+use crate::phases::PhaseFunction;
 
-use super::{phases::PhaseFunction, shapes::ItsRecord};
+use super::shapes::ItsRecord;
 use crate::gen_enum_config;
 use crate::phases::PhaseFunctionConfig;
 use crate::utils::{vector::*, Float};
@@ -21,8 +22,8 @@ pub enum Bsdf {
     Null(Null),
 }
 
-gen_enum_config!(BsdfConfig, {
-    Dieletric as "dielectric" : DielectricConfig,
+gen_enum_config!(BsdfConfig for Bsdf, {
+    Dielectric as "dielectric" : DielectricConfig,
     Diffuse as "diffuse" : DiffuseConfig,
     RoughMirror as "roughmirror" : RoughMirrorConfig,
     PhaseFunction as "phase" : PhaseFunctionConfig,
@@ -40,6 +41,7 @@ pub struct BsdfRecord<'its> {
     pub wo: Option<Vector3f>,
 }
 
+// TODO change to From trait
 impl<'its> BsdfRecord<'its> {
     /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
     pub fn from(its: &'its ItsRecord) -> BsdfRecord<'its> {
@@ -82,6 +84,24 @@ impl Display for Bsdf {
         )
     }
 }
+
+// impl From<BsdfConfig> for Bsdf {
+//     fn from(bsdf_config: BsdfConfig) -> Self {
+//         match bsdf_config {
+//             BsdfConfig::Dielectric(bsdf_config) => Bsdf::Dielectric(Dielectric::from(bsdf_config)),
+//             BsdfConfig::Diffuse(bsdf_config) => Bsdf::Diffuse(Diffuse::from(bsdf_config)),
+//             BsdfConfig::RoughMirror(bsdf_config) => {
+//                 Bsdf::RoughMirror(RoughMirror::from(bsdf_config))
+//             }
+//             BsdfConfig::PhaseFunction(phase_config) => match phase_config {
+//                 PhaseFunctionConfig::Isotropic(isotropic_config) => {
+//                     Bsdf::PhaseFunction(Isotropic::from(isotropic_config))
+//                 }
+//             },
+//             BsdfConfig::Null(bsdf_config) => Bsdf::Null(Null::from(bsdf_config)),
+//         }
+//     }
+// }
 
 impl BsdfPlugin for Bsdf {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {

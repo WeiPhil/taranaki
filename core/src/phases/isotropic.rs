@@ -13,16 +13,14 @@ pub struct Isotropic {
     albedo: Texture,
 }
 
-gen_struct_config!(IsotropicConfig, {
+gen_struct_config!(IsotropicConfig for Isotropic, {
     albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
 });
 
 impl Isotropic {
     /// Create a new diffuse BSDF with the given albedo
-    pub fn new(albedo: Color3f) -> Isotropic {
-        Isotropic {
-            albedo: Texture::Constant(ConstantTexture::new(albedo)),
-        }
+    pub fn new(albedo: Texture) -> Isotropic {
+        Isotropic { albedo }
     }
 
     pub fn from_texture(texture: Texture) -> Isotropic {

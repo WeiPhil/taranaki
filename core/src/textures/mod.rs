@@ -19,11 +19,18 @@ pub enum Texture {
     Bitmap(BitmapTexture),
 }
 
-gen_enum_config!(TextureConfig, {
+gen_enum_config!(TextureConfig for Texture, {
     Constant as "constant" : ConstantTextureConfig,
     Checkerboard as "checkerboard" : CheckerboardTextureConfig,
     Bitmap as "bitmap" : BitmapTextureConfig,
 });
+
+impl From<Color3f> for TextureConfig {
+    /// Creates a constant texture config when only a color is specified
+    fn from(color: Color3f) -> Self {
+        TextureConfig::Constant(ConstantTextureConfig { color })
+    }
+}
 
 pub trait TexturePlugin {
     // Returns the scattered ray on this material if any with the attenuation

@@ -2,7 +2,7 @@ use super::TexturePlugin;
 use crate::gen_struct_config;
 use crate::utils;
 use crate::utils::vector::*;
-use std::fmt::Display;
+use std::{fmt::Display, path::PathBuf};
 use utils::{Float, UInt};
 
 /// A bitmap texture
@@ -11,13 +11,13 @@ pub struct Bitmap {
     bitmap: utils::bitmap::Bitmap,
 }
 
-gen_struct_config!(BitmapConfig, { filename: String = String::from("") });
+gen_struct_config!(BitmapConfig for Bitmap, { filename: PathBuf = PathBuf::new() });
 
 impl Bitmap {
     /// Create a new constant texture with the given color
-    pub fn new(filename: &str) -> Bitmap {
+    pub fn new(filename: PathBuf) -> Bitmap {
         Bitmap {
-            bitmap: utils::bitmap::Bitmap::from_file(filename),
+            bitmap: utils::bitmap::Bitmap::from_file(&filename),
         }
     }
 }
