@@ -1,17 +1,18 @@
 use super::SensorPlugin;
 use crate::{
+    film::{Film, FilmConfig},
     gen_struct_config,
     ray::Ray,
     samplers::Sampler,
-    utils::transform::{Matrix4f, Transform3f},
-};
-use crate::{
     samplers::SamplerPlugin,
+    utils::transform::{Matrix4f, Transform3f},
     utils::{vector::*, warp, Float},
 };
-use std::fmt::Display;
+use std::{fmt::Display, sync::Arc};
 
 pub struct Thinlens {
+    /// The film on which the image will be displayed
+    film: Arc<Film>,
     /// The lens radius, i.e. half of its aperture
     lens_radius: Float,
     /// The distance (z) at which the focus plane is located
@@ -29,8 +30,8 @@ pub struct Thinlens {
 }
 
 gen_struct_config!(ThinlensConfig for Thinlens, {
+    film: FilmConfig = FilmConfig::default(),
     camera_to_world: Transform3f = Transform3f::identity(),
-    aspect_ratio : Float = 1.0,
     fov : Float = 30.0,
     aperture: Float = 0.0,
     focus_dist: Float = 0.0,
@@ -38,8 +39,8 @@ gen_struct_config!(ThinlensConfig for Thinlens, {
 
 impl Thinlens {
     pub fn new(
+        film: Film,
         camera_to_world: Transform3f,
-        aspect_ratio: Float,
         fov: Float,
         aperture: Float,
         focus_dist: Float,
@@ -51,7 +52,7 @@ impl Thinlens {
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
-            aspect_ratio,
+            film.aspect_ratio,
             fov.to_radians(),
             z_near,
             z_far,
@@ -70,6 +71,7 @@ impl Thinlens {
         let sample_to_camera = camera_to_sample.inverse();
 
         Thinlens {
+            film: Arc::new(film),
             lens_radius: aperture * 0.5,
             focus_dist,
             camera_to_world,
@@ -119,6 +121,10 @@ impl SensorPlugin for Thinlens {
             self.camera_to_world * dir,
             warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
         )
+    }
+
+    fn film(&self) -> Arc<Film> {
+        self.film.clone()
     }
 }
 

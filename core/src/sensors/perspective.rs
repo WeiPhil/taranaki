@@ -1,16 +1,20 @@
 use super::SensorPlugin;
 use crate::{
+    film::{Film, FilmConfig},
     gen_struct_config,
+    ray::Ray,
+    samplers::Sampler,
     utils::{
         transform::{Matrix4f, Transform3f},
         vector::*,
         Float,
     },
 };
-use crate::{ray::Ray, samplers::Sampler};
-use std::fmt::Display;
+use std::{fmt::Display, sync::Arc};
 
 pub struct Perspective {
+    /// The film on which the image will be displayed
+    film: Arc<Film>,
     /// Transformation to be applied to any ray sent by the camera
     camera_to_world: Transform3f,
     /// Transformation from normalized image plane coordinates to camera space.
@@ -20,19 +24,19 @@ pub struct Perspective {
 }
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
+    film : FilmConfig = FilmConfig::default(),
     camera_to_world: Transform3f = Transform3f::identity(),
-    aspect_ratio : Float = 1.0,
     fov : Float = 30.0,
 });
 
 impl Perspective {
-    pub fn new(camera_to_world: Transform3f, aspect_ratio: Float, fov: Float) -> Perspective {
+    pub fn new(film: Film, camera_to_world: Transform3f, fov: Float) -> Perspective {
         let z_near = 0.0001;
         let z_far = 10000.0;
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
-            aspect_ratio,
+            film.aspect_ratio,
             fov.to_radians(),
             z_near,
             z_far,
@@ -51,6 +55,7 @@ impl Perspective {
         let sample_to_camera = camera_to_sample.inverse();
 
         Perspective {
+            film: Arc::new(film),
             camera_to_world,
             sample_to_camera,
             camera_to_sample,
@@ -70,6 +75,10 @@ impl SensorPlugin for Perspective {
             self.camera_to_world * near_p.coords.normalize(),
             0.0,
         )
+    }
+
+    fn film(&self) -> Arc<Film> {
+        self.film.clone()
     }
 }
 

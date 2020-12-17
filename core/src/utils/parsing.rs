@@ -50,6 +50,17 @@ macro_rules! gen_struct_config {
     };
     // General case
     ( $configstructname:ident for $structname:ident,  { $( $param:ident : $typename:ty = $defaultvalue:expr $(=> $deserializename:tt),*),* $(,)? }  ) => {
+        macro_rules! gen_new_with_possible_option {
+            // most specific (option)
+            ($config:tt $param1:ident Option<$typename1:ty>) => {
+                $config.$param1.map(|inner| inner.into())
+            };
+            // least specific (generic)
+            ($config:tt $param1:ident $typename1:ty) => {
+                $config.$param1.into()
+            };
+        }
+
         #[derive(serde::Deserialize, serde::Serialize, Debug)]
         pub struct $configstructname {
             $(
@@ -70,11 +81,10 @@ macro_rules! gen_struct_config {
             /// Create a new struct from a given configuration
             fn from(config: $configstructname) -> $structname {
                 $structname::new(
-                    $(config.$param.into(),)*
+                    $( gen_new_with_possible_option!(config $param $typename) ,)*
                 )
             }
         }
-
     };
 
 }

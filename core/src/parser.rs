@@ -1,4 +1,5 @@
 use crate::filters::RecFilterConfig;
+use crate::sensors::SensorConfig;
 use crate::sensors::{Perspective, Thinlens};
 use crate::{
     bbox::Bbox2u,
@@ -90,15 +91,6 @@ fn max_depth_default() -> UInt {
 }
 
 #[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
-enum SensorConfig {
-    #[serde(rename = "perspective")]
-    Perspective(PerspectiveConfig),
-    #[serde(rename = "thinlens")]
-    Thinlens(ThinlensConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
 struct PerspectiveConfig {
     film: FilmConfig,
     filter: RecFilterConfig,
@@ -166,54 +158,56 @@ impl TnkiParser {
 
         let sensor: Sensor;
 
-        let rec_filter: RecFilter;
+        // let rec_filter: RecFilter;
 
-        match config.sensor {
-            SensorConfig::Perspective(perspective) => {
-                rec_filter = perspective.filter.into();
+        sensor = config.sensor.into();
 
-                film = Film::new(
-                    Vector2u::new(perspective.film.height, perspective.film.width),
-                    Some(Bbox2u::new(
-                        Point2u::new(0, 0),
-                        Point2u::new(perspective.film.height, perspective.film.width),
-                    )),
-                    rec_filter,
-                    config.name,
-                );
+        // match config.sensor {
+        //     SensorConfig::Perspective(perspective) => {
+        //         rec_filter = perspective.filter.into();
 
-                let to_world = TnkiParser::parse_transform(perspective.to_world);
+        //         film = Film::new(
+        //             Vector2u::new(perspective.film.height, perspective.film.width),
+        //             Some(Bbox2u::new(
+        //                 Point2u::new(0, 0),
+        //                 Point2u::new(perspective.film.height, perspective.film.width),
+        //             )),
+        //             rec_filter,
+        //             config.name,
+        //         );
 
-                sensor = Sensor::Perspective(Perspective::new(
-                    to_world,
-                    film.aspect_ratio,
-                    perspective.fov,
-                ));
-            }
-            SensorConfig::Thinlens(thinlens) => {
-                rec_filter = thinlens.filter.into();
+        //         let to_world = TnkiParser::parse_transform(perspective.to_world);
 
-                film = Film::new(
-                    Vector2u::new(thinlens.film.height, thinlens.film.width),
-                    Some(Bbox2u::new(
-                        Point2u::new(0, 0),
-                        Point2u::new(thinlens.film.height, thinlens.film.width),
-                    )),
-                    rec_filter,
-                    config.name,
-                );
+        //         sensor = Sensor::Perspective(Perspective::new(
+        //             to_world,
+        //             film.aspect_ratio,
+        //             perspective.fov,
+        //         ));
+        //     }
+        //     SensorConfig::Thinlens(thinlens) => {
+        //         rec_filter = thinlens.filter.into();
 
-                let to_world = TnkiParser::parse_transform(thinlens.to_world);
+        //         film = Film::new(
+        //             Vector2u::new(thinlens.film.height, thinlens.film.width),
+        //             Some(Bbox2u::new(
+        //                 Point2u::new(0, 0),
+        //                 Point2u::new(thinlens.film.height, thinlens.film.width),
+        //             )),
+        //             rec_filter,
+        //             config.name,
+        //         );
 
-                sensor = Sensor::Thinlens(Thinlens::new(
-                    to_world,
-                    film.aspect_ratio,
-                    thinlens.fov,
-                    thinlens.aperture,
-                    thinlens.focus_dist,
-                ));
-            }
-        }
+        //         let to_world = TnkiParser::parse_transform(thinlens.to_world);
+
+        //         sensor = Sensor::Thinlens(Thinlens::new(
+        //             to_world,
+        //             film.aspect_ratio,
+        //             thinlens.fov,
+        //             thinlens.aperture,
+        //             thinlens.focus_dist,
+        //         ));
+        //     }
+        // }
 
         let integrator = TnkiParser::parse_integrator_config(config.integrator);
 

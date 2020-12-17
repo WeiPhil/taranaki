@@ -1,3 +1,7 @@
+use crate::bbox::Bbox2uConfig;
+use crate::bbox::Bbox3uConfig;
+use crate::filters::gaussian::GaussianConfig;
+use crate::filters::RecFilterConfig;
 use spin::Mutex;
 use spin::RwLock;
 
@@ -5,6 +9,7 @@ use crate::{
     bbox::Bbox2i,
     bbox::Bbox2u,
     filters::{RecFilter, RecFilterPlugin},
+    gen_struct_config,
     samplers::Sampler,
     samplers::SamplerPlugin,
     utils::vector::Color3f,
@@ -43,19 +48,19 @@ pub struct Film {
     pub sampling_bounds: Bbox2i,
     /// The splatted values
     pixels: Vec<RwLock<Pixel>>,
-    _filename: String,
     pub filter: RecFilter,
     /// A precomputed table of filter values for fast lookup
     filter_table: Vec<Float>,
 }
 
+gen_struct_config!(FilmConfig for Film, {
+    resolution: Vector2u = Vector2u::new(512,512),
+    crop_region : Option<Bbox3uConfig> = None,
+    rec_filter : RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
+});
+
 impl Film {
-    pub fn new(
-        resolution: Vector2u,
-        crop_region: Option<Bbox2u>,
-        rec_filter: RecFilter,
-        _filename: String,
-    ) -> Film {
+    pub fn new(resolution: Vector2u, crop_region: Option<Bbox2u>, rec_filter: RecFilter) -> Film {
         // TODO : Precompute filter weight table
         let cropped_res = match crop_region.clone() {
             None => resolution,
@@ -98,7 +103,6 @@ impl Film {
             bounds,
             sampling_bounds,
             pixels,
-            _filename,
             filter: rec_filter,
             filter_table,
         }
