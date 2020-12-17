@@ -4,13 +4,17 @@ pub mod point;
 
 use super::shapes::ItsRecord;
 use crate::{
+    gen_enum_config,
     shapes::{Shape, ShapePlugin},
     utils::{vector::*, Float},
 };
 pub use area::Area as AreaEmitter;
+pub use area::AreaConfig as AreaEmitterConfig;
 pub use constant::Constant as ConstantEmitter;
+pub use constant::ConstantConfig as ConstantEmitterConfig;
 pub use point::Point as PointEmitter;
-use std::fmt::Display;
+pub use point::PointConfig as PointEmitterConfig;
+use std::{fmt::Display, sync::Arc};
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
 #[derive(Debug, Clone)]
@@ -19,6 +23,12 @@ pub enum Emitter {
     Point(PointEmitter),
     Area(AreaEmitter),
 }
+
+gen_enum_config!(EmitterConfig for Emitter, {
+    Constant as "constant" : ConstantEmitterConfig,
+    Point as "point" : PointEmitterConfig,
+    Area as "area" : AreaEmitterConfig,
+});
 
 /// The different type of measures for lights
 pub enum EmitterMeasure {
@@ -53,7 +63,7 @@ pub struct EmitterDirectRecord<'its, 'emitter> {
     /// Distance to the sampled emitter position
     pub dist: Option<Float>,
 
-    pub emitter: Option<&'emitter Emitter>,
+    pub emitter: Option<&'emitter Arc<Emitter>>,
 }
 
 impl<'its, 'emitter> EmitterDirectRecord<'its, 'emitter> {
@@ -120,7 +130,7 @@ pub trait EmitterPlugin {
     fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float;
 
     /// Returns the associated shape if any or None
-    fn shape(&self) -> Option<&Shape> {
+    fn shape(&self) -> Option<&Arc<Shape>> {
         None
     }
 }

@@ -1,4 +1,6 @@
 /target
 /*.exr
 /*.png
+/data/ajax.obj
+.taplo.toml
 .DS_Store

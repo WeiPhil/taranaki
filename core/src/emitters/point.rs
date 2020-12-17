@@ -2,6 +2,7 @@ use std::fmt::Display;
 
 use super::{EmitterDirectRecord, EmitterPlugin};
 use crate::{
+    gen_struct_config,
     utils::Float,
     utils::{vector::*, INV_4PI},
 };
@@ -12,6 +13,11 @@ pub struct Point {
     intensity: Color3f,
     position: Point3f,
 }
+
+gen_struct_config!(PointConfig for Point, {
+    intensity: Color3f = Color3f::default(),
+    position: Point3f = Point3f::new(0.0,0.0,0.0)
+});
 
 impl Point {
     /// Create a new point light

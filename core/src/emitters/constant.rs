@@ -1,5 +1,9 @@
 use super::{EmitterDirectRecord, EmitterPlugin};
+use crate::textures::ConstantTextureConfig;
+use crate::textures::TextureConfig;
+use crate::utils::parsing::from_texture_or_array;
 use crate::{
+    gen_struct_config,
     textures::{ConstantTexture, Texture, TexturePlugin},
     utils::vector::*,
     utils::Float,
@@ -12,12 +16,14 @@ pub struct Constant {
     intensity: Texture,
 }
 
+gen_struct_config!(ConstantConfig for Constant, {
+    intensity: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()) => "from_texture_or_array"
+});
+
 impl Constant {
     /// Create a new constant emitter with the given color
-    pub fn new(intensity: Color3f) -> Constant {
-        Constant {
-            intensity: Texture::Constant(ConstantTexture::new(intensity)),
-        }
+    pub fn new(intensity: Texture) -> Constant {
+        Constant { intensity }
     }
 
     /// Create a new constant emitter with the given texture

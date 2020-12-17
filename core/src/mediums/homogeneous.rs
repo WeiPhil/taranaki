@@ -120,7 +120,7 @@ impl ShapePlugin for Homogeneous {
         self.boundary.is_emitter()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.boundary.emitter()
     }
 }

@@ -22,7 +22,7 @@ use crate::{
 };
 use crate::{ray::Ray, utils::UInt};
 
-use std::sync::atomic::Ordering;
+use std::sync::{atomic::Ordering, Arc};
 use std::{fmt::Display, sync::atomic::AtomicU32};
 
 /// Unique shape id
@@ -114,7 +114,7 @@ pub trait ShapePlugin {
     fn is_emitter(&self) -> bool;
 
     /// returns a reference to the associated emitter or None if none are associated
-    fn emitter(&self) -> Option<&Emitter>;
+    fn emitter(&self) -> Option<&Arc<Emitter>>;
 }
 
 /** Shape **/
@@ -242,7 +242,7 @@ impl ShapePlugin for Shape {
     }
 
     #[inline]
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         match self {
             Shape::TriangleMesh(shape) => shape.emitter(),
             Shape::Sphere(shape) => shape.emitter(),
@@ -394,7 +394,7 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.emitter(),
             ShapeRef::Sphere(shape) => shape.emitter(),

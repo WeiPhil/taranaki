@@ -32,7 +32,7 @@ pub struct Rectangle {
     coords_1: Point2f, //> limits of second axis eg. for Axis::XY -> Y
     fixed: Float,      //> fixed component       eg. for Axis::XY -> Z
     bsdf: Arc<Bsdf>,
-    emitter: Option<Emitter>,
+    emitter: Option<Arc<Emitter>>,
     is_primitive: bool,
 }
 
@@ -81,7 +81,7 @@ impl Rectangle {
         coords_0: Point2f,
         coords_1: Point2f,
         fixed: Float,
-        emitter: Emitter,
+        emitter: Arc<Emitter>,
     ) -> Rectangle {
         Rectangle {
             shape_id: Shape::gen_shape_id(),
@@ -230,7 +230,7 @@ impl ShapePlugin for Rectangle {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
     }
 }

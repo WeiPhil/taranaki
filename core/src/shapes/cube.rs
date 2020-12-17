@@ -19,7 +19,7 @@ pub struct Cube {
     min: Point3f,
     max: Point3f,
     bsdf: Arc<Bsdf>,
-    emitter: Option<Emitter>,
+    emitter: Option<Arc<Emitter>>,
     sides: [Rectangle; 6],
 }
 
@@ -56,7 +56,7 @@ impl Cube {
         }
     }
 
-    pub fn new_as_emitter(min: Point3f, max: Point3f, emitter: Emitter) -> Cube {
+    pub fn new_as_emitter(min: Point3f, max: Point3f, emitter: Arc<Emitter>) -> Cube {
         let shape_id = Shape::gen_shape_id();
         let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(
             TextureConfig::from(Color3f::zeros()).into(),
@@ -117,7 +117,7 @@ impl ShapePlugin for Cube {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
     }
 }

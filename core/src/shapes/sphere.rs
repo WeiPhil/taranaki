@@ -16,7 +16,7 @@ pub struct Sphere {
     center: Point3f,
     radius: Float,
     bsdf: Arc<Bsdf>,
-    emitter: Option<Emitter>,
+    emitter: Option<Arc<Emitter>>,
 }
 
 impl Sphere {
@@ -30,7 +30,7 @@ impl Sphere {
         }
     }
 
-    pub fn new_as_emitter(center: Point3f, radius: Float, emitter: Emitter) -> Sphere {
+    pub fn new_as_emitter(center: Point3f, radius: Float, emitter: Arc<Emitter>) -> Sphere {
         Sphere {
             shape_id: Shape::gen_shape_id(),
             center,
@@ -175,7 +175,7 @@ impl ShapePlugin for Sphere {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
     }
 }

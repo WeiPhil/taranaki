@@ -1,8 +1,9 @@
 use crate::bsdfs::BsdfConfig;
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox2u,
     bsdfs::Bsdf,
-    emitters::{AreaEmitter, ConstantEmitter, Emitter, PointEmitter},
+    emitters::{ConstantEmitter, Emitter, PointEmitter},
     filters::mean::Mean,
     integrators::{
         ao::AmbientOcclusionIntegrator, normal::NormalIntegrator, pathbsdf::PathBsdfIntegrator,
@@ -155,19 +156,9 @@ enum ShapeConfig {
 }
 
 #[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
-enum EmitterConfig {
-    #[serde(rename = "area")]
-    Area(AreaConfig),
-    #[serde(rename = "point")]
-    Point(PointConfig),
-    #[serde(rename = "constant")]
-    ConstantConfig(ConstantConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
 struct AreaConfig {
     radiance: Color3f,
+    shape: ShapeConfig,
 }
 
 #[derive(Deserialize, Serialize, Debug)]
@@ -351,18 +342,7 @@ impl TnkiParser {
     }
 
     fn parse_emitter_config(emitter_config: EmitterConfig) -> Emitter {
-        match emitter_config {
-            EmitterConfig::Area(area_config) => {
-                Emitter::Area(AreaEmitter::new(area_config.radiance))
-            }
-            EmitterConfig::Point(point_config) => Emitter::Point(PointEmitter::new(
-                point_config.intensity,
-                point_config.position,
-            )),
-            EmitterConfig::ConstantConfig(constant_config) => {
-                Emitter::Constant(ConstantEmitter::new(constant_config.radiance))
-            }
-        }
+        emitter_config.into()
     }
 
     fn parse_sampler_config(sampler_config: SamplerConfig) -> Sampler {

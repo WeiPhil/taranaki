@@ -1,19 +1,31 @@
-use std::fmt::Display;
+use crate::textures::ConstantTextureConfig;
+use crate::textures::TextureConfig;
+use crate::utils::parsing::from_texture_or_array;
+use std::{
+    fmt::Display,
+    sync::{Arc, Weak},
+};
 
 use super::{EmitterDirectRecord, EmitterPlugin};
-use crate::{shapes::Shape, utils::vector::*, utils::Float};
+use crate::{gen_struct_config, shapes::Shape, textures::Texture, utils::vector::*, utils::Float};
 
 #[derive(Debug, Clone)]
 pub struct Area {
-    radiance: Color3f,
-    // shape: &'shape Shape,
+    radiance: Texture,
+    shape: Option<Arc<Shape>>,
 }
+
+gen_struct_config!(AreaConfig for Area, {
+    radiance: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()) => "from_texture_or_array",
+});
 
 impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
-    // pub fn new(intensity: Color3f, shape: &'shape Shape) -> Area<'shape> {
-    pub fn new(radiance: Color3f) -> Area {
-        Area { radiance }
+    pub fn new(radiance: Texture) -> Area {
+        Area {
+            radiance,
+            shape: None,
+        }
     }
 }
 
@@ -34,9 +46,8 @@ impl EmitterPlugin for Area {
         todo!()
     }
 
-    fn shape(&self) -> Option<&Shape> {
-        // Some(self.shape)
-        todo!()
+    fn shape(&self) -> Option<&Arc<Shape>> {
+        self.shape.as_ref()
     }
 }
 

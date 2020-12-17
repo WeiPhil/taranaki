@@ -155,7 +155,7 @@ impl ShapePlugin for InstanceRot {
         self.shape.is_emitter()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.shape.emitter()
     }
 }

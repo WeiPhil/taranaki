@@ -20,7 +20,7 @@ pub struct MovingSphere {
     bsdf: Arc<Bsdf>,
     time_start: Float,
     time_end: Float,
-    emitter: Option<Emitter>,
+    emitter: Option<Arc<Emitter>>,
 }
 
 impl MovingSphere {
@@ -50,7 +50,7 @@ impl MovingSphere {
         radius: Float,
         time_start: Float,
         time_end: Float,
-        emitter: Emitter,
+        emitter: Arc<Emitter>,
     ) -> MovingSphere {
         MovingSphere {
             shape_id: Shape::gen_shape_id(),
@@ -208,7 +208,7 @@ impl ShapePlugin for MovingSphere {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
     }
 }

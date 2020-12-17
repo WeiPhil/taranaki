@@ -41,7 +41,7 @@ pub struct TriangleMesh {
     vertex_text_coords: Option<Vec<Point2f>>,
 
     /// If set the mesh will act as the specified emitter
-    emitter: Option<Emitter>,
+    emitter: Option<Arc<Emitter>>,
 
     /// The bsdf of the mesh
     bsdf: Arc<Bsdf>,
@@ -69,7 +69,7 @@ impl TriangleMesh {
         triangles: Vec<Triangle>,
         vertex_normals: Option<Vec<Normal3f>>,
         vertex_text_coords: Option<Vec<Point2f>>,
-        emitter: Option<Emitter>,
+        emitter: Option<Arc<Emitter>>,
         bsdf: Arc<Bsdf>,
     ) -> TriangleMesh {
         let face_count = triangles.len();
@@ -271,7 +271,7 @@ impl ShapePlugin for TriangleMesh {
         self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
     }
 }
