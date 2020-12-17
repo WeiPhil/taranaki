@@ -1,5 +1,10 @@
 use super::SensorPlugin;
-use crate::{film::Film, ray::Ray, samplers::Sampler};
+use crate::{
+    gen_struct_config,
+    ray::Ray,
+    samplers::Sampler,
+    utils::transform::{Matrix4f, Transform3f},
+};
 use crate::{
     samplers::SamplerPlugin,
     utils::{vector::*, warp, Float},
@@ -23,10 +28,18 @@ pub struct Thinlens {
     shutter_end: Float,
 }
 
+gen_struct_config!(ThinlensConfig for Thinlens, {
+    camera_to_world: Transform3f = Transform3f::identity(),
+    aspect_ratio : Float = 1.0,
+    fov : Float = 30.0,
+    aperture: Float = 0.0,
+    focus_dist: Float = 0.0,
+});
+
 impl Thinlens {
     pub fn new(
-        film: &Film,
         camera_to_world: Transform3f,
+        aspect_ratio: Float,
         fov: Float,
         aperture: Float,
         focus_dist: Float,
@@ -38,7 +51,7 @@ impl Thinlens {
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
-            film.aspect_ratio,
+            aspect_ratio,
             fov.to_radians(),
             z_near,
             z_far,

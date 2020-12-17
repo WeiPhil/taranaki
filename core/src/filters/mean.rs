@@ -1,5 +1,5 @@
 use super::RecFilterPlugin;
-use crate::utils::Float;
+use crate::{gen_struct_config, utils::Float};
 use std::fmt::Display;
 
 /**
@@ -14,13 +14,12 @@ pub struct Mean {
     radius: Float,
 }
 
-impl Mean {
-    /// Constructs a default box filter with radius 0.5
-    pub fn default() -> Self {
-        Mean { radius: 0.5 }
-    }
+gen_struct_config!(MeanConfig for Mean, {
+    radius: Float = 0.5
+});
 
-    /// Constructs a box filter with custom radius
+impl Mean {
+    /// Constructs a box filter with the given radius (in pixels)
     pub fn new(radius: Float) -> Self {
         Mean { radius }
     }

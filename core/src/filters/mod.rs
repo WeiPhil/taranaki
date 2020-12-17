@@ -3,15 +3,20 @@ pub mod mean;
 
 use std::fmt::Display;
 
-use crate::utils::Float;
+use crate::{gen_enum_config, utils::Float};
 
-use self::{gaussian::Gaussian, mean::Mean};
+use self::{gaussian::*, mean::*};
 
 #[derive(Debug, Clone)]
 pub enum RecFilter {
     Mean(Mean),
     Gaussian(Gaussian),
 }
+
+gen_enum_config!(RecFilterConfig for RecFilter, {
+    Mean as "mean" : MeanConfig,
+    Gaussian as "gaussian" : GaussianConfig,
+});
 
 pub trait RecFilterPlugin {
     /**

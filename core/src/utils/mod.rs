@@ -4,6 +4,7 @@ pub mod frame;
 pub mod logger;
 pub mod parsing;
 pub mod random;
+pub mod transform;
 pub mod vector;
 pub mod warp;
 

@@ -1,10 +1,9 @@
-use crate::bsdfs::BsdfConfig;
-use crate::emitters::EmitterConfig;
+use crate::filters::RecFilterConfig;
+use crate::sensors::{Perspective, Thinlens};
 use crate::{
     bbox::Bbox2u,
     bsdfs::Bsdf,
-    emitters::{ConstantEmitter, Emitter, PointEmitter},
-    filters::mean::Mean,
+    emitters::Emitter,
     integrators::{
         ao::AmbientOcclusionIntegrator, normal::NormalIntegrator, pathbsdf::PathBsdfIntegrator,
         simple::SimpleIntegrator, Integrator, SamplingIntegrator,
@@ -12,21 +11,18 @@ use crate::{
     samplers::{Independent, Sampler},
     shapes::{Cube, Shape, Sphere, TriangleMesh},
     utils::{
-        parsing::*,
-        vector::{Color3f, Matrix4f, Point3f, Vector3f},
+        vector::{Color3f, Point3f},
         UInt,
     },
 };
+use crate::{bsdfs::BsdfConfig, utils::transform::TransformSequenceConfig};
+use crate::{emitters::EmitterConfig, utils::transform::Transform3f};
 use crate::{film::Film, scene::Scene};
 use crate::{
-    filters::{gaussian::Gaussian, RecFilter},
+    filters::RecFilter,
     utils::vector::{Point2u, Vector2u},
 };
 use crate::{sensors::Sensor, utils::Float};
-use crate::{
-    sensors::{Perspective, Thinlens},
-    utils::vector::Transform3f,
-};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, sync::Arc};
 
@@ -106,7 +102,7 @@ enum SensorConfig {
 struct PerspectiveConfig {
     film: FilmConfig,
     filter: RecFilterConfig,
-    to_world: Vec<TransformConfig>,
+    to_world: TransformSequenceConfig,
     fov: Float,
 }
 
@@ -114,34 +110,12 @@ struct PerspectiveConfig {
 struct ThinlensConfig {
     film: FilmConfig,
     filter: RecFilterConfig,
-    to_world: Vec<TransformConfig>,
+    to_world: TransformSequenceConfig,
     fov: Float,
     aperture: Float,
     focus_dist: Float,
     shutter_start: Float,
     shutter_end: Float,
-}
-
-// #[serde(default = "path_to_function")]
-
-#[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
-enum RecFilterConfig {
-    #[serde(rename = "gaussian")]
-    Gaussian(GaussianConfig),
-    #[serde(rename = "mean")]
-    Mean(MeanConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct GaussianConfig {
-    radius: Float,
-    std_dev: Float,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct MeanConfig {
-    radius: Float,
 }
 
 #[derive(Deserialize, Serialize, Debug)]
@@ -156,62 +130,25 @@ enum ShapeConfig {
 }
 
 #[derive(Deserialize, Serialize, Debug)]
-struct AreaConfig {
-    radiance: Color3f,
-    shape: ShapeConfig,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct PointConfig {
-    intensity: Color3f,
-    position: Point3f,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct ConstantConfig {
-    radiance: Color3f,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-enum TransformConfig {
-    #[serde(rename = "matrix")]
-    #[serde(deserialize_with = "from_row_vectors")]
-    Matrix(Matrix4f),
-    #[serde(rename = "scale")]
-    Scale(Vector3f),
-    #[serde(rename = "translate")]
-    Translate(Vector3f),
-    #[serde(rename = "lookat")]
-    Lookat(Lookat),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct Lookat {
-    origin: Point3f,
-    target: Point3f,
-    up: Vector3f,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
 struct SphereConfig {
     center: Point3f,
     radius: Float,
     bsdf: BsdfConfig,
-    instances: Option<Vec<TransformConfig>>,
+    instances: Option<TransformSequenceConfig>,
 }
 
 #[derive(Deserialize, Serialize, Debug)]
 struct ObjMeshConfig {
     filename: String,
     bsdf: BsdfConfig,
-    instances: Option<Vec<TransformConfig>>,
+    instances: Option<TransformSequenceConfig>,
 }
 #[derive(Deserialize, Serialize, Debug)]
 struct CubeConfig {
     min: Point3f,
     max: Point3f,
     bsdf: BsdfConfig,
-    instance: Option<Vec<TransformConfig>>,
+    instance: Option<TransformSequenceConfig>,
 }
 
 impl TnkiParser {
@@ -233,12 +170,7 @@ impl TnkiParser {
 
         match config.sensor {
             SensorConfig::Perspective(perspective) => {
-                match perspective.filter {
-                    RecFilterConfig::Gaussian(_) => {
-                        rec_filter = RecFilter::Gaussian(Gaussian::default())
-                    }
-                    RecFilterConfig::Mean(_) => rec_filter = RecFilter::Mean(Mean::default()),
-                }
+                rec_filter = perspective.filter.into();
 
                 film = Film::new(
                     Vector2u::new(perspective.film.height, perspective.film.width),
@@ -252,15 +184,14 @@ impl TnkiParser {
 
                 let to_world = TnkiParser::parse_transform(perspective.to_world);
 
-                sensor = Sensor::Perspective(Perspective::new(&film, to_world, perspective.fov));
+                sensor = Sensor::Perspective(Perspective::new(
+                    to_world,
+                    film.aspect_ratio,
+                    perspective.fov,
+                ));
             }
             SensorConfig::Thinlens(thinlens) => {
-                match thinlens.filter {
-                    RecFilterConfig::Gaussian(_) => {
-                        rec_filter = RecFilter::Gaussian(Gaussian::default())
-                    }
-                    RecFilterConfig::Mean(_) => rec_filter = RecFilter::Mean(Mean::default()),
-                }
+                rec_filter = thinlens.filter.into();
 
                 film = Film::new(
                     Vector2u::new(thinlens.film.height, thinlens.film.width),
@@ -275,8 +206,8 @@ impl TnkiParser {
                 let to_world = TnkiParser::parse_transform(thinlens.to_world);
 
                 sensor = Sensor::Thinlens(Thinlens::new(
-                    &film,
                     to_world,
+                    film.aspect_ratio,
                     thinlens.fov,
                     thinlens.aperture,
                     thinlens.focus_dist,
@@ -375,21 +306,7 @@ impl TnkiParser {
         bsdf_config.into()
     }
 
-    fn parse_transform(transform_configs: Vec<TransformConfig>) -> Transform3f {
-        let mut transform = Transform3f::identity();
-
-        for transform_config in transform_configs {
-            transform *= match transform_config {
-                TransformConfig::Lookat(lookat) => Transform3f::from_matrix_unchecked(
-                    Matrix4f::look_at_rh(&lookat.origin, &lookat.target, &lookat.up),
-                )
-                .inverse(),
-                TransformConfig::Matrix(matrix) => {
-                    Transform3f::from_matrix_unchecked(matrix.to_owned())
-                }
-                _ => panic!("Not supported yet"),
-            };
-        }
-        transform
+    fn parse_transform(transform_configs: TransformSequenceConfig) -> Transform3f {
+        transform_configs.into()
     }
 }

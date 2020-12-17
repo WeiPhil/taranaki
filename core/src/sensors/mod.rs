@@ -1,10 +1,10 @@
 pub mod perspective;
 pub mod thinlens;
 
-pub use perspective::Perspective;
-pub use thinlens::Thinlens;
+pub use perspective::*;
+pub use thinlens::*;
 
-use crate::utils::vector::Point2f;
+use crate::{gen_enum_config, utils::vector::Point2f};
 use crate::{ray::Ray, samplers::Sampler};
 
 use std::fmt::Display;
@@ -14,6 +14,11 @@ pub enum Sensor {
     Perspective(Perspective),
     Thinlens(Thinlens),
 }
+
+gen_enum_config!(SensorConfig for Sensor, {
+    Perspective as "perspective" : PerspectiveConfig,
+    Thinlens as "thinlens" : ThinlensConfig,
+});
 
 pub trait SensorPlugin {
     /// Samples a ray from the sensor

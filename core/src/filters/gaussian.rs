@@ -1,5 +1,5 @@
 use super::RecFilterPlugin;
-use crate::utils::Float;
+use crate::{gen_struct_config, utils::Float};
 use std::fmt::Display;
 
 /**
@@ -8,20 +8,18 @@ use std::fmt::Display;
  */
 #[derive(Debug, Clone)]
 pub struct Gaussian {
+    /// Radius (in pixels) of the gaussian filter
     radius: Float,
     /// Standard deviation of the gaussian
     std_dev: Float,
 }
 
-impl Gaussian {
-    /// Constructs a default gaussian filter with radius 2.0 and standard deviation 0.5
-    pub fn default() -> Self {
-        Gaussian {
-            radius: 2.0,
-            std_dev: 0.5,
-        }
-    }
+gen_struct_config!(GaussianConfig for Gaussian, {
+    radius: Float = 2.0,
+    std_dev: Float = 0.5
+});
 
+impl Gaussian {
     /// Constructs a gaussian filter with custom radius standard deviation 0.5
     pub fn new(radius: Float, std_dev: Float) -> Self {
         Gaussian { radius, std_dev }

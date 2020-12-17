@@ -1,7 +1,11 @@
 use super::SensorPlugin;
 use crate::{
-    film::Film,
-    utils::{vector::*, Float},
+    gen_struct_config,
+    utils::{
+        transform::{Matrix4f, Transform3f},
+        vector::*,
+        Float,
+    },
 };
 use crate::{ray::Ray, samplers::Sampler};
 use std::fmt::Display;
@@ -15,20 +19,25 @@ pub struct Perspective {
     camera_to_sample: Transform3f,
 }
 
+gen_struct_config!(PerspectiveConfig for Perspective, {
+    camera_to_world: Transform3f = Transform3f::identity(),
+    aspect_ratio : Float = 1.0,
+    fov : Float = 30.0,
+});
+
 impl Perspective {
-    #[rustfmt::skip]
-    pub fn new(film: &Film, camera_to_world: Transform3f, fov: Float) -> Perspective {
+    pub fn new(camera_to_world: Transform3f, aspect_ratio: Float, fov: Float) -> Perspective {
         let z_near = 0.0001;
         let z_far = 10000.0;
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
-            film.aspect_ratio,
+            aspect_ratio,
             fov.to_radians(),
             z_near,
             z_far,
         ));
-        
+
         // After projecting into clip space we rescale the image space between 0 and 1 and make sure
         // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
         let to_ndc = Transform3f::from_matrix_unchecked(

@@ -1,4 +1,4 @@
-use super::vector::{Matrix4f, Vector4f};
+use super::{transform::Matrix4f, vector::Vector4f};
 use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use crate::utils::vector::Color3f;
@@ -10,6 +10,45 @@ use serde::{Deserialize, Deserializer};
 /// TODO: nice explanation, examples
 #[macro_export]
 macro_rules! gen_struct_config {
+    // Anonymous struct
+    ( $configstructname:ident for $structname:ident,  { $typename:ty = $defaultvalue:expr $(=> $deserializename:tt),* }  ) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        pub struct $configstructname($(#[serde(deserialize_with = $deserializename)]),* $typename);
+
+        impl Default for $configstructname {
+            fn default() -> Self {
+                $configstructname( $defaultvalue)
+            }
+        }
+
+        impl From<$configstructname> for $structname {
+            /// Create a new struct from a given configuration
+            fn from(config: $configstructname) -> $structname {
+                $structname(config.0.into())
+            }
+        }
+
+    };
+    // Struct without any member
+    ( $configstructname:ident for $structname:ident) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        pub struct $configstructname;
+
+        impl Default for $configstructname {
+            fn default() -> Self {
+                $configstructname {}
+            }
+        }
+
+        impl From<$configstructname> for $structname {
+            /// Create a new struct from a given configuration
+            fn from(_config: $configstructname) -> $structname {
+                $structname {}
+            }
+        }
+
+    };
+    // General case
     ( $configstructname:ident for $structname:ident,  { $( $param:ident : $typename:ty = $defaultvalue:expr $(=> $deserializename:tt),*),* $(,)? }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug)]
         pub struct $configstructname {
@@ -37,25 +76,7 @@ macro_rules! gen_struct_config {
         }
 
     };
-    // Struct without any member
-    ( $configstructname:ident for $structname:ident) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
-        pub struct $configstructname;
 
-        impl Default for $configstructname {
-            fn default() -> Self {
-                $configstructname {}
-             }
-        }
-
-        impl From<$configstructname> for $structname {
-            /// Create a new struct from a given configuration
-            fn from(_config: $configstructname) -> $structname {
-                $structname {}
-            }
-        }
-
-    };
 }
 
 /// TODO: nice explanation, examples

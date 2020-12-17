@@ -4,7 +4,7 @@ use crate::textures::TextureConfig;
 use crate::utils::parsing::from_texture_or_array;
 use crate::{
     gen_struct_config,
-    textures::{ConstantTexture, Texture, TexturePlugin},
+    textures::{Texture, TexturePlugin},
     utils::vector::*,
     utils::Float,
 };

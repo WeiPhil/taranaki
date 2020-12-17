@@ -1,8 +1,5 @@
 use super::{Float, Int, UInt};
-use na::{
-    Affine3, Matrix4, Perspective3, Point2, Point3, Projective3, Rotation3, SimilarityMatrix3,
-    Translation3, Vector2, Vector3, Vector4,
-};
+use na::{Point2, Point3, Vector2, Vector3, Vector4};
 
 /// Typedefs of the different n-dimensional vectors used
 pub type Vector4f = Vector4<Float>;
@@ -38,12 +35,3 @@ pub type Vector3f32 = Vector3<f32>;
 pub type Point3f32 = Vector3<f32>;
 pub type Normal3f32 = Vector3<f32>;
 pub type Point2f32 = Vector2<f32>;
-
-/// Homogeneous coordinate matrices and projective transformations
-pub type Matrix4f = Matrix4<Float>;
-pub type Transform3f = Projective3<Float>;
-pub type Affine3f = Affine3<Float>;
-pub type SimilarityMatrix3f = SimilarityMatrix3<Float>;
-pub type Translation3f = Translation3<Float>;
-pub type Rotation3f = Rotation3<Float>;
-pub type Perspective3f = Perspective3<Float>;
