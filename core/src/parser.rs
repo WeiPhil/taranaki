@@ -1,16 +1,13 @@
 use crate::emitters::EmitterConfig;
+use crate::integrators::SamplingIntegratorConfig;
+use crate::samplers::SamplerConfig;
 use crate::sensors::SensorConfig;
 use crate::sensors::SensorPlugin;
 use crate::{
     bsdfs::BsdfConfig,
-    integrators::{
-        ao::AmbientOcclusionIntegrator, normal::NormalIntegrator, pathbsdf::PathBsdfIntegrator,
-        simple::SimpleIntegrator, Integrator, SamplingIntegrator,
-    },
-    samplers::{Independent, Sampler},
     shapes::{Cube, Shape, Sphere, TriangleMesh},
     utils::transform::TransformSequenceConfig,
-    utils::{vector::Point3f, UInt},
+    utils::vector::Point3f,
 };
 use crate::{film::Film, scene::Scene};
 
@@ -24,55 +21,10 @@ pub struct TnkiParser;
 struct SceneConfig {
     name: String,
     sampler: SamplerConfig,
-    integrator: IntegratorConfig,
+    integrator: SamplingIntegratorConfig,
     sensor: SensorConfig,
     shape: Vec<ShapeConfig>,
     emitter: Option<Vec<EmitterConfig>>,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
-enum SamplerConfig {
-    #[serde(rename = "independent")]
-    Independent(IndependentConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct IndependentConfig {
-    sample_count: UInt,
-    seed: Option<u64>,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
-enum IntegratorConfig {
-    #[serde(rename = "ao")]
-    Ao(AoConfig),
-    #[serde(rename = "simple")]
-    Simple(SimpleConfig),
-    #[serde(rename = "normal")]
-    Normal(NormalConfig),
-    #[serde(rename = "path_bsdf")]
-    PathBsdf(PathBsdfConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct AoConfig;
-
-#[derive(Deserialize, Serialize, Debug)]
-struct SimpleConfig;
-
-#[derive(Deserialize, Serialize, Debug)]
-struct NormalConfig;
-
-#[derive(Deserialize, Serialize, Debug)]
-struct PathBsdfConfig {
-    #[serde(default = "max_depth_default")]
-    max_depth: UInt,
-}
-
-fn max_depth_default() -> UInt {
-    5
 }
 
 #[derive(Deserialize, Serialize, Debug)]
@@ -121,9 +73,9 @@ impl TnkiParser {
 
         let sensor: Sensor = config.sensor.into();
 
-        let integrator = TnkiParser::parse_integrator_config(config.integrator);
+        let integrator = config.integrator.into();
 
-        let sampler = TnkiParser::parse_sampler_config(config.sampler);
+        let sampler = config.sampler.into();
 
         let film = sensor.film();
 
@@ -177,32 +129,6 @@ impl TnkiParser {
                 ));
                 vec![sphere]
             }
-        }
-    }
-
-    fn parse_sampler_config(sampler_config: SamplerConfig) -> Sampler {
-        match sampler_config {
-            SamplerConfig::Independent(sampler) => Sampler::Independent(Independent::new(
-                sampler.seed.or(Some(0)).unwrap(),
-                sampler.sample_count,
-            )),
-        }
-    }
-
-    fn parse_integrator_config(integrator_config: IntegratorConfig) -> Integrator {
-        match integrator_config {
-            IntegratorConfig::Ao(_) => Integrator::Sampling(SamplingIntegrator::AmbientOcclusion(
-                AmbientOcclusionIntegrator::new(),
-            )),
-            IntegratorConfig::Simple(_) => {
-                Integrator::Sampling(SamplingIntegrator::Simple(SimpleIntegrator::new()))
-            }
-            IntegratorConfig::Normal(_) => {
-                Integrator::Sampling(SamplingIntegrator::Normal(NormalIntegrator::new()))
-            }
-            IntegratorConfig::PathBsdf(pathbsdf_config) => Integrator::Sampling(
-                SamplingIntegrator::PathBsdf(PathBsdfIntegrator::new(pathbsdf_config.max_depth)),
-            ),
         }
     }
 }

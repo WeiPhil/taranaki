@@ -1,14 +1,16 @@
 use super::SamplingIntegratorPlugin;
-use crate::utils::INF;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     ray::Ray,
     samplers::SamplerPlugin,
     scene::Scene,
 };
+use crate::{gen_struct_config, utils::INF};
 use crate::{samplers::Sampler, utils::vector::*};
 
 pub struct AmbientOcclusionIntegrator {}
+
+gen_struct_config!(AmbientOcclusionIntegratorConfig for AmbientOcclusionIntegrator);
 
 impl AmbientOcclusionIntegrator {
     pub fn new() -> AmbientOcclusionIntegrator {

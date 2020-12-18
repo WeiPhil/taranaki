@@ -2,6 +2,7 @@ use super::SamplingIntegratorPlugin;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     emitters::{EmitterDirectRecord, EmitterPlugin},
+    gen_struct_config,
     ray::Ray,
     samplers::SamplerPlugin,
     scene::Scene,
@@ -16,6 +17,10 @@ pub struct PathBsdfIntegrator {
     /// Maximum number of bounces before terminating a path
     max_depth: UInt,
 }
+
+gen_struct_config!(PathBsdfIntegratorConfig for PathBsdfIntegrator, {
+    max_depth: UInt = 5,
+});
 
 impl PathBsdfIntegrator {
     pub fn new(max_depth: UInt) -> PathBsdfIntegrator {

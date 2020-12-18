@@ -1,5 +1,3 @@
-#![feature(trace_macros)]
-
 #[macro_use]
 extern crate smallvec;
 extern crate exr;
@@ -38,7 +36,6 @@ pub mod textures;
 #[macro_use]
 pub mod utils;
 
-
 // use super::{transform::Matrix4f, vector::Vector4f};
 // use crate::textures::ConstantTextureConfig;
 // use crate::textures::TextureConfig;
@@ -74,11 +71,11 @@ pub mod utils;
 
 //         impl From<$configstructname> for $structname {
 //             /// Create a new struct from a given configuration
-//             fn from(config: $configstructname) -> $structname { 
+//             fn from(config: $configstructname) -> $structname {
 //                 $structname::new(
-//                     $( 
-//                         $( config.$param.map(|inner : $optional_typename| inner.into()) ),* 
-//                         $( From::<$typename>::from(config.$param) ),*   
+//                     $(
+//                         $( config.$param.map(|inner : $optional_typename| inner.into()) ),*
+//                         $( From::<$typename>::from(config.$param) ),*
 //                     ,)*
 //                 )
 //             }
@@ -131,7 +128,6 @@ pub mod utils;
 //     (impl $param:ident , typename:ty) => {
 //         config.$param.map(|inner| inner.into())
 //     };
-
 
 // }
 

@@ -1,8 +1,10 @@
 use super::SamplingIntegratorPlugin;
-use crate::{ray::Ray, scene::Scene};
+use crate::{gen_struct_config, ray::Ray, scene::Scene};
 use crate::{samplers::Sampler, utils::vector::*};
 
 pub struct NormalIntegrator;
+
+gen_struct_config!(NormalIntegratorConfig for NormalIntegrator);
 
 impl NormalIntegrator {
     pub fn new() -> NormalIntegrator {

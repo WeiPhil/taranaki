@@ -1,14 +1,16 @@
 use super::SamplingIntegratorPlugin;
-use crate::utils::frame::Frame;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     emitters::{EmitterDirectRecord, EmitterMeasure},
     ray::Ray,
     scene::Scene,
 };
+use crate::{gen_struct_config, utils::frame::Frame};
 use crate::{samplers::Sampler, utils::vector::*};
 
 pub struct SimpleIntegrator {}
+
+gen_struct_config!(SimpleIntegratorConfig for SimpleIntegrator);
 
 impl SimpleIntegrator {
     pub fn new() -> SimpleIntegrator {

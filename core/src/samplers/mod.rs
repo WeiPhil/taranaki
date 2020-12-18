@@ -1,8 +1,11 @@
 pub mod independent;
 
-pub use self::independent::Independent;
+pub use self::independent::*;
 
-use crate::utils::{vector::*, Float, UInt};
+use crate::{
+    gen_enum_config,
+    utils::{vector::*, Float, UInt},
+};
 use std::fmt::Display;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
@@ -10,6 +13,10 @@ use std::fmt::Display;
 pub enum Sampler {
     Independent(Independent),
 }
+
+gen_enum_config!(SamplerConfig for Sampler, {
+    Independent as "independent" : IndependentConfig,
+});
 
 pub trait SamplerPlugin {
     /// Samples a uniform random number in [0,1) from the underlying sampler

@@ -1640,16 +1640,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "taranaki-macro"
-version = "0.1.0"
-dependencies = [
- "nalgebra",
- "paste",
- "serde",
- "toml",
-]
-
-[[package]]
 name = "termcolor"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

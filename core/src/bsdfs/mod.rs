@@ -85,24 +85,6 @@ impl Display for Bsdf {
     }
 }
 
-// impl From<BsdfConfig> for Bsdf {
-//     fn from(bsdf_config: BsdfConfig) -> Self {
-//         match bsdf_config {
-//             BsdfConfig::Dielectric(bsdf_config) => Bsdf::Dielectric(Dielectric::from(bsdf_config)),
-//             BsdfConfig::Diffuse(bsdf_config) => Bsdf::Diffuse(Diffuse::from(bsdf_config)),
-//             BsdfConfig::RoughMirror(bsdf_config) => {
-//                 Bsdf::RoughMirror(RoughMirror::from(bsdf_config))
-//             }
-//             BsdfConfig::PhaseFunction(phase_config) => match phase_config {
-//                 PhaseFunctionConfig::Isotropic(isotropic_config) => {
-//                     Bsdf::PhaseFunction(Isotropic::from(isotropic_config))
-//                 }
-//             },
-//             BsdfConfig::Null(bsdf_config) => Bsdf::Null(Null::from(bsdf_config)),
-//         }
-//     }
-// }
-
 impl BsdfPlugin for Bsdf {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         match self {

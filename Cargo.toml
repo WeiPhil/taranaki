@@ -1,5 +1,5 @@
 [workspace]
-members = ["cli", "gui", "core", "macro_test"]
+members = ["cli", "gui", "core"]
 
 [profile.release]
 lto = "thin"

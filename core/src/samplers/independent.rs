@@ -1,5 +1,8 @@
 use super::SamplerPlugin;
-use crate::utils::{random::PCG32, vector::*, Float, UInt};
+use crate::{
+    gen_struct_config,
+    utils::{random::PCG32, vector::*, Float, UInt},
+};
 use std::fmt::Display;
 
 /**
@@ -14,6 +17,11 @@ pub struct Independent {
     sample_count: UInt,
 }
 
+gen_struct_config!(IndependentConfig for Independent, {
+    seed: u64 = 0,
+    sample_count: UInt = 128,
+});
+
 impl Independent {
     /// Creates a new independent sampler from a seed value
     pub fn new(seed: u64, sample_count: UInt) -> Self {
@@ -24,12 +32,6 @@ impl Independent {
         }
     }
 }
-
-// impl Clone for Independent {
-//     fn clone(&self) -> Self {
-//         todo!()
-//     }
-// }
 
 impl SamplerPlugin for Independent {
     fn next(&mut self) -> Float {

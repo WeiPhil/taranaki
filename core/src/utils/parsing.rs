@@ -7,8 +7,6 @@ use serde::de::SeqAccess;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer};
 
-trace_macros!(true);
-
 /// TODO: nice explanation, examples
 #[macro_export]
 macro_rules! gen_struct_config {
@@ -82,8 +80,6 @@ macro_rules! gen_struct_config {
         }
     };
 }
-
-trace_macros!(false);
 
 /// TODO: nice explanation, examples
 #[macro_export]
