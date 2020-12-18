@@ -7,6 +7,8 @@ use serde::de::SeqAccess;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer};
 
+trace_macros!(true);
+
 /// TODO: nice explanation, examples
 #[macro_export]
 macro_rules! gen_struct_config {
@@ -49,12 +51,13 @@ macro_rules! gen_struct_config {
 
     };
     // General case
-    ( $configstructname:ident for $structname:ident,  { $( $param:ident : $typename:ty = $defaultvalue:expr $(=> $deserializename:tt),*),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $( $param:ident : $($typename:ty),* $(as Option , $optional_typename:ty ),* = $defaultvalue:expr $(=> $deserializename:tt),*),* $(,)? }  ) => {
+
         #[derive(serde::Deserialize, serde::Serialize, Debug)]
         pub struct $configstructname {
             $(
             $(#[serde(deserialize_with = $deserializename)])*
-            pub $param: $typename,
+            pub $param: $( $typename )* $( Option<$optional_typename> )* ,
             )*
         }
 
@@ -70,14 +73,17 @@ macro_rules! gen_struct_config {
             /// Create a new struct from a given configuration
             fn from(config: $configstructname) -> $structname {
                 $structname::new(
-                    $(config.$param.into(),)*
+                    $(
+                        $( config.$param.map(|inner : $optional_typename| inner.into()) )*
+                        $( From::<$typename>::from(config.$param) )*
+                    ,)*
                 )
             }
         }
-
     };
-
 }
+
+trace_macros!(false);
 
 /// TODO: nice explanation, examples
 #[macro_export]

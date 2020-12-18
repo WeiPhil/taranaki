@@ -2,6 +2,7 @@ pub mod bitmap;
 pub mod common;
 pub mod frame;
 pub mod logger;
+#[macro_use]
 pub mod parsing;
 pub mod random;
 pub mod transform;
