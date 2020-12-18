@@ -13,5 +13,5 @@ fn main() {
 
     let (scene, film) = TnkiParser::load_scene(&config.scene_filename);
 
-    render(scene, Arc::new(film), config);
+    render(scene, film, config);
 }

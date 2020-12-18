@@ -1,39 +1,24 @@
-use crate::filters::RecFilterConfig;
+use crate::emitters::EmitterConfig;
 use crate::sensors::SensorConfig;
-use crate::sensors::{Perspective, Thinlens};
+use crate::sensors::SensorPlugin;
 use crate::{
-    bbox::Bbox2u,
-    bsdfs::Bsdf,
-    emitters::Emitter,
+    bsdfs::BsdfConfig,
     integrators::{
         ao::AmbientOcclusionIntegrator, normal::NormalIntegrator, pathbsdf::PathBsdfIntegrator,
         simple::SimpleIntegrator, Integrator, SamplingIntegrator,
     },
     samplers::{Independent, Sampler},
     shapes::{Cube, Shape, Sphere, TriangleMesh},
-    utils::{
-        vector::{Color3f, Point3f},
-        UInt,
-    },
+    utils::transform::TransformSequenceConfig,
+    utils::{vector::Point3f, UInt},
 };
-use crate::{bsdfs::BsdfConfig, utils::transform::TransformSequenceConfig};
-use crate::{emitters::EmitterConfig, utils::transform::Transform3f};
 use crate::{film::Film, scene::Scene};
-use crate::{
-    filters::RecFilter,
-    utils::vector::{Point2u, Vector2u},
-};
+
 use crate::{sensors::Sensor, utils::Float};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, sync::Arc};
 
 pub struct TnkiParser;
-
-#[derive(Deserialize, Serialize, Debug)]
-struct FilmConfig {
-    height: UInt,
-    width: UInt,
-}
 
 #[derive(Deserialize, Serialize, Debug)]
 struct SceneConfig {
@@ -91,26 +76,6 @@ fn max_depth_default() -> UInt {
 }
 
 #[derive(Deserialize, Serialize, Debug)]
-struct PerspectiveConfig {
-    film: FilmConfig,
-    filter: RecFilterConfig,
-    to_world: TransformSequenceConfig,
-    fov: Float,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct ThinlensConfig {
-    film: FilmConfig,
-    filter: RecFilterConfig,
-    to_world: TransformSequenceConfig,
-    fov: Float,
-    aperture: Float,
-    focus_dist: Float,
-    shutter_start: Float,
-    shutter_end: Float,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
 #[serde(tag = "type")]
 enum ShapeConfig {
     #[serde(rename = "sphere")]
@@ -144,7 +109,7 @@ struct CubeConfig {
 }
 
 impl TnkiParser {
-    pub fn load_scene(filename: &PathBuf) -> (Scene, Film) {
+    pub fn load_scene(filename: &PathBuf) -> (Scene, Arc<Film>) {
         info!("Loading scene file {:?}..", filename.file_name().unwrap());
 
         let toml_string =
@@ -154,64 +119,13 @@ impl TnkiParser {
 
         debug!("{:#?}", config);
 
-        let film: Film;
-
-        let sensor: Sensor;
-
-        // let rec_filter: RecFilter;
-
-        sensor = config.sensor.into();
-
-        // match config.sensor {
-        //     SensorConfig::Perspective(perspective) => {
-        //         rec_filter = perspective.filter.into();
-
-        //         film = Film::new(
-        //             Vector2u::new(perspective.film.height, perspective.film.width),
-        //             Some(Bbox2u::new(
-        //                 Point2u::new(0, 0),
-        //                 Point2u::new(perspective.film.height, perspective.film.width),
-        //             )),
-        //             rec_filter,
-        //             config.name,
-        //         );
-
-        //         let to_world = TnkiParser::parse_transform(perspective.to_world);
-
-        //         sensor = Sensor::Perspective(Perspective::new(
-        //             to_world,
-        //             film.aspect_ratio,
-        //             perspective.fov,
-        //         ));
-        //     }
-        //     SensorConfig::Thinlens(thinlens) => {
-        //         rec_filter = thinlens.filter.into();
-
-        //         film = Film::new(
-        //             Vector2u::new(thinlens.film.height, thinlens.film.width),
-        //             Some(Bbox2u::new(
-        //                 Point2u::new(0, 0),
-        //                 Point2u::new(thinlens.film.height, thinlens.film.width),
-        //             )),
-        //             rec_filter,
-        //             config.name,
-        //         );
-
-        //         let to_world = TnkiParser::parse_transform(thinlens.to_world);
-
-        //         sensor = Sensor::Thinlens(Thinlens::new(
-        //             to_world,
-        //             film.aspect_ratio,
-        //             thinlens.fov,
-        //             thinlens.aperture,
-        //             thinlens.focus_dist,
-        //         ));
-        //     }
-        // }
+        let sensor: Sensor = config.sensor.into();
 
         let integrator = TnkiParser::parse_integrator_config(config.integrator);
 
         let sampler = TnkiParser::parse_sampler_config(config.sampler);
+
+        let film = sensor.film();
 
         let mut scene = Scene::empty(sensor, integrator, sampler);
 
@@ -223,7 +137,7 @@ impl TnkiParser {
 
         if let Some(emitter_configs) = config.emitter {
             for emitter_config in emitter_configs {
-                scene.add_emitter(Arc::new(TnkiParser::parse_emitter_config(emitter_config)));
+                scene.add_emitter(Arc::new(emitter_config.into()));
             }
         }
 
@@ -237,7 +151,7 @@ impl TnkiParser {
     fn parse_shape_config(shape_config: ShapeConfig) -> Vec<Shape> {
         match shape_config {
             ShapeConfig::ObjMeshConfig(obj_mesh_config) => {
-                let bsdf = TnkiParser::parse_bsdf_config(obj_mesh_config.bsdf);
+                let bsdf = obj_mesh_config.bsdf.into();
 
                 let meshes =
                     TriangleMesh::load_from_obj(obj_mesh_config.filename.as_ref(), Arc::new(bsdf));
@@ -248,13 +162,13 @@ impl TnkiParser {
                     .collect()
             }
             ShapeConfig::CubeConfig(cube_config) => {
-                let bsdf = TnkiParser::parse_bsdf_config(cube_config.bsdf);
+                let bsdf = cube_config.bsdf.into();
 
                 let cube = Shape::Cube(Cube::new(cube_config.min, cube_config.max, Arc::new(bsdf)));
                 vec![cube]
             }
             ShapeConfig::SphereConfig(sphere_config) => {
-                let bsdf = TnkiParser::parse_bsdf_config(sphere_config.bsdf);
+                let bsdf = sphere_config.bsdf.into();
 
                 let sphere = Shape::Sphere(Sphere::new(
                     sphere_config.center,
@@ -264,10 +178,6 @@ impl TnkiParser {
                 vec![sphere]
             }
         }
-    }
-
-    fn parse_emitter_config(emitter_config: EmitterConfig) -> Emitter {
-        emitter_config.into()
     }
 
     fn parse_sampler_config(sampler_config: SamplerConfig) -> Sampler {
@@ -294,13 +204,5 @@ impl TnkiParser {
                 SamplingIntegrator::PathBsdf(PathBsdfIntegrator::new(pathbsdf_config.max_depth)),
             ),
         }
-    }
-
-    fn parse_bsdf_config(bsdf_config: BsdfConfig) -> Bsdf {
-        bsdf_config.into()
-    }
-
-    fn parse_transform(transform_configs: TransformSequenceConfig) -> Transform3f {
-        transform_configs.into()
     }
 }

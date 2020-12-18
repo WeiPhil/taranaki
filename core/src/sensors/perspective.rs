@@ -5,7 +5,7 @@ use crate::{
     ray::Ray,
     samplers::Sampler,
     utils::{
-        transform::{Matrix4f, Transform3f},
+        transform::{Matrix4f, Transform3f, TransformSequenceConfig},
         vector::*,
         Float,
     },
@@ -25,7 +25,7 @@ pub struct Perspective {
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
     film : FilmConfig = FilmConfig::default(),
-    camera_to_world: Transform3f = Transform3f::identity(),
+    to_world: TransformSequenceConfig = TransformSequenceConfig::default(),
     fov : Float = 30.0,
 });
 

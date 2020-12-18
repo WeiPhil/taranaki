@@ -5,7 +5,7 @@ use crate::{
     ray::Ray,
     samplers::Sampler,
     samplers::SamplerPlugin,
-    utils::transform::{Matrix4f, Transform3f},
+    utils::transform::{Matrix4f, Transform3f, TransformSequenceConfig},
     utils::{vector::*, warp, Float},
 };
 use std::{fmt::Display, sync::Arc};
@@ -31,7 +31,7 @@ pub struct Thinlens {
 
 gen_struct_config!(ThinlensConfig for Thinlens, {
     film: FilmConfig = FilmConfig::default(),
-    camera_to_world: Transform3f = Transform3f::identity(),
+    to_world: TransformSequenceConfig = TransformSequenceConfig::default(),
     fov : Float = 30.0,
     aperture: Float = 0.0,
     focus_dist: Float = 0.0,

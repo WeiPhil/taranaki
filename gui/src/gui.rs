@@ -30,9 +30,7 @@ implement_vertex!(VertexGl, position, uv);
 pub struct Gui;
 
 impl Gui {
-    pub fn run(scene: Scene, film: Film, config: RenderConfiguration) {
-        let film = Arc::new(film);
-
+    pub fn run(scene: Scene, film: Arc<Film>, config: RenderConfiguration) {
         // 1. The **winit::EventsLoop** for handling events.
         let events_loop = glium::glutin::event_loop::EventLoop::new();
         // 2. Parameters for building the Window.

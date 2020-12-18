@@ -1,5 +1,4 @@
 use crate::bbox::Bbox2uConfig;
-use crate::bbox::Bbox3uConfig;
 use crate::filters::gaussian::GaussianConfig;
 use crate::filters::RecFilterConfig;
 use spin::Mutex;
@@ -54,14 +53,16 @@ pub struct Film {
 }
 
 gen_struct_config!(FilmConfig for Film, {
-    resolution: Vector2u = Vector2u::new(512,512),
-    crop_region : Option<Bbox3uConfig> = None,
-    rec_filter : RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
+    height: UInt = 512,
+    width: UInt = 512,
+    crop_region: as Option, Bbox2uConfig = None,
+    filter: RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
 });
 
 impl Film {
-    pub fn new(resolution: Vector2u, crop_region: Option<Bbox2u>, rec_filter: RecFilter) -> Film {
-        // TODO : Precompute filter weight table
+    pub fn new(height: UInt, width: UInt, crop_region: Option<Bbox2u>, filter: RecFilter) -> Film {
+        let resolution = Vector2u::new(width, height);
+
         let cropped_res = match crop_region.clone() {
             None => resolution,
             Some(bbox) => bbox.extent(),
@@ -75,7 +76,7 @@ impl Film {
             Some(bbox) => Bbox2i::from(bbox),
         };
 
-        let sampling_bounds = Film::sampling_bounds(&bounds, rec_filter.radius());
+        let sampling_bounds = Film::sampling_bounds(&bounds, filter.radius());
 
         let aspect_ratio = cropped_res.x as Float / cropped_res.y as Float;
 
@@ -86,11 +87,11 @@ impl Film {
         // Precompute the filter weights table asumming separable and radially symetric filters
         let filter_table: Vec<Float> = (0..=FILTER_RES)
             .map(|i| {
-                let pos = ((i as Float) * rec_filter.radius()) / FILTER_RES as Float;
+                let pos = ((i as Float) * filter.radius()) / FILTER_RES as Float;
                 if i == FILTER_RES {
                     0.0
                 } else {
-                    rec_filter.eval(pos)
+                    filter.eval(pos)
                 }
             })
             .collect();
@@ -103,7 +104,7 @@ impl Film {
             bounds,
             sampling_bounds,
             pixels,
-            filter: rec_filter,
+            filter: filter,
             filter_table,
         }
     }

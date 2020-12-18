@@ -25,6 +25,12 @@ pub enum TransformVariant {
 #[derive(serde::Deserialize, serde::Serialize, Debug)]
 pub struct TransformSequenceConfig(Vec<TransformVariantConfig>);
 
+impl Default for TransformSequenceConfig {
+    fn default() -> Self {
+        TransformSequenceConfig(vec![TransformVariantConfig::Raw(Matrix4f::identity())])
+    }
+}
+
 gen_enum_config!(TransformVariantConfig for TransformVariant, {
     Raw as "matrix" : Matrix4f => "from_row_vectors",
     Scale as "scale" : ScaleConfig,
