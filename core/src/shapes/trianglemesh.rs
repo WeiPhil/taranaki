@@ -1,7 +1,9 @@
+use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
-    bsdfs::Bsdf,
+    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
+    gen_struct_config,
     ray::Ray,
     utils::{vector::*, Float},
 };
@@ -50,9 +52,14 @@ pub struct TriangleMesh {
     bbox: Bbox3f,
 }
 
+gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
+    filename: String = "".to_string(),
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0))))
+});
+
 impl Clone for TriangleMesh {
     fn clone(&self) -> TriangleMesh {
-        TriangleMesh::new(
+        TriangleMesh::construct(
             self.vertex_positions.clone(),
             self.triangles.clone(),
             self.vertex_normals.clone(),
@@ -64,36 +71,16 @@ impl Clone for TriangleMesh {
 }
 
 impl TriangleMesh {
-    pub fn new(
-        vertex_positions: Vec<Point3f>,
-        triangles: Vec<Triangle>,
-        vertex_normals: Option<Vec<Normal3f>>,
-        vertex_text_coords: Option<Vec<Point2f>>,
-        emitter: Option<Arc<Emitter>>,
-        bsdf: Arc<Bsdf>,
-    ) -> TriangleMesh {
-        let face_count = triangles.len();
-        let vertex_count = vertex_positions.len();
-
-        let bbox = TriangleMesh::compute_bbox(&vertex_positions);
-
-        TriangleMesh {
-            shape_id: Shape::gen_shape_id(),
-            triangles,
-            vertex_count,
-            face_count,
-            vertex_positions,
-            vertex_normals,
-            vertex_text_coords,
-            emitter,
-            bsdf,
-            bbox,
-        }
+    pub fn new(filename: String, bsdf: Bsdf) -> TriangleMesh {
+        TriangleMesh::load_from_obj(filename, Arc::new(bsdf))
+            .pop()
+            .unwrap()
     }
 
-    pub fn load_from_obj(obj_file: &str, bsdf: Arc<Bsdf>) -> Vec<TriangleMesh> {
+    // TODO: merge meshes in one mesh
+    pub fn load_from_obj(filename: String, bsdf: Arc<Bsdf>) -> Vec<TriangleMesh> {
         // Load triangulated meshes
-        let models = match tobj::load_obj(obj_file, true) {
+        let models = match tobj::load_obj(filename, true) {
             Ok((models, _)) => models,
             Err(load_error) => panic!("{}", load_error),
         };
@@ -145,7 +132,7 @@ impl TriangleMesh {
                 )
             };
 
-            meshes.push(TriangleMesh::new(
+            meshes.push(TriangleMesh::construct(
                 vertex_positions,
                 triangles,
                 vertex_normals,
@@ -156,6 +143,33 @@ impl TriangleMesh {
         }
 
         meshes
+    }
+
+    pub fn construct(
+        vertex_positions: Vec<Point3f>,
+        triangles: Vec<Triangle>,
+        vertex_normals: Option<Vec<Normal3f>>,
+        vertex_text_coords: Option<Vec<Point2f>>,
+        emitter: Option<Arc<Emitter>>,
+        bsdf: Arc<Bsdf>,
+    ) -> TriangleMesh {
+        let face_count = triangles.len();
+        let vertex_count = vertex_positions.len();
+
+        let bbox = TriangleMesh::compute_bbox(&vertex_positions);
+
+        TriangleMesh {
+            shape_id: Shape::gen_shape_id(),
+            triangles,
+            vertex_count,
+            face_count,
+            vertex_positions,
+            vertex_normals,
+            vertex_text_coords,
+            emitter,
+            bsdf,
+            bbox,
+        }
     }
 
     /// Returns a reference to the triangles

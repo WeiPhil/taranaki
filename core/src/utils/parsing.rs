@@ -15,6 +15,12 @@ macro_rules! gen_struct_config {
         #[derive(serde::Deserialize, serde::Serialize, Debug)]
         pub struct $configstructname($(#[serde(deserialize_with = $deserializename)]),* $typename);
 
+        impl $configstructname {
+            pub fn new() -> Self {
+                $configstructname( $defaultvalue)
+            }
+        }
+
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname( $defaultvalue)
@@ -33,6 +39,12 @@ macro_rules! gen_struct_config {
     ( $configstructname:ident for $structname:ident) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug)]
         pub struct $configstructname;
+
+        impl $configstructname {
+            pub fn new() -> Self {
+                $configstructname {}
+            }
+        }
 
         impl Default for $configstructname {
             fn default() -> Self {
@@ -57,6 +69,14 @@ macro_rules! gen_struct_config {
             $(#[serde(deserialize_with = $deserializename)])*
             pub $param: $( $typename )* $( Option<$optional_typename> )* ,
             )*
+        }
+
+        impl $configstructname {
+            pub fn new($($param: $($typename),* $(Option<$optional_typename> ),* ),*) -> Self {
+                $configstructname {
+                    $($param),*
+                }
+             }
         }
 
         impl Default for $configstructname {
@@ -84,14 +104,15 @@ macro_rules! gen_struct_config {
 /// TODO: nice explanation, examples
 #[macro_export]
 macro_rules! gen_enum_config {
-    ( $enumnameconfig:ident for $enumname:ident, { $($enumattribute:ident as $strname:tt : $typename:ty $(=> $deserializename:tt),*),* $(,)? }  ) => {
+    // For true enums
+    ( $enumnameconfig:ident for $enumname:ident, { $($enumattribute:ident as $strname:tt $(=> $deserializename:tt),*),* $(,)? }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {
             $(
             #[serde(rename = $strname)]
             $(#[serde(deserialize_with = $deserializename)])*
-            $enumattribute($typename),
+            $enumattribute,
             )*
         }
 
@@ -99,7 +120,37 @@ macro_rules! gen_enum_config {
             /// Create a new enum from a given configuration
             fn from(config: $enumnameconfig) -> $enumname {
                 match config{
-                    $($enumnameconfig::$enumattribute(enum_config) => $enumname::$enumattribute(<$typename>::from(enum_config).into()) ,)*
+                    $($enumnameconfig::$enumattribute => $enumname::$enumattribute ,)*
+                }
+            }
+        }
+    };
+
+    ( $enumnameconfig:ident for $enumname:ident, { $($enumattribute:ident as $strname:tt : $configtypename:ty $(=> $deserializename:tt),*),* $(,)? }  ) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[serde(tag = "type")]
+        pub enum $enumnameconfig {
+            $(
+            #[serde(rename = $strname)]
+            $(#[serde(deserialize_with = $deserializename)])*
+            $enumattribute($configtypename),
+            )*
+        }
+
+        $(
+            impl From<$configtypename> for $enumnameconfig {
+                /// Create a new enum from a given configuration
+                fn from(config: $configtypename) -> $enumnameconfig {
+                    $enumnameconfig::$enumattribute(config)
+                }
+            }
+        )*
+
+        impl From<$enumnameconfig> for $enumname {
+            /// Create a new enum from a given configuration
+            fn from(config: $enumnameconfig) -> $enumname {
+                match config{
+                    $($enumnameconfig::$enumattribute(enum_config) => $enumname::$enumattribute(<$configtypename>::from(enum_config).into()) ,)*
                 }
             }
         }

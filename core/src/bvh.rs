@@ -330,7 +330,7 @@ fn bvh_shape_idx_mapping_test() {
 
     let mut bvh = BVH::new();
 
-    let mesh_three_primitives = TriangleMesh::new(
+    let mesh_three_primitives = TriangleMesh::construct(
         vec![
             Point3f::new(0.0, 0.0, 0.0),
             Point3f::new(0.0, 1.0, 0.0),
@@ -351,7 +351,7 @@ fn bvh_shape_idx_mapping_test() {
 
     let mesh_three_primitives_2 = mesh_three_primitives.clone();
 
-    let mesh_two_primitives = TriangleMesh::new(
+    let mesh_two_primitives = TriangleMesh::construct(
         vec![
             Point3f::new(0.0, 0.0, 0.0),
             Point3f::new(0.0, 1.0, 0.0),

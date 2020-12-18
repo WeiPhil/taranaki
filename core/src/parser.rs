@@ -1,17 +1,9 @@
-use crate::emitters::EmitterConfig;
-use crate::integrators::SamplingIntegratorConfig;
-use crate::samplers::SamplerConfig;
-use crate::sensors::SensorConfig;
-use crate::sensors::SensorPlugin;
 use crate::{
-    bsdfs::BsdfConfig,
-    shapes::{Cube, Shape, Sphere, TriangleMesh},
-    utils::transform::TransformSequenceConfig,
-    utils::vector::Point3f,
+    emitters::EmitterConfig, film::Film, integrators::SamplingIntegratorConfig,
+    samplers::SamplerConfig, scene::Scene, sensors::Sensor, sensors::SensorConfig,
+    sensors::SensorPlugin, shapes::Shape, shapes::ShapeConfig,
 };
-use crate::{film::Film, scene::Scene};
 
-use crate::{sensors::Sensor, utils::Float};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, sync::Arc};
 
@@ -25,39 +17,6 @@ struct SceneConfig {
     sensor: SensorConfig,
     shape: Vec<ShapeConfig>,
     emitter: Option<Vec<EmitterConfig>>,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-#[serde(tag = "type")]
-enum ShapeConfig {
-    #[serde(rename = "sphere")]
-    SphereConfig(SphereConfig),
-    #[serde(rename = "cube")]
-    CubeConfig(CubeConfig),
-    #[serde(rename = "obj")]
-    ObjMeshConfig(ObjMeshConfig),
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct SphereConfig {
-    center: Point3f,
-    radius: Float,
-    bsdf: BsdfConfig,
-    instances: Option<TransformSequenceConfig>,
-}
-
-#[derive(Deserialize, Serialize, Debug)]
-struct ObjMeshConfig {
-    filename: String,
-    bsdf: BsdfConfig,
-    instances: Option<TransformSequenceConfig>,
-}
-#[derive(Deserialize, Serialize, Debug)]
-struct CubeConfig {
-    min: Point3f,
-    max: Point3f,
-    bsdf: BsdfConfig,
-    instance: Option<TransformSequenceConfig>,
 }
 
 impl TnkiParser {
@@ -82,7 +41,7 @@ impl TnkiParser {
         let mut scene = Scene::empty(sensor, integrator, sampler);
 
         for shape_config in config.shape {
-            for shape in TnkiParser::parse_shape_config(shape_config) {
+            for shape in vec![<Shape>::from(shape_config)] {
                 scene.add_shape(Arc::new(shape));
             }
         }
@@ -100,35 +59,35 @@ impl TnkiParser {
         (scene, film)
     }
 
-    fn parse_shape_config(shape_config: ShapeConfig) -> Vec<Shape> {
-        match shape_config {
-            ShapeConfig::ObjMeshConfig(obj_mesh_config) => {
-                let bsdf = obj_mesh_config.bsdf.into();
+    // fn parse_shape_config(shape_config: ShapeConfig) -> Vec<Shape> {
+    //     match shape_config {
+    //         ShapeConfig::ObjMeshConfig(obj_mesh_config) => {
+    //             let bsdf = obj_mesh_config.bsdf.into();
 
-                let meshes =
-                    TriangleMesh::load_from_obj(obj_mesh_config.filename.as_ref(), Arc::new(bsdf));
+    //             let meshes = obj_mesh_config.into()
+    //                 TriangleMesh::load_from_obj(obj_mesh_config.filename.as_ref(), Arc::new(bsdf));
 
-                meshes
-                    .into_iter()
-                    .map(|mesh| Shape::TriangleMesh(mesh))
-                    .collect()
-            }
-            ShapeConfig::CubeConfig(cube_config) => {
-                let bsdf = cube_config.bsdf.into();
+    //             meshes
+    //                 .into_iter()
+    //                 .map(|mesh| Shape::TriangleMesh(mesh))
+    //                 .collect()
+    //         }
+    //         ShapeConfig::CubeConfig(cube_config) => {
+    //             let bsdf = cube_config.bsdf.into();
 
-                let cube = Shape::Cube(Cube::new(cube_config.min, cube_config.max, Arc::new(bsdf)));
-                vec![cube]
-            }
-            ShapeConfig::SphereConfig(sphere_config) => {
-                let bsdf = sphere_config.bsdf.into();
+    //             let cube = Shape::Cube(Cube::new(cube_config.min, cube_config.max, bsdf));
+    //             vec![cube]
+    //         }
+    //         ShapeConfig::SphereConfig(sphere_config) => {
+    //             let bsdf = sphere_config.bsdf.into();
 
-                let sphere = Shape::Sphere(Sphere::new(
-                    sphere_config.center,
-                    sphere_config.radius,
-                    Arc::new(bsdf),
-                ));
-                vec![sphere]
-            }
-        }
-    }
+    //             let sphere = Shape::Sphere(Sphere::new(
+    //                 sphere_config.center,
+    //                 sphere_config.radius,
+    //                 Arc::new(bsdf),
+    //             ));
+    //             vec![sphere]
+    //         }
+    //     }
+    // }
 }

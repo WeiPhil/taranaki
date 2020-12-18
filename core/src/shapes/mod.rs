@@ -8,11 +8,12 @@ pub mod sphere;
 pub mod trianglemesh;
 
 pub use self::{
-    cube::Cube, instance::Instance, instancerot::InstanceRot, movingsphere::MovingSphere,
-    rectangle::Rectangle, sphere::Sphere, trianglemesh::TriangleMesh,
+    cube::*, instance::Instance, instancerot::InstanceRot, movingsphere::MovingSphere,
+    rectangle::*, sphere::*, trianglemesh::*,
 };
 use super::{bbox::Bbox3f, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
 use crate::{
+    gen_enum_config,
     mediums::MediumRef,
     utils::{
         frame::Frame,
@@ -71,6 +72,13 @@ pub enum Shape {
     InstanceRot(InstanceRot),
     Medium(Medium),
 }
+
+gen_enum_config!(ShapeConfig for Shape, {
+    TriangleMesh as "obj" : TriangleMeshConfig,
+    Rectangle as "rectangle" : RectangleConfig,
+    Cube as "cube" : CubeConfig,
+    Sphere as "sphere" : SphereConfig,
+});
 
 /// A reference wrapper to a generic shape
 #[derive(Debug)]

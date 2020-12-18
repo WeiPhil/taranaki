@@ -1,7 +1,10 @@
+use crate::bsdfs::BsdfConfig;
+use crate::bsdfs::DiffuseConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
+    gen_enum_config, gen_struct_config,
     ray::Ray,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float},
@@ -16,6 +19,12 @@ pub enum Axis {
     XZ,
     YZ,
 }
+
+gen_enum_config!(AxisConfig for Axis, {
+    XY as "xy",
+    XZ as "xz",
+    YZ as "yz",
+});
 
 /** A z axis aligned rectangle
  *  Rectangles can both be shapes or primitives depending on the context.
@@ -36,13 +45,21 @@ pub struct Rectangle {
     is_primitive: bool,
 }
 
+gen_struct_config!(RectangleConfig for Rectangle, {
+    axis: AxisConfig = AxisConfig::XY,
+    coords_0: Point2f = Point2f::new(0.0,0.0),
+    coords_1: Point2f = Point2f::new(1.0,1.0),
+    fixed: Float = 0.1,
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+});
+
 impl Rectangle {
     pub fn new(
         axis: Axis,
         coords_0: Point2f,
         coords_1: Point2f,
         fixed: Float,
-        bsdf: Arc<Bsdf>,
+        bsdf: Bsdf,
     ) -> Rectangle {
         Rectangle {
             shape_id: Shape::gen_shape_id(),
@@ -50,7 +67,7 @@ impl Rectangle {
             coords_0,
             coords_1,
             fixed,
-            bsdf,
+            bsdf: Arc::new(bsdf),
             emitter: None,
             is_primitive: false,
         }

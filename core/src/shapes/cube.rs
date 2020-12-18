@@ -1,10 +1,11 @@
-use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
-    bsdfs::{Bsdf, Diffuse},
+    bsdfs::{Bsdf, BsdfConfig, Diffuse, DiffuseConfig},
     emitters::Emitter,
+    gen_struct_config,
     ray::Ray,
     shapes::{rectangle::Axis, Rectangle},
+    textures::TextureConfig,
     utils::{vector::*, Float},
 };
 use std::{fmt::Display, sync::Arc};
@@ -22,6 +23,12 @@ pub struct Cube {
     emitter: Option<Arc<Emitter>>,
     sides: [Rectangle; 6],
 }
+
+gen_struct_config!(CubeConfig for Cube, {
+    min: Point3f = Point3f::new(0.0,0.0,0.0),
+    max: Point3f = Point3f::new(1.0,1.0,1.0),
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0))))
+});
 
 impl Cube {
     fn new_cube_sides(
@@ -42,7 +49,8 @@ impl Cube {
         sides
     }
 
-    pub fn new(min: Point3f, max: Point3f, bsdf: Arc<Bsdf>) -> Cube {
+    pub fn new(min: Point3f, max: Point3f, bsdf: Bsdf) -> Cube {
+        let bsdf = Arc::new(bsdf);
         let shape_id = Shape::gen_shape_id();
         let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
 

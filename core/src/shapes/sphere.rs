@@ -1,11 +1,11 @@
-use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
-    bsdfs::{Bsdf, Diffuse},
+    bsdfs::{Bsdf, BsdfConfig, Diffuse, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
     utils::{frame::Frame, vector::*, Float, *},
 };
+use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Display, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -19,13 +19,19 @@ pub struct Sphere {
     emitter: Option<Arc<Emitter>>,
 }
 
+gen_struct_config!(SphereConfig for Sphere, {
+    center: Point3f = Point3f::new(0.0,0.0,0.0),
+    radius: Float = 1.0,
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0))))
+});
+
 impl Sphere {
-    pub fn new(center: Point3f, radius: Float, bsdf: Arc<Bsdf>) -> Sphere {
+    pub fn new(center: Point3f, radius: Float, bsdf: Bsdf) -> Sphere {
         Sphere {
             shape_id: Shape::gen_shape_id(),
             center,
             radius,
-            bsdf,
+            bsdf: Arc::new(bsdf),
             emitter: None,
         }
     }
