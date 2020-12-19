@@ -55,13 +55,18 @@ pub struct Film {
 gen_struct_config!(FilmConfig for Film, {
     height: UInt = 512,
     width: UInt = 512,
-    crop_region: as Option, Bbox2uConfig = None,
+    crop_region: Option<Bbox2uConfig> = None,
     filter: RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
 });
 
 impl Film {
-    pub fn new(height: UInt, width: UInt, crop_region: Option<Bbox2u>, filter: RecFilter) -> Film {
-        let resolution = Vector2u::new(width, height);
+    pub fn new(config: FilmConfig) -> Film {
+        let resolution = Vector2u::new(config.width, config.height);
+
+        let crop_region: Option<Bbox2u> = match config.crop_region {
+            None => None,
+            Some(crop_region_config) => Some(crop_region_config.into()),
+        };
 
         let cropped_res = match crop_region.clone() {
             None => resolution,
@@ -75,6 +80,8 @@ impl Film {
             ),
             Some(bbox) => Bbox2i::from(bbox),
         };
+
+        let filter: RecFilter = config.filter.into();
 
         let sampling_bounds = Film::sampling_bounds(&bounds, filter.radius());
 

@@ -49,15 +49,15 @@ impl Cube {
         sides
     }
 
-    pub fn new(min: Point3f, max: Point3f, bsdf: Bsdf) -> Cube {
-        let bsdf = Arc::new(bsdf);
+    pub fn new(config: CubeConfig) -> Cube {
+        let bsdf: Arc<Bsdf> = Arc::new(config.bsdf.into());
         let shape_id = Shape::gen_shape_id();
-        let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
+        let sides = Cube::new_cube_sides(shape_id, config.min, config.max, bsdf.clone());
 
         Cube {
             shape_id,
-            min,
-            max,
+            min: config.min,
+            max: config.max,
             bsdf,
             emitter: None,
             sides,
@@ -66,9 +66,7 @@ impl Cube {
 
     pub fn new_as_emitter(min: Point3f, max: Point3f, emitter: Arc<Emitter>) -> Cube {
         let shape_id = Shape::gen_shape_id();
-        let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(
-            TextureConfig::from(Color3f::zeros()).into(),
-        )));
+        let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default())));
         let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
         Cube {
             shape_id,

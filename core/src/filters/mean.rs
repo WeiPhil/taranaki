@@ -20,8 +20,10 @@ gen_struct_config!(MeanConfig for Mean, {
 
 impl Mean {
     /// Constructs a box filter with the given radius (in pixels)
-    pub fn new(radius: Float) -> Self {
-        Mean { radius }
+    pub fn new(config: MeanConfig) -> Self {
+        Mean {
+            radius: config.radius,
+        }
     }
 }
 

@@ -324,7 +324,6 @@ impl Display for BVHElement {
 #[test]
 fn bvh_shape_idx_mapping_test() {
     use super::bsdfs::*;
-    use super::shapes::primitives::Triangle;
     use super::shapes::*;
     use crate::utils::vector::*;
 

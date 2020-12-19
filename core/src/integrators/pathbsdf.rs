@@ -23,14 +23,16 @@ gen_struct_config!(PathBsdfIntegratorConfig for PathBsdfIntegrator, {
 });
 
 impl PathBsdfIntegrator {
-    pub fn new(max_depth: UInt) -> PathBsdfIntegrator {
-        PathBsdfIntegrator { max_depth }
+    pub fn new(config: PathBsdfIntegratorConfig) -> PathBsdfIntegrator {
+        PathBsdfIntegrator {
+            max_depth: config.max_depth,
+        }
     }
 }
 
 impl Default for PathBsdfIntegrator {
     fn default() -> Self {
-        Self::new(5)
+        Self::new(PathBsdfIntegratorConfig::default())
     }
 }
 

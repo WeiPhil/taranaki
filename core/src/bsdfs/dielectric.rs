@@ -12,10 +12,10 @@ pub struct Dielectric {
 gen_struct_config!(DielectricConfig for Dielectric, { eta: Float = 1.5 });
 
 impl Dielectric {
-    pub fn new(eta: Float) -> Dielectric {
+    pub fn new(config: DielectricConfig) -> Dielectric {
         Dielectric {
-            eta,
-            inv_eta: 1.0 / eta,
+            eta: config.eta,
+            inv_eta: 1.0 / config.eta,
         }
     }
 

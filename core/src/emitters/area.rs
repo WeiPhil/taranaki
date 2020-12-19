@@ -16,14 +16,15 @@ pub struct Area {
 }
 
 gen_struct_config!(AreaConfig for Area, {
-    radiance: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()) => "from_texture_or_array",
+    #[serde(deserialize_with = "from_texture_or_array")]
+    radiance: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
 });
 
 impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
-    pub fn new(radiance: Texture) -> Area {
+    pub fn new(config: AreaConfig) -> Area {
         Area {
-            radiance,
+            radiance: config.radiance.into(),
             shape: None,
         }
     }

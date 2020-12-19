@@ -13,8 +13,10 @@ gen_struct_config!(ConstantConfig for Constant, { color: Color3f = Color3f::defa
 
 impl Constant {
     /// Create a new constant texture with the given color
-    pub fn new(color: Color3f) -> Constant {
-        Constant { color }
+    pub fn new(config: ConstantConfig) -> Constant {
+        Constant {
+            color: config.color.into(),
+        }
     }
 }
 

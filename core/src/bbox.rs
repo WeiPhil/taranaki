@@ -1,6 +1,6 @@
 use super::emitters::Emitter;
 use crate::{
-    gen_struct_config,
+    gen_struct_config_with_attributes,
     ray::Ray,
     utils::{vector::*, Float, Int, UInt},
 };
@@ -17,32 +17,32 @@ pub type Bbox2f = Bbox<Float, U2>;
 pub type Bbox2i = Bbox<Int, U2>;
 pub type Bbox2u = Bbox<UInt, U2>;
 
-gen_struct_config!(Bbox3fConfig for Bbox3f, {
+gen_struct_config_with_attributes!(Bbox3fConfig for Bbox3f, {
     min: Point3f = Point3f::new(0.0,0.0,0.0),
     max : Point3f = Point3f::new(0.0,0.0,0.0)
 });
 
-gen_struct_config!(Bbox3iConfig for Bbox3i, {
+gen_struct_config_with_attributes!(Bbox3iConfig for Bbox3i, {
     min: Point3i = Point3i::new(0,0,0),
     max : Point3i = Point3i::new(0,0,0)
 });
 
-gen_struct_config!(Bbox3uConfig for Bbox3u, {
+gen_struct_config_with_attributes!(Bbox3uConfig for Bbox3u, {
     min: Point3u = Point3u::new(0,0,0),
     max : Point3u = Point3u::new(0,0,0)
 });
 
-gen_struct_config!(Bbox2fConfig for Bbox2f, {
+gen_struct_config_with_attributes!(Bbox2fConfig for Bbox2f, {
     min: Point2f = Point2f::new(0.0,0.0),
     max : Point2f = Point2f::new(0.0,0.0)
 });
 
-gen_struct_config!(Bbox2iConfig for Bbox2i, {
+gen_struct_config_with_attributes!(Bbox2iConfig for Bbox2i, {
     min: Point2i = Point2i::new(0,0),
     max : Point2i = Point2i::new(0,0)
 });
 
-gen_struct_config!(Bbox2uConfig for Bbox2u, {
+gen_struct_config_with_attributes!(Bbox2uConfig for Bbox2u, {
     min: Point2u = Point2u::new(0,0),
     max : Point2u = Point2u::new(0,0)
 });

@@ -2,7 +2,6 @@ pub mod cube;
 pub mod instance;
 pub mod instancerot;
 pub mod movingsphere;
-pub mod primitives;
 pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;

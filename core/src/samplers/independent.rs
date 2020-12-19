@@ -24,11 +24,11 @@ gen_struct_config!(IndependentConfig for Independent, {
 
 impl Independent {
     /// Creates a new independent sampler from a seed value
-    pub fn new(seed: u64, sample_count: UInt) -> Self {
+    pub fn new(config: IndependentConfig) -> Self {
         Independent {
-            rng: PCG32::from(seed),
-            seed,
-            sample_count,
+            rng: PCG32::from(config.seed),
+            seed: config.seed,
+            sample_count: config.sample_count,
         }
     }
 }

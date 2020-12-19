@@ -35,17 +35,14 @@ gen_struct_config!(ThinlensConfig for Thinlens, {
     fov : Float = 30.0,
     aperture: Float = 0.0,
     focus_dist: Float = 0.0,
+    shutter_start: Float = 0.0,
+    shutter_end: Float = 1.0,
 });
 
 impl Thinlens {
-    pub fn new(
-        film: Film,
-        camera_to_world: Transform3f,
-        fov: Float,
-        aperture: Float,
-        focus_dist: Float,
-    ) -> Thinlens {
+    pub fn new(config: ThinlensConfig) -> Thinlens {
         // TODO: check that aperture is positive non zero when creating a thinlens
+        let film: Film = config.film.into();
 
         let z_near = 0.0001;
         let z_far = 10000.0;
@@ -53,7 +50,7 @@ impl Thinlens {
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
             film.aspect_ratio,
-            fov.to_radians(),
+            config.fov.to_radians(),
             z_near,
             z_far,
         ));
@@ -72,13 +69,13 @@ impl Thinlens {
 
         Thinlens {
             film: Arc::new(film),
-            lens_radius: aperture * 0.5,
-            focus_dist,
-            camera_to_world,
+            lens_radius: config.aperture * 0.5,
+            focus_dist: config.focus_dist,
+            camera_to_world: config.to_world.into(),
             sample_to_camera,
             camera_to_sample,
-            shutter_start: 0.0,
-            shutter_end: 0.0,
+            shutter_start: config.shutter_start,
+            shutter_end: config.shutter_end,
         }
     }
 

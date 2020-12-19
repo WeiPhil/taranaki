@@ -54,20 +54,14 @@ gen_struct_config!(RectangleConfig for Rectangle, {
 });
 
 impl Rectangle {
-    pub fn new(
-        axis: Axis,
-        coords_0: Point2f,
-        coords_1: Point2f,
-        fixed: Float,
-        bsdf: Bsdf,
-    ) -> Rectangle {
+    pub fn new(config: RectangleConfig) -> Rectangle {
         Rectangle {
             shape_id: Shape::gen_shape_id(),
-            axis,
-            coords_0,
-            coords_1,
-            fixed,
-            bsdf: Arc::new(bsdf),
+            axis: config.axis.into(),
+            coords_0: config.coords_0,
+            coords_1: config.coords_1,
+            fixed: config.fixed,
+            bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
             is_primitive: false,
         }
@@ -106,9 +100,7 @@ impl Rectangle {
             coords_0,
             coords_1,
             fixed,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(
-                TextureConfig::from(Color3f::zeros()).into(),
-            ))),
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default()))),
             emitter: Some(emitter),
             is_primitive: false,
         }

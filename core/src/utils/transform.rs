@@ -21,6 +21,13 @@ pub enum TransformVariant {
     Lookat(Lookat),
 }
 
+gen_enum_config!(TransformVariantConfig for TransformVariant, {
+    #[serde(deserialize_with = "from_row_vectors")]
+    Raw as "matrix" : Matrix4f,
+    Scale as "scale" : ScaleConfig,
+    Translate as "translate" : TranslateConfig,
+    Lookat as "lookat" : LookatConfig,
+});
 /// A sequence of transform configs that can be converted into a final Transform3f automatically
 #[derive(serde::Deserialize, serde::Serialize, Debug)]
 pub struct TransformSequenceConfig(Vec<TransformVariantConfig>);
@@ -30,13 +37,6 @@ impl Default for TransformSequenceConfig {
         TransformSequenceConfig(vec![TransformVariantConfig::Raw(Matrix4f::identity())])
     }
 }
-
-gen_enum_config!(TransformVariantConfig for TransformVariant, {
-    Raw as "matrix" : Matrix4f => "from_row_vectors",
-    Scale as "scale" : ScaleConfig,
-    Translate as "translate" : TranslateConfig,
-    Lookat as "lookat" : LookatConfig,
-});
 
 impl From<TransformVariantConfig> for Transform3f {
     fn from(transform_variant_config: TransformVariantConfig) -> Self {
@@ -71,17 +71,21 @@ pub struct Lookat {
     up: Vector3f,
 }
 
-impl Lookat {
-    pub fn new(origin: Point3f, target: Point3f, up: Vector3f) -> Lookat {
-        Lookat { origin, target, up }
-    }
-}
-
 gen_struct_config!(LookatConfig for Lookat, {
     origin: Point3f = Point3f::new(0.0,0.0,-1.0),
     target: Point3f = Point3f::origin(),
     up: Vector3f = Vector3f::new(0.0,1.0,0.0)
 });
+
+impl Lookat {
+    pub fn new(config: LookatConfig) -> Lookat {
+        Lookat {
+            origin: config.origin,
+            target: config.target,
+            up: config.up,
+        }
+    }
+}
 
 impl From<Lookat> for Transform3f {
     fn from(lookat: Lookat) -> Self {
@@ -100,6 +104,12 @@ pub struct Translate(Vector3f);
 
 gen_struct_config!(TranslateConfig for Translate, { Vector3f = Vector3f::new(0.0,0.0,0.0) });
 
+impl Translate {
+    pub fn new(config: TranslateConfig) -> Translate {
+        Translate(config.0)
+    }
+}
+
 impl From<Translate> for Transform3f {
     fn from(translation: Translate) -> Self {
         na::convert(Translation3f::from(translation.0))
@@ -111,6 +121,12 @@ impl From<Translate> for Transform3f {
 pub struct Scale(Vector3f);
 
 gen_struct_config!(ScaleConfig for Scale, { Vector3f = Vector3f::new(0.0,0.0,0.0) });
+
+impl Scale {
+    pub fn new(config: ScaleConfig) -> Scale {
+        Scale(config.0)
+    }
+}
 
 impl From<Scale> for Transform3f {
     fn from(scaling: Scale) -> Self {

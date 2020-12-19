@@ -1,8 +1,12 @@
 use crate::{
+    gen_struct_config,
     utils::{vector::*, Float},
     {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
 };
-use std::{fmt::Display, sync::Arc};
+use std::{
+    fmt::Display,
+    sync::{Arc, Weak},
+};
 
 use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, ShapeRef};
 
@@ -15,12 +19,22 @@ pub struct Instance {
     offset: Vector3f,
 }
 
+gen_struct_config!(InstanceConfig for Instance, {
+    #[serde(skip)]
+    shape: Weak<Shape> = Weak::new() ,
+    offset: Vector3f = Vector3f::new(1.0,1.0,1.0),
+});
+
 impl Instance {
-    pub fn new(shape: Arc<Shape>, offset: Vector3f) -> Instance {
-        Instance {
-            shape_id: Shape::gen_shape_id(),
-            shape,
-            offset,
+    pub fn new(config: InstanceConfig) -> Instance {
+        if let Some(shape) = config.shape.upgrade() {
+            Instance {
+                shape_id: Shape::gen_shape_id(),
+                shape,
+                offset: config.offset,
+            }
+        } else {
+            panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
         }
     }
 

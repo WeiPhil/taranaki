@@ -15,9 +15,9 @@ gen_struct_config!(BitmapConfig for Bitmap, { filename: PathBuf = PathBuf::new()
 
 impl Bitmap {
     /// Create a new constant texture with the given color
-    pub fn new(filename: PathBuf) -> Bitmap {
+    pub fn new(config: BitmapConfig) -> Bitmap {
         Bitmap {
-            bitmap: utils::bitmap::Bitmap::from_file(&filename),
+            bitmap: utils::bitmap::Bitmap::from_file(&config.filename),
         }
     }
 }

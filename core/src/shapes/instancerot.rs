@@ -1,8 +1,12 @@
 use crate::{
+    gen_struct_config,
     utils::{vector::*, Float, INF, NEG_INF},
     {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
 };
-use std::{fmt::Display, sync::Arc};
+use std::{
+    fmt::Display,
+    sync::{Arc, Weak},
+};
 
 use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, ShapeRef};
 
@@ -16,14 +20,26 @@ pub struct InstanceRot {
     cos_theta: Float,
 }
 
+gen_struct_config!(InstanceRotConfig for InstanceRot, {
+    #[serde(skip)]
+    shape: Weak<Shape> = Weak::new() ,
+    offset: Vector3f = Vector3f::new(1.0,1.0,1.0),
+    angle: Float = 0.0,
+});
+
 impl InstanceRot {
-    pub fn new(shape: Arc<Shape>, angle: Float) -> InstanceRot {
-        let (sin_theta, cos_theta) = angle.to_radians().sin_cos();
-        InstanceRot {
-            shape_id: Shape::gen_shape_id(),
-            shape,
-            sin_theta,
-            cos_theta,
+    pub fn new(config: InstanceRotConfig) -> InstanceRot {
+        let (sin_theta, cos_theta) = config.angle.to_radians().sin_cos();
+
+        if let Some(shape) = config.shape.upgrade() {
+            InstanceRot {
+                shape_id: Shape::gen_shape_id(),
+                shape,
+                sin_theta,
+                cos_theta,
+            }
+        } else {
+            panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
         }
     }
 

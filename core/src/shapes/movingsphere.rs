@@ -1,11 +1,12 @@
 use crate::{
     bbox::Bbox3f,
-    bsdfs::{Bsdf, Diffuse},
+    bsdfs::{Bsdf, BsdfConfig, Diffuse},
     emitters::Emitter,
     ray::Ray,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float, *},
 };
+use crate::{bsdfs::DiffuseConfig, gen_struct_config};
 use std::{fmt::Display, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -23,23 +24,25 @@ pub struct MovingSphere {
     emitter: Option<Arc<Emitter>>,
 }
 
+gen_struct_config!(MovingSphereConfig for MovingSphere, {
+    center_start: Point3f = Point3f::new(0.0,0.0,0.0),
+    center_end: Point3f = Point3f::new(0.0,0.0,0.0),
+    radius: Float = 1.0,
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    time_start :Float = 0.0,
+    time_end :Float = 1.0,
+});
+
 impl MovingSphere {
-    pub fn new(
-        center_start: Point3f,
-        center_end: Point3f,
-        radius: Float,
-        bsdf: Arc<Bsdf>,
-        time_start: Float,
-        time_end: Float,
-    ) -> MovingSphere {
+    pub fn new(config: MovingSphereConfig) -> MovingSphere {
         MovingSphere {
             shape_id: Shape::gen_shape_id(),
-            center_start,
-            center_end,
-            radius,
-            bsdf,
-            time_start,
-            time_end,
+            center_start: config.center_start,
+            center_end: config.center_end,
+            radius: config.radius,
+            bsdf: Arc::new(config.bsdf.into()),
+            time_start: config.time_start,
+            time_end: config.time_end,
             emitter: None,
         }
     }
@@ -57,9 +60,7 @@ impl MovingSphere {
             center_start,
             center_end,
             radius,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(
-                TextureConfig::from(Color3f::zeros()).into(),
-            ))),
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default()))),
             time_start,
             time_end,
             emitter: Some(emitter),

@@ -19,8 +19,10 @@ gen_struct_config!(IsotropicConfig for Isotropic, {
 
 impl Isotropic {
     /// Create a new diffuse BSDF with the given albedo
-    pub fn new(albedo: Texture) -> Isotropic {
-        Isotropic { albedo }
+    pub fn new(config: IsotropicConfig) -> Isotropic {
+        Isotropic {
+            albedo: config.albedo.into(),
+        }
     }
 
     pub fn from_texture(texture: Texture) -> Isotropic {

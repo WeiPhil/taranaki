@@ -21,10 +21,10 @@ gen_struct_config!(PointConfig for Point, {
 
 impl Point {
     /// Create a new point light
-    pub fn new(intensity: Color3f, position: Point3f) -> Point {
+    pub fn new(config: PointConfig) -> Point {
         Point {
-            intensity,
-            position,
+            intensity: config.intensity.into(),
+            position: config.position,
         }
     }
 }

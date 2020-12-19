@@ -15,8 +15,11 @@ gen_struct_config!(RoughMirrorConfig for RoughMirror, {
 });
 
 impl RoughMirror {
-    pub fn new(albedo: Color3f, fuzziness: Float) -> RoughMirror {
-        RoughMirror { albedo, fuzziness }
+    pub fn new(config: RoughMirrorConfig) -> RoughMirror {
+        RoughMirror {
+            albedo: config.albedo,
+            fuzziness: config.fuzziness,
+        }
     }
 }
 

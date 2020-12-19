@@ -30,14 +30,16 @@ gen_struct_config!(PerspectiveConfig for Perspective, {
 });
 
 impl Perspective {
-    pub fn new(film: Film, camera_to_world: Transform3f, fov: Float) -> Perspective {
+    pub fn new(config: PerspectiveConfig) -> Perspective {
+        let film: Film = config.film.into();
+
         let z_near = 0.0001;
         let z_far = 10000.0;
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
             film.aspect_ratio,
-            fov.to_radians(),
+            config.fov.to_radians(),
             z_near,
             z_far,
         ));
@@ -56,7 +58,7 @@ impl Perspective {
 
         Perspective {
             film: Arc::new(film),
-            camera_to_world,
+            camera_to_world: config.to_world.into(),
             sample_to_camera,
             camera_to_sample,
         }

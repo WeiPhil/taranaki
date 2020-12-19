@@ -21,8 +21,11 @@ gen_struct_config!(GaussianConfig for Gaussian, {
 
 impl Gaussian {
     /// Constructs a gaussian filter with custom radius standard deviation 0.5
-    pub fn new(radius: Float, std_dev: Float) -> Self {
-        Gaussian { radius, std_dev }
+    pub fn new(config: GaussianConfig) -> Self {
+        Gaussian {
+            radius: config.radius,
+            std_dev: config.std_dev,
+        }
     }
 
     /// Returns the standard deviation of the filter

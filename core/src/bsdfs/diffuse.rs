@@ -17,13 +17,16 @@ pub struct Diffuse {
 }
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
-    albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()) => "from_texture_or_array"
+    #[serde(deserialize_with = "from_texture_or_array")]
+    albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
 });
 
 impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo
-    pub fn new(albedo: Texture) -> Diffuse {
-        Diffuse { albedo }
+    pub fn new(config: DiffuseConfig) -> Diffuse {
+        Diffuse {
+            albedo: config.albedo.into(),
+        }
     }
 }
 

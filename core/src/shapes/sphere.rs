@@ -26,12 +26,12 @@ gen_struct_config!(SphereConfig for Sphere, {
 });
 
 impl Sphere {
-    pub fn new(center: Point3f, radius: Float, bsdf: Bsdf) -> Sphere {
+    pub fn new(config: SphereConfig) -> Sphere {
         Sphere {
             shape_id: Shape::gen_shape_id(),
-            center,
-            radius,
-            bsdf: Arc::new(bsdf),
+            center: config.center,
+            radius: config.radius,
+            bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
         }
     }
@@ -41,9 +41,7 @@ impl Sphere {
             shape_id: Shape::gen_shape_id(),
             center,
             radius,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(
-                TextureConfig::from(Color3f::zeros()).into(),
-            ))),
+            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default()))),
             emitter: Some(emitter),
         }
     }

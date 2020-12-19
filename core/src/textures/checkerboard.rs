@@ -1,4 +1,4 @@
-use super::{ConstantTexture, TexturePlugin};
+use super::TexturePlugin;
 use crate::gen_struct_config;
 use crate::utils::vector::*;
 use std::fmt::Display;
@@ -7,35 +7,35 @@ use std::fmt::Display;
 /// TODO : This should have use a transform
 #[derive(Debug, Clone)]
 pub struct Checkerboard {
-    color0: ConstantTexture,
-    color1: ConstantTexture,
+    color0: Color3f,
+    color1: Color3f,
     uv_scale: Vector2f,
 }
 
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
-    color0: Color3f = Color3f::default() ,
-    color1: Color3f = Color3f::default() ,
+    color0: Color3f = Color3f::new(0.0,0.0,0.0),
+    color1: Color3f = Color3f::new(1.0,1.0,1.0),
     uv_scale: Vector2f = Vector2f::new(1.0,1.0)
 });
 
 impl Checkerboard {
     /// Create a new diffuse BSDF with the given albedo
-    pub fn new(color0: Color3f, color1: Color3f, uv_scale: Vector2f) -> Checkerboard {
+    pub fn new(config: CheckerboardConfig) -> Checkerboard {
         Checkerboard {
-            color0: ConstantTexture::new(color0),
-            color1: ConstantTexture::new(color1),
-            uv_scale,
+            color0: config.color0,
+            color1: config.color1,
+            uv_scale: config.uv_scale,
         }
     }
 }
 
 impl TexturePlugin for Checkerboard {
-    fn eval(&self, uv: Point2f, pos: Point3f) -> Color3f {
+    fn eval(&self, uv: Point2f, _pos: Point3f) -> Color3f {
         let scaled_uv = Point2f::new(uv.x * self.uv_scale.x, uv.y * self.uv_scale.y);
         if (scaled_uv.x - scaled_uv.x.floor() > 0.5) == (scaled_uv.y - scaled_uv.y.floor() > 0.5) {
-            self.color0.eval(uv, pos)
+            self.color0
         } else {
-            self.color1.eval(uv, pos)
+            self.color1
         }
     }
 }

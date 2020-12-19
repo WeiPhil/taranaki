@@ -17,13 +17,16 @@ pub struct Constant {
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
-    intensity: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()) => "from_texture_or_array"
+    #[serde(deserialize_with = "from_texture_or_array")]
+    intensity: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
 });
 
 impl Constant {
     /// Create a new constant emitter with the given color
-    pub fn new(intensity: Texture) -> Constant {
-        Constant { intensity }
+    pub fn new(config: ConstantConfig) -> Constant {
+        Constant {
+            intensity: config.intensity.into(),
+        }
     }
 
     /// Create a new constant emitter with the given texture
