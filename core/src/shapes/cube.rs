@@ -1,9 +1,11 @@
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, Diffuse, DiffuseConfig},
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
+    shapes::instance::InstanceConfig,
     shapes::{rectangle::Axis, Rectangle},
     textures::TextureConfig,
     utils::{vector::*, Float},
@@ -20,14 +22,16 @@ pub struct Cube {
     min: Point3f,
     max: Point3f,
     bsdf: Arc<Bsdf>,
-    emitter: Option<Arc<Emitter>>,
+    pub emitter: Option<Arc<Emitter>>,
     sides: [Rectangle; 6],
 }
 
 gen_struct_config!(CubeConfig for Cube, {
     min: Point3f = Point3f::new(0.0,0.0,0.0),
     max: Point3f = Point3f::new(1.0,1.0,1.0),
-    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0))))
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    instances : Option<Vec<InstanceConfig>> = None,
+    emitter : Option<EmitterConfig> = None,
 });
 
 impl Cube {
@@ -60,20 +64,6 @@ impl Cube {
             max: config.max,
             bsdf,
             emitter: None,
-            sides,
-        }
-    }
-
-    pub fn new_as_emitter(min: Point3f, max: Point3f, emitter: Arc<Emitter>) -> Cube {
-        let shape_id = Shape::gen_shape_id();
-        let bsdf = Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default())));
-        let sides = Cube::new_cube_sides(shape_id, min, max, bsdf.clone());
-        Cube {
-            shape_id,
-            min,
-            max,
-            bsdf,
-            emitter: Some(emitter),
             sides,
         }
     }

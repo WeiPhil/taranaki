@@ -1,11 +1,13 @@
 use crate::bsdfs::BsdfConfig;
 use crate::bsdfs::DiffuseConfig;
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, Diffuse},
     emitters::Emitter,
     gen_enum_config, gen_struct_config,
     ray::Ray,
+    shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float},
 };
@@ -41,7 +43,7 @@ pub struct Rectangle {
     coords_1: Point2f, //> limits of second axis eg. for Axis::XY -> Y
     fixed: Float,      //> fixed component       eg. for Axis::XY -> Z
     bsdf: Arc<Bsdf>,
-    emitter: Option<Arc<Emitter>>,
+    pub emitter: Option<Arc<Emitter>>,
     is_primitive: bool,
 }
 
@@ -51,6 +53,8 @@ gen_struct_config!(RectangleConfig for Rectangle, {
     coords_1: Point2f = Point2f::new(1.0,1.0),
     fixed: Float = 0.1,
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    instances : Option<Vec<InstanceConfig>> = None,
+    emitter : Option<EmitterConfig> = None,
 });
 
 impl Rectangle {

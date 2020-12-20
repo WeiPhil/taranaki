@@ -1,5 +1,6 @@
 use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
+use crate::textures::TexturePlugin;
 use crate::utils::parsing::from_texture_or_array;
 use std::{
     fmt::Display,
@@ -12,20 +13,26 @@ use crate::{gen_struct_config, shapes::Shape, textures::Texture, utils::vector::
 #[derive(Debug, Clone)]
 pub struct Area {
     radiance: Texture,
-    shape: Option<Arc<Shape>>,
+    shape: Arc<Shape>,
 }
 
 gen_struct_config!(AreaConfig for Area, {
     #[serde(deserialize_with = "from_texture_or_array")]
-    radiance: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
+    radiance: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()),
+    #[serde(skip)]
+    shape: Weak<Shape> = Weak::new(),
 });
 
 impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(config: AreaConfig) -> Area {
-        Area {
-            radiance: config.radiance.into(),
-            shape: None,
+        if let Some(shape) = config.shape.upgrade() {
+            Area {
+                radiance: config.radiance.into(),
+                shape,
+            }
+        } else {
+            panic!("Incomplete AreaConfig : Impossible to create an area emitter without a reference to a shape.")
         }
     }
 }
@@ -39,8 +46,9 @@ impl EmitterPlugin for Area {
         todo!()
     }
 
-    fn eval_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Color3f {
-        todo!()
+    fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
+        self.radiance
+            .eval(emit_direct_rec.ref_its.uv, emit_direct_rec.ref_its.pos)
     }
 
     fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
@@ -48,7 +56,7 @@ impl EmitterPlugin for Area {
     }
 
     fn shape(&self) -> Option<&Arc<Shape>> {
-        self.shape.as_ref()
+        Some(&self.shape)
     }
 }
 

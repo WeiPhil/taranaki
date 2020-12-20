@@ -1,8 +1,17 @@
 use crate::{
-    emitters::EmitterConfig, film::Film, integrators::SamplingIntegratorConfig,
-    samplers::SamplerConfig, scene::Scene, sensors::Sensor, sensors::SensorConfig,
-    sensors::SensorPlugin, shapes::Shape, shapes::ShapeConfig,
+    emitters::{Emitter, EmitterConfig},
+    film::Film,
+    integrators::SamplingIntegratorConfig,
+    samplers::SamplerConfig,
+    scene::Scene,
+    sensors::Sensor,
+    sensors::SensorConfig,
+    sensors::SensorPlugin,
+    shapes::Shape,
+    shapes::ShapeConfig,
+    shapes::*,
 };
+use std::sync::Weak;
 
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, sync::Arc};
@@ -40,12 +49,19 @@ impl TnkiParser {
 
         let mut scene = Scene::empty(sensor, integrator, sampler);
 
+        // Parse all shapes and associated instances
         for shape_config in config.shape {
-            for shape in vec![<Shape>::from(shape_config)] {
-                scene.add_shape(Arc::new(shape));
+            let shapes_emitters = TnkiParser::parse_shape_config(shape_config);
+
+            for (shape, optional_emitter) in shapes_emitters {
+                scene.add_shape(shape);
+                if let Some(emitter) = optional_emitter {
+                    scene.add_emitter(emitter);
+                }
             }
         }
 
+        // Parse all emitters (which are not associated with a shape)
         if let Some(emitter_configs) = config.emitter {
             for emitter_config in emitter_configs {
                 scene.add_emitter(Arc::new(emitter_config.into()));
@@ -59,35 +75,56 @@ impl TnkiParser {
         (scene, film)
     }
 
-    // fn parse_shape_config(shape_config: ShapeConfig) -> Vec<Shape> {
-    //     match shape_config {
-    //         ShapeConfig::ObjMeshConfig(obj_mesh_config) => {
-    //             let bsdf = obj_mesh_config.bsdf.into();
+    fn parse_shape_config(shape_config: ShapeConfig) -> Vec<(Arc<Shape>, Option<Arc<Emitter>>)> {
+        macro_rules! parse_shapes_with_instances {
+            ($($shapevariant:ident),+) => {
+                {
+                match shape_config {
+                    $(ShapeConfig::$shapevariant(config) => {
+                        let mut shape = Arc::new(Shape::$shapevariant($shapevariant::new( config.clone() )));
 
-    //             let meshes = obj_mesh_config.into()
-    //                 TriangleMesh::load_from_obj(obj_mesh_config.filename.as_ref(), Arc::new(bsdf));
+                        let mut emitter: Option<Arc<Emitter>> = None;
+                        if let Some(emitter_config) = config.emitter {
+                            match emitter_config {
+                                EmitterConfig::Area(mut area_config) =>{
+                                    area_config.shape = Arc::downgrade(&shape);
+                                    let tmp_emitter: Arc<Emitter> = Arc::new(Emitter::Area(area_config.into()));
+                                    unsafe {
+                                        let mut_shape = Arc::get_mut_unchecked(&mut shape);
+                                        match mut_shape {
+                                            Shape::$shapevariant(inner_shape) => {
+                                                inner_shape.emitter = Some(tmp_emitter.clone());
+                                            }
+                                            _ => panic!("")
+                                        }
+                                    }
+                                    // shape.assign_emitter();
+                                    emitter = Some(tmp_emitter);
+                                },
+                                _ => panic!("Only area emitters can be assigned to shapes")
+                            }
+                        }
 
-    //             meshes
-    //                 .into_iter()
-    //                 .map(|mesh| Shape::TriangleMesh(mesh))
-    //                 .collect()
-    //         }
-    //         ShapeConfig::CubeConfig(cube_config) => {
-    //             let bsdf = cube_config.bsdf.into();
+                        let mut shapes_emitters = Vec::new();
+                        if let Some(configs) = config.instances {
+                            for mut instance_config in configs {
+                                instance_config.shape = Arc::downgrade(&shape);
+                                shapes_emitters.push((
+                                    Arc::new(Shape::Instance(instance_config.into())),
+                                    emitter.as_ref().cloned(),
+                                ))
+                            }
+                        }
 
-    //             let cube = Shape::Cube(Cube::new(cube_config.min, cube_config.max, bsdf));
-    //             vec![cube]
-    //         }
-    //         ShapeConfig::SphereConfig(sphere_config) => {
-    //             let bsdf = sphere_config.bsdf.into();
+                        // Add the main shape
+                        shapes_emitters.push((shape, emitter));
+                        shapes_emitters
+                    }),+
+                }
+            }
+            };
+        }
 
-    //             let sphere = Shape::Sphere(Sphere::new(
-    //                 sphere_config.center,
-    //                 sphere_config.radius,
-    //                 Arc::new(bsdf),
-    //             ));
-    //             vec![sphere]
-    //         }
-    //     }
-    // }
+        parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere, MovingSphere)
+    }
 }

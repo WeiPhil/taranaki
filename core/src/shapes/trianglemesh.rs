@@ -1,3 +1,4 @@
+use crate::emitters::EmitterConfig;
 use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
@@ -44,7 +45,7 @@ pub struct TriangleMesh {
     vertex_text_coords: Option<Vec<Point2f>>,
 
     /// If set the mesh will act as the specified emitter
-    emitter: Option<Arc<Emitter>>,
+    pub emitter: Option<Arc<Emitter>>,
 
     /// The bsdf of the mesh
     bsdf: Arc<Bsdf>,
@@ -57,6 +58,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     filename: PathBuf = PathBuf::new(),
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> = None,
+    emitter : Option<EmitterConfig> = None,
 });
 
 impl Clone for TriangleMesh {

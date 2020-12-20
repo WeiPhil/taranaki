@@ -1,8 +1,10 @@
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, Diffuse},
     emitters::Emitter,
     ray::Ray,
+    shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float, *},
 };
@@ -21,7 +23,7 @@ pub struct MovingSphere {
     bsdf: Arc<Bsdf>,
     time_start: Float,
     time_end: Float,
-    emitter: Option<Arc<Emitter>>,
+    pub emitter: Option<Arc<Emitter>>,
 }
 
 gen_struct_config!(MovingSphereConfig for MovingSphere, {
@@ -31,6 +33,8 @@ gen_struct_config!(MovingSphereConfig for MovingSphere, {
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     time_start :Float = 0.0,
     time_end :Float = 1.0,
+    instances : Option<Vec<InstanceConfig>> = None,
+    emitter : Option<EmitterConfig> = None,
 });
 
 impl MovingSphere {
@@ -44,26 +48,6 @@ impl MovingSphere {
             time_start: config.time_start,
             time_end: config.time_end,
             emitter: None,
-        }
-    }
-
-    pub fn new_as_emitter(
-        center_start: Point3f,
-        center_end: Point3f,
-        radius: Float,
-        time_start: Float,
-        time_end: Float,
-        emitter: Arc<Emitter>,
-    ) -> MovingSphere {
-        MovingSphere {
-            shape_id: Shape::gen_shape_id(),
-            center_start,
-            center_end,
-            radius,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default()))),
-            time_start,
-            time_end,
-            emitter: Some(emitter),
         }
     }
 

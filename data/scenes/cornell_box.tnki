@@ -3,33 +3,51 @@ name = "Cornell Box Unfinished"
 
 [sampler]
 type = "independent"
-sample_count = 128
+sample_count = 512
 seed = 0
 
 [integrator]
 type = "path_bsdf"
+max_depth = 5
 
 [sensor]
 type = "perspective"
-to_world = [
-  { lookat = "lookat" , origin = [-0.0315182, 0.284011, 0.7331], target = [-0.0123771, 0.0540913, -0.239922], up = [0.00717446, 0.973206, -0.229822] },
-]
-fov = 16
+to_world = [{ type = "lookat", origin = [0, 3, -10], target = [0, 0, 0], up = [0, 1, 0] }]
+fov = 30
 
   [sensor.film]
   width = 768
   height = 768
 
-
-  [sensor.filter]
-  type = "gaussian"
-  radius = 2.0
-  std_dev = 0.5
-
+    [sensor.film.filter]
+    type = "gaussian"
+    radius = 2.0
+    std_dev = 0.5
 
 [[shape]]
-type = "cube"
-filename = "../data/bunny.obj"
+type = "sphere"
+center = [0.0, 0.0, 0.0]
+radius = 0.5
+
   [shape.bsdf]
   type = "diffuse"
-  albedo = [1.0, 1.0, 1.0]
+  albedo = [1.0, 0.0, 1.0]
+
+  [[shape.instances]]
+  offset = [-1.0, 2.0, 0.0]
+
+[[shape]]
+type = "sphere"
+center = [2.0, 0.0, 0.0]
+radius = 1.0
+
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 1.0, 1.0]
+
+  [[shape.instances]]
+  offset = [0.0, 2, 0.0]
+
+  [shape.emitter]
+  type = "area"
+  radiance = [1, 1, 1]

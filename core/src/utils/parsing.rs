@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer};
 macro_rules! gen_struct_config {
     // Anonymous struct
     ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr }  ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname( $(#[$serdemetas])* $typename);
 
         impl $configstructname {
@@ -40,7 +40,7 @@ macro_rules! gen_struct_config {
     };
     // Struct without any member
     ( $configstructname:ident for $structname:ident) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname;
 
         impl $configstructname {
@@ -66,7 +66,7 @@ macro_rules! gen_struct_config {
     // General case
     ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
 
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname {
             $(
             $(#[$serdemetas])*
@@ -107,7 +107,7 @@ macro_rules! gen_struct_config {
 macro_rules! gen_struct_config_with_attributes {
     // Anonymous struct
     ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr } ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname($(#[$serdemetas])* $typename);
 
         impl $configstructname {
@@ -133,7 +133,7 @@ macro_rules! gen_struct_config_with_attributes {
     // General case
     ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
 
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname {
             $(
             $(#[$serdemetas])*
@@ -173,7 +173,7 @@ macro_rules! gen_struct_config_with_attributes {
 macro_rules! gen_enum_config {
     // For true enums
     ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {
             $(
@@ -194,7 +194,7 @@ macro_rules! gen_enum_config {
     };
 
     ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug)]
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {
             $(

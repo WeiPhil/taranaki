@@ -1,8 +1,10 @@
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, Diffuse, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
+    shapes::instance::InstanceConfig,
     utils::{frame::Frame, vector::*, Float, *},
 };
 use crate::{gen_struct_config, textures::TextureConfig};
@@ -16,13 +18,15 @@ pub struct Sphere {
     center: Point3f,
     radius: Float,
     bsdf: Arc<Bsdf>,
-    emitter: Option<Arc<Emitter>>,
+    pub emitter: Option<Arc<Emitter>>,
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
     center: Point3f = Point3f::new(0.0,0.0,0.0),
     radius: Float = 1.0,
-    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0))))
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    instances : Option<Vec<InstanceConfig>> = None,
+    emitter : Option<EmitterConfig> = None,
 });
 
 impl Sphere {
@@ -33,16 +37,6 @@ impl Sphere {
             radius: config.radius,
             bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
-        }
-    }
-
-    pub fn new_as_emitter(center: Point3f, radius: Float, emitter: Arc<Emitter>) -> Sphere {
-        Sphere {
-            shape_id: Shape::gen_shape_id(),
-            center,
-            radius,
-            bsdf: Arc::new(Bsdf::Diffuse(Diffuse::new(DiffuseConfig::default()))),
-            emitter: Some(emitter),
         }
     }
 

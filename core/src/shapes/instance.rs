@@ -37,14 +37,6 @@ impl Instance {
             panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
         }
     }
-
-    pub fn new_as_emitter(shape: Arc<Shape>, offset: Vector3f) -> Instance {
-        Instance {
-            shape_id: Shape::gen_shape_id(),
-            shape,
-            offset,
-        }
-    }
 }
 
 impl ShapePlugin for Instance {

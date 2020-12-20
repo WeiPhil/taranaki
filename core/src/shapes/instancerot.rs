@@ -42,16 +42,6 @@ impl InstanceRot {
             panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
         }
     }
-
-    pub fn new_as_emitter(shape: Arc<Shape>, angle: Float) -> InstanceRot {
-        let (sin_theta, cos_theta) = angle.to_radians().sin_cos();
-        InstanceRot {
-            shape_id: Shape::gen_shape_id(),
-            shape,
-            sin_theta,
-            cos_theta,
-        }
-    }
 }
 
 impl ShapePlugin for InstanceRot {

@@ -29,7 +29,7 @@ gen_enum_config!(TransformVariantConfig for TransformVariant, {
     Lookat as "lookat" : LookatConfig,
 });
 /// A sequence of transform configs that can be converted into a final Transform3f automatically
-#[derive(serde::Deserialize, serde::Serialize, Debug)]
+#[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
 pub struct TransformSequenceConfig(Vec<TransformVariantConfig>);
 
 impl Default for TransformSequenceConfig {
