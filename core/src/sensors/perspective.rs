@@ -24,9 +24,9 @@ pub struct Perspective {
 }
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
-    film : FilmConfig = FilmConfig::default(),
-    to_world: TransformSequenceConfig = TransformSequenceConfig::default(),
-    fov : Float = 30.0,
+    film : FilmConfig where "default_film" = FilmConfig::default(),
+    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
+    fov : Float where "default_fov" = 30.0,
 });
 
 impl Perspective {

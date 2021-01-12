@@ -13,9 +13,9 @@ pub struct Checkerboard {
 }
 
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
-    color0: Color3f = Color3f::new(0.0,0.0,0.0),
-    color1: Color3f = Color3f::new(1.0,1.0,1.0),
-    uv_scale: Vector2f = Vector2f::new(1.0,1.0)
+    color0: Color3f where "default_color0" = Color3f::new(0.0,0.0,0.0),
+    color1: Color3f where "default_color1" = Color3f::new(1.0,1.0,1.0),
+    uv_scale: Vector2f where "default_uv_scale" = Vector2f::new(1.0,1.0)
 });
 
 impl Checkerboard {

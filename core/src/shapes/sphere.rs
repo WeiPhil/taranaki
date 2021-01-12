@@ -1,7 +1,7 @@
 use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
-    bsdfs::{Bsdf, BsdfConfig, Diffuse, DiffuseConfig},
+    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
     shapes::instance::InstanceConfig,
@@ -22,11 +22,11 @@ pub struct Sphere {
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
-    center: Point3f = Point3f::new(0.0,0.0,0.0),
-    radius: Float = 1.0,
-    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
-    instances : Option<Vec<InstanceConfig>> = None,
-    emitter : Option<EmitterConfig> = None,
+    center: Point3f where "default_center" = Point3f::new(0.0,0.0,0.0),
+    radius: Float where "default_radius" = 1.0,
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
+    emitter : Option<EmitterConfig> where "default_emitter" = None,
 });
 
 impl Sphere {

@@ -19,7 +19,7 @@ pub struct PathBsdfIntegrator {
 }
 
 gen_struct_config!(PathBsdfIntegratorConfig for PathBsdfIntegrator, {
-    max_depth: UInt = 5,
+    max_depth: UInt where "default_max_depth" = 5,
 });
 
 impl PathBsdfIntegrator {

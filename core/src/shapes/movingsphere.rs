@@ -1,7 +1,7 @@
 use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
-    bsdfs::{Bsdf, BsdfConfig, Diffuse},
+    bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     ray::Ray,
     shapes::instance::InstanceConfig,
@@ -27,14 +27,14 @@ pub struct MovingSphere {
 }
 
 gen_struct_config!(MovingSphereConfig for MovingSphere, {
-    center_start: Point3f = Point3f::new(0.0,0.0,0.0),
-    center_end: Point3f = Point3f::new(0.0,0.0,0.0),
-    radius: Float = 1.0,
-    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
-    time_start :Float = 0.0,
-    time_end :Float = 1.0,
-    instances : Option<Vec<InstanceConfig>> = None,
-    emitter : Option<EmitterConfig> = None,
+    center_start: Point3f where "default_center_start" = Point3f::new(0.0,0.0,0.0),
+    center_end: Point3f where "default_center_end" = Point3f::new(0.0,0.0,0.0),
+    radius: Float where "default_radius" = 1.0,
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    time_start :Float where "default_time_start" = 0.0,
+    time_end :Float where "default_time_end" = 1.0,
+    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
+    emitter : Option<EmitterConfig> where "default_emitter" = None,
 });
 
 impl MovingSphere {

@@ -1,136 +1,154 @@
-use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
-    bsdfs::{Bsdf, BsdfConfig, Diffuse, DiffuseConfig},
-    emitters::Emitter,
+    bsdfs::{BsdfConfig, DiffuseConfig},
+    emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     ray::Ray,
     shapes::instance::InstanceConfig,
-    shapes::{rectangle::Axis, Rectangle},
     textures::TextureConfig,
-    utils::{vector::*, Float},
+    utils::{
+        transform::{Transform3f, TransformSequenceConfig},
+        vector::*,
+        Float,
+    },
 };
-use std::{fmt::Display, sync::Arc};
+use std::{
+    fmt::Display,
+    ops::{Deref, DerefMut},
+    sync::Arc,
+};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
+use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, Triangle, TriangleMesh};
 
-/// A z axis aligned rectangle
+/// A cube defined to be initially in [-1,1] x [-1,1] x [-1,1]
 #[derive(Debug)]
-pub struct Cube {
-    /// Unique shape id added at creation
-    shape_id: ShapeId,
-    min: Point3f,
-    max: Point3f,
-    bsdf: Arc<Bsdf>,
-    pub emitter: Option<Arc<Emitter>>,
-    sides: [Rectangle; 6],
+pub struct Cube(TriangleMesh);
+
+/// A cube can be entirely seen as a TriangleMesh and we thus implement the deref operator for it
+impl Deref for Cube {
+    type Target = TriangleMesh;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+/// A cube can be entirely seen as a TriangleMesh and we thus implement the derefmut operator for it
+impl DerefMut for Cube {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 gen_struct_config!(CubeConfig for Cube, {
-    min: Point3f = Point3f::new(0.0,0.0,0.0),
-    max: Point3f = Point3f::new(1.0,1.0,1.0),
-    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
-    instances : Option<Vec<InstanceConfig>> = None,
-    emitter : Option<EmitterConfig> = None,
+    // min: Point3f where "default_min" = Point3f::new(0.0,0.0,0.0),
+    // max: Point3f where "default_max" = Point3f::new(1.0,1.0,1.0),
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
+    emitter : Option<EmitterConfig> where "default_emitter" = None,
+    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
 });
 
+#[rustfmt::skip]
+static CUBE_VERTEX_POSITIONS: [[Float; 3]; 24] = [[1.0, -1.0, -1.0],[1.0, -1.0, 1.0],[-1.0, -1.0, 1.0],[-1.0, -1.0, -1.0],[1.0, 1.0, -1.0],[-1.0, 1.0, -1.0],[-1.0, 1.0, 1.0],[1.0, 1.0, 1.0],[1.0, -1.0, -1.0],[1.0, 1.0, -1.0],[1.0, 1.0, 1.0],[1.0, -1.0, 1.0],[1.0, -1.0, 1.0],[1.0, 1.0, 1.0],[-1.0, 1.0, 1.0],[-1.0, -1.0, 1.0],[-1.0, -1.0, 1.0],[-1.0, 1.0, 1.0],[-1.0, 1.0, -1.0],[-1.0, -1.0, -1.0],[1.0, 1.0, -1.0],[1.0, -1.0, -1.0],[-1.0, -1.0, -1.0],[-1.0, 1.0, -1.0]];
+#[rustfmt::skip]
+static CUBE_VERTEX_NORMALS: [[Float; 3]; 24] = [[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0]];
+#[rustfmt::skip]
+static CUBE_TEXT_COORDS: [[Float; 2]; 24] = [[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 0.0],];
+#[rustfmt::skip]
+static CUBE_FACES: [[usize; 3]; 12] = [[0, 1, 2],[3, 0, 2],[4, 5, 6],[7, 4, 6],[8, 9, 10],[11, 8, 10],[12, 13, 14],[15, 12, 14],[16, 17, 18],[19, 16, 18],[20, 21, 22],[23, 20, 22]];
+
 impl Cube {
-    fn new_cube_sides(
-        shape_id: ShapeId,
-        min: Point3f,
-        max: Point3f,
-        bsdf: Arc<Bsdf>,
-    ) -> [Rectangle; 6] {
-        #[rustfmt::skip]
-        let sides = [
-            Rectangle::new_as_primitive(shape_id,Axis::XY,Point2f::new(min.x, max.x),Point2f::new(min.y, max.y),max.z,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::XY,Point2f::new(min.x, max.x),Point2f::new(min.y, max.y),min.z,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::XZ,Point2f::new(min.x, max.x),Point2f::new(min.z, max.z),max.y,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::XZ,Point2f::new(min.x, max.x),Point2f::new(min.z, max.z),min.y,bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::YZ,Point2f::new(min.y, max.y),Point2f::new(min.z, max.z),max.x, bsdf.clone()),
-            Rectangle::new_as_primitive(shape_id,Axis::YZ,Point2f::new(min.y, max.y),Point2f::new(min.z, max.z),min.x,bsdf),
-        ];
-        sides
+    pub fn new(config: CubeConfig) -> Cube {
+        let mut vertex_positions = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
+        let mut triangles = Vec::with_capacity(CUBE_FACES.len());
+        let mut vertex_normals = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
+        let mut vertex_text_coords = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
+
+        let to_world = Transform3f::from(config.to_world);
+
+        let inverse_transposed_to_world =
+            Transform3f::from_matrix_unchecked(to_world.inverse().matrix().transpose());
+
+        for i in 0..CUBE_VERTEX_POSITIONS.len() {
+            let vertex = Point3f::new(
+                CUBE_VERTEX_POSITIONS[i][0],
+                CUBE_VERTEX_POSITIONS[i][1],
+                CUBE_VERTEX_POSITIONS[i][2],
+            );
+            let normal = Normal3f::new(
+                CUBE_VERTEX_NORMALS[i][0],
+                CUBE_VERTEX_NORMALS[i][1],
+                CUBE_VERTEX_NORMALS[i][2],
+            );
+            let uv_coord = Point2f::new(CUBE_TEXT_COORDS[i][0], CUBE_TEXT_COORDS[i][1]);
+
+            vertex_positions.push(to_world * vertex);
+            // normals need to be multiplied by the inverse transposed of the original matrix
+            vertex_normals.push((inverse_transposed_to_world * normal).normalize());
+            vertex_text_coords.push(uv_coord);
+        }
+
+        for &indexes in CUBE_FACES.iter() {
+            triangles.push(Triangle { indexes })
+        }
+
+        let mesh = TriangleMesh::construct(
+            vertex_positions,
+            triangles,
+            Some(vertex_normals),
+            Some(vertex_text_coords),
+            None,
+            Arc::new(config.bsdf.into()),
+        );
+
+        Cube(mesh)
     }
 
-    pub fn new(config: CubeConfig) -> Cube {
-        let bsdf: Arc<Bsdf> = Arc::new(config.bsdf.into());
-        let shape_id = Shape::gen_shape_id();
-        let sides = Cube::new_cube_sides(shape_id, config.min, config.max, bsdf.clone());
-
-        Cube {
-            shape_id,
-            min: config.min,
-            max: config.max,
-            bsdf,
-            emitter: None,
-            sides,
-        }
+    /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
+    pub fn mesh_bbox(&self) -> Bbox3f {
+        self.0.mesh_bbox()
     }
 }
 
 impl ShapePlugin for Cube {
     fn get_num_primitives(&self) -> usize {
-        6
+        self.0.get_num_primitives()
     }
 
     fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
+        self.0.get_shape_id()
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
-        let mut intersection = None;
-        let mut ray = ray.clone();
-        for object in self.sides.iter() {
-            if let Some(temp_rec) = object.ray_intersect(0, &ray) {
-                ray.max_t = temp_rec.t;
-                intersection = Some(temp_rec);
-            }
-        }
-        intersection
+        self.0.ray_intersect_shape(ray)
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        let mut hit = self.sides[idx].ray_intersect(idx, ray);
-
-        if let Some(rec) = &mut hit {
-            // change reference to current shape
-            rec.shape = ShapeRef::Cube(self);
-        }
-        hit
+        self.0.ray_intersect(idx, ray)
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
-        self.sides[idx].shadow_ray_intersect(idx, &ray)
+        self.0.shadow_ray_intersect(idx, ray)
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        Some(Bbox3f::new(self.min, self.max))
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
+        self.0.bbox(idx, time_start, time_end)
     }
 
     fn is_emitter(&self) -> bool {
-        self.emitter.is_some()
+        self.0.is_emitter()
     }
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
-        self.emitter.as_ref()
+        self.0.emitter()
     }
 }
 
 /// Printing Cube
 impl Display for Cube {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "Cube [ min = {:?}
-            max = {:?} 
-            bsdf = {}]",
-            // bbox = {}
-            self.min.coords.as_slice(),
-            self.max.coords.as_slice(),
-            self.bsdf,
-            // self.bbox(0, 0.0, 0.0).unwrap(),
-        )
+        write!(fmt, "Cube [bsdf = {}]", self.0.bsdf())
     }
 }

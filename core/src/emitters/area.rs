@@ -1,4 +1,3 @@
-use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use crate::textures::TexturePlugin;
 use crate::utils::parsing::from_texture_or_array;
@@ -18,9 +17,9 @@ pub struct Area {
 
 gen_struct_config!(AreaConfig for Area, {
     #[serde(deserialize_with = "from_texture_or_array")]
-    radiance: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default()),
+    radiance: TextureConfig where "default_radiance" = TextureConfig::from(Color3f::new(1.0,1.0,1.0)),
     #[serde(skip)]
-    shape: Weak<Shape> = Weak::new(),
+    shape: Weak<Shape> where "default_shape" = Weak::new(),
 });
 
 impl Area {

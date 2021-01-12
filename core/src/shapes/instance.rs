@@ -21,8 +21,8 @@ pub struct Instance {
 
 gen_struct_config!(InstanceConfig for Instance, {
     #[serde(skip)]
-    shape: Weak<Shape> = Weak::new() ,
-    offset: Vector3f = Vector3f::new(1.0,1.0,1.0),
+    shape: Weak<Shape> where "default_shape" = Weak::new() ,
+    offset: Vector3f where "default_offset" = Vector3f::new(1.0,1.0,1.0),
 });
 
 impl Instance {

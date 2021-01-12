@@ -1,5 +1,4 @@
 use super::{BsdfPlugin, BsdfRecord};
-use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use crate::utils::parsing::from_texture_or_array;
 use crate::{
@@ -18,7 +17,7 @@ pub struct Diffuse {
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
     #[serde(deserialize_with = "from_texture_or_array")]
-    albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.5,0.5,0.5))
 });
 
 impl Diffuse {

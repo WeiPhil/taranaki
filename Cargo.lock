@@ -1617,6 +1617,7 @@ dependencies = [
  "image",
  "log",
  "nalgebra",
+ "paste",
  "rand",
  "rand_pcg",
  "rayon",

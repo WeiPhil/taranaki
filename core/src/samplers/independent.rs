@@ -18,8 +18,8 @@ pub struct Independent {
 }
 
 gen_struct_config!(IndependentConfig for Independent, {
-    seed: u64 = 0,
-    sample_count: UInt = 128,
+    seed: u64 where "default_seed" = 0,
+    sample_count: UInt where "default_sample_count" = 128,
 });
 
 impl Independent {

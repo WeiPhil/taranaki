@@ -22,9 +22,9 @@ pub struct InstanceRot {
 
 gen_struct_config!(InstanceRotConfig for InstanceRot, {
     #[serde(skip)]
-    shape: Weak<Shape> = Weak::new() ,
-    offset: Vector3f = Vector3f::new(1.0,1.0,1.0),
-    angle: Float = 0.0,
+    shape: Weak<Shape> where "default_shape" = Weak::new() ,
+    offset: Vector3f where "default_offset" = Vector3f::new(1.0,1.0,1.0),
+    angle: Float where "default_angle" = 0.0,
 });
 
 impl InstanceRot {

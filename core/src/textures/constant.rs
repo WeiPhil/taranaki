@@ -9,7 +9,7 @@ pub struct Constant {
     color: Color3f,
 }
 
-gen_struct_config!(ConstantConfig for Constant, { color: Color3f = Color3f::default() });
+gen_struct_config!(ConstantConfig for Constant, { color: Color3f where "default_color" = Color3f::new(0.5,0.5,0.5) });
 
 impl Constant {
     /// Create a new constant texture with the given color

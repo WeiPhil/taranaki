@@ -7,6 +7,8 @@ extern crate image;
 #[macro_use]
 extern crate log;
 extern crate nalgebra as na;
+#[macro_use]
+extern crate paste;
 extern crate rand;
 extern crate rand_pcg;
 extern crate rayon;

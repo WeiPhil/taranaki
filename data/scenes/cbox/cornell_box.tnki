@@ -1,0 +1,80 @@
+# This is a scene configuration file for Taranaki
+name = "Cornell Box Unfinished"
+
+[sampler]
+type = "independent"
+sample_count = 512
+seed = 0
+
+[integrator]
+type = "ao"
+# max_depth = 5
+
+[sensor]
+type = "perspective"
+to_world = [
+  { type = "lookat", origin = [278.0, 273.0, -800.0], target = [278.0, 273.0, -799.0], up = [0.0, 1.0, 0.0] },
+]
+fov = 39.3077
+
+  [sensor.film]
+  width = 512
+  height = 512
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_back.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]
+
+
+  # [[shape]]  
+# type = "obj"  
+# filename = "data/scenes/cbox/meshes/cbox_luminaire.obj"  
+#   [shape.bsdf]  
+#   type = "diffuse"  
+#   albedo = [1.0, 1.0, 1.0]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_smallbox.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_largebox.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_greenwall.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]
+
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_floor.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_ceiling.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_redwall.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.73, 0.73, 0.73]

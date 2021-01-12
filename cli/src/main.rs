@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::{parser::TnkiParser, renderer::render, utils::logger};

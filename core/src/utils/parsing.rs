@@ -64,12 +64,21 @@ macro_rules! gen_struct_config {
 
     };
     // General case
-    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+
+        $(
+            paste!{
+            pub fn [<default_ $param>]() -> $typename{
+                $defaultvalue
+            }
+            }
+        )*
 
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname {
             $(
             $(#[$serdemetas])*
+            #[serde(default = $paramliteral ) ]
             pub $param: $typename ,
             )*
         }
@@ -87,7 +96,7 @@ macro_rules! gen_struct_config {
                 $configstructname {
                     $($param: $defaultvalue,)*
                 }
-             }
+            }
         }
 
         impl From<$configstructname> for $structname {

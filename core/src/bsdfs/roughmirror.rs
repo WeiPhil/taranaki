@@ -10,8 +10,8 @@ pub struct RoughMirror {
 }
 
 gen_struct_config!(RoughMirrorConfig for RoughMirror, {
-    albedo: Color3f = Color3f::default(),
-    fuzziness: Float = 1.0
+    albedo: Color3f where "default_albedo" = Color3f::default(),
+    fuzziness: Float where "default_fuzziness" = 1.0
 });
 
 impl RoughMirror {

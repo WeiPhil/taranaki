@@ -1,5 +1,4 @@
 use super::{EmitterDirectRecord, EmitterPlugin};
-use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use crate::utils::parsing::from_texture_or_array;
 use crate::{
@@ -18,7 +17,7 @@ pub struct Constant {
 
 gen_struct_config!(ConstantConfig for Constant, {
     #[serde(deserialize_with = "from_texture_or_array")]
-    intensity: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
+    intensity: TextureConfig where "default_intensity" = TextureConfig::from(Color3f::new(1.0,1.0,1.0))
 });
 
 impl Constant {

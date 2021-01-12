@@ -19,8 +19,9 @@ smallvec = "1.4.0"
 spin = "0.7.0" 
 superslice = "1.0.0" #As soon as https://github.com/rust-lang/rfcs/issues/2184 passes this can be removed
 tobj = "2.0.2" 
-serde = { version = "1.0", features = ["derive" , "rc"] } 
+serde = { version = "1.0", features = ["derive", "rc"] } 
 toml = "0.5.7" 
+paste = "1.0.4" 
 
 [dev-dependencies]
 approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats

@@ -53,10 +53,10 @@ pub struct Film {
 }
 
 gen_struct_config!(FilmConfig for Film, {
-    height: UInt = 512,
-    width: UInt = 512,
-    crop_region: Option<Bbox2uConfig> = None,
-    filter: RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
+    height: UInt where "default_height" = 512,
+    width: UInt where "default_width" = 512,
+    crop_region: Option<Bbox2uConfig> where "default_crop_region" = None,
+    filter: RecFilterConfig where "default_filter" = RecFilterConfig::Gaussian(GaussianConfig::default()),
 });
 
 impl Film {

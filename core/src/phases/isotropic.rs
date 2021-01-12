@@ -14,7 +14,7 @@ pub struct Isotropic {
 }
 
 gen_struct_config!(IsotropicConfig for Isotropic, {
-    albedo: TextureConfig = TextureConfig::Constant(ConstantTextureConfig::default())
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.0,0.0,0.0))
 });
 
 impl Isotropic {

@@ -55,10 +55,10 @@ pub struct TriangleMesh {
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
-    filename: PathBuf = PathBuf::new(),
-    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
-    instances : Option<Vec<InstanceConfig>> = None,
-    emitter : Option<EmitterConfig> = None,
+    filename: PathBuf where "default_filename" = PathBuf::new(),
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
+    emitter : Option<EmitterConfig> where "default_emitter" = None,
 });
 
 impl Clone for TriangleMesh {
