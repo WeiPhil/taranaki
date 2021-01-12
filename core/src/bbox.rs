@@ -70,7 +70,7 @@ where
         Bbox { min, max }
     }
 
-    /// Creates a new collpsed bounding box from a single point
+    /// Creates a new collapsed bounding box from a single point
     pub fn new_collapsed(p: Point<N, R>) -> Bbox<N, R> {
         Bbox {
             min: p.clone(),

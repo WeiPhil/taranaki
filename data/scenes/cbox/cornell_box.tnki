@@ -7,8 +7,8 @@ sample_count = 512
 seed = 0
 
 [integrator]
-type = "ao"
-# max_depth = 5
+type = "path_bsdf"
+max_depth = 5
 
 [sensor]
 type = "perspective"
@@ -26,36 +26,41 @@ type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_back.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.725, 0.71, 0.68]
 
 
-  # [[shape]]  
-# type = "obj"  
-# filename = "data/scenes/cbox/meshes/cbox_luminaire.obj"  
-#   [shape.bsdf]  
-#   type = "diffuse"  
-#   albedo = [1.0, 1.0, 1.0]
+[[shape]]
+to_world = [{ type = "translate", translate = [0, -0.5, 0] }]
+type = "obj"
+filename = "data/scenes/cbox/meshes/cbox_luminaire.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [1.0, 1.0, 1.0]
+
+  [shape.emitter]
+  type = "area"
+  radiance = [15, 15, 15]
 
 [[shape]]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_smallbox.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.725, 0.71, 0.68]
 
 [[shape]]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_largebox.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.725, 0.71, 0.68]
 
 [[shape]]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_greenwall.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.14, 0.45, 0.091]
 
 
 [[shape]]
@@ -63,18 +68,18 @@ type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_floor.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.725, 0.71, 0.68]
 
 [[shape]]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_ceiling.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.725, 0.71, 0.68]
 
 [[shape]]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_redwall.obj"
   [shape.bsdf]
   type = "diffuse"
-  albedo = [0.73, 0.73, 0.73]
+  albedo = [0.63, 0.065, 0.05]

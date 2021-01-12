@@ -1,5 +1,3 @@
-use crate::emitters::EmitterConfig;
-use crate::textures::TextureConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
@@ -8,7 +6,12 @@ use crate::{
     ray::Ray,
     utils::{vector::*, Float},
 };
+use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
 use crate::{shapes::instance::InstanceConfig, utils::frame::Frame};
+use crate::{
+    textures::TextureConfig,
+    utils::transform::{Transform3f, TransformSequenceConfig},
+};
 use core::panic;
 use std::{fmt::Display, path::PathBuf, sync::Arc};
 
@@ -59,6 +62,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
+    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
 });
 
 impl Clone for TriangleMesh {
@@ -83,6 +87,11 @@ impl TriangleMesh {
 
     // TODO: merge meshes in one mesh
     pub fn new_multi(config: TriangleMeshConfig) -> Vec<TriangleMesh> {
+        let to_world = Transform3f::from(config.to_world);
+
+        let inverse_transposed_to_world =
+            Transform3f::from_matrix_unchecked(to_world.inverse().matrix().transpose());
+
         // Load triangulated meshes
         let models = match tobj::load_obj(config.filename, true) {
             Ok((models, _)) => models,
@@ -101,7 +110,9 @@ impl TriangleMesh {
             let vertex_positions = mesh
                 .positions
                 .chunks_exact(3)
-                .map(|val| Point3f::new(val[0] as Float, val[1] as Float, val[2] as Float))
+                .map(|val| {
+                    to_world * Point3f::new(val[0] as Float, val[1] as Float, val[2] as Float)
+                })
                 .collect::<Vec<Point3f>>();
 
             let triangles = mesh
@@ -133,7 +144,10 @@ impl TriangleMesh {
                 Some(
                     mesh.normals
                         .chunks_exact(3)
-                        .map(|val| Normal3f::new(val[0] as Float, val[1] as Float, val[2] as Float))
+                        .map(|val| {
+                            inverse_transposed_to_world
+                                * Normal3f::new(val[0] as Float, val[1] as Float, val[2] as Float)
+                        })
                         .collect::<Vec<Normal3f>>(),
                 )
             };
@@ -275,7 +289,7 @@ impl ShapePlugin for TriangleMesh {
         }
 
         let triangle = &self.triangles[idx];
-        // for triangle in self.triangles.iter() {
+
         let p0: Point3f = self.vertex_positions[triangle.indexes[0]];
         let p1: Point3f = self.vertex_positions[triangle.indexes[1]];
         let p2: Point3f = self.vertex_positions[triangle.indexes[2]];
@@ -283,6 +297,11 @@ impl ShapePlugin for TriangleMesh {
         let mut bbox = Bbox3f::new_collapsed(p0);
         bbox.expand_with(&p1);
         bbox.expand_with(&p2);
+        bbox.expand_with(&Point3f::new(
+            p1.x + RAY_EPSILON,
+            p1.y + RAY_EPSILON,
+            p1.z + RAY_EPSILON,
+        ));
 
         Some(bbox)
     }
