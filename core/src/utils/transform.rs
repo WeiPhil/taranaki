@@ -1,11 +1,13 @@
 use super::Float;
 use crate::{gen_enum_config, gen_struct_config, utils::vector::*};
 use na::{
-    Affine3, Matrix4, Perspective3, Projective3, Rotation3, SimilarityMatrix3, Translation3, Unit,
+    Affine3, Matrix3, Matrix4, Perspective3, Projective3, Rotation3, SimilarityMatrix3,
+    Translation3, Unit,
 };
 
 /// Homogeneous coordinate matrices and projective transformations
 pub type Matrix4f = Matrix4<Float>;
+pub type Matrix3f = Matrix3<Float>;
 pub type Transform3f = Projective3<Float>;
 pub type Affine3f = Affine3<Float>;
 pub type SimilarityMatrix3f = SimilarityMatrix3<Float>;

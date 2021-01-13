@@ -97,15 +97,11 @@ impl ShapePlugin for MovingSphere {
             if t < ray.max_t && t > ray.min_t {
                 // an intersection occured
                 let p = ray.at(t);
-                let n = (p - self.center(ray.time)) / self.radius;
-                let front_face = ray.dir.dot(&n) < 0.0;
+                let n = (p - self.center(ray.time)).normalize();
+                let local_p = p - self.center(ray.time);
 
                 // Both the shading and geometric frame are equivalent for spheres
-                let sh_frame = if front_face {
-                    Frame::from_vector(n)
-                } else {
-                    Frame::from_vector(-n)
-                };
+                let sh_frame = Frame::from_vector(n);
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
@@ -114,7 +110,7 @@ impl ShapePlugin for MovingSphere {
                     p,
                     geo_frame,
                     sh_frame,
-                    self.get_uv(p),
+                    self.get_uv(Point3f::from(local_p)),
                     &self.bsdf,
                     ShapeRef::MovingSphere(&self),
                 ));
@@ -124,15 +120,11 @@ impl ShapePlugin for MovingSphere {
             let t = (-half_b + root) / a;
             if t < ray.max_t && t > ray.min_t {
                 let p = ray.at(t);
-                let n = (p - self.center(ray.time)) / self.radius;
-                let front_face = ray.dir.dot(&n) < 0.0;
+                let n = (p - self.center(ray.time)).normalize();
+                let local_p = p - self.center(ray.time);
 
                 // Both the shading and geometric frame are equivalent for spheres
-                let sh_frame = if front_face {
-                    Frame::from_vector(n)
-                } else {
-                    Frame::from_vector(-n)
-                };
+                let sh_frame = Frame::from_vector(n);
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
@@ -141,7 +133,7 @@ impl ShapePlugin for MovingSphere {
                     p,
                     geo_frame,
                     sh_frame,
-                    self.get_uv(p),
+                    self.get_uv(Point3f::from(local_p)),
                     &self.bsdf,
                     ShapeRef::MovingSphere(&self),
                 ));

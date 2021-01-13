@@ -3,12 +3,11 @@ name = "Cornell Box Unfinished"
 
 [sampler]
 type = "independent"
-sample_count = 512
-seed = 0
+sample_count = 128
 
 [integrator]
-type = "path_bsdf"
-max_depth = 5
+type = "ao"
+# max_depth = 5
 
 [sensor]
 type = "perspective"

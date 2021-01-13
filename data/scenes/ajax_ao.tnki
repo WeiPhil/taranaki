@@ -3,7 +3,7 @@ name = "Ajax ambient occlusion"
 
 [sampler]
 type = "independent"
-sample_count = 128
+sample_count = 64
 
 [integrator]
 type = "ao"
@@ -16,11 +16,18 @@ to_world = [
 fov = 30.0
 
   [sensor.film]
-  height = 500
-  width = 500
+  height = 768
+  width = 768
 
 [[shape]]
 type = "obj"
+to_world = [
+  # { type = "translate", translate = [370, 165, 350] },
+  # { type = "scale", scale = [85, 165, 85] },
+  { type = "rotation", angle = -15, axis = [0, 1, 0] },
+  # { type = "scale", scale = [0.01176470588, 0.006060606061, 0.01176470588] },
+  # { type = "translate", translate = [-370, -165, -350] },
+]
 filename = "data/ajax.obj"
   [shape.bsdf]
   type = "diffuse"

@@ -10,7 +10,7 @@ use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
 use crate::{shapes::instance::InstanceConfig, utils::frame::Frame};
 use crate::{
     textures::TextureConfig,
-    utils::transform::{Transform3f, TransformSequenceConfig},
+    utils::transform::{Matrix3f, Transform3f, TransformSequenceConfig},
 };
 use core::panic;
 use std::{fmt::Display, path::PathBuf, sync::Arc};
@@ -89,8 +89,12 @@ impl TriangleMesh {
     pub fn new_multi(config: TriangleMeshConfig) -> Vec<TriangleMesh> {
         let to_world = Transform3f::from(config.to_world);
 
-        let inverse_transposed_to_world =
-            Transform3f::from_matrix_unchecked(to_world.inverse().matrix().transpose());
+        let temp = Matrix3f::from(to_world.matrix().fixed_slice::<na::U3, na::U3>(0, 0));
+        let temp = na::Projective2::from_matrix_unchecked(temp);
+
+        let inverse_transposed_to_world = Transform3f::from_matrix_unchecked(
+            temp.inverse().matrix().transpose().to_homogeneous(),
+        );
 
         // Load triangulated meshes
         let models = match tobj::load_obj(config.filename, true) {
@@ -145,8 +149,9 @@ impl TriangleMesh {
                     mesh.normals
                         .chunks_exact(3)
                         .map(|val| {
-                            inverse_transposed_to_world
-                                * Normal3f::new(val[0] as Float, val[1] as Float, val[2] as Float)
+                            (inverse_transposed_to_world
+                                * Normal3f::new(val[0] as Float, val[1] as Float, val[2] as Float))
+                            .normalize()
                         })
                         .collect::<Vec<Normal3f>>(),
                 )
@@ -334,10 +339,28 @@ impl Display for TriangleMesh {
             debug!(
                 "    v[{}] = ({}, {}, {})",
                 v,
-                self.vertex_positions()[3 * v],
-                self.vertex_positions()[3 * v + 1],
-                self.vertex_positions()[3 * v + 2]
+                self.vertex_positions()[v].x,
+                self.vertex_positions()[v].y,
+                self.vertex_positions()[v].z
             );
+        }
+
+        if let Some(normals) = &self.vertex_normals {
+            for n in 0..self.vertex_count() {
+                debug!(
+                    "    n[{}] = ({}, {}, {})",
+                    n, normals[n].x, normals[n].y, normals[n].z
+                );
+            }
+        }
+
+        if let Some(texcoords) = &self.vertex_text_coords {
+            for vt in 0..self.vertex_count() {
+                debug!(
+                    "    vt[{}] = ({}, {})",
+                    vt, texcoords[vt].x, texcoords[vt].y,
+                );
+            }
         }
 
         write!(
@@ -387,76 +410,65 @@ impl Triangle {
         let f = 1.0 / det;
         let s: Vector3f = ray.origin - p0;
 
-        // Using barycentric coordinates u and v check for intersection
+        // Using the barycentric coordinates u and v,  check for intersection
         let u = f * s.dot(&h);
         if u < 0.0 || u > 1.0 {
             return None;
         }
         let q = s.cross(&edge1);
         let v = f * ray.dir.dot(&q);
-        if v < 0.0 || u + v > 1.0 {
-            return None;
-        }
 
-        // At this stage we can compute t to find out where the intersection point is on the line.
-        let t = f * edge2.dot(&q);
-        // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
-
-        if t > ray.min_t && t < ray.max_t {
-            let n = edge1.cross(&edge2).normalize();
+        if v >= 0.0 && u + v <= 1.0 {
+            // At this stage we can compute t to find out where the intersection point is on the line.
+            let t = f * edge2.dot(&q);
             // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
-            // An intersection was found and we can fill the intersection record
-            // Get the barycentric coordinates
-            let bary = Vector3f::new(1.0 - (u + v), u, v);
+            if t > ray.min_t && t < ray.max_t {
+                let mut geo_n = edge1.cross(&edge2).normalize();
+                // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
 
-            let front_face = ray.dir.dot(&n) < 0.0;
+                // An intersection was found and we can fill the intersection record
+                // Get the barycentric coordinates
+                let bary = Vector3f::new(1.0 - (u + v), u, v);
 
-            // For better precision calculate p using barycentric coordinates
-            let p =
-                Point3f::from((bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords);
+                // For better precision calculate p using barycentric coordinates
+                let p = Point3f::from(
+                    (bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords,
+                );
 
-            let geo_frame = if front_face {
-                Frame::from_vector(n)
-            } else {
-                Frame::from_vector(-n)
-            };
-            // If vertex normals are available compute correct shading frame else fallback to geo_frame
-            let sh_frame = if let Some(vertex_normals) = trimesh.vertex_normals() {
-                if front_face {
-                    Frame::from_vector(
-                        (bary.x * vertex_normals[idx0]
-                            + bary.y * vertex_normals[idx1]
-                            + bary.z * vertex_normals[idx2])
-                            .normalize(),
-                    )
+                // If vertex normals are available compute correct shading frame else fallback to geo_frame
+                let sh_frame = if let Some(vertex_normals) = trimesh.vertex_normals() {
+                    let sh_n = (bary.x * vertex_normals[idx0]
+                        + bary.y * vertex_normals[idx1]
+                        + bary.z * vertex_normals[idx2])
+                        .normalize();
+
+                    // Ensures that the geometric and shading normals face the same direction
+                    // (The geometric normal take precedence over the geometric normal if conflicting)
+                    if sh_n.dot(&geo_n) < 0.0 {
+                        geo_n = -geo_n;
+                    }
+                    Frame::from_vector(sh_n)
                 } else {
-                    Frame::from_vector(
-                        -(bary.x * vertex_normals[idx0]
-                            + bary.y * vertex_normals[idx1]
-                            + bary.z * vertex_normals[idx2])
-                            .normalize(),
-                    )
-                }
-            } else {
-                geo_frame.clone()
-            };
+                    Frame::from_vector(geo_n)
+                };
+                let geo_frame = Frame::from_vector(geo_n);
 
-            // TODO : replace U,V with the given texture coordinates!
+                // TODO : replace U,V with the given texture coordinates!
 
-            Some(ItsRecord::new(
-                sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
-                t,
-                p,
-                geo_frame,
-                sh_frame,
-                Point2f::from(bary.yz()),
-                trimesh.bsdf(),
-                ShapeRef::TriangleMesh(trimesh),
-            ))
-        } else {
-            None
+                return Some(ItsRecord::new(
+                    sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
+                    t,
+                    p,
+                    geo_frame,
+                    sh_frame,
+                    Point2f::from(bary.yz()),
+                    trimesh.bsdf(),
+                    ShapeRef::TriangleMesh(trimesh),
+                ));
+            }
         }
+        None
     }
 
     #[allow(clippy::many_single_char_names)]
@@ -486,14 +498,14 @@ impl Triangle {
         }
         let q = s.cross(&edge1);
         let v = f * ray.dir.dot(&q);
-        if v < 0.0 || u + v > 1.0 {
-            return false;
+        if v >= 0.0 && u + v <= 1.0 {
+            // At this stage we can compute t to find out where the intersection point is on the line.
+            let t = f * edge2.dot(&q);
+
+            t > ray.min_t && t < ray.max_t
+        } else {
+            false
         }
-
-        // At this stage we can compute t to find out where the intersection point is on the line.
-        let t = f * edge2.dot(&q);
-
-        t > ray.min_t && t < ray.max_t
     }
 }
 

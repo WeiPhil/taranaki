@@ -28,6 +28,7 @@ pub struct Rectangle {
     bsdf: Arc<Bsdf>,
     pub emitter: Option<Arc<Emitter>>,
     is_primitive: bool,
+    /// Shears not allowed TODO: check for shears
     object_to_world: Transform3f,
     world_to_object: Transform3f,
 }
@@ -92,17 +93,10 @@ impl ShapePlugin for Rectangle {
         let local_n = Normal3f::new(0.0, 0.0, 1.0);
         let uv = Point2f::new(0.5 * (local_p.x + 1.0), 0.5 * (local_p.y + 1.0));
 
-        let front_face = local_ray.dir.dot(&local_n) < 0.0;
-
-        // TODO : will not work for non-uniform scaling
         let n: Normal3f = (self.object_to_world * local_n).normalize();
 
         // Both the shading and geometric frame are equivalent for rectangles
-        let sh_frame = if front_face {
-            Frame::from_vector(n)
-        } else {
-            Frame::from_vector(-n)
-        };
+        let sh_frame = Frame::from_vector(n);
         let geo_frame = sh_frame.clone();
 
         Some(ItsRecord::new(

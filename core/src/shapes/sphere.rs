@@ -1,12 +1,17 @@
-use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
     shapes::instance::InstanceConfig,
-    utils::{frame::Frame, vector::*, Float, *},
+    utils::{
+        frame::Frame,
+        transform::{Matrix4f, Transform3f, TransformSequenceConfig},
+        vector::*,
+        Float, *,
+    },
 };
+use crate::{emitters::EmitterConfig, utils::transform::Translation3f};
 use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Display, sync::Arc};
 
@@ -19,6 +24,9 @@ pub struct Sphere {
     radius: Float,
     bsdf: Arc<Bsdf>,
     pub emitter: Option<Arc<Emitter>>,
+    /// Non-uniform scales not allowed TODO: check for nonunform scales
+    object_to_world: Transform3f,
+    world_to_object: Transform3f,
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
@@ -27,16 +35,32 @@ gen_struct_config!(SphereConfig for Sphere, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
+    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
 });
 
 impl Sphere {
     pub fn new(config: SphereConfig) -> Sphere {
+        let translation: Transform3f = na::convert(Translation3f::from(config.center.coords));
+
+        let mut object_to_world: Transform3f = Transform3f::from(config.to_world);
+
+        let mut radius = (object_to_world * Vector3f::new(1.0, 0.0, 0.0)).norm();
+
+        let inv_rad = 1.0 / radius;
+        let unscale = Transform3f::from_matrix_unchecked(Matrix4f::new_scaling(inv_rad));
+        radius *= config.radius;
+
+        object_to_world = object_to_world * unscale * translation;
+        let world_to_object: Transform3f = object_to_world.inverse();
+
         Sphere {
             shape_id: Shape::gen_shape_id(),
-            center: config.center,
-            radius: config.radius,
+            center: object_to_world * Point3f::new(0.0, 0.0, 0.0),
+            radius,
             bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
+            object_to_world,
+            world_to_object,
         }
     }
 
@@ -83,15 +107,11 @@ impl ShapePlugin for Sphere {
             if t < ray.max_t && t > ray.min_t {
                 // an intersection occured
                 let p = ray.at(t);
-                let n = (p - self.center) / self.radius;
-                let front_face = ray.dir.dot(&n) < 0.0;
+                let n = (p - self.center).normalize();
+                let local_p = self.world_to_object * (p - self.center);
 
                 // Both the shading and geometric frame are equivalent for spheres
-                let sh_frame = if front_face {
-                    Frame::from_vector(n)
-                } else {
-                    Frame::from_vector(-n)
-                };
+                let sh_frame = Frame::from_vector(n);
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
@@ -100,7 +120,7 @@ impl ShapePlugin for Sphere {
                     p,
                     geo_frame,
                     sh_frame,
-                    self.get_uv(Point3f::from((p - self.center) / self.radius)), // transforming into zero center unit sphere
+                    self.get_uv(Point3f::from(local_p)),
                     &self.bsdf,
                     ShapeRef::Sphere(&self),
                 ));
@@ -110,15 +130,11 @@ impl ShapePlugin for Sphere {
             let t = (-half_b + root) / a;
             if t < ray.max_t && t > ray.min_t {
                 let p = ray.at(t);
-                let n = (p - self.center) / self.radius;
-                let front_face = ray.dir.dot(&n) < 0.0;
+                let n = (p - self.center).normalize();
+                let local_p = self.world_to_object * (p - self.center);
 
                 // Both the shading and geometric frame are equivalent for spheres
-                let sh_frame = if front_face {
-                    Frame::from_vector(n)
-                } else {
-                    Frame::from_vector(-n)
-                };
+                let sh_frame = Frame::from_vector(n);
                 let geo_frame = sh_frame.clone();
 
                 return Some(ItsRecord::new(
@@ -127,7 +143,7 @@ impl ShapePlugin for Sphere {
                     p,
                     geo_frame,
                     sh_frame,
-                    self.get_uv(Point3f::from((p - self.center) / self.radius)), // transforming into zero center unit sphere
+                    self.get_uv(Point3f::from(local_p)),
                     &self.bsdf,
                     ShapeRef::Sphere(&self),
                 ));
