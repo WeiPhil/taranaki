@@ -1,5 +1,13 @@
+use std::{
+    fmt::Display,
+    ops::{Mul, MulAssign},
+};
+
 use super::Float;
-use crate::{gen_enum_config, gen_struct_config, utils::vector::*};
+use crate::{
+    gen_enum_config, gen_struct_config, ray::Ray, utils::parsing::from_row_vectors,
+    utils::vector::*,
+};
 use na::{
     Affine3, Matrix3, Matrix4, Perspective3, Projective3, Rotation3, SimilarityMatrix3,
     Translation3, Unit,
@@ -15,82 +23,182 @@ pub type Translation3f = Translation3<Float>;
 pub type Rotation3f = Rotation3<Float>;
 pub type Perspective3f = Perspective3<Float>;
 
+#[derive(Debug, Clone, Copy)]
+pub struct Transform {
+    matrix: Matrix4f,
+    inv_matrix: Option<Matrix4f>,
+}
+
+impl Display for Transform {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(fmt, "{}", self.matrix)
+    }
+}
+
+impl Transform {
+    pub fn new(config: TransformConfig) -> Transform {
+        let mut transform = Transform::identity();
+
+        // We apply transformations in the reverse order such that the listed transforms are applied in logical order
+        for transform_config in config.0.into_iter().rev() {
+            let next_transform: Transform = match transform_config {
+                TransformVariantConfig::RawMatrix(config) => Transform::raw(config.matrix),
+                TransformVariantConfig::Scale(config) => Transform::scale(config.scale),
+                TransformVariantConfig::Translate(config) => {
+                    Transform::translation(config.translate)
+                }
+                TransformVariantConfig::Rotation(config) => {
+                    Transform::axis_rotation(config.axis, config.angle)
+                }
+                TransformVariantConfig::Lookat(config) => {
+                    Transform::lookat(config.origin, config.target, config.up)
+                }
+            };
+            transform *= next_transform;
+        }
+
+        transform
+    }
+
+    pub fn matrix(&self) -> &Matrix4f {
+        &self.matrix
+    }
+
+    pub fn inverse(&mut self) -> &Matrix4f {
+        if self.inv_matrix.is_none() {
+            let inv_matrix = Transform3f::from_matrix_unchecked(self.matrix)
+                .inverse()
+                .into_inner();
+
+            self.inv_matrix = Some(inv_matrix);
+        }
+        self.inv_matrix.as_ref().unwrap()
+    }
+
+    /// Returns a new inverse Transform
+    pub fn inverse_transform(&self) -> Transform {
+        Transform {
+            matrix: Transform3f::from_matrix_unchecked(self.matrix)
+                .inverse()
+                .into_inner(),
+            inv_matrix: Some(self.matrix),
+        }
+    }
+
+    pub fn identity() -> Transform {
+        Transform {
+            matrix: Matrix4f::identity(),
+            inv_matrix: Some(Matrix4f::identity()),
+        }
+    }
+
+    pub fn raw(matrix: Matrix4f) -> Transform {
+        Transform {
+            matrix: Transform3f::from_matrix_unchecked(matrix).into_inner(),
+            inv_matrix: None,
+        }
+    }
+
+    pub fn translation(translation: Vector3f) -> Transform {
+        Transform {
+            matrix: na::convert::<Translation3f, Transform3f>(Translation3f::from(translation))
+                .into_inner(),
+            inv_matrix: None,
+        }
+    }
+
+    pub fn scale(scale: Vector3f) -> Transform {
+        Transform {
+            matrix: Transform3f::from_matrix_unchecked(Matrix4f::new_nonuniform_scaling(&scale))
+                .into_inner(),
+            inv_matrix: None,
+        }
+    }
+
+    pub fn uniform_scale(scale: Float) -> Transform {
+        Transform {
+            matrix: Transform3f::from_matrix_unchecked(Matrix4f::new_scaling(scale)).into_inner(),
+            inv_matrix: None,
+        }
+    }
+
+    pub fn axis_rotation(axis: Unit<Vector3f>, angle: Float) -> Transform {
+        Transform {
+            matrix: Transform3f::from_matrix_unchecked(
+                Rotation3f::from_axis_angle(&axis, angle.to_radians()).to_homogeneous(),
+            )
+            .into_inner(),
+            inv_matrix: None,
+        }
+    }
+
+    pub fn lookat(origin: Point3f, target: Point3f, up: Vector3f) -> Transform {
+        let lookat_inverse =
+            Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(&origin, &target, &up));
+        Transform {
+            matrix: lookat_inverse.inverse().into_inner(),
+            inv_matrix: Some(lookat_inverse.into_inner()),
+        }
+    }
+
+    pub fn perspective(aspect: Float, fovy: Float, znear: Float, zfar: Float) -> Transform {
+        Transform {
+            matrix: Matrix4f::new_perspective(aspect, fovy, znear, zfar),
+            inv_matrix: None,
+        }
+    }
+
+    pub fn transform_normal(&mut self, normal: &Normal3f) -> Normal3f {
+        let (x, y, z) = (normal.x, normal.y, normal.z);
+        let inverse = self.inverse();
+
+        Normal3f::new(
+            inverse[(0, 0)] * x + inverse[(1, 0)] * y + inverse[(2, 0)] * z,
+            inverse[(0, 1)] * x + inverse[(1, 1)] * y + inverse[(2, 1)] * z,
+            inverse[(0, 2)] * x + inverse[(1, 2)] * y + inverse[(2, 2)] * z,
+        )
+        .normalize()
+    }
+}
+
 /// Different abstract representation of a transform
-/// Mainly used for scene configuration files
+/// used for scene configuration files
 pub enum TransformVariant {
-    Raw(RawMatrix),
+    RawMatrix(RawMatrix),
     Scale(Scale),
     Translate(Translate),
     Rotation(Rotation),
     Lookat(Lookat),
 }
 
+gen_struct_config!(TransformConfig for Transform, {
+    Vec<TransformVariantConfig> = vec![TransformVariantConfig::RawMatrix(RawMatrixConfig::default())]
+});
+
 gen_enum_config!(TransformVariantConfig for TransformVariant, {
-    // #[serde(deserialize_with = "from_row_vectors")]
-    Raw as "raw" : RawMatrixConfig,
+    RawMatrix as "raw" : RawMatrixConfig,
     Scale as "scale" : ScaleConfig,
     Translate as "translate" : TranslateConfig,
     Rotation as "rotation" : RotationConfig,
     Lookat as "lookat" : LookatConfig,
 });
-/// A sequence of transform configs that can be converted into a final Transform3f automatically
-#[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-pub struct TransformSequenceConfig(Vec<TransformVariantConfig>);
-
-impl Default for TransformSequenceConfig {
-    fn default() -> Self {
-        TransformSequenceConfig(vec![
-            TransformVariantConfig::Raw(RawMatrixConfig::default()),
-        ])
-    }
-}
-
-impl From<TransformVariantConfig> for Transform3f {
-    fn from(transform_variant_config: TransformVariantConfig) -> Self {
-        match transform_variant_config {
-            TransformVariantConfig::Raw(raw_matrix_config) => {
-                RawMatrix::from(raw_matrix_config).into()
-            }
-            TransformVariantConfig::Scale(scale_config) => Scale::from(scale_config).into(),
-            TransformVariantConfig::Translate(translate_config) => {
-                Translate::from(translate_config).into()
-            }
-            TransformVariantConfig::Rotation(rotation_config) => {
-                Rotation::from(rotation_config).into()
-            }
-            TransformVariantConfig::Lookat(lookat_config) => Lookat::from(lookat_config).into(),
-        }
-    }
-}
-
-impl From<TransformSequenceConfig> for Transform3f {
-    fn from(transform_configs: TransformSequenceConfig) -> Self {
-        let mut transform = Transform3f::identity();
-        for transform_config in transform_configs.0 {
-            let next_transform: Transform3f = transform_config.into();
-            transform *= next_transform;
-        }
-        transform
-    }
-}
 
 /// A raw matrix
 #[derive(Debug)]
 pub struct RawMatrix {
-    raw: Matrix4f,
+    matrix: Matrix4f,
 }
 
-gen_struct_config!(RawMatrixConfig for RawMatrix, { raw : Matrix4f where "default_raw" = Matrix4f::identity() });
+gen_struct_config!(RawMatrixConfig for RawMatrix, {
+    #[serde(deserialize_with = "from_row_vectors")]
+    matrix : Matrix4f where "default_matrix" = Matrix4f::identity()
+});
 
 impl RawMatrix {
     pub fn new(config: RawMatrixConfig) -> RawMatrix {
-        RawMatrix { raw: config.raw }
-    }
-}
-
-impl From<RawMatrix> for Transform3f {
-    fn from(matrix: RawMatrix) -> Self {
-        Transform3f::from_matrix_unchecked(matrix.raw)
+        RawMatrix {
+            matrix: config.matrix,
+        }
     }
 }
 
@@ -119,17 +227,6 @@ impl Lookat {
     }
 }
 
-impl From<Lookat> for Transform3f {
-    fn from(lookat: Lookat) -> Self {
-        Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(
-            &lookat.origin,
-            &lookat.target,
-            &lookat.up,
-        ))
-        .inverse()
-    }
-}
-
 /// A translation transform from a vector
 #[derive(Debug)]
 pub struct Translate {
@@ -146,12 +243,6 @@ impl Translate {
     }
 }
 
-impl From<Translate> for Transform3f {
-    fn from(translation: Translate) -> Self {
-        na::convert(Translation3f::from(translation.translate))
-    }
-}
-
 /// A scaling transform from a vector
 #[derive(Debug)]
 pub struct Scale {
@@ -165,12 +256,6 @@ impl Scale {
         Scale {
             scale: config.scale,
         }
-    }
-}
-
-impl From<Scale> for Transform3f {
-    fn from(scaling: Scale) -> Self {
-        Transform3f::from_matrix_unchecked(Matrix4f::new_nonuniform_scaling(&scaling.scale))
     }
 }
 
@@ -195,11 +280,69 @@ impl Rotation {
     }
 }
 
-impl From<Rotation> for Transform3f {
-    fn from(rotation: Rotation) -> Self {
-        Transform3f::from_matrix_unchecked(
-            Rotation3f::from_axis_angle(&rotation.axis, rotation.angle.to_radians())
-                .to_homogeneous(),
-        )
+macro_rules! impl_transform_mul_variant {
+    ($self:ident,$other:ident; $withtype:ty => $result:block) => {
+        impl Mul<$withtype> for Transform {
+            type Output = $withtype;
+
+            fn mul($self, $other: $withtype) -> $withtype {
+                $result
+            }
+        }
+
+        impl Mul<$withtype> for &Transform {
+            type Output = $withtype;
+
+            fn mul($self, $other: $withtype) -> $withtype {
+                $result
+            }
+        }
+
+        impl Mul<&$withtype> for Transform {
+            type Output = $withtype;
+
+            fn mul($self, $other: &$withtype) -> $withtype {
+                $result
+            }
+        }
+
+        impl Mul<&$withtype> for &Transform {
+            type Output = $withtype;
+
+            fn mul($self, $other: &$withtype) -> $withtype {
+                $result
+            }
+        }
+    };
+}
+
+impl_transform_mul_variant!(self, other; Transform => {
+    let matrix = self.matrix * other.matrix;
+    Transform {
+        matrix,
+        inv_matrix: None,
+    }
+});
+
+impl_transform_mul_variant!(self, vec; Vector3f => {
+    let homogeneous = vec.to_homogeneous();
+    (self.matrix * homogeneous).xyz()
+});
+
+impl_transform_mul_variant!(self, point; Point3f => {
+    let homogeneous = point.to_homogeneous();
+    Point3f::from((self.matrix * homogeneous).xyz())
+});
+
+impl_transform_mul_variant!(self, ray; Ray => {
+    let mut transformed_ray = ray.clone();
+    transformed_ray.update_with(self * ray.origin, self * ray.dir, false);
+    transformed_ray
+});
+
+impl MulAssign for Transform {
+    fn mul_assign(&mut self, rhs: Self) {
+        self.matrix *= rhs.matrix;
+        self.inv_matrix = None;
     }
 }

@@ -11,7 +11,7 @@ use crate::{
     textures::TextureConfig,
     utils::{
         frame::Frame,
-        transform::{Transform3f, TransformSequenceConfig},
+        transform::{Transform, TransformConfig},
         vector::*,
         Float,
     },
@@ -29,21 +29,21 @@ pub struct Rectangle {
     pub emitter: Option<Arc<Emitter>>,
     is_primitive: bool,
     /// Shears not allowed TODO: check for shears
-    object_to_world: Transform3f,
-    world_to_object: Transform3f,
+    object_to_world: Transform,
+    world_to_object: Transform,
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
+    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
 });
 
 impl Rectangle {
     pub fn new(config: RectangleConfig) -> Rectangle {
-        let object_to_world: Transform3f = config.to_world.into();
-        let world_to_object: Transform3f = object_to_world.inverse();
+        let object_to_world: Transform = config.to_world.into();
+        let world_to_object: Transform = object_to_world.inverse_transform();
         Rectangle {
             shape_id: Shape::gen_shape_id(),
             bsdf: Arc::new(config.bsdf.into()),
@@ -113,12 +113,7 @@ impl ShapePlugin for Rectangle {
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> bool {
         // Transform ray from world to object coordinates
-        let mut local_ray = ray.clone();
-        local_ray.update_with(
-            self.world_to_object * ray.origin,
-            self.world_to_object * ray.dir,
-            false,
-        );
+        let local_ray = self.world_to_object * ray;
 
         let t = -local_ray.origin.z / local_ray.dir.z;
 
@@ -132,10 +127,10 @@ impl ShapePlugin for Rectangle {
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, -1.0, 0.0));
-        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 1.0, 0.0)));
-        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, -1.0, 0.0)));
-        bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 1.0, 0.0)));
+        let mut bbox = Bbox3f::new_collapsed(&self.object_to_world * Point3f::new(-1.0, -1.0, 0.0));
+        bbox.expand_with(&(&self.object_to_world * Point3f::new(1.0, 1.0, 0.0)));
+        bbox.expand_with(&(&self.object_to_world * Point3f::new(1.0, -1.0, 0.0)));
+        bbox.expand_with(&(&self.object_to_world * Point3f::new(-1.0, 1.0, 0.0)));
         return Some(bbox);
     }
 

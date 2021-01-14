@@ -1,3 +1,4 @@
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
@@ -6,12 +7,11 @@ use crate::{
     shapes::instance::InstanceConfig,
     utils::{
         frame::Frame,
-        transform::{Matrix4f, Transform3f, TransformSequenceConfig},
+        transform::{Transform, TransformConfig},
         vector::*,
         Float, *,
     },
 };
-use crate::{emitters::EmitterConfig, utils::transform::Translation3f};
 use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Display, sync::Arc};
 
@@ -25,8 +25,8 @@ pub struct Sphere {
     bsdf: Arc<Bsdf>,
     pub emitter: Option<Arc<Emitter>>,
     /// Non-uniform scales not allowed TODO: check for nonunform scales
-    object_to_world: Transform3f,
-    world_to_object: Transform3f,
+    object_to_world: Transform,
+    world_to_object: Transform,
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
@@ -35,23 +35,23 @@ gen_struct_config!(SphereConfig for Sphere, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
+    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
 });
 
 impl Sphere {
     pub fn new(config: SphereConfig) -> Sphere {
-        let translation: Transform3f = na::convert(Translation3f::from(config.center.coords));
+        let translation = Transform::translation(config.center.coords);
 
-        let mut object_to_world: Transform3f = Transform3f::from(config.to_world);
+        let mut object_to_world = Transform::from(config.to_world);
 
         let mut radius = (object_to_world * Vector3f::new(1.0, 0.0, 0.0)).norm();
 
         let inv_rad = 1.0 / radius;
-        let unscale = Transform3f::from_matrix_unchecked(Matrix4f::new_scaling(inv_rad));
+        let unscale = Transform::uniform_scale(inv_rad);
         radius *= config.radius;
 
         object_to_world = object_to_world * unscale * translation;
-        let world_to_object: Transform3f = object_to_world.inverse();
+        let world_to_object = object_to_world.inverse_transform();
 
         Sphere {
             shape_id: Shape::gen_shape_id(),

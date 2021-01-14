@@ -28,14 +28,15 @@ filename = "data/scenes/cbox/meshes/cbox_back.obj"
   albedo = [0.725, 0.71, 0.68]
 
 [[shape]]
+to_world = [
+  { type = "scale", scale = [10, 10, 10] },
+  { type = "raw", matrix = [[1, 0, 0, 0], [0, 1, 0, 100], [0, 0, 1, 280], [0, 0, 0, 1]] },
+  # { type = "translate", translate = [0, 100, 280] },
+]
 type = "sphere"
 radius = 10
 center = [280, 0, 0]
-to_world = [
-  { type = "translate", translate = [0, 100, 280] },
-  { type = "scale", scale = [10, 10, 10] },
-]
-  # to_world = [{ type = "translate", translate = [0, 100, 0] }]                                                            
+  # to_world = [{ type = "translate", translate = [0, 100, 0] }]                                                                                                      
 # filename = "data/squashed_sphere.obj"
   [shape.bsdf]
   type = "diffuse"
@@ -62,11 +63,14 @@ filename = "data/scenes/cbox/meshes/cbox_smallbox.obj"
   albedo = [0.725, 0.71, 0.68]
 
 [[shape]]
-type = "cube"
+# type = "cube"
+
+type = "obj"
+filename = "data/cube.obj"
 to_world = [
-  { type = "translate", translate = [370, 165, 350] },
-  { type = "scale", scale = [85, 165, 85] },
   { type = "rotation", angle = 15, axis = [0, 1, 0] },
+  { type = "scale", scale = [85, 165, 85] },
+  { type = "translate", translate = [370, 165, 350] },
 ]
 
   [shape.bsdf]

@@ -10,7 +10,7 @@ use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
 use crate::{shapes::instance::InstanceConfig, utils::frame::Frame};
 use crate::{
     textures::TextureConfig,
-    utils::transform::{Matrix3f, Transform3f, TransformSequenceConfig},
+    utils::transform::{Transform, TransformConfig},
 };
 use core::panic;
 use std::{fmt::Display, path::PathBuf, sync::Arc};
@@ -62,7 +62,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
+    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
 });
 
 impl Clone for TriangleMesh {
@@ -87,14 +87,7 @@ impl TriangleMesh {
 
     // TODO: merge meshes in one mesh
     pub fn new_multi(config: TriangleMeshConfig) -> Vec<TriangleMesh> {
-        let to_world = Transform3f::from(config.to_world);
-
-        let temp = Matrix3f::from(to_world.matrix().fixed_slice::<na::U3, na::U3>(0, 0));
-        let temp = na::Projective2::from_matrix_unchecked(temp);
-
-        let inverse_transposed_to_world = Transform3f::from_matrix_unchecked(
-            temp.inverse().matrix().transpose().to_homogeneous(),
-        );
+        let mut to_world = Transform::from(config.to_world);
 
         // Load triangulated meshes
         let models = match tobj::load_obj(config.filename, true) {
@@ -149,9 +142,11 @@ impl TriangleMesh {
                     mesh.normals
                         .chunks_exact(3)
                         .map(|val| {
-                            (inverse_transposed_to_world
-                                * Normal3f::new(val[0] as Float, val[1] as Float, val[2] as Float))
-                            .normalize()
+                            to_world.transform_normal(&Normal3f::new(
+                                val[0] as Float,
+                                val[1] as Float,
+                                val[2] as Float,
+                            ))
                         })
                         .collect::<Vec<Normal3f>>(),
                 )

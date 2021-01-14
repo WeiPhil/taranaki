@@ -7,7 +7,7 @@ use crate::{
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
-        transform::{Matrix3f, Transform3f, TransformSequenceConfig},
+        transform::{Transform, TransformConfig},
         vector::*,
         Float,
     },
@@ -46,7 +46,7 @@ gen_struct_config!(CubeConfig for Cube, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformSequenceConfig where "default_to_world" = TransformSequenceConfig::default(),
+    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
 });
 
 #[rustfmt::skip]
@@ -64,15 +64,7 @@ impl Cube {
         let mut triangles = Vec::with_capacity(CUBE_FACES.len());
         let mut vertex_normals = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
         let mut vertex_text_coords = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
-
-        let to_world = Transform3f::from(config.to_world);
-
-        let temp = Matrix3f::from(to_world.matrix().fixed_slice::<na::U3, na::U3>(0, 0));
-        let temp = na::Projective2::from_matrix_unchecked(temp);
-
-        let inverse_transposed_to_world = Transform3f::from_matrix_unchecked(
-            temp.inverse().matrix().transpose().to_homogeneous(),
-        );
+        let mut to_world = Transform::from(config.to_world);
 
         for i in 0..CUBE_VERTEX_POSITIONS.len() {
             let vertex = Point3f::new(
@@ -89,7 +81,7 @@ impl Cube {
 
             vertex_positions.push(to_world * vertex);
             // normals need to be multiplied by the inverse transposed of the original matrix
-            vertex_normals.push((inverse_transposed_to_world * normal).normalize());
+            vertex_normals.push(to_world.transform_normal(&normal));
             vertex_text_coords.push(uv_coord);
         }
 
