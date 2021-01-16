@@ -9,7 +9,9 @@ use glium::{
     glutin::{self, event::VirtualKeyCode},
     implement_vertex,
     texture::RawImage2d,
-    uniform, IndexBuffer, Program, Surface, VertexBuffer,
+    uniform,
+    uniforms::{MagnifySamplerFilter, MinifySamplerFilter, Sampler as TextureSampler},
+    IndexBuffer, Program, Surface, VertexBuffer,
 };
 
 use taranaki_core::{
@@ -111,7 +113,7 @@ impl Gui {
                     &uniform! {
                         win_aspect_ratio: win_width as f32 / win_height as f32,
                         cam_aspect_ratio:  film.aspect_ratio as f32,
-                        tex: &rendered_texture,
+                        tex: TextureSampler::new(&rendered_texture),
                     }, //&glium::uniforms::EmptyUniforms,
                     &Default::default(),
                 )
@@ -175,10 +177,10 @@ fn prepare_render_frame(
     display: &glium::Display,
 ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
     // Vertex shader used by the program (input are vertex positions which are then transformed and processed by the pipeline)
-    let vertex_shader_src = std::fs::read_to_string("data/shader.vert").unwrap();
+    let vertex_shader_src = std::fs::read_to_string("gui/shaders/preview.vert").unwrap();
 
     // For every position and the interpolated pixels inbetween this outputs a color after some computations
-    let fragment_shader_src = std::fs::read_to_string("data/shader.frag").unwrap();
+    let fragment_shader_src = std::fs::read_to_string("gui/shaders/preview.frag").unwrap();
 
     // The program that creates
     let program = glium::Program::from_source(

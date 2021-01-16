@@ -10,7 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 taranaki-core = { path = "../core" }
-taranaki-cli = { path = "../cli" } # While we still process parameters in the command-line
+taranaki-cli = { path = "../cli" }# While we still process parameters in the command-line
 rayon = "1.5.0"
 log = "0.4"
-glium = "0.28.0"
+glium = "0.29.0"
