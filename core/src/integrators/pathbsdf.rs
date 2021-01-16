@@ -56,11 +56,10 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 let mut bsdf_rec = BsdfRecord::from(&its);
 
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-                if bsdf_value == Color3f::zeros() {
-                    return Color3f::zeros();
+                // if an outgoing direction was successfully sampled
+                if let Some(wo) = bsdf_rec.wo {
+                    ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
                 }
-                ray.update_with(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()), true);
-
                 throughput.component_mul_assign(&bsdf_value);
                 bounces += 1;
                 continue;

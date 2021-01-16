@@ -34,13 +34,13 @@ impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
             let mut bsdf_rec = BsdfRecord::from(&its);
 
             let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-
-            let shadow_ray =
-                Ray::new_shadow(its.pos, its.sh_frame.to_world(&bsdf_rec.wo.unwrap()), INF);
-            if scene.shadow_ray_intersect(&shadow_ray) {
-                return Color3f::zeros();
+            // if an outgoing direction was successfully sampled
+            if let Some(wo) = bsdf_rec.wo {
+                let shadow_ray = Ray::new_shadow(its.pos, its.sh_frame.to_world(&wo), INF);
+                if scene.shadow_ray_intersect(&shadow_ray) {
+                    return Color3f::zeros();
+                }
             }
-
             throughput.component_mul_assign(&bsdf_value);
             result += throughput;
         }

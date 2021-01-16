@@ -10,7 +10,7 @@ use glium::{
     implement_vertex,
     texture::RawImage2d,
     uniform,
-    uniforms::{MagnifySamplerFilter, MinifySamplerFilter, Sampler as TextureSampler},
+    uniforms::Sampler as TextureSampler,
     IndexBuffer, Program, Surface, VertexBuffer,
 };
 

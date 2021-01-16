@@ -1,4 +1,5 @@
 use crate::{
+    bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
     utils::{
         frame::Frame,
@@ -21,21 +22,30 @@ pub struct Instance {
     shape_id: ShapeId,
     shape: Arc<Shape>,
     object_to_world: Transform,
+    /// An optional bsdf that replaces the underlying shape's bsdf
+    opt_bsdf: Option<Arc<Bsdf>>,
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
     #[serde(skip)]
     shape: Weak<Shape> where "default_shape" = Weak::new() ,
     to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    bsdf: Option<BsdfConfig> where "default_bsdf" = None,
 });
 
 impl Instance {
     pub fn new(config: InstanceConfig) -> Instance {
         if let Some(shape) = config.shape.upgrade() {
+            let mut opt_bsdf = None;
+            if let Some(bsdf) = config.bsdf {
+                opt_bsdf = Some(Arc::new(bsdf.into()))
+            }
+
             Instance {
                 shape_id: Shape::gen_shape_id(),
                 shape,
                 object_to_world: config.to_world.into(),
+                opt_bsdf,
             }
         } else {
             panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
@@ -68,6 +78,10 @@ impl ShapePlugin for Instance {
                 Frame::from_vector(self.object_to_world.transform_normal(&rec.geo_frame.n));
 
             rec.wi = self.object_to_world * rec.wi;
+
+            if let Some(bsdf) = self.opt_bsdf.as_ref() {
+                rec.bsdf = &bsdf;
+            }
         }
         hit
     }
@@ -85,6 +99,10 @@ impl ShapePlugin for Instance {
                 Frame::from_vector(self.object_to_world.transform_normal(&rec.geo_frame.n));
 
             rec.wi = self.object_to_world * rec.wi;
+
+            if let Some(bsdf) = self.opt_bsdf.as_ref() {
+                rec.bsdf = &bsdf;
+            }
         }
         hit
     }
