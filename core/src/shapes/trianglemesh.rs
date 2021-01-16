@@ -87,7 +87,7 @@ impl TriangleMesh {
 
     // TODO: merge meshes in one mesh
     pub fn new_multi(config: TriangleMeshConfig) -> Vec<TriangleMesh> {
-        let mut to_world = Transform::from(config.to_world);
+        let to_world = Transform::from(config.to_world);
 
         // Load triangulated meshes
         let models = match tobj::load_obj(config.filename, true) {

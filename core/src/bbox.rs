@@ -175,6 +175,26 @@ impl Bbox3f {
     pub fn emitter(&self) -> &Option<Emitter> {
         &None
     }
+
+    pub fn corner(&self, corner: u8) -> Point3f {
+        Point3f::new(
+            if corner & 1 == 0 {
+                self.min.coords.x
+            } else {
+                self.max.x
+            },
+            if corner & 2 == 0 {
+                self.min.y
+            } else {
+                self.max.y
+            },
+            if corner & 4 == 0 {
+                self.min.z
+            } else {
+                self.max.z
+            },
+        )
+    }
 }
 
 #[test]

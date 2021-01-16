@@ -59,7 +59,7 @@ impl Thinlens {
         /* Applies a perspective projection followed by a translation and
         scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
         let camera_to_sample = to_ndc * perspective;
-        let sample_to_camera = camera_to_sample.inverse_transform();
+        let sample_to_camera = camera_to_sample.inverse();
 
         Thinlens {
             film: Arc::new(film),

@@ -6,8 +6,8 @@ type = "independent"
 sample_count = 128
 
 [integrator]
-type = "ao"
-# max_depth = 5
+type = "path_bsdf"
+max_depth = 5
 
 [sensor]
 type = "perspective"
@@ -29,14 +29,14 @@ filename = "data/scenes/cbox/meshes/cbox_back.obj"
 
 [[shape]]
 to_world = [
-  { type = "scale", scale = [10, 10, 10] },
+  { type = "scaling", scale = [10, 10, 10] },
   { type = "raw", matrix = [[1, 0, 0, 0], [0, 1, 0, 100], [0, 0, 1, 280], [0, 0, 0, 1]] },
-  # { type = "translate", translate = [0, 100, 280] },
+  # { type = "translation", translate = [0, 100, 280] },
 ]
 type = "sphere"
 radius = 10
 center = [280, 0, 0]
-  # to_world = [{ type = "translate", translate = [0, 100, 0] }]                                                                                                      
+  # to_world = [{ type = "translation", translate = [0, 100, 0] }]                                                                                                                                                        
 # filename = "data/squashed_sphere.obj"
   [shape.bsdf]
   type = "diffuse"
@@ -44,7 +44,7 @@ center = [280, 0, 0]
 
 
 [[shape]]
-to_world = [{ type = "translate", translate = [0, -0.5, 0] }]
+to_world = [{ type = "translation", translate = [0, -0.5, 0] }]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_luminaire.obj"
   [shape.bsdf]
@@ -69,8 +69,8 @@ type = "obj"
 filename = "data/cube.obj"
 to_world = [
   { type = "rotation", angle = 15, axis = [0, 1, 0] },
-  { type = "scale", scale = [85, 165, 85] },
-  { type = "translate", translate = [370, 165, 350] },
+  { type = "scaling", scale = [85, 165, 85] },
+  { type = "translation", translate = [370, 165, 350] },
 ]
 
   [shape.bsdf]
@@ -80,9 +80,16 @@ to_world = [
 [[shape]]
 type = "obj"
 filename = "data/scenes/cbox/meshes/cbox_greenwall.obj"
+
   [shape.bsdf]
   type = "diffuse"
   albedo = [0.14, 0.45, 0.091]
+  [[shape.instances]]
+  to_world = [
+    { type = "rotation", angle = -15, axis = [0, 1, 0] },
+    # { type = "scaling", scale = [85, 165, 85] },
+    { type = "translation", translate = [250, 10, 0] },
+  ]
 
 
 [[shape]]

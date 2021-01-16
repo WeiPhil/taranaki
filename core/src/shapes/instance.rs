@@ -1,6 +1,10 @@
 use crate::{
     gen_struct_config,
-    utils::{vector::*, Float},
+    utils::{
+        frame::Frame,
+        transform::{Transform, TransformConfig},
+        Float,
+    },
     {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
 };
 use std::{
@@ -16,13 +20,13 @@ pub struct Instance {
     /// Unique shape id added at creation (independent of the instance)
     shape_id: ShapeId,
     shape: Arc<Shape>,
-    offset: Vector3f,
+    object_to_world: Transform,
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
     #[serde(skip)]
     shape: Weak<Shape> where "default_shape" = Weak::new() ,
-    offset: Vector3f where "default_offset" = Vector3f::new(1.0,1.0,1.0),
+    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
 });
 
 impl Instance {
@@ -31,7 +35,7 @@ impl Instance {
             Instance {
                 shape_id: Shape::gen_shape_id(),
                 shape,
-                offset: config.offset,
+                object_to_world: config.to_world.into(),
             }
         } else {
             panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
@@ -50,38 +54,56 @@ impl ShapePlugin for Instance {
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
-        let mut moved_ray = ray.clone();
-        moved_ray.origin -= self.offset;
-        let mut hit = self.shape.ray_intersect_shape(&moved_ray);
+        let transformed_ray = self.object_to_world.inverse() * ray;
+        let mut hit = self.shape.ray_intersect_shape(&transformed_ray);
 
         if let Some(rec) = &mut hit {
             // change reference to current instance
             rec.shape = ShapeRef::Instance(self);
-            rec.pos += self.offset;
+            rec.pos = self.object_to_world * rec.pos;
+
+            rec.sh_frame =
+                Frame::from_vector(self.object_to_world.transform_normal(&rec.sh_frame.n));
+            rec.geo_frame =
+                Frame::from_vector(self.object_to_world.transform_normal(&rec.geo_frame.n));
+
+            rec.wi = self.object_to_world * rec.wi;
         }
         hit
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        let mut moved_ray = ray.clone();
-        moved_ray.origin -= self.offset;
-        let mut hit = self.shape.ray_intersect(idx, &moved_ray);
+        let transformed_ray = self.object_to_world.inverse() * ray;
+        let mut hit = self.shape.ray_intersect(idx, &transformed_ray);
 
         if let Some(rec) = &mut hit {
-            rec.pos += self.offset;
+            rec.pos = self.object_to_world * rec.pos;
+
+            rec.sh_frame =
+                Frame::from_vector(self.object_to_world.transform_normal(&rec.sh_frame.n));
+            rec.geo_frame =
+                Frame::from_vector(self.object_to_world.transform_normal(&rec.geo_frame.n));
+
+            rec.wi = self.object_to_world * rec.wi;
         }
         hit
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
-        let mut moved_ray = ray.clone();
-        moved_ray.origin -= self.offset;
-        self.shape.shadow_ray_intersect(idx, &moved_ray)
+        let transformed_ray = self.object_to_world.inverse() * ray;
+        self.shape.shadow_ray_intersect(idx, &transformed_ray)
     }
 
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
-            return Some(Bbox3f::new(bbox.min + self.offset, bbox.max + self.offset));
+            // To compute the transformed bounding box we need to transform each point of the bbox
+            let mut transformed_bbox: Bbox3f =
+                Bbox3f::new_collapsed(self.object_to_world * bbox.corner(0));
+            for i in 1..8 {
+                transformed_bbox.expand_with(&(self.object_to_world * bbox.corner(i)));
+            }
+
+            return Some(transformed_bbox);
         }
         None
     }

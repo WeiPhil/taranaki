@@ -1,11 +1,11 @@
 use super::SamplingIntegratorPlugin;
+use crate::gen_struct_config;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     emitters::{EmitterDirectRecord, EmitterMeasure},
     ray::Ray,
     scene::Scene,
 };
-use crate::{gen_struct_config, utils::frame::Frame};
 use crate::{samplers::Sampler, utils::vector::*};
 
 pub struct SimpleIntegrator {}
@@ -38,11 +38,12 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
                     .lighthierarchy
                     .sample_direct(scene, &mut emit_direct_rec, true, sampler);
 
-            let bsdf_rec = BsdfRecord::from(&its);
+            let mut bsdf_rec = BsdfRecord::from(&its);
+            // set the outgoing direction to point to the emitter
+            let local_light_dir: Vector3f = its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap());
+            bsdf_rec.wo = Some(local_light_dir);
 
-            // eval * cos(theta)
-            let cosine = Frame::cos_theta(&its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
-            let bsdf_value = its.bsdf.eval(&bsdf_rec) * cosine;
+            let bsdf_value = its.bsdf.eval(&bsdf_rec);
 
             throughput.component_mul_assign(&value.component_mul(&bsdf_value));
             result += throughput;

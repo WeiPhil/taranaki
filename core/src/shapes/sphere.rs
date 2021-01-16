@@ -51,7 +51,7 @@ impl Sphere {
         radius *= config.radius;
 
         object_to_world = object_to_world * unscale * translation;
-        let world_to_object = object_to_world.inverse_transform();
+        let world_to_object = object_to_world.inverse();
 
         Sphere {
             shape_id: Shape::gen_shape_id(),

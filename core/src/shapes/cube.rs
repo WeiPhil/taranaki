@@ -64,7 +64,7 @@ impl Cube {
         let mut triangles = Vec::with_capacity(CUBE_FACES.len());
         let mut vertex_normals = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
         let mut vertex_text_coords = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
-        let mut to_world = Transform::from(config.to_world);
+        let to_world = Transform::from(config.to_world);
 
         for i in 0..CUBE_VERTEX_POSITIONS.len() {
             let vertex = Point3f::new(

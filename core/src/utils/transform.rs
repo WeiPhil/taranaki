@@ -5,8 +5,7 @@ use std::{
 
 use super::Float;
 use crate::{
-    gen_enum_config, gen_struct_config, ray::Ray, utils::parsing::from_row_vectors,
-    utils::vector::*,
+    gen_enum_config, gen_struct_config, ray::Ray, utils::parsing::from_rows, utils::vector::*,
 };
 use na::{
     Affine3, Matrix3, Matrix4, Perspective3, Projective3, Rotation3, SimilarityMatrix3,
@@ -26,7 +25,7 @@ pub type Perspective3f = Perspective3<Float>;
 #[derive(Debug, Clone, Copy)]
 pub struct Transform {
     matrix: Matrix4f,
-    inv_matrix: Option<Matrix4f>,
+    inv_matrix: Matrix4f,
 }
 
 impl Display for Transform {
@@ -43,12 +42,12 @@ impl Transform {
         for transform_config in config.0.into_iter().rev() {
             let next_transform: Transform = match transform_config {
                 TransformVariantConfig::RawMatrix(config) => Transform::raw(config.matrix),
-                TransformVariantConfig::Scale(config) => Transform::scale(config.scale),
-                TransformVariantConfig::Translate(config) => {
+                TransformVariantConfig::Scaling(config) => Transform::scale(config.scale),
+                TransformVariantConfig::Translation(config) => {
                     Transform::translation(config.translate)
                 }
                 TransformVariantConfig::Rotation(config) => {
-                    Transform::axis_rotation(config.axis, config.angle)
+                    Transform::axis_rotation(Unit::new_normalize(config.axis), config.angle)
                 }
                 TransformVariantConfig::Lookat(config) => {
                     Transform::lookat(config.origin, config.target, config.up)
@@ -64,71 +63,75 @@ impl Transform {
         &self.matrix
     }
 
-    pub fn inverse(&mut self) -> &Matrix4f {
-        if self.inv_matrix.is_none() {
-            let inv_matrix = Transform3f::from_matrix_unchecked(self.matrix)
-                .inverse()
-                .into_inner();
-
-            self.inv_matrix = Some(inv_matrix);
-        }
-        self.inv_matrix.as_ref().unwrap()
-    }
-
-    /// Returns a new inverse Transform
-    pub fn inverse_transform(&self) -> Transform {
+    /// Returns the inverse Transform
+    pub fn inverse(&self) -> Transform {
         Transform {
-            matrix: Transform3f::from_matrix_unchecked(self.matrix)
-                .inverse()
-                .into_inner(),
-            inv_matrix: Some(self.matrix),
+            matrix: self.inv_matrix,
+            inv_matrix: self.matrix,
         }
     }
 
     pub fn identity() -> Transform {
         Transform {
             matrix: Matrix4f::identity(),
-            inv_matrix: Some(Matrix4f::identity()),
+            inv_matrix: Matrix4f::identity(),
         }
     }
 
     pub fn raw(matrix: Matrix4f) -> Transform {
+        let transform = Transform3f::from_matrix_unchecked(matrix);
         Transform {
-            matrix: Transform3f::from_matrix_unchecked(matrix).into_inner(),
-            inv_matrix: None,
+            matrix,
+            inv_matrix: transform.inverse().into_inner(),
         }
     }
 
     pub fn translation(translation: Vector3f) -> Transform {
         Transform {
-            matrix: na::convert::<Translation3f, Transform3f>(Translation3f::from(translation))
-                .into_inner(),
-            inv_matrix: None,
+            matrix: Matrix4f::from_rows(&[
+                [1.0, 0.0, 0.0, translation.x].into(),
+                [0.0, 1.0, 0.0, translation.y].into(),
+                [0.0, 0.0, 1.0, translation.z].into(),
+                [0.0, 0.0, 0.0, 1.0].into(),
+            ]),
+            inv_matrix: Matrix4f::from_rows(&[
+                [1.0, 0.0, 0.0, -translation.x].into(),
+                [0.0, 1.0, 0.0, -translation.y].into(),
+                [0.0, 0.0, 1.0, -translation.z].into(),
+                [0.0, 0.0, 0.0, 1.0].into(),
+            ]),
         }
     }
 
     pub fn scale(scale: Vector3f) -> Transform {
         Transform {
-            matrix: Transform3f::from_matrix_unchecked(Matrix4f::new_nonuniform_scaling(&scale))
-                .into_inner(),
-            inv_matrix: None,
+            matrix: Matrix4f::from_rows(&[
+                [scale.x, 0.0, 0.0, 0.0].into(),
+                [0.0, scale.y, 0.0, 0.0].into(),
+                [0.0, 0.0, scale.z, 0.0].into(),
+                [0.0, 0.0, 0.0, 1.0].into(),
+            ]),
+            inv_matrix: Matrix4f::from_rows(&[
+                [1.0 / scale.x, 0.0, 0.0, 0.0].into(),
+                [0.0, 1.0 / scale.y, 0.0, 0.0].into(),
+                [0.0, 0.0, 1.0 / scale.z, 0.0].into(),
+                [0.0, 0.0, 0.0, 1.0].into(),
+            ]),
         }
     }
 
+    #[inline(always)]
     pub fn uniform_scale(scale: Float) -> Transform {
-        Transform {
-            matrix: Transform3f::from_matrix_unchecked(Matrix4f::new_scaling(scale)).into_inner(),
-            inv_matrix: None,
-        }
+        Transform::scale(Vector3f::new(scale, scale, scale))
     }
 
     pub fn axis_rotation(axis: Unit<Vector3f>, angle: Float) -> Transform {
+        let transform = Transform3f::from_matrix_unchecked(
+            Rotation3f::from_axis_angle(&axis, angle.to_radians()).to_homogeneous(),
+        );
         Transform {
-            matrix: Transform3f::from_matrix_unchecked(
-                Rotation3f::from_axis_angle(&axis, angle.to_radians()).to_homogeneous(),
-            )
-            .into_inner(),
-            inv_matrix: None,
+            matrix: transform.into_inner(),
+            inv_matrix: transform.inverse().into_inner(),
         }
     }
 
@@ -137,20 +140,23 @@ impl Transform {
             Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(&origin, &target, &up));
         Transform {
             matrix: lookat_inverse.inverse().into_inner(),
-            inv_matrix: Some(lookat_inverse.into_inner()),
+            inv_matrix: lookat_inverse.into_inner(),
         }
     }
 
     pub fn perspective(aspect: Float, fovy: Float, znear: Float, zfar: Float) -> Transform {
+        let transform = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
+            aspect, fovy, znear, zfar,
+        ));
         Transform {
-            matrix: Matrix4f::new_perspective(aspect, fovy, znear, zfar),
-            inv_matrix: None,
+            matrix: transform.into_inner(),
+            inv_matrix: transform.inverse().into_inner(),
         }
     }
 
-    pub fn transform_normal(&mut self, normal: &Normal3f) -> Normal3f {
+    pub fn transform_normal(&self, normal: &Normal3f) -> Normal3f {
         let (x, y, z) = (normal.x, normal.y, normal.z);
-        let inverse = self.inverse();
+        let inverse = self.inv_matrix;
 
         Normal3f::new(
             inverse[(0, 0)] * x + inverse[(1, 0)] * y + inverse[(2, 0)] * z,
@@ -158,125 +164,6 @@ impl Transform {
             inverse[(0, 2)] * x + inverse[(1, 2)] * y + inverse[(2, 2)] * z,
         )
         .normalize()
-    }
-}
-
-/// Different abstract representation of a transform
-/// used for scene configuration files
-pub enum TransformVariant {
-    RawMatrix(RawMatrix),
-    Scale(Scale),
-    Translate(Translate),
-    Rotation(Rotation),
-    Lookat(Lookat),
-}
-
-gen_struct_config!(TransformConfig for Transform, {
-    Vec<TransformVariantConfig> = vec![TransformVariantConfig::RawMatrix(RawMatrixConfig::default())]
-});
-
-gen_enum_config!(TransformVariantConfig for TransformVariant, {
-    RawMatrix as "raw" : RawMatrixConfig,
-    Scale as "scale" : ScaleConfig,
-    Translate as "translate" : TranslateConfig,
-    Rotation as "rotation" : RotationConfig,
-    Lookat as "lookat" : LookatConfig,
-});
-
-/// A raw matrix
-#[derive(Debug)]
-pub struct RawMatrix {
-    matrix: Matrix4f,
-}
-
-gen_struct_config!(RawMatrixConfig for RawMatrix, {
-    #[serde(deserialize_with = "from_row_vectors")]
-    matrix : Matrix4f where "default_matrix" = Matrix4f::identity()
-});
-
-impl RawMatrix {
-    pub fn new(config: RawMatrixConfig) -> RawMatrix {
-        RawMatrix {
-            matrix: config.matrix,
-        }
-    }
-}
-
-/// A lookat transform interpreted as a left handed lookat transform but
-/// internally converted to a right handed lookat for the renderer
-#[derive(Debug)]
-pub struct Lookat {
-    origin: Point3f,
-    target: Point3f,
-    up: Vector3f,
-}
-
-gen_struct_config!(LookatConfig for Lookat, {
-    origin: Point3f where "default_origin" = Point3f::new(0.0,0.0,-1.0),
-    target: Point3f where "default_target" = Point3f::origin(),
-    up: Vector3f where "default_up" = Vector3f::new(0.0,1.0,0.0)
-});
-
-impl Lookat {
-    pub fn new(config: LookatConfig) -> Lookat {
-        Lookat {
-            origin: config.origin,
-            target: config.target,
-            up: config.up,
-        }
-    }
-}
-
-/// A translation transform from a vector
-#[derive(Debug)]
-pub struct Translate {
-    translate: Vector3f,
-}
-
-gen_struct_config!(TranslateConfig for Translate, { translate : Vector3f where "default_translate" = Vector3f::new(0.0,0.0,0.0) });
-
-impl Translate {
-    pub fn new(config: TranslateConfig) -> Translate {
-        Translate {
-            translate: config.translate,
-        }
-    }
-}
-
-/// A scaling transform from a vector
-#[derive(Debug)]
-pub struct Scale {
-    scale: Vector3f,
-}
-
-gen_struct_config!(ScaleConfig for Scale, { scale : Vector3f where "default_scale" = Vector3f::new(1.0,1.0,1.0) });
-
-impl Scale {
-    pub fn new(config: ScaleConfig) -> Scale {
-        Scale {
-            scale: config.scale,
-        }
-    }
-}
-
-/// A rotation transform from a vector and an axis
-#[derive(Debug)]
-pub struct Rotation {
-    axis: Unit<Vector3f>,
-    angle: Float,
-}
-
-gen_struct_config!(RotationConfig for Rotation, {
-    axis : Unit<Vector3f> where "default_axis" = Vector3f::z_axis(),
-    angle : Float where "default_angle" = 0.0
-});
-
-impl Rotation {
-    pub fn new(config: RotationConfig) -> Rotation {
-        Rotation {
-            axis: config.axis,
-            angle: config.angle,
-        }
     }
 }
 
@@ -317,10 +204,9 @@ macro_rules! impl_transform_mul_variant {
 }
 
 impl_transform_mul_variant!(self, other; Transform => {
-    let matrix = self.matrix * other.matrix;
     Transform {
-        matrix,
-        inv_matrix: None,
+        matrix : self.matrix * other.matrix,
+        inv_matrix: other.inv_matrix * self.inv_matrix,
     }
 });
 
@@ -343,6 +229,44 @@ impl_transform_mul_variant!(self, ray; Ray => {
 impl MulAssign for Transform {
     fn mul_assign(&mut self, rhs: Self) {
         self.matrix *= rhs.matrix;
-        self.inv_matrix = None;
+        self.inv_matrix = rhs.inv_matrix * self.inv_matrix;
     }
 }
+
+// Different abstract representation of a transform
+// used for scene configuration files
+gen_enum_config!(TransformVariantConfig, {
+    RawMatrix as "raw" : RawMatrixConfig,
+    Scaling as "scaling" : ScalingConfig,
+    Translation as "translation" : TranslationConfig,
+    Rotation as "rotation" : RotationConfig,
+    Lookat as "lookat" : LookatConfig,
+});
+
+gen_struct_config!(TransformConfig for Transform, {
+    Vec<TransformVariantConfig> = vec![TransformVariantConfig::RawMatrix(RawMatrixConfig::default())]
+});
+
+// A raw matrix
+gen_struct_config!(RawMatrixConfig, {
+    #[serde(deserialize_with = "from_rows")]
+    matrix : Matrix4f where "default_matrix" = Matrix4f::identity()
+});
+
+// A lookat transform interpreted as a left handed lookat transform but
+// internally converted to a right handed lookat for the renderer
+gen_struct_config!(LookatConfig, {
+    origin: Point3f where "default_origin" = Point3f::new(0.0,0.0,-1.0),
+    target: Point3f where "default_target" = Point3f::origin(),
+    up: Vector3f where "default_up" = Vector3f::new(0.0,1.0,0.0)
+});
+
+// A translation transform from a vector
+gen_struct_config!(TranslationConfig, { translate : Vector3f where "default_translate" = Vector3f::new(0.0,0.0,0.0) });
+// A scaling transform from a vector
+gen_struct_config!(ScalingConfig, { scale : Vector3f where "default_scale" = Vector3f::new(1.0,1.0,1.0) });
+// A rotation transform from an angle and an axis
+gen_struct_config!(RotationConfig, {
+    axis : Vector3f where "default_axis" = Vector3f::new(0.0,0.0,1.0),
+    angle : Float where "default_angle" = 0.0
+});

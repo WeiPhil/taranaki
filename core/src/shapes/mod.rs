@@ -1,14 +1,12 @@
 pub mod cube;
 pub mod instance;
-pub mod instancerot;
 pub mod movingsphere;
 pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;
 
 pub use self::{
-    cube::*, instance::Instance, instancerot::InstanceRot, movingsphere::*, rectangle::*,
-    sphere::*, trianglemesh::*,
+    cube::*, instance::Instance, movingsphere::*, rectangle::*, sphere::*, trianglemesh::*,
 };
 use super::{bbox::Bbox3f, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
 use crate::{
@@ -68,7 +66,6 @@ pub enum Shape {
     Rectangle(Rectangle),
     Cube(Cube),
     Instance(Instance),
-    InstanceRot(InstanceRot),
     Medium(Medium),
 }
 
@@ -89,7 +86,6 @@ pub enum ShapeRef<'shape> {
     Rectangle(&'shape Rectangle),
     Cube(&'shape Cube),
     Instance(&'shape Instance),
-    InstanceRot(&'shape InstanceRot),
     Medium(MediumRef<'shape>),
 }
 
@@ -145,7 +141,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.get_num_primitives(),
             Shape::Cube(shape) => shape.get_num_primitives(),
             Shape::Instance(shape) => shape.get_num_primitives(),
-            Shape::InstanceRot(shape) => shape.get_num_primitives(),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.get_num_primitives(),
             },
@@ -161,7 +156,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.get_shape_id(),
             Shape::Cube(shape) => shape.get_shape_id(),
             Shape::Instance(shape) => shape.get_shape_id(),
-            Shape::InstanceRot(shape) => shape.get_shape_id(),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.get_shape_id(),
             },
@@ -178,7 +172,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.ray_intersect_shape(ray),
             Shape::Cube(shape) => shape.ray_intersect_shape(ray),
             Shape::Instance(shape) => shape.ray_intersect_shape(ray),
-            Shape::InstanceRot(shape) => shape.ray_intersect_shape(ray),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.ray_intersect_shape(ray),
             },
@@ -194,7 +187,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.ray_intersect(idx, ray),
             Shape::Cube(shape) => shape.ray_intersect(idx, ray),
             Shape::Instance(shape) => shape.ray_intersect(idx, ray),
-            Shape::InstanceRot(shape) => shape.ray_intersect(idx, ray),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.ray_intersect(idx, ray),
             },
@@ -210,7 +202,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
             Shape::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
             Shape::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
-            Shape::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray),
             },
@@ -226,7 +217,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
             Shape::Cube(shape) => shape.bbox(idx, time_start, time_end),
             Shape::Instance(shape) => shape.bbox(idx, time_start, time_end),
-            Shape::InstanceRot(shape) => shape.bbox(idx, time_start, time_end),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.bbox(idx, time_start, time_end),
             },
@@ -242,7 +232,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.is_emitter(),
             Shape::Cube(shape) => shape.is_emitter(),
             Shape::Instance(shape) => shape.is_emitter(),
-            Shape::InstanceRot(shape) => shape.is_emitter(),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.is_emitter(),
             },
@@ -258,7 +247,6 @@ impl ShapePlugin for Shape {
             Shape::Rectangle(shape) => shape.emitter(),
             Shape::Cube(shape) => shape.emitter(),
             Shape::Instance(shape) => shape.emitter(),
-            Shape::InstanceRot(shape) => shape.emitter(),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.emitter(),
             },
@@ -278,7 +266,6 @@ impl Display for Shape {
                 Shape::Rectangle(shape) => shape.to_string(),
                 Shape::Cube(shape) => shape.to_string(),
                 Shape::Instance(shape) => shape.to_string(),
-                Shape::InstanceRot(shape) => shape.to_string(),
                 Shape::Medium(shape) => match shape {
                     Medium::Homogeneous(medium) => medium.to_string(),
                 },
@@ -297,7 +284,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.get_num_primitives(),
             ShapeRef::Cube(shape) => shape.get_num_primitives(),
             ShapeRef::Instance(shape) => shape.get_num_primitives(),
-            ShapeRef::InstanceRot(shape) => shape.get_num_primitives(),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.get_num_primitives(),
             },
@@ -313,7 +299,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.get_shape_id(),
             ShapeRef::Cube(shape) => shape.get_shape_id(),
             ShapeRef::Instance(shape) => shape.get_shape_id(),
-            ShapeRef::InstanceRot(shape) => shape.get_shape_id(),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.get_shape_id(),
             },
@@ -330,7 +315,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::InstanceRot(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.ray_intersect_shape(ray),
             },
@@ -346,7 +330,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::InstanceRot(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.ray_intersect(idx, ray),
             },
@@ -362,7 +345,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::InstanceRot(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray),
             },
@@ -378,7 +360,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::InstanceRot(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.bbox(idx, time_start, time_end),
             },
@@ -394,7 +375,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.is_emitter(),
             ShapeRef::Cube(shape) => shape.is_emitter(),
             ShapeRef::Instance(shape) => shape.is_emitter(),
-            ShapeRef::InstanceRot(shape) => shape.is_emitter(),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.is_emitter(),
             },
@@ -410,7 +390,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.emitter(),
             ShapeRef::Cube(shape) => shape.emitter(),
             ShapeRef::Instance(shape) => shape.emitter(),
-            ShapeRef::InstanceRot(shape) => shape.emitter(),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.emitter(),
             },
@@ -430,7 +409,6 @@ impl Display for ShapeRef<'_> {
                 ShapeRef::Rectangle(shape) => shape.to_string(),
                 ShapeRef::Cube(shape) => shape.to_string(),
                 ShapeRef::Instance(shape) => shape.to_string(),
-                ShapeRef::InstanceRot(shape) => shape.to_string(),
                 ShapeRef::Medium(shape) => match shape {
                     MediumRef::Homogeneous(medium) => medium.to_string(),
                 },

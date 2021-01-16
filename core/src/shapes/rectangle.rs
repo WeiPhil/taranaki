@@ -43,7 +43,7 @@ gen_struct_config!(RectangleConfig for Rectangle, {
 impl Rectangle {
     pub fn new(config: RectangleConfig) -> Rectangle {
         let object_to_world: Transform = config.to_world.into();
-        let world_to_object: Transform = object_to_world.inverse_transform();
+        let world_to_object: Transform = object_to_world.inverse();
         Rectangle {
             shape_id: Shape::gen_shape_id(),
             bsdf: Arc::new(config.bsdf.into()),
@@ -71,12 +71,7 @@ impl ShapePlugin for Rectangle {
 
     fn ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         // Transform ray from world to object coordinates
-        let mut local_ray = ray.clone();
-        local_ray.update_with(
-            self.world_to_object * ray.origin,
-            self.world_to_object * ray.dir,
-            false,
-        );
+        let local_ray = self.world_to_object * ray;
 
         let t = -local_ray.origin.z / local_ray.dir.z;
 
@@ -90,10 +85,11 @@ impl ShapePlugin for Rectangle {
             return None;
         }
 
-        let local_n = Normal3f::new(0.0, 0.0, 1.0);
         let uv = Point2f::new(0.5 * (local_p.x + 1.0), 0.5 * (local_p.y + 1.0));
 
-        let n: Normal3f = (self.object_to_world * local_n).normalize();
+        let n: Normal3f = self
+            .object_to_world
+            .transform_normal(&Normal3f::new(0.0, 0.0, 1.0));
 
         // Both the shading and geometric frame are equivalent for rectangles
         let sh_frame = Frame::from_vector(n);

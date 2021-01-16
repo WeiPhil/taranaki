@@ -18,7 +18,7 @@ fov = 30.0
   [sensor.film]
   height = 768
   width = 768
-  
+
 [[shape]]
 type = "obj"
 filename = "data/ajax.obj"
