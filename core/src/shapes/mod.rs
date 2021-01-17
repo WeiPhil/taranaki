@@ -8,17 +8,17 @@ pub mod trianglemesh;
 pub use self::{
     cube::*, instance::Instance, movingsphere::*, rectangle::*, sphere::*, trianglemesh::*,
 };
-use super::{bbox::Bbox3f, bsdfs::Bsdf, emitters::Emitter, mediums::Medium};
+
 use crate::{
+    bbox::Bbox3f,
+    emitters::Emitter,
     gen_enum_config,
+    mediums::Medium,
     mediums::MediumRef,
-    utils::{
-        frame::Frame,
-        vector::{Point2f, Point3f, Vector3f},
-        Float,
-    },
+    ray::Ray,
+    records::ItsRecord,
+    utils::{Float, UInt},
 };
-use crate::{ray::Ray, utils::UInt};
 
 use std::sync::{atomic::Ordering, Arc};
 use std::{fmt::Display, sync::atomic::AtomicU32};
@@ -27,35 +27,6 @@ use std::{fmt::Display, sync::atomic::AtomicU32};
 pub type ShapeId = UInt;
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
-
-/// An intersection record storing all the relevant information  representing the data at the intersection.
-/// This should never outlive the bsdf it refers too
-// #[derive(Clone)]
-pub struct ItsRecord<'its> {
-    /// The incident ray's direction (in local coordinates)
-    pub wi: Vector3f,
-
-    /// The distance travelled along a ray
-    pub t: Float,
-
-    /// The position in world coordinates of the intersection
-    pub pos: Point3f,
-
-    /// The geometric frame of the intersection using the true geometry normal
-    pub geo_frame: Frame,
-
-    /// The shading frame of the intersection with interpolated vertex normals
-    pub sh_frame: Frame,
-
-    /// The uv coordinate at the intersection
-    pub uv: Point2f,
-
-    /// A refernce to the BSDF at the intersection point
-    pub bsdf: &'its Bsdf,
-
-    /// A reference to the underlying shape if any
-    pub shape: ShapeRef<'its>,
-}
 
 /// A generic shape enum to store concrete types that implement the ShapePlugin trait
 #[derive(Debug)]
@@ -119,6 +90,12 @@ pub trait ShapePlugin {
 
     /// returns a reference to the associated emitter or None if none are associated
     fn emitter(&self) -> Option<&Arc<Emitter>>;
+
+    /**** Sampling logic *****/
+
+    // /** Uniformly samples a position on the shape and returns the sampled position,
+    //  *  the associated shading normal and the pdf
+    // */
 }
 
 /** Shape **/
@@ -413,55 +390,6 @@ impl Display for ShapeRef<'_> {
                     MediumRef::Homogeneous(medium) => medium.to_string(),
                 },
             }
-        )
-    }
-}
-
-/** Intersection Record **/
-
-/// An intersection record filled when tracing against the acceleration datastructure
-impl<'its> ItsRecord<'its> {
-    pub fn new(
-        wi: Vector3f,
-        t: Float,
-        pos: Point3f,
-        geo_frame: Frame,
-        sh_frame: Frame,
-        uv: Point2f,
-        bsdf: &'its Bsdf,
-        shape: ShapeRef<'its>,
-    ) -> ItsRecord<'its> {
-        ItsRecord {
-            wi,
-            t,
-            pos,
-            geo_frame,
-            sh_frame,
-            uv,
-            bsdf,
-            shape,
-        }
-    }
-}
-
-impl Display for ItsRecord<'_> {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "\nItsRecord [ wi = {}
-            t = {}
-            p = {:?} 
-            geo_frame = {:?} 
-            sh_frame = {:?} 
-            uv = {:?},
-            shape = {:?} ]",
-            self.wi,
-            self.t,
-            self.pos.coords.as_slice(),
-            self.geo_frame,
-            self.sh_frame,
-            self.uv.coords.as_slice(),
-            self.shape,
         )
     }
 }

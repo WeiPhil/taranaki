@@ -3,11 +3,8 @@ use crate::{
     bsdfs::Bsdf,
     emitters::Emitter,
     ray::Ray,
-    shapes::ItsRecord,
-    shapes::PrimIdx,
-    shapes::Shape,
-    shapes::ShapeRef,
-    shapes::{ShapeId, ShapePlugin},
+    records::ItsRecord,
+    shapes::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef},
     utils::frame::Frame,
     utils::{vector::*, Float},
 };

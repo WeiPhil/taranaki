@@ -4,12 +4,13 @@ pub mod null;
 pub mod roughmirror;
 
 pub use self::{dielectric::*, diffuse::*, null::*, roughmirror::*};
-use crate::phases::PhaseFunction;
 
-use super::shapes::ItsRecord;
-use crate::gen_enum_config;
-use crate::phases::PhaseFunctionConfig;
-use crate::utils::{vector::*, Float};
+use crate::{
+    gen_enum_config,
+    phases::{PhaseFunction, PhaseFunctionConfig},
+    records::ItsRecord,
+    utils::{vector::*, Float},
+};
 use std::fmt::Display;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait

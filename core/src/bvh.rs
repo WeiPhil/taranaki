@@ -1,7 +1,7 @@
 use super::{
     bbox::Bbox3f,
     ray::Ray,
-    shapes::ItsRecord,
+    records::ItsRecord,
     shapes::{PrimIdx, Shape},
 };
 use crate::shapes::ShapePlugin;

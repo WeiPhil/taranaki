@@ -1,8 +1,9 @@
 use std::fmt::Display;
 
-use super::{EmitterDirectRecord, EmitterPlugin};
 use crate::{
+    emitters::EmitterPlugin,
     gen_struct_config,
+    records::{EmitterDirectRecord, ShapePositionSample},
     utils::Float,
     utils::{vector::*, INV_4PI},
 };
@@ -36,8 +37,11 @@ impl EmitterPlugin for Point {
         let inv_dist = 1.0 / dir_norm;
         rec.dist = Some(dir_norm);
         rec.dir = Some(dir.normalize());
-        rec.emit_n = Some(Normal3f::zeros());
-        rec.emit_pos = Some(self.position);
+        rec.emitter_sample = Some(ShapePositionSample {
+            pos: self.position,
+            n: Normal3f::zeros(),
+            pdf: 1.0,
+        });
         rec.emitter = None;
         (self.intensity * INV_4PI * inv_dist * inv_dist, 1.0)
     }

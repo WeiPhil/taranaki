@@ -15,9 +15,8 @@ use glium::{
 };
 
 use taranaki_core::{
-    config::RenderConfiguration,
     film::{Film, Pixel},
-    renderer::render,
+    renderer::{render, RenderConfiguration},
     scene::Scene,
 };
 

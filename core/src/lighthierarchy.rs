@@ -3,8 +3,12 @@ use crate::scene::Scene;
 use std::sync::Arc;
 
 use crate::{
-    emitters::Emitter, emitters::EmitterDirectRecord, emitters::EmitterPlugin, samplers::Sampler,
-    samplers::SamplerPlugin, utils::vector::Color3f, utils::Float,
+    emitters::{Emitter, EmitterPlugin},
+    records::EmitterDirectRecord,
+    samplers::Sampler,
+    samplers::SamplerPlugin,
+    utils::vector::Color3f,
+    utils::Float,
 };
 /**
  *  A simplistic light hierarchy to sample lights efficiently.
@@ -62,8 +66,11 @@ impl LightHierarchy {
         let (value, pdf_emitter) = emitter.sample_direct(rec, sampler.next_2d());
 
         if check_visibility {
-            let shadow_ray =
-                Ray::new_shadow(rec.emit_pos.unwrap(), rec.dir.unwrap(), rec.dist.unwrap());
+            let shadow_ray = Ray::new_shadow(
+                rec.emitter_sample.as_ref().unwrap().pos,
+                rec.dir.unwrap(),
+                rec.dist.unwrap(),
+            );
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return (Color3f::zeros(), 0.0);
             }

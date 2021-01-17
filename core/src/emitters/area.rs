@@ -6,8 +6,10 @@ use std::{
     sync::{Arc, Weak},
 };
 
-use super::{EmitterDirectRecord, EmitterPlugin};
-use crate::{gen_struct_config, shapes::Shape, textures::Texture, utils::vector::*, utils::Float};
+use crate::{
+    emitters::EmitterPlugin, gen_struct_config, records::EmitterDirectRecord, shapes::Shape,
+    textures::Texture, utils::vector::*, utils::Float,
+};
 
 #[derive(Debug, Clone)]
 pub struct Area {

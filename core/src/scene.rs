@@ -1,9 +1,7 @@
-use super::{
-    bbox::Bbox3f, bvh::BVH, integrators::Integrator, ray::Ray, sensors::Sensor, shapes::ItsRecord,
-};
 use crate::{
-    emitters::Emitter, lighthierarchy::LightHierarchy, samplers::Sampler, shapes::Shape,
-    utils::Float,
+    bbox::Bbox3f, bvh::BVH, emitters::Emitter, integrators::Integrator,
+    lighthierarchy::LightHierarchy, ray::Ray, records::ItsRecord, samplers::Sampler,
+    sensors::Sensor, shapes::Shape, utils::Float,
 };
 use std::{fmt::Display, sync::Arc};
 

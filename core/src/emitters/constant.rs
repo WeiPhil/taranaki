@@ -1,8 +1,9 @@
-use super::{EmitterDirectRecord, EmitterPlugin};
 use crate::textures::TextureConfig;
 use crate::utils::parsing::from_texture_or_array;
 use crate::{
+    emitters::EmitterPlugin,
     gen_struct_config,
+    records::EmitterDirectRecord,
     textures::{Texture, TexturePlugin},
     utils::vector::*,
     utils::Float,

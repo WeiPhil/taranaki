@@ -2,8 +2,8 @@ use super::SamplingIntegratorPlugin;
 use crate::gen_struct_config;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
-    emitters::{EmitterDirectRecord, EmitterMeasure},
     ray::Ray,
+    records::{EmitterDirectRecord, SamplingMeasure},
     scene::Scene,
 };
 use crate::{samplers::Sampler, utils::vector::*};
@@ -31,7 +31,7 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
         let mut result = Vector3f::zeros();
 
         if let Some(its) = scene.ray_intersect(&ray) {
-            let mut emit_direct_rec = EmitterDirectRecord::from(&its, EmitterMeasure::Area);
+            let mut emit_direct_rec = EmitterDirectRecord::from(&its, SamplingMeasure::Area);
 
             let (value, _pdf) =
                 scene

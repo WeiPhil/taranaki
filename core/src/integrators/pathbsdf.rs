@@ -1,14 +1,12 @@
-use super::SamplingIntegratorPlugin;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
-    emitters::{EmitterDirectRecord, EmitterPlugin},
+    emitters::EmitterPlugin,
     gen_struct_config,
+    integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    samplers::SamplerPlugin,
+    records::{EmitterDirectRecord, SamplingMeasure},
+    samplers::{Sampler, SamplerPlugin},
     scene::Scene,
-};
-use crate::{
-    samplers::Sampler,
     shapes::ShapePlugin,
     utils::{vector::*, UInt},
 };
@@ -45,8 +43,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
         while let Some(its) = scene.ray_intersect(&ray) {
             if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
-                let emitter_rec =
-                    EmitterDirectRecord::from(&its, crate::emitters::EmitterMeasure::Area);
+                let emitter_rec = EmitterDirectRecord::from(&its, SamplingMeasure::Area);
                 throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
                 result += throughput;
                 return result;
