@@ -4,7 +4,8 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    utils::{vector::*, Float},
+    records::ShapePositionSample,
+    utils::{pmf::PMF, vector::*, Float},
 };
 use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
 use crate::{shapes::instance::InstanceConfig, utils::frame::Frame};
@@ -55,6 +56,15 @@ pub struct TriangleMesh {
 
     /// The bounding box of the entire mesh
     bbox: Bbox3f,
+
+    /// The surface area of the mesh
+    area: Float,
+
+    /// The inverse of the surface area of the mesh
+    inv_area: Float,
+
+    /// The discrete probability distribution to sample a triangle proportional to its area on the mesh
+    area_dist: PMF,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -178,6 +188,15 @@ impl TriangleMesh {
 
         let bbox = TriangleMesh::compute_bbox(&vertex_positions);
 
+        // Construct a pmf to sample a triangle proportional to its area
+        let mut area_dist = PMF::new(face_count);
+        for index in 0..face_count {
+            area_dist.add_value(triangles[index].area(&vertex_positions));
+        }
+        area_dist.normalize();
+        let area = area_dist.sum();
+        let inv_area = 1.0 / area;
+
         TriangleMesh {
             shape_id: Shape::gen_shape_id(),
             triangles,
@@ -189,6 +208,9 @@ impl TriangleMesh {
             emitter,
             bsdf,
             bbox,
+            area,
+            inv_area,
+            area_dist,
         }
     }
 
@@ -275,11 +297,11 @@ impl ShapePlugin for TriangleMesh {
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        Triangle::ray_intersect(idx, &self, &ray)
+        self.triangles[idx].ray_intersect(&self, &ray)
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
-        Triangle::shadow_ray_intersect(idx, &self, &ray)
+        self.triangles[idx].shadow_ray_intersect(&self, &ray)
     }
 
     fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
@@ -312,6 +334,27 @@ impl ShapePlugin for TriangleMesh {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
+    }
+
+    fn inverse_area(&self) -> Float {
+        self.inv_area
+    }
+
+    fn area(&self) -> Float {
+        self.area
+    }
+
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        // First sample a triangle proportionally to its surface area
+        let triangle = self.area_dist.sample(sample.x);
+
+        // ShapePositionSample {}
+        todo!()
+    }
+
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        pos_sample.pdf = self.inv_area;
+        self.inv_area
     }
 }
 
@@ -362,8 +405,11 @@ impl Display for TriangleMesh {
             fmt,
             "Mesh [ vertices_count = {:?}
             faces_count = {:?} 
-            is_emitter = {:?} ]",
-            -1, -1, self.emitter
+            is_emitter = {:?} ,
+            area = {:?},
+            inv_area = {:?},
+            area_dist = {:?}]",
+            -1, -1, self.emitter, self.area, self.inv_area, self.area_dist
         )
     }
 }
@@ -371,7 +417,7 @@ impl Display for TriangleMesh {
 /****** Triangle Primitive ********/
 
 #[derive(Debug, Clone)]
-/// A triangle only stores the indices to the three vertices stored in a some vertex buffer (usually vertex_positions in a TriMesh)
+/// A triangle only stores the indices to the three vertices stored in some vertex buffer (usually vertex_positions in a TriMesh)
 pub struct Triangle {
     pub indexes: [usize; 3],
 }
@@ -380,19 +426,13 @@ impl Triangle {
     /// Ray-triangle intersection using the Moeller and Trumbore algorithm (https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm)
     #[allow(clippy::many_single_char_names)]
     pub fn ray_intersect<'its>(
-        idx: PrimIdx,
+        &self,
         trimesh: &'its TriangleMesh,
         ray: &Ray,
     ) -> Option<ItsRecord<'its>> {
-        let triangle = &trimesh.triangles()[idx];
-
-        let idx0 = triangle.indexes[0];
-        let idx1 = triangle.indexes[1];
-        let idx2 = triangle.indexes[2];
-
-        let p0: Point3f = trimesh.vertex_positions()[idx0];
-        let p1: Point3f = trimesh.vertex_positions()[idx1];
-        let p2: Point3f = trimesh.vertex_positions()[idx2];
+        let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
+        let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
+        let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
 
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
@@ -433,9 +473,9 @@ impl Triangle {
 
                 // If vertex normals are available compute correct shading frame else fallback to geo_frame
                 let sh_frame = if let Some(vertex_normals) = trimesh.vertex_normals() {
-                    let sh_n = (bary.x * vertex_normals[idx0]
-                        + bary.y * vertex_normals[idx1]
-                        + bary.z * vertex_normals[idx2])
+                    let sh_n = (bary.x * vertex_normals[self.indexes[0]]
+                        + bary.y * vertex_normals[self.indexes[1]]
+                        + bary.z * vertex_normals[self.indexes[2]])
                         .normalize();
 
                     // Ensures that the geometric and shading normals face the same direction
@@ -467,16 +507,10 @@ impl Triangle {
     }
 
     #[allow(clippy::many_single_char_names)]
-    pub fn shadow_ray_intersect<'a>(idx: PrimIdx, trimesh: &'a TriangleMesh, ray: &Ray) -> bool {
-        let triangle = &trimesh.triangles()[idx];
-
-        let idx0 = triangle.indexes[0];
-        let idx1 = triangle.indexes[1];
-        let idx2 = triangle.indexes[2];
-
-        let p0: Point3f = trimesh.vertex_positions()[idx0];
-        let p1: Point3f = trimesh.vertex_positions()[idx1];
-        let p2: Point3f = trimesh.vertex_positions()[idx2];
+    pub fn shadow_ray_intersect<'a>(&self, trimesh: &'a TriangleMesh, ray: &Ray) -> bool {
+        let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
+        let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
+        let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
 
         let edge1: Vector3f = p1 - p0;
         let edge2: Vector3f = p2 - p0;
@@ -501,6 +535,15 @@ impl Triangle {
         } else {
             false
         }
+    }
+
+    pub fn area(&self, vertex_positions: &[Point3f]) -> Float {
+        let p0 = vertex_positions[self.indexes[0]];
+        let p1 = vertex_positions[self.indexes[1]];
+        let p2 = vertex_positions[self.indexes[2]];
+        let edge1 = p1 - p0;
+        let edge2 = p2 - p0;
+        0.5 * edge1.cross(&edge2).norm()
     }
 }
 

@@ -3,7 +3,7 @@ use crate::{
     bsdfs::Bsdf,
     emitters::Emitter,
     ray::Ray,
-    records::ItsRecord,
+    records::{ItsRecord, ShapePositionSample},
     shapes::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef},
     utils::frame::Frame,
     utils::{vector::*, Float},
@@ -119,6 +119,22 @@ impl ShapePlugin for Homogeneous {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.boundary.emitter()
+    }
+
+    fn inverse_area(&self) -> Float {
+        self.boundary.inverse_area()
+    }
+
+    fn area(&self) -> Float {
+        self.boundary.area()
+    }
+
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        self.boundary.sample_position(sample)
+    }
+
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        self.boundary.pdf_position(pos_sample)
     }
 }
 

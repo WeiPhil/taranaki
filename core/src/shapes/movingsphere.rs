@@ -4,6 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     ray::Ray,
+    records::ShapePositionSample,
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float, *},
@@ -24,6 +25,7 @@ pub struct MovingSphere {
     time_start: Float,
     time_end: Float,
     pub emitter: Option<Arc<Emitter>>,
+    inv_area: Float,
 }
 
 gen_struct_config!(MovingSphereConfig for MovingSphere, {
@@ -48,6 +50,7 @@ impl MovingSphere {
             time_start: config.time_start,
             time_end: config.time_end,
             emitter: None,
+            inv_area: 1.0 / (4.0 * PI * config.radius * config.radius),
         }
     }
 
@@ -187,6 +190,22 @@ impl ShapePlugin for MovingSphere {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
+    }
+
+    fn inverse_area(&self) -> Float {
+        self.inv_area
+    }
+
+    fn area(&self) -> Float {
+        4.0 * PI * self.radius * self.radius
+    }
+
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        todo!()
+    }
+
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        todo!()
     }
 }
 

@@ -1,9 +1,11 @@
 use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
+    records::ShapePositionSample,
     utils::{
         frame::Frame,
         transform::{Transform, TransformConfig},
+        vector::Vector2f,
         Float,
     },
     {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
@@ -132,6 +134,26 @@ impl ShapePlugin for Instance {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.shape.emitter()
+    }
+
+    #[inline(always)]
+    fn inverse_area(&self) -> Float {
+        self.shape.inverse_area()
+    }
+
+    #[inline(always)]
+    fn area(&self) -> Float {
+        self.shape.area()
+    }
+
+    #[inline(always)]
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        self.shape.sample_position(sample)
+    }
+
+    #[inline(always)]
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        self.shape.pdf_position(pos_sample)
     }
 }
 

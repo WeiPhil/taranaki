@@ -42,13 +42,18 @@ impl Perspective {
 
         // After projecting into clip space we rescale the image space between 0 and 1 and make sure
         // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
-        let to_ndc = Transform::scale(Vector3f::new(0.5, -0.5, 1.0))
-            * Transform::translation(Vector3f::new(1.0, -1.0, 0.0));
+        let to_ndc = Transform::scale(Vector3f::new(-0.5, -0.5, 1.0))
+            * Transform::translation(Vector3f::new(-1.0, -1.0, 0.0));
 
         /* Applies a perspective projection followed by a translation and
         scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
         let camera_to_sample = to_ndc * perspective;
         let sample_to_camera = camera_to_sample.inverse();
+
+        println!(
+            "config.to_world.into() {}",
+            Transform::from(config.to_world.clone())
+        );
 
         Perspective {
             film: Arc::new(film),

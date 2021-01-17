@@ -71,6 +71,14 @@ impl Transform {
         }
     }
 
+    /// Returns the transpose Transform
+    pub fn transpose(&self) -> Transform {
+        Transform {
+            matrix: self.matrix.transpose(),
+            inv_matrix: self.inv_matrix.transpose(),
+        }
+    }
+
     pub fn identity() -> Transform {
         Transform {
             matrix: Matrix4f::identity(),
@@ -135,19 +143,46 @@ impl Transform {
         }
     }
 
-    pub fn lookat(origin: Point3f, target: Point3f, up: Vector3f) -> Transform {
-        let lookat_inverse =
-            Transform3f::from_matrix_unchecked(Matrix4f::look_at_rh(&origin, &target, &up));
+    pub fn perspective(aspect: f32, fovy: f32, znear: f32, zfar: f32) -> Transform {
+        let tan_half_fov = 1.0 / (fovy * 0.5).tan();
+
+        let mut m = Matrix4f::zeros();
+
+        m[(0, 0)] = tan_half_fov;
+        m[(1, 1)] = aspect * tan_half_fov;
+        m[(2, 2)] = -(zfar + znear) / (zfar - znear);
+        m[(2, 3)] = -(2.0 * zfar * znear) / (zfar - znear);
+        m[(3, 2)] = 1.0;
+
+        println!("perspective : {}", m);
+
+        let transform = Transform3f::from_matrix_unchecked(m);
+
+        println!("perspective {:?}", transform);
+
         Transform {
-            matrix: lookat_inverse.inverse().into_inner(),
-            inv_matrix: lookat_inverse.into_inner(),
+            matrix: transform.into_inner(),
+            inv_matrix: transform.inverse().into_inner(),
         }
     }
 
-    pub fn perspective(aspect: Float, fovy: Float, znear: Float, zfar: Float) -> Transform {
-        let transform = Transform3f::from_matrix_unchecked(Matrix4f::new_perspective(
-            aspect, fovy, znear, zfar,
-        ));
+    pub fn lookat(origin: Point3f, target: Point3f, up: Vector3f) -> Transform {
+        // Camera direction looking at z
+        let z_axis: Vector3f = (target - origin).normalize();
+        let x_axis: Vector3f = up.normalize().cross(&z_axis).normalize();
+        let y_axis: Vector3f = z_axis.cross(&x_axis);
+
+        #[rustfmt::skip]
+        let lookat: Matrix4f = Matrix4f::new(x_axis.x,y_axis.x,z_axis.x,origin.x,
+                                            x_axis.y,y_axis.y,z_axis.y,origin.y,
+                                            x_axis.z,y_axis.z,z_axis.z,origin.z,
+                                            0.0     ,0.0     ,0.0     ,1.0);
+
+        let transform = Transform3f::from_matrix_unchecked(lookat);
+
+        println!("lookat {}", lookat);
+        println!("lookat_transform {:?}", transform);
+
         Transform {
             matrix: transform.into_inner(),
             inv_matrix: transform.inverse().into_inner(),

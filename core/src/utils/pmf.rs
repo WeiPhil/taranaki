@@ -1,0 +1,90 @@
+use crate::superslice::Ext;
+
+use super::Float;
+/**
+ *  A probabilty mass function (pmf) defining a discrete probability distribution.
+ *  Given a uniform 1D sample the PMF can be sampled and give back a corresponding index and probability.
+*/
+#[derive(Debug, Clone)]
+pub struct PMF {
+    /// The associated cumulative distribution function
+    cdf: Vec<Float>,
+    /// The unormalized sum of the probability values
+    sum: Float,
+    /// The normalization factor used (1.0/sum)
+    normalization: Float,
+    // Wether the pmf and cdf are correctly initialized
+    is_valid: bool,
+}
+
+impl PMF {
+    /// Constructs a new empty pmf and reserves enough space for the given sample space size
+    pub fn new(space_size: usize) -> PMF {
+        let mut cdf = Vec::with_capacity(space_size + 1);
+        // For convenient computation we always store a zero at index 0
+        cdf.push(0.0);
+        PMF {
+            cdf,
+            sum: 0.0,
+            normalization: 0.0,
+            is_valid: false,
+        }
+    }
+
+    /// Adds an unormalized probability value to the cdf
+    pub fn add_value(&mut self, value: Float) {
+        self.cdf.push(self.cdf[self.cdf.len() - 1] + value)
+    }
+
+    /// Returns the probability for the given index in [0,space_size)
+    pub fn probability(&self, index: usize) -> Float {
+        self.cdf[index + 1] - self.cdf[index]
+    }
+
+    /// Returns the current sample space size of the pmf
+    pub fn curr_space_size(&self) -> usize {
+        self.cdf.len() - 1
+    }
+
+    /// Normalizes the cdf stored and
+    pub fn normalize(&mut self) {
+        self.sum = self.cdf[self.cdf.len() - 1];
+        if self.sum > 0.0 {
+            self.normalization = 1.0 / self.sum;
+            for i in 1..self.cdf.len() {
+                self.cdf[i] *= self.normalization;
+            }
+        }
+        self.is_valid = true;
+    }
+
+    /// Returns the unormalized sum of the added probabilities
+    pub fn sum(&self) -> Float {
+        self.sum
+    }
+
+    /// Return true if the pmf and associated cdf are valid (i.e. `normalize` has been called)
+    pub fn is_valid(&self) -> bool {
+        self.is_valid
+    }
+
+    // Returns the index associated with the uniformly distributed sample
+    pub fn sample(&self, sample: Float) -> usize {
+        assert!(self.cdf.len() > 1);
+        // This panics if any NaN is encountered in the cdf
+        // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
+        (self.cdf.lower_bound_by(|x| x.partial_cmp(&sample).unwrap()) - 1)
+            .max(0)
+            .min(self.cdf.len() - 2)
+    }
+
+    /**
+     *  Returns the index associated with the uniformly distributed sample
+     *  aswell as the probability associated with it.
+     */
+    pub fn sample_pdf(&self, sample: Float) -> (usize, Float) {
+        // This panics if any NaN is encountered
+        let index = self.sample(sample);
+        (index, self.probability(index))
+    }
+}

@@ -4,6 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
+    records::ShapePositionSample,
     shapes::instance::InstanceConfig,
     utils::{
         frame::Frame,
@@ -191,6 +192,22 @@ impl ShapePlugin for Sphere {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
+    }
+
+    fn inverse_area(&self) -> Float {
+        todo!()
+    }
+
+    fn area(&self) -> Float {
+        todo!()
+    }
+
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        todo!()
+    }
+
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        todo!()
     }
 }
 

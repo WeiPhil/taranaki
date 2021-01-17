@@ -7,6 +7,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
+    records::ShapePositionSample,
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -136,6 +137,22 @@ impl ShapePlugin for Rectangle {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
+    }
+
+    fn inverse_area(&self) -> Float {
+        todo!()
+    }
+
+    fn area(&self) -> Float {
+        todo!()
+    }
+
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        todo!()
+    }
+
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        todo!()
     }
 }
 

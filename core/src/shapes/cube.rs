@@ -4,6 +4,7 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     ray::Ray,
+    records::ShapePositionSample,
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -108,37 +109,64 @@ impl Cube {
 }
 
 impl ShapePlugin for Cube {
+    #[inline(always)]
     fn get_num_primitives(&self) -> usize {
         self.0.get_num_primitives()
     }
-
+    #[inline(always)]
     fn get_shape_id(&self) -> ShapeId {
         self.0.get_shape_id()
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
+    #[inline(always)]
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         self.0.ray_intersect_shape(ray)
     }
 
+    #[inline(always)]
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         self.0.ray_intersect(idx, ray)
     }
 
+    #[inline(always)]
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
         self.0.shadow_ray_intersect(idx, ray)
     }
 
+    #[inline(always)]
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         self.0.bbox(idx, time_start, time_end)
     }
 
+    #[inline(always)]
     fn is_emitter(&self) -> bool {
         self.0.is_emitter()
     }
 
+    #[inline(always)]
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.0.emitter()
+    }
+
+    #[inline(always)]
+    fn inverse_area(&self) -> Float {
+        self.0.inverse_area()
+    }
+
+    #[inline(always)]
+    fn area(&self) -> Float {
+        self.0.area()
+    }
+
+    #[inline(always)]
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        self.0.sample_position(sample)
+    }
+
+    #[inline(always)]
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        self.0.pdf_position(pos_sample)
     }
 }
 

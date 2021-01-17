@@ -16,8 +16,8 @@ use crate::{
     mediums::Medium,
     mediums::MediumRef,
     ray::Ray,
-    records::ItsRecord,
-    utils::{Float, UInt},
+    records::{ItsRecord, ShapePositionSample},
+    utils::{vector::Vector2f, Float, UInt},
 };
 
 use std::sync::{atomic::Ordering, Arc};
@@ -82,20 +82,30 @@ pub trait ShapePlugin {
     /// without further information about where and on what
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool;
 
-    /// returns the enclosing bbox of the hittable between time_start and time_end
+    /// Returns the enclosing bbox of the hittable between time_start and time_end
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f>;
 
-    /// is this an emitter ?
+    /// Is this an emitter ?
     fn is_emitter(&self) -> bool;
 
-    /// returns a reference to the associated emitter or None if none are associated
+    /// Returns a reference to the associated emitter or None if none are associated
     fn emitter(&self) -> Option<&Arc<Emitter>>;
+
+    /// Returns the inverse of the total surface area of the shape
+    fn inverse_area(&self) -> Float;
+
+    /// Returns the total surface area of the shape
+    fn area(&self) -> Float;
 
     /**** Sampling logic *****/
 
-    // /** Uniformly samples a position on the shape and returns the sampled position,
-    //  *  the associated shading normal and the pdf
-    // */
+    /** Uniformly samples a position on the shape and returns the sampled position,
+     *  the associated shading normal and the probability of sampling that position.
+     */
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample;
+
+    /// Computes the probability of sampling the position given by the ShapePositionSample, fills it and returns the pdf
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float;
 }
 
 /** Shape **/
@@ -226,6 +236,66 @@ impl ShapePlugin for Shape {
             Shape::Instance(shape) => shape.emitter(),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.emitter(),
+            },
+        }
+    }
+
+    #[inline]
+    fn inverse_area(&self) -> Float {
+        match self {
+            Shape::TriangleMesh(shape) => shape.inverse_area(),
+            Shape::Sphere(shape) => shape.inverse_area(),
+            Shape::MovingSphere(shape) => shape.inverse_area(),
+            Shape::Rectangle(shape) => shape.inverse_area(),
+            Shape::Cube(shape) => shape.inverse_area(),
+            Shape::Instance(shape) => shape.inverse_area(),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.inverse_area(),
+            },
+        }
+    }
+
+    #[inline]
+    fn area(&self) -> Float {
+        match self {
+            Shape::TriangleMesh(shape) => shape.area(),
+            Shape::Sphere(shape) => shape.area(),
+            Shape::MovingSphere(shape) => shape.area(),
+            Shape::Rectangle(shape) => shape.area(),
+            Shape::Cube(shape) => shape.area(),
+            Shape::Instance(shape) => shape.area(),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.area(),
+            },
+        }
+    }
+
+    #[inline]
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        match self {
+            Shape::TriangleMesh(shape) => shape.sample_position(sample),
+            Shape::Sphere(shape) => shape.sample_position(sample),
+            Shape::MovingSphere(shape) => shape.sample_position(sample),
+            Shape::Rectangle(shape) => shape.sample_position(sample),
+            Shape::Cube(shape) => shape.sample_position(sample),
+            Shape::Instance(shape) => shape.sample_position(sample),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.sample_position(sample),
+            },
+        }
+    }
+
+    #[inline]
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        match self {
+            Shape::TriangleMesh(shape) => shape.pdf_position(pos_sample),
+            Shape::Sphere(shape) => shape.pdf_position(pos_sample),
+            Shape::MovingSphere(shape) => shape.pdf_position(pos_sample),
+            Shape::Rectangle(shape) => shape.pdf_position(pos_sample),
+            Shape::Cube(shape) => shape.pdf_position(pos_sample),
+            Shape::Instance(shape) => shape.pdf_position(pos_sample),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.pdf_position(pos_sample),
             },
         }
     }
@@ -369,6 +439,66 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Instance(shape) => shape.emitter(),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.emitter(),
+            },
+        }
+    }
+
+    #[inline]
+    fn inverse_area(&self) -> Float {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
+            ShapeRef::Sphere(shape) => shape.inverse_area(),
+            ShapeRef::MovingSphere(shape) => shape.inverse_area(),
+            ShapeRef::Rectangle(shape) => shape.inverse_area(),
+            ShapeRef::Cube(shape) => shape.inverse_area(),
+            ShapeRef::Instance(shape) => shape.inverse_area(),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.inverse_area(),
+            },
+        }
+    }
+
+    #[inline]
+    fn area(&self) -> Float {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.area(),
+            ShapeRef::Sphere(shape) => shape.area(),
+            ShapeRef::MovingSphere(shape) => shape.area(),
+            ShapeRef::Rectangle(shape) => shape.area(),
+            ShapeRef::Cube(shape) => shape.area(),
+            ShapeRef::Instance(shape) => shape.area(),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.area(),
+            },
+        }
+    }
+
+    #[inline]
+    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.sample_position(sample),
+            ShapeRef::Sphere(shape) => shape.sample_position(sample),
+            ShapeRef::MovingSphere(shape) => shape.sample_position(sample),
+            ShapeRef::Rectangle(shape) => shape.sample_position(sample),
+            ShapeRef::Cube(shape) => shape.sample_position(sample),
+            ShapeRef::Instance(shape) => shape.sample_position(sample),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.sample_position(sample),
+            },
+        }
+    }
+
+    #[inline]
+    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
+            ShapeRef::Sphere(shape) => shape.pdf_position(pos_sample),
+            ShapeRef::MovingSphere(shape) => shape.pdf_position(pos_sample),
+            ShapeRef::Rectangle(shape) => shape.pdf_position(pos_sample),
+            ShapeRef::Cube(shape) => shape.pdf_position(pos_sample),
+            ShapeRef::Instance(shape) => shape.pdf_position(pos_sample),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.pdf_position(pos_sample),
             },
         }
     }
