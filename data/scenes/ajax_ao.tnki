@@ -3,7 +3,7 @@ name = "Ajax ambient occlusion"
 
 [sampler]
 type = "independent"
-sample_count = 64
+sample_count = 512
 
 [integrator]
 type = "ao"

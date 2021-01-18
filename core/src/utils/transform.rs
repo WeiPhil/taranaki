@@ -146,19 +146,15 @@ impl Transform {
     pub fn perspective(aspect: f32, fovy: f32, znear: f32, zfar: f32) -> Transform {
         let tan_half_fov = 1.0 / (fovy * 0.5).tan();
 
-        let mut m = Matrix4f::zeros();
+        let mut matrix = Matrix4f::zeros();
 
-        m[(0, 0)] = tan_half_fov;
-        m[(1, 1)] = aspect * tan_half_fov;
-        m[(2, 2)] = -(zfar + znear) / (zfar - znear);
-        m[(2, 3)] = -(2.0 * zfar * znear) / (zfar - znear);
-        m[(3, 2)] = 1.0;
+        matrix[(0, 0)] = tan_half_fov;
+        matrix[(1, 1)] = aspect * tan_half_fov;
+        matrix[(2, 2)] = -(zfar + znear) / (zfar - znear);
+        matrix[(2, 3)] = -(2.0 * zfar * znear) / (zfar - znear);
+        matrix[(3, 2)] = 1.0;
 
-        println!("perspective : {}", m);
-
-        let transform = Transform3f::from_matrix_unchecked(m);
-
-        println!("perspective {:?}", transform);
+        let transform = Transform3f::from_matrix_unchecked(matrix);
 
         Transform {
             matrix: transform.into_inner(),
@@ -179,9 +175,6 @@ impl Transform {
                                             0.0     ,0.0     ,0.0     ,1.0);
 
         let transform = Transform3f::from_matrix_unchecked(lookat);
-
-        println!("lookat {}", lookat);
-        println!("lookat_transform {:?}", transform);
 
         Transform {
             matrix: transform.into_inner(),
