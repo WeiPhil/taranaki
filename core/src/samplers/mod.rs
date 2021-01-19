@@ -9,6 +9,7 @@ use crate::{
 use std::fmt::Display;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
+#[enum_dispatch(SamplerPlugin)]
 #[derive(Debug)]
 pub enum Sampler {
     Independent(Independent),
@@ -18,6 +19,7 @@ gen_enum_config!(SamplerConfig for Sampler, {
     Independent as "independent" : IndependentConfig,
 });
 
+#[enum_dispatch]
 pub trait SamplerPlugin {
     /// Samples a uniform random number in [0,1) from the underlying sampler
     fn next(&mut self) -> Float;
@@ -32,7 +34,7 @@ pub trait SamplerPlugin {
     fn sample_count(&self) -> UInt;
 
     /// Returns a clone of that sampler with a specific seed
-    fn clone_with(&self, seed: u64) -> Self;
+    fn clone_with(&self, seed: u64) -> Sampler;
 }
 
 impl Display for Sampler {
@@ -44,37 +46,5 @@ impl Display for Sampler {
                 Sampler::Independent(bsdf) => bsdf.to_string(),
             }
         )
-    }
-}
-
-impl SamplerPlugin for Sampler {
-    fn next(&mut self) -> Float {
-        match self {
-            Sampler::Independent(sampler) => sampler.next(),
-        }
-    }
-
-    fn next_2d(&mut self) -> Vector2f {
-        match self {
-            Sampler::Independent(sampler) => sampler.next_2d(),
-        }
-    }
-
-    fn in_range(&mut self, min: usize, max: usize) -> usize {
-        match self {
-            Sampler::Independent(sampler) => sampler.in_range(min, max),
-        }
-    }
-
-    fn sample_count(&self) -> UInt {
-        match self {
-            Sampler::Independent(sampler) => sampler.sample_count(),
-        }
-    }
-
-    fn clone_with(&self, seed: u64) -> Self {
-        match self {
-            Sampler::Independent(sampler) => Sampler::Independent(sampler.clone_with(seed)),
-        }
     }
 }

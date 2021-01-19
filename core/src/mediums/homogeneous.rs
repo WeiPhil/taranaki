@@ -121,7 +121,7 @@ impl ShapePlugin for Homogeneous {
         None
     }
 
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
         panic!("`set_emitter` Not implemented for Homogeneous Mediums")
     }
 
@@ -143,13 +143,13 @@ impl ShapePlugin for Homogeneous {
 
     fn sample_direct(
         &self,
-        emit_direct_rec: &mut crate::records::EmitterDirectRecord,
-        sample: Vector2f,
+        _emit_direct_rec: &mut crate::records::EmitterDirectRecord,
+        _sample: Vector2f,
     ) -> (Color3f, Float) {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &crate::records::EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _emit_direct_rec: &crate::records::EmitterDirectRecord) -> Float {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 }

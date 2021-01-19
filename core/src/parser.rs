@@ -1,7 +1,7 @@
 use crate::{
     emitters::{Emitter, EmitterConfig},
     film::Film,
-    integrators::SamplingIntegratorConfig,
+    integrators::{Integrator, SamplingIntegratorConfig},
     samplers::SamplerConfig,
     scene::Scene,
     sensors::Sensor,
@@ -40,7 +40,7 @@ impl TnkiParser {
 
         let sensor: Sensor = config.sensor.into();
 
-        let integrator = config.integrator.into();
+        let integrator = Integrator::Sampling(config.integrator.into());
 
         let sampler = config.sampler.into();
 

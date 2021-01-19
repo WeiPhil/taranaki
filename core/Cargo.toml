@@ -22,6 +22,7 @@ tobj = "2.0.2"
 serde = { version = "1.0", features = ["derive", "rc"] }
 toml = "0.5.7"
 paste = "1.0.4"
+enum_dispatch = "0.3.5"
 
 [dev-dependencies]
 approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats

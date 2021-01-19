@@ -17,6 +17,7 @@ pub use point::PointConfig as PointEmitterConfig;
 use std::{fmt::Display, sync::Arc};
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
+#[enum_dispatch(EmitterPlugin)]
 #[derive(Debug, Clone)]
 pub enum Emitter {
     Constant(ConstantEmitter),
@@ -30,6 +31,7 @@ gen_enum_config!(EmitterConfig for Emitter, {
     Area as "area" : AreaEmitterConfig,
 });
 
+#[enum_dispatch]
 pub trait EmitterPlugin {
     /**
      *  Samples the incident radiance arriving at a reference point and fills the emitter
@@ -74,35 +76,5 @@ impl Display for Emitter {
                 Emitter::Area(emitter) => emitter.to_string(),
             }
         )
-    }
-}
-
-impl EmitterPlugin for Emitter {
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
-        match self {
-            Emitter::Constant(emitter) => emitter.sample_direct(emit_direct_rec, sample),
-            Emitter::Point(emitter) => emitter.sample_direct(emit_direct_rec, sample),
-            Emitter::Area(emitter) => emitter.sample_direct(emit_direct_rec, sample),
-        }
-    }
-
-    fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
-        match self {
-            Emitter::Constant(emitter) => emitter.eval_direct(emit_direct_rec),
-            Emitter::Point(emitter) => emitter.eval_direct(emit_direct_rec),
-            Emitter::Area(emitter) => emitter.eval_direct(emit_direct_rec),
-        }
-    }
-
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
-        match self {
-            Emitter::Constant(emitter) => emitter.pdf_direct(emit_direct_rec),
-            Emitter::Point(emitter) => emitter.pdf_direct(emit_direct_rec),
-            Emitter::Area(emitter) => emitter.pdf_direct(emit_direct_rec),
-        }
     }
 }

@@ -7,6 +7,7 @@ use crate::{gen_enum_config, utils::Float};
 
 use self::{gaussian::*, mean::*};
 
+#[enum_dispatch(RecFilterPlugin)]
 #[derive(Debug, Clone)]
 pub enum RecFilter {
     Mean(Mean),
@@ -18,6 +19,7 @@ gen_enum_config!(RecFilterConfig for RecFilter, {
     Gaussian as "gaussian" : GaussianConfig,
 });
 
+#[enum_dispatch]
 pub trait RecFilterPlugin {
     /**
      * Assuming separable and radially symmetric filters evaluate
@@ -27,22 +29,6 @@ pub trait RecFilterPlugin {
 
     /// Returns the radius of the underlying filter
     fn radius(&self) -> Float;
-}
-
-impl RecFilterPlugin for RecFilter {
-    fn eval(&self, d: Float) -> Float {
-        match self {
-            RecFilter::Mean(filter) => filter.eval(d),
-            RecFilter::Gaussian(filter) => filter.eval(d),
-        }
-    }
-
-    fn radius(&self) -> Float {
-        match self {
-            RecFilter::Mean(filter) => filter.radius(),
-            RecFilter::Gaussian(filter) => filter.radius(),
-        }
-    }
 }
 
 impl Display for RecFilter {

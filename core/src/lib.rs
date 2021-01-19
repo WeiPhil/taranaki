@@ -9,6 +9,8 @@ extern crate log;
 extern crate nalgebra as na;
 #[macro_use]
 extern crate paste;
+#[macro_use]
+extern crate enum_dispatch;
 extern crate rand;
 extern crate rand_pcg;
 extern crate rayon;

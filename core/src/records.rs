@@ -3,7 +3,7 @@ use std::{fmt::Display, sync::Arc};
 use crate::{
     bsdfs::Bsdf,
     emitters::Emitter,
-    shapes::{ShapePlugin, ShapeRef},
+    shapes::ShapeRef,
     utils::{frame::Frame, vector::*, Float},
 };
 

@@ -1,4 +1,4 @@
-use super::SamplerPlugin;
+use super::{Sampler, SamplerPlugin};
 use crate::{
     gen_struct_config,
     utils::{random::PCG32, vector::*, Float, UInt},
@@ -50,12 +50,13 @@ impl SamplerPlugin for Independent {
         self.sample_count
     }
 
-    fn clone_with(&self, seed: u64) -> Self {
+    fn clone_with(&self, seed: u64) -> Sampler {
         Independent {
             rng: PCG32::from(seed),
             seed,
             sample_count: self.sample_count(),
         }
+        .into()
     }
 }
 

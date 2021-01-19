@@ -11,6 +11,7 @@ use crate::{ray::Ray, samplers::Sampler};
 use std::fmt::Display;
 
 /// A generic Sensor enum to store concrete types that implement the SensorPlugin trait
+#[enum_dispatch(SensorPlugin)]
 pub enum Sensor {
     Perspective(Perspective),
     Thinlens(Thinlens),
@@ -21,6 +22,7 @@ gen_enum_config!(SensorConfig for Sensor, {
     Thinlens as "thinlens" : ThinlensConfig,
 });
 
+#[enum_dispatch]
 pub trait SensorPlugin {
     /// Samples a ray from the sensor
     fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray;
@@ -39,21 +41,5 @@ impl Display for Sensor {
                 Sensor::Thinlens(sensor) => sensor.to_string(),
             }
         )
-    }
-}
-
-impl SensorPlugin for Sensor {
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
-        match self {
-            Sensor::Perspective(sensor) => sensor.sample_ray(sample_pos, sampler),
-            Sensor::Thinlens(sensor) => sensor.sample_ray(sample_pos, sampler),
-        }
-    }
-
-    fn film(&self) -> Arc<Film> {
-        match self {
-            Sensor::Perspective(sensor) => sensor.film(),
-            Sensor::Thinlens(sensor) => sensor.film(),
-        }
     }
 }

@@ -14,6 +14,7 @@ use crate::{
 use std::fmt::Display;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
+#[enum_dispatch(BsdfPlugin)]
 #[derive(Debug)]
 pub enum Bsdf {
     Dielectric(Dielectric),
@@ -42,10 +43,9 @@ pub struct BsdfRecord<'its> {
     pub wo: Option<Vector3f>,
 }
 
-// TODO change to From trait
-impl<'its> BsdfRecord<'its> {
+impl<'its> From<&'its ItsRecord<'its>> for BsdfRecord<'its> {
     /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
-    pub fn from(its: &'its ItsRecord) -> BsdfRecord<'its> {
+    fn from(its: &'its ItsRecord) -> BsdfRecord<'its> {
         BsdfRecord {
             its,
             wi: its.wi,
@@ -54,6 +54,7 @@ impl<'its> BsdfRecord<'its> {
     }
 }
 
+#[enum_dispatch]
 pub trait BsdfPlugin {
     /// Samples a direction from the BSDF and returns a BSDFRecord and eval/pdf * cos(theta)
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f;
@@ -83,55 +84,5 @@ impl Display for Bsdf {
                 Bsdf::Null(bsdf) => bsdf.to_string(),
             }
         )
-    }
-}
-
-impl BsdfPlugin for Bsdf {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
-        match self {
-            Bsdf::Dielectric(bsdf) => bsdf.sample(bsdf_rec, sample),
-            Bsdf::Diffuse(bsdf) => bsdf.sample(bsdf_rec, sample),
-            Bsdf::RoughMirror(bsdf) => bsdf.sample(bsdf_rec, sample),
-            Bsdf::PhaseFunction(phase) => match phase {
-                PhaseFunction::Isotropic(bsdf) => bsdf.sample(bsdf_rec, sample),
-            },
-            Bsdf::Null(bsdf) => bsdf.sample(bsdf_rec, sample),
-        }
-    }
-
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        match self {
-            Bsdf::Dielectric(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),
-            Bsdf::Diffuse(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),
-            Bsdf::RoughMirror(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),
-            Bsdf::PhaseFunction(phase) => match phase {
-                PhaseFunction::Isotropic(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),
-            },
-            Bsdf::Null(bsdf) => bsdf.sample_and_pdf(bsdf_rec, sample),
-        }
-    }
-
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
-        match self {
-            Bsdf::Dielectric(bsdf) => bsdf.eval(bsdf_rec),
-            Bsdf::Diffuse(bsdf) => bsdf.eval(bsdf_rec),
-            Bsdf::RoughMirror(bsdf) => bsdf.eval(bsdf_rec),
-            Bsdf::PhaseFunction(phase) => match phase {
-                PhaseFunction::Isotropic(bsdf) => bsdf.eval(bsdf_rec),
-            },
-            Bsdf::Null(bsdf) => bsdf.eval(bsdf_rec),
-        }
-    }
-
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        match self {
-            Bsdf::Dielectric(bsdf) => bsdf.pdf(bsdf_rec),
-            Bsdf::Diffuse(bsdf) => bsdf.pdf(bsdf_rec),
-            Bsdf::RoughMirror(bsdf) => bsdf.pdf(bsdf_rec),
-            Bsdf::PhaseFunction(phase) => match phase {
-                PhaseFunction::Isotropic(bsdf) => bsdf.pdf(bsdf_rec),
-            },
-            Bsdf::Null(bsdf) => bsdf.pdf(bsdf_rec),
-        }
     }
 }

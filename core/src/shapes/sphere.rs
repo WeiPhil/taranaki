@@ -1,3 +1,4 @@
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
@@ -12,7 +13,6 @@ use crate::{
         Float, *,
     },
 };
-use crate::{emitters::EmitterConfig, filters::mean};
 use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Display, sync::Arc};
 
