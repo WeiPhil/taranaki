@@ -4,7 +4,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    records::ShapePositionSample,
+    records::{EmitterDirectRecord, ShapePositionSample},
     utils::{pmf::PMF, vector::*, Float},
 };
 use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
@@ -49,7 +49,7 @@ pub struct TriangleMesh {
     vertex_text_coords: Option<Vec<Point2f>>,
 
     /// If set the mesh will act as the specified emitter
-    pub emitter: Option<Arc<Emitter>>,
+    emitter: Option<Arc<Emitter>>,
 
     /// The bsdf of the mesh
     bsdf: Arc<Bsdf>,
@@ -336,6 +336,10 @@ impl ShapePlugin for TriangleMesh {
         self.emitter.as_ref()
     }
 
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
+    }
+
     fn inverse_area(&self) -> Float {
         self.inv_area
     }
@@ -355,6 +359,18 @@ impl ShapePlugin for TriangleMesh {
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
         pos_sample.pdf = self.inv_area;
         self.inv_area
+    }
+
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        todo!()
+    }
+
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+        todo!()
     }
 }
 

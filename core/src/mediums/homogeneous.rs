@@ -114,11 +114,15 @@ impl ShapePlugin for Homogeneous {
     }
 
     fn is_emitter(&self) -> bool {
-        self.boundary.is_emitter()
+        false
     }
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
-        self.boundary.emitter()
+        None
+    }
+
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        panic!("`set_emitter` Not implemented for Homogeneous Mediums")
     }
 
     fn inverse_area(&self) -> Float {
@@ -135,6 +139,18 @@ impl ShapePlugin for Homogeneous {
 
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
         self.boundary.pdf_position(pos_sample)
+    }
+
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut crate::records::EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        panic!("`sample_direct` Not implemented for homogeneous mediums")
+    }
+
+    fn pdf_direct(&self, emit_direct_rec: &crate::records::EmitterDirectRecord) -> Float {
+        panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 }
 

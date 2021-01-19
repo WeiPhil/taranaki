@@ -3,7 +3,7 @@ use std::fmt::Display;
 use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
-    records::{EmitterDirectRecord, ShapePositionSample},
+    records::{EmitterDirectRecord, SamplingMeasure, ShapePositionSample},
     utils::Float,
     utils::{vector::*, INV_4PI},
 };
@@ -41,6 +41,7 @@ impl EmitterPlugin for Point {
             pos: self.position,
             n: Normal3f::zeros(),
             pdf: 1.0,
+            measure: SamplingMeasure::Discrete,
         });
         rec.emitter = None;
         (self.intensity * INV_4PI * inv_dist * inv_dist, 1.0)

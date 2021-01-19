@@ -9,6 +9,8 @@ use crate::{
 
 /// The different type of sampling measures used for query records
 pub enum SamplingMeasure {
+    Unknown,
+    Discrete,
     Area,
     SolidAngle,
 }
@@ -100,6 +102,8 @@ pub struct ShapePositionSample {
     pub n: Normal3f,
     /// Probability of sampling the returned position
     pub pdf: Float,
+    /// In which measure the pdf is returned
+    pub measure: SamplingMeasure,
 }
 
 /**
@@ -109,7 +113,7 @@ pub struct ShapePositionSample {
  *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
  */
 pub struct EmitterDirectRecord<'its, 'emitter> {
-    /// In which measure the pdf has to be returned
+    /// In which measure the pdf is returned
     pub measure: SamplingMeasure,
 
     /// Pointer to the reference intersection
@@ -146,20 +150,20 @@ impl<'its, 'emitter> EmitterDirectRecord<'its, 'emitter> {
         }
     }
 
-    /// Fills an emitter direct record from an emitter intersection (e.g. obtained by bsdf sampling)
-    pub fn new_query_from(
-        mut self,
-        emit_its: &'emitter ItsRecord,
-    ) -> EmitterDirectRecord<'its, 'emitter> {
-        self.emitter_sample = Some(ShapePositionSample {
-            pos: emit_its.pos,
-            n: emit_its.sh_frame.n,
-            pdf: 1.0,
-        });
-        let dir = self.ref_its.pos - emit_its.pos;
-        self.dist = Some(dir.norm());
-        self.dir = Some(dir);
-        self.emitter = emit_its.shape.emitter();
-        self
-    }
+    // Fills an emitter direct record from an emitter intersection (e.g. obtained by bsdf sampling)
+    // pub fn new_query_from(
+    //     mut self,
+    //     emit_its: &'emitter ItsRecord,
+    // ) -> EmitterDirectRecord<'its, 'emitter> {
+    //     self.emitter_sample = Some(ShapePositionSample {
+    //         pos: emit_its.pos,
+    //         n: emit_its.sh_frame.n,
+    //         pdf: 1.0,
+    //     });
+    //     let dir = self.ref_its.pos - emit_its.pos;
+    //     self.dist = Some(dir.norm());
+    //     self.dir = Some(dir);
+    //     self.emitter = emit_its.shape.emitter();
+    //     self
+    // }
 }

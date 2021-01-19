@@ -1,10 +1,9 @@
-use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
-    records::ShapePositionSample,
+    records::{EmitterDirectRecord, SamplingMeasure, ShapePositionSample},
     shapes::instance::InstanceConfig,
     utils::{
         frame::Frame,
@@ -13,6 +12,7 @@ use crate::{
         Float, *,
     },
 };
+use crate::{emitters::EmitterConfig, filters::mean};
 use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Display, sync::Arc};
 
@@ -21,13 +21,21 @@ use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 pub struct Sphere {
     /// Unique shape id added at creation
     shape_id: ShapeId,
+    /// Center of the sphere after applying transformations
     center: Point3f,
+    /// Radius of the sphere after applying transformations
     radius: Float,
+    /// Bsdf used by the shape
     bsdf: Arc<Bsdf>,
-    pub emitter: Option<Arc<Emitter>>,
+    /// Optional associated emitter
+    emitter: Option<Arc<Emitter>>,
     /// Non-uniform scales not allowed TODO: check for nonunform scales
     object_to_world: Transform,
     world_to_object: Transform,
+    /// The surface area of the sphere
+    area: Float,
+    /// The inverse of the surface area of the sphere
+    inv_area: Float,
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
@@ -53,6 +61,7 @@ impl Sphere {
 
         object_to_world = object_to_world * unscale * translation;
         let world_to_object = object_to_world.inverse();
+        let area = 4.0 * PI * radius * radius;
 
         Sphere {
             shape_id: Shape::gen_shape_id(),
@@ -62,6 +71,8 @@ impl Sphere {
             emitter: None,
             object_to_world,
             world_to_object,
+            area,
+            inv_area: 1.0 / area,
         }
     }
 
@@ -194,19 +205,41 @@ impl ShapePlugin for Sphere {
         self.emitter.as_ref()
     }
 
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
+    }
+
     fn inverse_area(&self) -> Float {
-        todo!()
+        self.inv_area
     }
 
     fn area(&self) -> Float {
-        todo!()
+        self.area
     }
 
     fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
-        todo!()
+        let dir = warp::square_to_uniform_sphere(sample);
+        ShapePositionSample {
+            pos: self.center + dir * self.radius,
+            n: dir,
+            pdf: self.inv_area,
+            measure: SamplingMeasure::Area,
+        }
     }
 
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        self.inv_area
+    }
+
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        todo!()
+    }
+
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

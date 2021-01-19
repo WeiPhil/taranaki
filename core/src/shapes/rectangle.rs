@@ -7,7 +7,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    records::ShapePositionSample,
+    records::{EmitterDirectRecord, ShapePositionSample},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -27,7 +27,7 @@ pub struct Rectangle {
     /// Unique shape id added at creation (points to the parent if considered a primitive)
     shape_id: ShapeId,
     bsdf: Arc<Bsdf>,
-    pub emitter: Option<Arc<Emitter>>,
+    emitter: Option<Arc<Emitter>>,
     is_primitive: bool,
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform,
@@ -139,6 +139,10 @@ impl ShapePlugin for Rectangle {
         self.emitter.as_ref()
     }
 
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
+    }
+
     fn inverse_area(&self) -> Float {
         todo!()
     }
@@ -152,6 +156,18 @@ impl ShapePlugin for Rectangle {
     }
 
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+        todo!()
+    }
+
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        todo!()
+    }
+
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

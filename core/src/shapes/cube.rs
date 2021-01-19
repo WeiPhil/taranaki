@@ -4,7 +4,7 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     ray::Ray,
-    records::ShapePositionSample,
+    records::{EmitterDirectRecord, ShapePositionSample},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -150,6 +150,11 @@ impl ShapePlugin for Cube {
     }
 
     #[inline(always)]
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.0.set_emitter(emitter)
+    }
+
+    #[inline(always)]
     fn inverse_area(&self) -> Float {
         self.0.inverse_area()
     }
@@ -167,6 +172,20 @@ impl ShapePlugin for Cube {
     #[inline(always)]
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
         self.0.pdf_position(pos_sample)
+    }
+
+    #[inline(always)]
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        self.0.sample_direct(emit_direct_rec, sample)
+    }
+
+    #[inline(always)]
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+        self.0.pdf_direct(emit_direct_rec)
     }
 }
 

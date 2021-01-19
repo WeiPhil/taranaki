@@ -1,7 +1,7 @@
 use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
-    records::ShapePositionSample,
+    records::{EmitterDirectRecord, ShapePositionSample},
     utils::{
         frame::Frame,
         transform::{Transform, TransformConfig},
@@ -128,12 +128,19 @@ impl ShapePlugin for Instance {
         None
     }
 
+    #[inline(always)]
     fn is_emitter(&self) -> bool {
         self.shape.is_emitter()
     }
 
+    #[inline(always)]
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.shape.emitter()
+    }
+
+    #[inline(always)]
+    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
+        panic!("`set_emitter` Not implemented for Instances")
     }
 
     #[inline(always)]
@@ -154,6 +161,20 @@ impl ShapePlugin for Instance {
     #[inline(always)]
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
         self.shape.pdf_position(pos_sample)
+    }
+
+    #[inline(always)]
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (crate::utils::vector::Color3f, Float) {
+        self.shape.sample_direct(emit_direct_rec, sample)
+    }
+
+    #[inline(always)]
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+        self.shape.pdf_direct(emit_direct_rec)
     }
 }
 

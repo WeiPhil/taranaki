@@ -16,12 +16,18 @@ use crate::{
     mediums::Medium,
     mediums::MediumRef,
     ray::Ray,
-    records::{ItsRecord, ShapePositionSample},
-    utils::{vector::Vector2f, Float, UInt},
+    records::{EmitterDirectRecord, ItsRecord, ShapePositionSample},
+    utils::{
+        vector::{Color3f, Vector2f},
+        Float, UInt,
+    },
 };
 
-use std::sync::{atomic::Ordering, Arc};
-use std::{fmt::Display, sync::atomic::AtomicU32};
+use std::{fmt::Display, ops::DerefMut, sync::atomic::AtomicU32};
+use std::{
+    ops::Deref,
+    sync::{atomic::Ordering, Arc},
+};
 
 /// Unique shape id
 pub type ShapeId = UInt;
@@ -91,6 +97,9 @@ pub trait ShapePlugin {
     /// Returns a reference to the associated emitter or None if none are associated
     fn emitter(&self) -> Option<&Arc<Emitter>>;
 
+    /// Sets the associated emitter for this shape
+    fn set_emitter(&mut self, emitter: Arc<Emitter>);
+
     /// Returns the inverse of the total surface area of the shape
     fn inverse_area(&self) -> Float;
 
@@ -104,8 +113,18 @@ pub trait ShapePlugin {
      */
     fn sample_position(&self, sample: Vector2f) -> ShapePositionSample;
 
-    /// Computes the probability of sampling the position given by the ShapePositionSample, fills it and returns the pdf
+    /// Returns the probability of sampling the position given by the ShapePositionSample, fills it and returns the pdf
     fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float;
+
+    /// Samples the direct illumination for emitter shapes
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float);
+
+    /// Returns the probability of sampling the direct illumination on emitter shapes
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float;
 }
 
 /** Shape **/
@@ -241,6 +260,21 @@ impl ShapePlugin for Shape {
     }
 
     #[inline]
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        match self {
+            Shape::TriangleMesh(shape) => shape.set_emitter(emitter),
+            Shape::Sphere(shape) => shape.set_emitter(emitter),
+            Shape::MovingSphere(shape) => shape.set_emitter(emitter),
+            Shape::Rectangle(shape) => shape.set_emitter(emitter),
+            Shape::Cube(shape) => shape.set_emitter(emitter),
+            Shape::Instance(shape) => shape.set_emitter(emitter),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.set_emitter(emitter),
+            },
+        }
+    }
+
+    #[inline]
     fn inverse_area(&self) -> Float {
         match self {
             Shape::TriangleMesh(shape) => shape.inverse_area(),
@@ -296,6 +330,40 @@ impl ShapePlugin for Shape {
             Shape::Instance(shape) => shape.pdf_position(pos_sample),
             Shape::Medium(shape) => match shape {
                 Medium::Homogeneous(medium) => medium.pdf_position(pos_sample),
+            },
+        }
+    }
+
+    #[inline]
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        match self {
+            Shape::TriangleMesh(shape) => shape.sample_direct(emit_direct_rec, sample),
+            Shape::Sphere(shape) => shape.sample_direct(emit_direct_rec, sample),
+            Shape::MovingSphere(shape) => shape.sample_direct(emit_direct_rec, sample),
+            Shape::Rectangle(shape) => shape.sample_direct(emit_direct_rec, sample),
+            Shape::Cube(shape) => shape.sample_direct(emit_direct_rec, sample),
+            Shape::Instance(shape) => shape.sample_direct(emit_direct_rec, sample),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.sample_direct(emit_direct_rec, sample),
+            },
+        }
+    }
+
+    #[inline]
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+        match self {
+            Shape::TriangleMesh(shape) => shape.pdf_direct(emit_direct_rec),
+            Shape::Sphere(shape) => shape.pdf_direct(emit_direct_rec),
+            Shape::MovingSphere(shape) => shape.pdf_direct(emit_direct_rec),
+            Shape::Rectangle(shape) => shape.pdf_direct(emit_direct_rec),
+            Shape::Cube(shape) => shape.pdf_direct(emit_direct_rec),
+            Shape::Instance(shape) => shape.pdf_direct(emit_direct_rec),
+            Shape::Medium(shape) => match shape {
+                Medium::Homogeneous(medium) => medium.pdf_direct(emit_direct_rec),
             },
         }
     }
@@ -444,6 +512,22 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        // match self {
+        //     ShapeRef::TriangleMesh(shape) => shape.set_emitter(emitter),
+        //     ShapeRef::Sphere(shape) => shape.set_emitter(emitter),
+        //     ShapeRef::MovingSphere(shape) => shape.set_emitter(emitter),
+        //     ShapeRef::Rectangle(shape) => shape.set_emitter(emitter),
+        //     ShapeRef::Cube(shape) => shape.set_emitter(emitter),
+        //     ShapeRef::Instance(shape) => shape.set_emitter(emitter),
+        //     ShapeRef::Medium(shape) => match shape {
+        //         MediumRef::Homogeneous(medium) => medium.set_emitter(emitter),
+        //     },
+        // }
+        panic!("Emitters can't be associated through a ShapeRef")
+    }
+
+    #[inline]
     fn inverse_area(&self) -> Float {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
@@ -499,6 +583,40 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Instance(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Medium(shape) => match shape {
                 MediumRef::Homogeneous(medium) => medium.pdf_position(pos_sample),
+            },
+        }
+    }
+
+    #[inline]
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        sample: Vector2f,
+    ) -> (Color3f, Float) {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::Sphere(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::MovingSphere(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::Rectangle(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::Cube(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::Instance(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.sample_direct(emit_direct_rec, sample),
+            },
+        }
+    }
+
+    #[inline]
+    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::Sphere(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::MovingSphere(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::Rectangle(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::Cube(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::Instance(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::Medium(shape) => match shape {
+                MediumRef::Homogeneous(medium) => medium.pdf_direct(emit_direct_rec),
             },
         }
     }
