@@ -106,6 +106,56 @@ macro_rules! gen_struct_config {
             }
         }
     };
+    // General case with custom output for constructor
+    ( $configstructname:ident for $structname:ident -> $outputtype:ty,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+
+        $(
+            paste!{
+            pub fn [<default_ $param>]() -> $typename{
+                $defaultvalue
+            }
+            }
+        )*
+
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
+        pub struct $configstructname {
+            $(
+            $(#[$serdemetas])*
+            #[serde(default = $paramliteral ) ]
+            pub $param: $typename ,
+            )*
+        }
+
+        impl $configstructname {
+            pub fn new( $( $param : $typename ),* ) -> Self {
+                $configstructname {
+                    $($param),*
+                }
+             }
+        }
+
+        impl Default for $configstructname {
+            fn default() -> Self {
+                $configstructname {
+                    $($param: $defaultvalue,)*
+                }
+            }
+        }
+
+        impl From<$configstructname> for $structname {
+            /// Create a new struct from a given configuration
+            fn from(config: $configstructname) -> $structname {
+                $structname::new(config)
+            }
+        }
+
+        impl From<$configstructname> for $outputtype {
+            /// Create a new struct from a given configuration
+            fn from(config: $configstructname) -> $outputtype {
+                $structname::new(config)
+            }
+        }
+    };
     // Variants without any associated struct
     // Anonymous struct without associated struct
     ( $configstructname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr }  ) => {

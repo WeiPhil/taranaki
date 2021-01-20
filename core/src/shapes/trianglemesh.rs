@@ -90,66 +90,75 @@ impl Clone for TriangleMesh {
 
 impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
-        let mut shape = TriangleMesh::new_multi(config);
-        assert_eq!(shape.len(), 1);
-        shape.pop().unwrap()
-    }
-
-    // TODO: merge meshes in one mesh
-    pub fn new_multi(config: TriangleMeshConfig) -> Vec<TriangleMesh> {
         let to_world = Transform::from(config.to_world);
 
         // Load triangulated meshes
-        let models = match tobj::load_obj(config.filename, true) {
+        let models = match tobj::load_obj(config.filename.clone(), true) {
             Ok((models, _)) => models,
             Err(load_error) => panic!("{}", load_error),
         };
 
         let bsdf: Arc<Bsdf> = Arc::new(config.bsdf.into());
 
-        let mut meshes = Vec::new();
+        let mut vertex_positions = Vec::new();
+        let mut triangles = Vec::new();
+        let mut vertex_text_coords = Vec::new();
+        let mut vertex_normals = Vec::new();
+
+        if models.len() > 1 {
+            info!(
+                "Merging all objects in the file {:?} into a single mesh",
+                config.filename
+            );
+        }
+
+        let mut index_offset = 0;
 
         // Consumes the models using the into_iter allowing to directly
         // move ownership of the data to our own structure
         for (_, m) in models.into_iter().enumerate() {
             let mesh = m.mesh;
 
-            let vertex_positions = mesh
-                .positions
-                .chunks_exact(3)
-                .map(|val| {
-                    to_world * Point3f::new(val[0] as Float, val[1] as Float, val[2] as Float)
-                })
-                .collect::<Vec<Point3f>>();
+            vertex_positions.append(
+                &mut mesh
+                    .positions
+                    .chunks_exact(3)
+                    .map(|val| {
+                        to_world * Point3f::new(val[0] as Float, val[1] as Float, val[2] as Float)
+                    })
+                    .collect::<Vec<Point3f>>(),
+            );
 
-            let triangles = mesh
-                .indices
-                .chunks_exact(3)
-                .map(|indices| Triangle {
-                    indexes: [
-                        indices[0] as usize,
-                        indices[1] as usize,
-                        indices[2] as usize,
-                    ],
-                })
-                .collect::<Vec<Triangle>>();
+            triangles.append(
+                &mut mesh
+                    .indices
+                    .chunks_exact(3)
+                    .map(|indices| Triangle {
+                        indexes: [
+                            indices[0] as usize + index_offset,
+                            indices[1] as usize + index_offset,
+                            indices[2] as usize + index_offset,
+                        ],
+                    })
+                    .collect::<Vec<Triangle>>(),
+            );
 
-            let vertex_text_coords = if mesh.texcoords.is_empty() {
-                None
-            } else {
-                Some(
-                    mesh.texcoords
+            index_offset += mesh.positions.len() / 3;
+
+            if mesh.texcoords.is_empty() {
+                vertex_text_coords.append(
+                    &mut mesh
+                        .texcoords
                         .chunks_exact(2)
                         .map(|val| Point2f::new(val[0] as Float, val[1] as Float))
                         .collect::<Vec<Point2f>>(),
-                )
-            };
+                );
+            }
 
-            let vertex_normals = if mesh.normals.is_empty() {
-                None
-            } else {
-                Some(
-                    mesh.normals
+            if mesh.normals.is_empty() {
+                vertex_normals.append(
+                    &mut mesh
+                        .normals
                         .chunks_exact(3)
                         .map(|val| {
                             to_world.transform_normal(&Normal3f::new(
@@ -159,20 +168,26 @@ impl TriangleMesh {
                             ))
                         })
                         .collect::<Vec<Normal3f>>(),
-                )
-            };
-
-            meshes.push(TriangleMesh::construct(
-                vertex_positions,
-                triangles,
-                vertex_normals,
-                vertex_text_coords,
-                None,
-                bsdf.clone(),
-            ));
+                );
+            }
         }
 
-        meshes
+        TriangleMesh::construct(
+            vertex_positions,
+            triangles,
+            if vertex_normals.is_empty() {
+                None
+            } else {
+                Some(vertex_normals)
+            },
+            if vertex_text_coords.is_empty() {
+                None
+            } else {
+                Some(vertex_text_coords)
+            },
+            None,
+            bsdf.clone(),
+        )
     }
 
     pub fn construct(
@@ -306,7 +321,7 @@ impl ShapePlugin for TriangleMesh {
 
     fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
         if idx > self.triangles.len() {
-            warn!("An out of bound index has been requested for the bbox request");
+            warn!("An out of bound index has been requested for the bbox request, returning None");
             return None;
         }
 

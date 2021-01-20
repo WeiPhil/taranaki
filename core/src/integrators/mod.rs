@@ -1,6 +1,7 @@
 pub mod ao;
 pub mod normal;
 pub mod pathbsdf;
+pub mod pathnee;
 pub mod simple;
 
 use crate::{gen_enum_config, ray::Ray, scene::Scene};
@@ -9,6 +10,7 @@ use crate::{samplers::Sampler, utils::vector::Color3f};
 use self::ao::*;
 use self::normal::*;
 use self::pathbsdf::*;
+use self::pathnee::*;
 use self::simple::*;
 
 pub enum Integrator {
@@ -22,6 +24,7 @@ gen_enum_config!(IntegratorConfig for Integrator, {
 #[enum_dispatch(SamplingIntegratorPlugin)]
 pub enum SamplingIntegrator {
     PathBsdf(PathBsdfIntegrator),
+    PathNee(PathNeeIntegrator),
     Normal(NormalIntegrator),
     Simple(SimpleIntegrator),
     AmbientOcclusion(AmbientOcclusionIntegrator),

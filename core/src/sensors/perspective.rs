@@ -50,11 +50,6 @@ impl Perspective {
         let camera_to_sample = to_ndc * perspective;
         let sample_to_camera = camera_to_sample.inverse();
 
-        println!(
-            "config.to_world.into() {}",
-            Transform::from(config.to_world.clone())
-        );
-
         Perspective {
             film: Arc::new(film),
             camera_to_world: config.to_world.into(),
