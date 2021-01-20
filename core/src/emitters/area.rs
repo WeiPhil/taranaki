@@ -48,8 +48,19 @@ impl EmitterPlugin for Area {
     }
 
     fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
-        self.radiance
-            .eval(emit_direct_rec.ref_its.uv, emit_direct_rec.ref_its.pos)
+        if let Some(dir) = emit_direct_rec.dir {
+            if let Some(emit_sample) = &emit_direct_rec.emitter_sample {
+                if emit_sample.n.dot(&dir) > 0.0 {
+                    return self.radiance.eval(Point2f::origin(), emit_sample.pos);
+                } else {
+                    return Color3f::zeros();
+                }
+            } else {
+                panic!("emitter_sample is None")
+            }
+        } else {
+            panic!("dir is None")
+        }
     }
 
     fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {

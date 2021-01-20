@@ -8,6 +8,7 @@ use crate::{
 };
 
 /// The different type of sampling measures used for query records
+#[derive(Copy, Debug, Clone)]
 pub enum SamplingMeasure {
     Unknown,
     Discrete,
@@ -117,7 +118,7 @@ pub struct EmitterDirectRecord<'its, 'emitter> {
     pub measure: SamplingMeasure,
 
     /// Pointer to the reference intersection
-    pub ref_its: &'its ItsRecord<'its>,
+    pub ref_its: Option<&'its ItsRecord<'its>>,
 
     /// Sampled position on the emitter in world coordinates
     pub emitter_sample: Option<ShapePositionSample>,
@@ -136,17 +137,40 @@ impl<'its, 'emitter> EmitterDirectRecord<'its, 'emitter> {
      *  Creates a new emitter record to sample direct illumination at a reference intersection with
      *  a given measure
      */
-    pub fn from(
-        ref_its: &'its ItsRecord,
-        measure: SamplingMeasure,
-    ) -> EmitterDirectRecord<'its, 'emitter> {
+    pub fn for_sampling(ref_its: &'its ItsRecord, measure: SamplingMeasure) -> Self {
         EmitterDirectRecord {
             measure,
-            ref_its,
+            ref_its: Some(ref_its),
             dir: None,
             emitter_sample: None,
             dist: None,
             emitter: None,
+        }
+    }
+
+    /**
+     *  Creates a new emitter record to evaluate the direct illumination
+     *  on a reference position. (The reference intersection is not filled in)
+     */
+    pub fn for_eval(
+        ref_pos: Point3f,
+        emit_its: &'its ItsRecord,
+        emitter: &'emitter Arc<Emitter>,
+        measure: SamplingMeasure,
+    ) -> Self {
+        let dir = ref_pos - emit_its.pos;
+        EmitterDirectRecord {
+            measure,
+            ref_its: None,
+            dist: Some(dir.norm()),
+            dir: Some(dir.normalize()),
+            emitter_sample: Some(ShapePositionSample {
+                pos: emit_its.pos,
+                n: emit_its.sh_frame.n,
+                pdf: 1.0,
+                measure,
+            }),
+            emitter: Some(emitter),
         }
     }
 
