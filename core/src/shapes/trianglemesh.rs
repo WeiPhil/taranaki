@@ -2,7 +2,7 @@ use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
-    gen_struct_config, impl_shape_plugin,
+    gen_struct_config,
     ray::Ray,
     records::{EmitterDirectRecord, ShapePositionSample},
     utils::{pmf::PMF, vector::*, Float},
@@ -272,14 +272,9 @@ impl TriangleMesh {
     pub fn bsdf(&self) -> &Bsdf {
         self.bsdf.as_ref()
     }
-
-    /// Sets the associated emitter for this shape
-    pub fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
-    }
 }
 
-impl_shape_plugin! { for TriangleMesh;
+impl ShapePlugin for TriangleMesh {
     fn get_num_primitives(&self) -> usize {
         self.face_count
     }
@@ -339,6 +334,10 @@ impl_shape_plugin! { for TriangleMesh;
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
+    }
+
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
     }
 
     fn inverse_area(&self) -> Float {
@@ -516,7 +515,7 @@ impl Triangle {
                     sh_frame,
                     Point2f::from(bary.yz()),
                     trimesh.bsdf(),
-                    ShapeRef::TriangleMesh(&trimesh),
+                    ShapeRef::TriangleMesh(trimesh),
                 ));
             }
         }

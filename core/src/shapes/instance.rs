@@ -1,6 +1,6 @@
 use crate::{
     bsdfs::{Bsdf, BsdfConfig},
-    gen_struct_config, impl_shape_plugin,
+    gen_struct_config,
     records::{EmitterDirectRecord, ShapePositionSample},
     utils::{
         frame::Frame,
@@ -55,7 +55,7 @@ impl Instance {
     }
 }
 
-impl_shape_plugin! { for Instance;
+impl ShapePlugin for Instance {
     fn get_num_primitives(&self) -> usize {
         self.shape.get_num_primitives()
     }
@@ -71,7 +71,7 @@ impl_shape_plugin! { for Instance;
 
         if let Some(rec) = &mut hit {
             // change reference to current instance
-            rec.shape = ShapeRef::Instance(&self);
+            rec.shape = ShapeRef::Instance(self);
             rec.pos = self.object_to_world * rec.pos;
 
             rec.sh_frame =
@@ -136,6 +136,11 @@ impl_shape_plugin! { for Instance;
     #[inline(always)]
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.shape.emitter()
+    }
+
+    #[inline(always)]
+    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
+        panic!("`set_emitter` Not implemented for Instances")
     }
 
     #[inline(always)]

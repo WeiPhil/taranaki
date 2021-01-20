@@ -2,7 +2,7 @@ use crate::{
     bbox::Bbox3f,
     bsdfs::{BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
-    gen_struct_config, impl_shape_plugin,
+    gen_struct_config,
     ray::Ray,
     records::{EmitterDirectRecord, ShapePositionSample},
     shapes::instance::InstanceConfig,
@@ -106,14 +106,9 @@ impl Cube {
     pub fn mesh_bbox(&self) -> Bbox3f {
         self.0.mesh_bbox()
     }
-
-    /// Sets the associated emitter for this shape
-    pub fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.0.set_emitter(emitter)
-    }
 }
 
-impl_shape_plugin! { for Cube;
+impl ShapePlugin for Cube {
     #[inline(always)]
     fn get_num_primitives(&self) -> usize {
         self.0.get_num_primitives()
@@ -152,6 +147,11 @@ impl_shape_plugin! { for Cube;
     #[inline(always)]
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.0.emitter()
+    }
+
+    #[inline(always)]
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.0.set_emitter(emitter)
     }
 
     #[inline(always)]

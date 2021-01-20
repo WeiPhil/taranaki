@@ -1,3 +1,4 @@
+use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
@@ -12,7 +13,6 @@ use crate::{
         Float, *,
     },
 };
-use crate::{emitters::EmitterConfig, impl_shape_plugin};
 use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Display, sync::Arc};
 
@@ -86,14 +86,9 @@ impl Sphere {
         let theta = (na::clamp(pos.z / self.radius, -1.0, 1.0)).acos();
         Point2f::new(phi * INV_2PI, theta * INV_PI)
     }
-
-    /// Sets the associated emitter for this shape
-    pub fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
-    }
 }
 
-impl_shape_plugin! { for Sphere;
+impl ShapePlugin for Sphere {
     fn get_num_primitives(&self) -> usize {
         1
     }
@@ -210,6 +205,10 @@ impl_shape_plugin! { for Sphere;
         self.emitter.as_ref()
     }
 
+    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
+    }
+
     fn inverse_area(&self) -> Float {
         self.inv_area
     }
@@ -243,7 +242,6 @@ impl_shape_plugin! { for Sphere;
     fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
-
 }
 
 /// Printing MovingSphere

@@ -7,7 +7,6 @@ pub use homogeneous::Homogeneous;
 pub enum Medium {
     Homogeneous(Homogeneous),
 }
-#[enum_dispatch(ShapePlugin)]
 #[derive(Debug)]
 pub enum MediumRef<'medium> {
     Homogeneous(&'medium Homogeneous),

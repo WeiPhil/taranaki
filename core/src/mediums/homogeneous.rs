@@ -2,7 +2,6 @@ use crate::{
     bbox::Bbox3f,
     bsdfs::Bsdf,
     emitters::Emitter,
-    impl_shape_plugin,
     ray::Ray,
     records::{ItsRecord, ShapePositionSample},
     shapes::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef},
@@ -43,7 +42,7 @@ impl Homogeneous {
     }
 }
 
-impl_shape_plugin! { for Homogeneous;
+impl ShapePlugin for Homogeneous {
     fn get_num_primitives(&self) -> usize {
         self.boundary.get_num_primitives()
     }
@@ -99,7 +98,7 @@ impl_shape_plugin! { for Homogeneous;
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Point2f::origin(),
                     &self.phase,
-                    ShapeRef::Medium(MediumRef::Homogeneous(&self)),
+                    ShapeRef::Medium(MediumRef::Homogeneous(self)),
                 ));
             }
         }
@@ -120,6 +119,10 @@ impl_shape_plugin! { for Homogeneous;
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         None
+    }
+
+    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
+        panic!("`set_emitter` Not implemented for Homogeneous Mediums")
     }
 
     fn inverse_area(&self) -> Float {
@@ -149,7 +152,6 @@ impl_shape_plugin! { for Homogeneous;
     fn pdf_direct(&self, _emit_direct_rec: &crate::records::EmitterDirectRecord) -> Float {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
-
 }
 
 /// Printing  Homogeneous
