@@ -1,4 +1,3 @@
-use crate::emitters::EmitterConfig;
 use crate::{
     bbox::Bbox3f,
     bsdfs::{Bsdf, BsdfConfig},
@@ -10,6 +9,7 @@ use crate::{
     utils::{frame::Frame, vector::*, Float, *},
 };
 use crate::{bsdfs::DiffuseConfig, gen_struct_config};
+use crate::{emitters::EmitterConfig, impl_shape_plugin};
 use std::{fmt::Display, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -67,9 +67,14 @@ impl MovingSphere {
         let theta = pos.y.asin();
         Point2f::new(1.0 - (phi + PI) * INV_2PI, (theta + PI_2) * INV_PI)
     }
+
+    /// Sets the associated emitter for this shape
+    pub fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
+    }
 }
 
-impl ShapePlugin for MovingSphere {
+impl_shape_plugin! { for MovingSphere;
     fn get_num_primitives(&self) -> usize {
         1
     }
@@ -190,10 +195,6 @@ impl ShapePlugin for MovingSphere {
 
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.emitter.as_ref()
-    }
-
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
     }
 
     fn inverse_area(&self) -> Float {

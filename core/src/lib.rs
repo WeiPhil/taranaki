@@ -39,5 +39,4 @@ pub mod scene;
 pub mod sensors;
 pub mod shapes;
 pub mod textures;
-#[macro_use]
 pub mod utils;

@@ -1,4 +1,3 @@
-use crate::bsdfs::BsdfConfig;
 use crate::bsdfs::DiffuseConfig;
 use crate::emitters::EmitterConfig;
 use crate::{
@@ -17,6 +16,7 @@ use crate::{
         Float,
     },
 };
+use crate::{bsdfs::BsdfConfig, impl_shape_plugin};
 use std::{fmt::Display, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -54,9 +54,14 @@ impl Rectangle {
             world_to_object,
         }
     }
+
+    /// Sets the associated emitter for this shape
+    pub fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+        self.emitter = Some(emitter)
+    }
 }
 
-impl ShapePlugin for Rectangle {
+impl_shape_plugin! { for Rectangle;
     fn get_num_primitives(&self) -> usize {
         1
     }
@@ -139,10 +144,6 @@ impl ShapePlugin for Rectangle {
         self.emitter.as_ref()
     }
 
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
-    }
-
     fn inverse_area(&self) -> Float {
         todo!()
     }
@@ -170,6 +171,8 @@ impl ShapePlugin for Rectangle {
     fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
+
+
 }
 
 /// Printing Rectangle

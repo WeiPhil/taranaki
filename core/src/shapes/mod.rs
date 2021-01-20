@@ -52,6 +52,7 @@ gen_enum_config!(ShapeConfig for Shape, {
 });
 
 /// A reference wrapper to a generic shape
+#[enum_dispatch(ShapePlugin)]
 #[derive(Debug)]
 pub enum ShapeRef<'shape> {
     TriangleMesh(&'shape TriangleMesh),
@@ -63,7 +64,7 @@ pub enum ShapeRef<'shape> {
     Medium(MediumRef<'shape>),
 }
 
-/// A trait that any shape should implement
+/// A trait that any shape in Taranaki has to implement.
 #[enum_dispatch]
 pub trait ShapePlugin {
     /// Returns the underlying idxs ids
@@ -95,9 +96,6 @@ pub trait ShapePlugin {
     /// Returns a reference to the associated emitter or None if none are associated
     fn emitter(&self) -> Option<&Arc<Emitter>>;
 
-    /// Sets the associated emitter for this shape
-    fn set_emitter(&mut self, emitter: Arc<Emitter>);
-
     /// Returns the inverse of the total surface area of the shape
     fn inverse_area(&self) -> Float;
 
@@ -125,7 +123,27 @@ pub trait ShapePlugin {
     fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float;
 }
 
-/** Shape **/
+/**
+ *  As long as all the ShapePlugin trait functions take self by immutable reference
+ *  the implementations for both ShapeVariant and &ShapeVariant are the same.
+ *  This macro considerably reduces the amount of code by duplicating the functions
+ *  passed after the semicolon separator (e.g. impl_shape_plugin! {Cube; fn ... })
+ *  into the by-value and by-ref implementations of the ShapePlugin trait.
+ *  Note that if you need a mutable reference to a shape or consume a self you should probably not change
+ *  the ShapePlugin interface but implement the function on the underlying type itself.
+*/
+#[macro_export]
+macro_rules! impl_shape_plugin {
+    (for $shapetype:ty ; $($content:tt)*) => {
+        impl ShapePlugin for $shapetype {
+            $($content)*
+        }
+
+        impl ShapePlugin for &$shapetype {
+            $($content)*
+        }
+    };
+}
 
 impl Shape {
     /// Returns a unique shape id starting from 0
@@ -152,229 +170,6 @@ impl Display for Shape {
                 },
             }
         )
-    }
-}
-
-/// Manual dispatching of ShapeRefs to avoid the reimplementation of all the reference variants of the shapes
-impl ShapePlugin for ShapeRef<'_> {
-    #[inline]
-    fn get_num_primitives(&self) -> usize {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.get_num_primitives(),
-            ShapeRef::Sphere(shape) => shape.get_num_primitives(),
-            ShapeRef::MovingSphere(shape) => shape.get_num_primitives(),
-            ShapeRef::Rectangle(shape) => shape.get_num_primitives(),
-            ShapeRef::Cube(shape) => shape.get_num_primitives(),
-            ShapeRef::Instance(shape) => shape.get_num_primitives(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.get_num_primitives(),
-            },
-        }
-    }
-
-    #[inline]
-    fn get_shape_id(&self) -> ShapeId {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.get_shape_id(),
-            ShapeRef::Sphere(shape) => shape.get_shape_id(),
-            ShapeRef::MovingSphere(shape) => shape.get_shape_id(),
-            ShapeRef::Rectangle(shape) => shape.get_shape_id(),
-            ShapeRef::Cube(shape) => shape.get_shape_id(),
-            ShapeRef::Instance(shape) => shape.get_shape_id(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.get_shape_id(),
-            },
-        }
-    }
-
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    #[inline]
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Sphere(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::MovingSphere(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.ray_intersect_shape(ray),
-            },
-        }
-    }
-
-    #[inline]
-    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::MovingSphere(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.ray_intersect(idx, ray),
-            },
-        }
-    }
-
-    #[inline]
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray),
-            },
-        }
-    }
-
-    #[inline]
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Sphere(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::MovingSphere(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.bbox(idx, time_start, time_end),
-            },
-        }
-    }
-
-    #[inline]
-    fn is_emitter(&self) -> bool {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.is_emitter(),
-            ShapeRef::Sphere(shape) => shape.is_emitter(),
-            ShapeRef::MovingSphere(shape) => shape.is_emitter(),
-            ShapeRef::Rectangle(shape) => shape.is_emitter(),
-            ShapeRef::Cube(shape) => shape.is_emitter(),
-            ShapeRef::Instance(shape) => shape.is_emitter(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.is_emitter(),
-            },
-        }
-    }
-
-    #[inline]
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.emitter(),
-            ShapeRef::Sphere(shape) => shape.emitter(),
-            ShapeRef::MovingSphere(shape) => shape.emitter(),
-            ShapeRef::Rectangle(shape) => shape.emitter(),
-            ShapeRef::Cube(shape) => shape.emitter(),
-            ShapeRef::Instance(shape) => shape.emitter(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.emitter(),
-            },
-        }
-    }
-
-    #[inline]
-    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
-        panic!("Emitters can't be associated through a ShapeRef")
-    }
-
-    #[inline]
-    fn inverse_area(&self) -> Float {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
-            ShapeRef::Sphere(shape) => shape.inverse_area(),
-            ShapeRef::MovingSphere(shape) => shape.inverse_area(),
-            ShapeRef::Rectangle(shape) => shape.inverse_area(),
-            ShapeRef::Cube(shape) => shape.inverse_area(),
-            ShapeRef::Instance(shape) => shape.inverse_area(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.inverse_area(),
-            },
-        }
-    }
-
-    #[inline]
-    fn area(&self) -> Float {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.area(),
-            ShapeRef::Sphere(shape) => shape.area(),
-            ShapeRef::MovingSphere(shape) => shape.area(),
-            ShapeRef::Rectangle(shape) => shape.area(),
-            ShapeRef::Cube(shape) => shape.area(),
-            ShapeRef::Instance(shape) => shape.area(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.area(),
-            },
-        }
-    }
-
-    #[inline]
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.sample_position(sample),
-            ShapeRef::Sphere(shape) => shape.sample_position(sample),
-            ShapeRef::MovingSphere(shape) => shape.sample_position(sample),
-            ShapeRef::Rectangle(shape) => shape.sample_position(sample),
-            ShapeRef::Cube(shape) => shape.sample_position(sample),
-            ShapeRef::Instance(shape) => shape.sample_position(sample),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.sample_position(sample),
-            },
-        }
-    }
-
-    #[inline]
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Sphere(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::MovingSphere(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Rectangle(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Cube(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Instance(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.pdf_position(pos_sample),
-            },
-        }
-    }
-
-    #[inline]
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Sphere(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::MovingSphere(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Rectangle(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Cube(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Instance(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.sample_direct(emit_direct_rec, sample),
-            },
-        }
-    }
-
-    #[inline]
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Sphere(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::MovingSphere(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Rectangle(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Cube(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Instance(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.pdf_direct(emit_direct_rec),
-            },
-        }
     }
 }
 
