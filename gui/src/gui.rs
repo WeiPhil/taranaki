@@ -41,8 +41,8 @@ impl Gui {
         // 2. Parameters for building the Window.
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
-                film.cropped_res.x as f32,
-                film.cropped_res.y as f32,
+                film.resolution.x as f32,
+                film.resolution.y as f32,
             ))
             .with_title("Taranaki");
         // 3. Parameters for building the OpenGL context.
@@ -55,6 +55,13 @@ impl Gui {
 
         let render_film = film.clone();
         let render_config = config.clone();
+        let ctrlhandler_should_stop = should_stop.clone();
+
+        ctrlc::set_handler(move || {
+            ctrlhandler_should_stop.store(true, AtomicOrdering::Relaxed);
+        })
+        .unwrap();
+
         let render_should_stop = should_stop.clone();
 
         // Spawn the main rendering thread
@@ -66,8 +73,8 @@ impl Gui {
 
         let mut rendered_texture = glium::texture::Texture2d::empty(
             &display,
-            film.cropped_res.x as u32,
-            film.cropped_res.y as u32,
+            film.resolution.x as u32,
+            film.resolution.y as u32,
         )
         .unwrap();
 
@@ -133,17 +140,13 @@ impl Gui {
                 glutin::event::Event::WindowEvent { event, .. } => match event {
                     glutin::event::WindowEvent::CloseRequested => {
                         // Stop the render and wait for result before exiting the program
-                        should_stop.store(true, AtomicOrdering::SeqCst);
-                        render_job.take().map(thread::JoinHandle::join);
-                        *control_flow = glutin::event_loop::ControlFlow::Exit;
+                        should_stop.store(true, AtomicOrdering::Relaxed);
                     }
                     glutin::event::WindowEvent::KeyboardInput { input, .. } => {
                         match input.virtual_keycode {
                             Some(VirtualKeyCode::Escape) => {
                                 // Stop the render and wait for result before exiting the program
-                                should_stop.store(true, AtomicOrdering::SeqCst);
-                                render_job.take().map(thread::JoinHandle::join);
-                                *control_flow = glutin::event_loop::ControlFlow::Exit;
+                                should_stop.store(true, AtomicOrdering::Relaxed);
                             }
                             _ => {}
                         }
@@ -151,6 +154,10 @@ impl Gui {
                     _ => {}
                 },
                 _ => (),
+            }
+            if should_stop.load(AtomicOrdering::Relaxed) {
+                render_job.take().map(thread::JoinHandle::join);
+                *control_flow = glutin::event_loop::ControlFlow::Exit;
             }
         });
     }
@@ -176,7 +183,7 @@ fn copy_texture(film: Arc<Film>, tex_sender: Sender<RawImage2d<f32>>) {
 
     let texture = glium::texture::RawImage2d::from_raw_rgba(
         data,
-        (film.cropped_res.x as u32, film.cropped_res.y as u32),
+        (film.resolution.x as u32, film.resolution.y as u32),
     );
 
     if let Err(err) = tex_sender.send(texture) {

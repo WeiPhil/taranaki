@@ -6,8 +6,8 @@ type = "independent"
 sample_count = 32
 
 [integrator]
-type = "path_bsdf"
-max_depth = 1
+type = "ao"
+# max_depth = 1
 
 [sensor]
 type = "perspective"
@@ -21,8 +21,8 @@ fov = 27.7856
   width = 800
   height = 600
   # [sensor.film.crop_region]  
-# min = [400, 400]  
-# max = [450, 450]
+# min = [150, 340]  
+# max = [360, 560]
 
 [[shape]]
 type = "obj"

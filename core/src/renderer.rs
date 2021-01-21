@@ -11,14 +11,15 @@ use crate::{
 use log::info;
 use rayon::prelude::*;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
 pub struct Renderer {
     pub use_progressive: bool,
     pub config: RenderConfiguration,
     pub scene: Scene,
     pub film: Arc<Film>,
-    should_stop: Arc<AtomicBool>,
+    /// Indicates if the main thread requested the render to stop
+    pub should_stop: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Debug)]
@@ -123,7 +124,7 @@ impl Renderer {
     }
 
     fn batch_render(&self) -> Bitmap {
-        let crop_res = self.film.cropped_res;
+        let film_res = self.film.resolution;
         let inv_res = self.film.inv_resolution;
 
         let mut film_block_generator = FilmBlockGenerator::new_batch(
@@ -132,54 +133,50 @@ impl Renderer {
             self.film.filter.clone(),
             self.film.sampling_bounds.clone(),
             self.film.bounds.clone(),
-            self.should_stop.clone(),
         );
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
-                let render_block = |res: Result<(FilmBlock, Sampler), &'static str>| {
-                    if let Ok((film_block, sampler)) = res {
-                        // Render a block with the indicated ammount of samples per pixel
-                        let sample_count = sampler.sample_count();
-                        let rendered_block = self.render_block(
-                            film_block,
-                            sampler,
-                            integrator,
-                            inv_res,
-                            sample_count,
-                        );
-
-                        // Acquires the film and add the block's contributions to the final image
-                        self.film.merge_film_block(rendered_block);
-                        Ok(())
-                    } else {
-                        Err(())
+                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
+                    if self.should_stop.load(AtomicOrdering::Relaxed) {
+                        return Err("Received interrupt signal : writing partial result to disk.");
                     }
+
+                    // Render a block with the indicated ammount of samples per pixel
+                    let sample_count = sampler.sample_count();
+                    let rendered_block =
+                        self.render_block(film_block, sampler, integrator, inv_res, sample_count);
+
+                    // Acquires the film and add the block's contributions to the final image
+                    self.film.merge_film_block(rendered_block);
+
+                    Ok(())
                 };
 
                 if self.config.single_threaded {
-                    if let Err(_) = Iterator::try_for_each(&mut film_block_generator, render_block)
+                    if let Err(message) =
+                        Iterator::try_for_each(&mut film_block_generator, render_block)
                     {
-                        warn!("Received termination signal : writing partial result to disk.")
+                        warn!("{}", message)
                     }
                 } else {
-                    if let Err(_) =
+                    if let Err(message) =
                         ParallelIterator::try_for_each(film_block_generator, render_block)
                     {
-                        warn!("Received termination signal : writing partial result to disk.")
+                        warn!("{}", message)
                     }
                 };
 
                 Bitmap::new(
                     self.film.get_current_image(),
-                    Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
+                    Vector2u::new(film_res.x as UInt, film_res.y as UInt),
                 )
             }
         }
     }
 
     fn progressive_render(&self) -> Bitmap {
-        let crop_res = self.film.cropped_res;
+        let film_res = self.film.resolution;
         let inv_res = self.film.inv_resolution;
 
         let mut film_block_generator = FilmBlockGenerator::new_progressive(
@@ -188,40 +185,40 @@ impl Renderer {
             self.film.filter.clone(),
             self.film.sampling_bounds.clone(),
             self.film.bounds.clone(),
-            self.should_stop.clone(),
         );
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
-                let render_block = |res: Result<(FilmBlock, Sampler), &'static str>| {
-                    if let Ok((film_block, sampler)) = res {
-                        // Render a single progression for a block
-                        let rendered_block =
-                            self.render_block(film_block, sampler, integrator, inv_res, 1);
-
-                        self.film.merge_film_block(rendered_block);
-                        Ok(())
-                    } else {
-                        Err(())
+                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
+                    if self.should_stop.load(AtomicOrdering::Relaxed) {
+                        return Err("Received interrupt signal : writing partial result to disk.");
                     }
+                    // Render a single progression for a block
+                    let rendered_block =
+                        self.render_block(film_block, sampler, integrator, inv_res, 1);
+
+                    self.film.merge_film_block(rendered_block);
+
+                    Ok(())
                 };
 
                 if self.config.single_threaded {
-                    if let Err(_) = Iterator::try_for_each(&mut film_block_generator, render_block)
+                    if let Err(message) =
+                        Iterator::try_for_each(&mut film_block_generator, render_block)
                     {
-                        warn!("Received termination signal : writing partial result to disk.")
+                        warn!("{}", message)
                     }
                 } else {
-                    if let Err(_) =
+                    if let Err(message) =
                         ParallelIterator::try_for_each(film_block_generator, render_block)
                     {
-                        warn!("Received termination signal : writing partial result to disk.")
+                        warn!("{}", message)
                     }
                 };
 
                 Bitmap::new(
                     self.film.get_current_image(),
-                    Vector2u::new(crop_res.x as UInt, crop_res.y as UInt),
+                    Vector2u::new(film_res.x as UInt, film_res.y as UInt),
                 )
             }
         }

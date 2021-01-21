@@ -401,6 +401,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctrlc"
+version = "3.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b57a92e9749e10f25a171adcebfafe72991d45e7ec2dcb853e8f83d9dafaeb08"
+dependencies = [
+ "nix",
+ "winapi 0.3.8",
+]
+
+[[package]]
 name = "darling"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1639,6 +1649,7 @@ name = "taranaki-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "ctrlc",
  "log",
  "rayon",
  "taranaki-core",
@@ -1671,6 +1682,7 @@ dependencies = [
 name = "taranaki-gui"
 version = "0.1.0"
 dependencies = [
+ "ctrlc",
  "glium",
  "log",
  "rayon",
