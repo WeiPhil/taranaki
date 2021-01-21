@@ -11,11 +11,14 @@ use crate::{
 use log::info;
 use rayon::prelude::*;
 
+use std::sync::atomic::AtomicBool;
+
 pub struct Renderer {
     pub use_progressive: bool,
     pub config: RenderConfiguration,
     pub scene: Scene,
     pub film: Arc<Film>,
+    should_stop: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Debug)]
@@ -51,14 +54,18 @@ impl RenderConfiguration {
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
-pub fn render(scene: Scene, film: Arc<Film>, config: RenderConfiguration) {
-    // let test_scene = Scene::from_config(&config, &film);
-
+pub fn render(
+    scene: Scene,
+    film: Arc<Film>,
+    config: RenderConfiguration,
+    should_stop: Arc<AtomicBool>,
+) {
     let renderer = Renderer {
         use_progressive: config.progressive,
         config,
         scene,
         film,
+        should_stop,
     };
 
     renderer.render();
@@ -119,30 +126,48 @@ impl Renderer {
         let crop_res = self.film.cropped_res;
         let inv_res = self.film.inv_resolution;
 
-        let film_block_generator = FilmBlockGenerator::new_batch(
+        let mut film_block_generator = FilmBlockGenerator::new_batch(
             &self.film,
             &self.scene.sampler,
             self.film.filter.clone(),
             self.film.sampling_bounds.clone(),
             self.film.bounds.clone(),
+            self.should_stop.clone(),
         );
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
-                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
-                    // Render a block with the indicated ammount of samples per pixel
-                    let sample_count = sampler.sample_count();
-                    let rendered_block =
-                        self.render_block(film_block, sampler, integrator, inv_res, sample_count);
+                let render_block = |res: Result<(FilmBlock, Sampler), &'static str>| {
+                    if let Ok((film_block, sampler)) = res {
+                        // Render a block with the indicated ammount of samples per pixel
+                        let sample_count = sampler.sample_count();
+                        let rendered_block = self.render_block(
+                            film_block,
+                            sampler,
+                            integrator,
+                            inv_res,
+                            sample_count,
+                        );
 
-                    // Acquires the film and add the block's contributions to the final image
-                    self.film.merge_film_block(rendered_block);
+                        // Acquires the film and add the block's contributions to the final image
+                        self.film.merge_film_block(rendered_block);
+                        Ok(())
+                    } else {
+                        Err(())
+                    }
                 };
 
                 if self.config.single_threaded {
-                    Iterator::for_each(film_block_generator, render_block);
+                    if let Err(_) = Iterator::try_for_each(&mut film_block_generator, render_block)
+                    {
+                        warn!("Received termination signal : writing partial result to disk.")
+                    }
                 } else {
-                    ParallelIterator::for_each(film_block_generator, render_block);
+                    if let Err(_) =
+                        ParallelIterator::try_for_each(film_block_generator, render_block)
+                    {
+                        warn!("Received termination signal : writing partial result to disk.")
+                    }
                 };
 
                 Bitmap::new(
@@ -157,28 +182,41 @@ impl Renderer {
         let crop_res = self.film.cropped_res;
         let inv_res = self.film.inv_resolution;
 
-        let film_block_generator = FilmBlockGenerator::new_progressive(
+        let mut film_block_generator = FilmBlockGenerator::new_progressive(
             &self.film,
             &self.scene.sampler,
             self.film.filter.clone(),
             self.film.sampling_bounds.clone(),
             self.film.bounds.clone(),
+            self.should_stop.clone(),
         );
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
-                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
-                    // Render a single progression for a block
-                    let rendered_block =
-                        self.render_block(film_block, sampler, integrator, inv_res, 1);
+                let render_block = |res: Result<(FilmBlock, Sampler), &'static str>| {
+                    if let Ok((film_block, sampler)) = res {
+                        // Render a single progression for a block
+                        let rendered_block =
+                            self.render_block(film_block, sampler, integrator, inv_res, 1);
 
-                    self.film.merge_film_block(rendered_block);
+                        self.film.merge_film_block(rendered_block);
+                        Ok(())
+                    } else {
+                        Err(())
+                    }
                 };
 
                 if self.config.single_threaded {
-                    Iterator::for_each(film_block_generator, render_block);
+                    if let Err(_) = Iterator::try_for_each(&mut film_block_generator, render_block)
+                    {
+                        warn!("Received termination signal : writing partial result to disk.")
+                    }
                 } else {
-                    ParallelIterator::for_each(film_block_generator, render_block);
+                    if let Err(_) =
+                        ParallelIterator::try_for_each(film_block_generator, render_block)
+                    {
+                        warn!("Received termination signal : writing partial result to disk.")
+                    }
                 };
 
                 Bitmap::new(

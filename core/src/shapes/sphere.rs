@@ -4,7 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
-    records::{EmitterDirectRecord, SamplingMeasure, ShapePositionSample},
+    records::{EmitterDirectRecord, SamplingMeasure, PositionRecord},
     shapes::instance::InstanceConfig,
     utils::{
         frame::Frame,
@@ -217,9 +217,9 @@ impl ShapePlugin for Sphere {
         self.area
     }
 
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         let dir = warp::square_to_uniform_sphere(sample);
-        ShapePositionSample {
+        PositionRecord {
             pos: self.center + dir * self.radius,
             n: dir,
             pdf: self.inv_area,
@@ -227,7 +227,7 @@ impl ShapePlugin for Sphere {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         self.inv_area
     }
 

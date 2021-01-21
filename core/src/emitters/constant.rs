@@ -41,19 +41,16 @@ impl EmitterPlugin for Constant {
         emit_direct_rec: &mut EmitterDirectRecord,
         _sample: Vector2f,
     ) -> (Color3f, Float) {
-        if let Some(ref_its) = emit_direct_rec.ref_its {
-            (self.intensity.eval(ref_its.uv, ref_its.pos), 1.0)
-        } else {
-            panic!("ref_its is None");
-        }
+        let emit_pos_rec = emit_direct_rec.emit_pos_rec.as_ref().unwrap();
+        (
+            self.intensity.eval(Point2f::origin(), emit_pos_rec.pos),
+            1.0,
+        )
     }
 
     fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
-        if let Some(ref_its) = emit_direct_rec.ref_its {
-            self.intensity.eval(ref_its.uv, ref_its.pos)
-        } else {
-            panic!("ref_its is None");
-        }
+        let emit_pos_rec = emit_direct_rec.emit_pos_rec.as_ref().unwrap();
+        self.intensity.eval(Point2f::origin(), emit_pos_rec.pos)
     }
 
     fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {

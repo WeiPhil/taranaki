@@ -1,7 +1,7 @@
 use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
-    records::{EmitterDirectRecord, ShapePositionSample},
+    records::{EmitterDirectRecord, PositionRecord},
     utils::{
         frame::Frame,
         transform::{Transform, TransformConfig},
@@ -154,12 +154,12 @@ impl ShapePlugin for Instance {
     }
 
     #[inline(always)]
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         self.shape.sample_position(sample)
     }
 
     #[inline(always)]
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         self.shape.pdf_position(pos_sample)
     }
 

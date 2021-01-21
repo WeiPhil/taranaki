@@ -21,6 +21,12 @@ use crate::{
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
+use std::{
+    cmp::Ordering,
+    sync::atomic::Ordering as AtomicOrdering,
+    sync::{atomic::AtomicBool, Arc},
+};
+
 /// Film block size
 const BLOCK_SIZE: UInt = 32;
 /// Filter resolution used for the pre-calculated table
@@ -289,8 +295,6 @@ enum BlockDirection {
     Up = 3,
 }
 
-use std::cmp::Ordering;
-
 impl PartialEq<isize> for BlockDirection {
     fn eq(&self, other: &isize) -> bool {
         (*self as isize).eq(other)
@@ -338,6 +342,8 @@ pub struct FilmBlockGenerator<'film> {
     total_num_blocks: UInt,
 
     mutable_data: Mutex<FilmBlockGeneratorMutData>,
+    /// Indicates if the main thread requested the render to stop
+    should_stop: Arc<AtomicBool>,
 }
 
 /// Internal data structure to hold
@@ -361,6 +367,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
+        should_stop: Arc<AtomicBool>,
     ) -> FilmBlockGenerator<'sampler> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
@@ -386,6 +393,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
                 next_max_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
             }),
+            should_stop,
         }
     }
 
@@ -395,6 +403,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
+        should_stop: Arc<AtomicBool>,
     ) -> FilmBlockGenerator<'sampler> {
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
@@ -420,6 +429,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
                 next_max_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
             }),
+            should_stop,
         }
     }
 
@@ -453,15 +463,15 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
 
 /// Implementation of the Iterator trait for a FilmBlockGenerator
 impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
-    type Item = (FilmBlock<'sampler>, Sampler);
+    type Item = Result<(FilmBlock<'sampler>, Sampler), &'static str>;
 
     fn next(&mut self) -> Option<Self::Item> {
         // This locking is actually unecessary since this will only run single
         // threaded but it will never fail locking hence not an issue either
         let mut mut_data = self.mutable_data.lock();
 
-        // If all the rounds have been completed stop
-        if mut_data.num_rounds_left == 0 {
+        // If all the rounds have been completed or should stop is true
+        if mut_data.num_rounds_left == 0 || self.should_stop.load(AtomicOrdering::SeqCst) {
             None
         } else {
             let (x, y) = (mut_data.processed_block.x, mut_data.processed_block.y);
@@ -529,17 +539,17 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
 
             drop(mut_data);
 
-            Some((
+            Some(Ok((
                 self.next_block(pixel_area_bounds),
                 self.sampler.clone_with(sampler_seed as u64),
-            ))
+            )))
         }
     }
 }
 
 /// Implementation of rayon's parallel variant of the Iterator trait for a FilmBlockGenerator
 impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
-    type Item = (FilmBlock<'a>, Sampler);
+    type Item = Result<(FilmBlock<'a>, Sampler), &'static str>;
 
     fn drive_unindexed<C>(self, consumer: C) -> C::Result
     where
@@ -548,6 +558,9 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
         (0..self.total_num_blocks)
             .into_par_iter()
             .map(|_| {
+                if self.should_stop.load(AtomicOrdering::SeqCst) {
+                    return Err("Received termination signal");
+                }
                 // We ensure that the data is never modified at the same using a global lock on the mutable data
                 let mut mut_data = self.mutable_data.lock();
 
@@ -617,10 +630,10 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                 drop(mut_data);
 
-                (
+                Ok((
                     self.next_block(pixel_area_bounds),
                     self.sampler.clone_with(sampler_seed as u64),
-                )
+                ))
             })
             .drive_unindexed(consumer)
     }

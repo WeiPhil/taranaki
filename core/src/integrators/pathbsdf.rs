@@ -4,7 +4,7 @@ use crate::{
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::{EmitterDirectRecord, SamplingMeasure},
+    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     shapes::ShapePlugin,
@@ -43,8 +43,8 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
         while let Some(its) = scene.ray_intersect(&ray) {
             if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
-                let emitter_rec =
-                    EmitterDirectRecord::for_eval(ray.origin, &its, emitter, SamplingMeasure::Area);
+                let emitter_rec = EmitterDirectRecord::from(ray.origin)
+                    .with_emit_pos_rec(PositionRecord::from_its(&its));
 
                 throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
                 result += throughput;

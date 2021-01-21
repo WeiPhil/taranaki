@@ -4,7 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     ray::Ray,
-    records::{EmitterDirectRecord, ShapePositionSample},
+    records::{EmitterDirectRecord, PositionRecord},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float, *},
@@ -204,11 +204,11 @@ impl ShapePlugin for MovingSphere {
         4.0 * PI * self.radius * self.radius
     }
 
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         todo!()
     }
 
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         todo!()
     }
 

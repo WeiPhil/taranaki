@@ -3,7 +3,7 @@ use std::fmt::Display;
 use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
-    records::{EmitterDirectRecord, SamplingMeasure, ShapePositionSample},
+    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
     utils::Float,
     utils::{vector::*, INV_4PI},
 };
@@ -31,24 +31,22 @@ impl Point {
 }
 
 impl EmitterPlugin for Point {
-    fn sample_direct(&self, rec: &mut EmitterDirectRecord, _sample: Vector2f) -> (Color3f, Float) {
-        if let Some(ref_its) = rec.ref_its {
-            let dir = ref_its.pos - self.position;
-            let dir_norm = dir.norm();
-            let inv_dist = 1.0 / dir_norm;
-            rec.dist = Some(dir_norm);
-            rec.dir = Some(dir.normalize());
-            rec.emitter_sample = Some(ShapePositionSample {
-                pos: self.position,
-                n: Normal3f::zeros(),
-                pdf: 1.0,
-                measure: SamplingMeasure::Discrete,
-            });
-            rec.emitter = None;
-            (self.intensity * INV_4PI * inv_dist * inv_dist, 1.0)
-        } else {
-            panic!("ref_its is None");
-        }
+    fn sample_direct(
+        &self,
+        emit_direct_rec: &mut EmitterDirectRecord,
+        _sample: Vector2f,
+    ) -> (Color3f, Float) {
+        let dir = emit_direct_rec.ref_pos - self.position;
+        let dir_norm = dir.norm();
+        let inv_dist = 1.0 / dir_norm;
+        emit_direct_rec.dist = Some(dir_norm);
+        emit_direct_rec.dir = Some(dir.normalize());
+        emit_direct_rec.emit_pos_rec = Some(
+            PositionRecord::new(self.position, Normal3f::zeros())
+                .with_measure(SamplingMeasure::Discrete)
+                .with_pdf(1.0),
+        );
+        (self.intensity * INV_4PI * inv_dist * inv_dist, 1.0)
     }
 
     fn eval_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Color3f {

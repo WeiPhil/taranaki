@@ -1,6 +1,10 @@
 use std::{
-    sync::mpsc::{self, Sender},
     sync::Arc,
+    sync::{
+        atomic::AtomicBool,
+        atomic::Ordering as AtomicOrdering,
+        mpsc::{self, Sender},
+    },
     thread,
     time::Instant,
 };
@@ -47,14 +51,16 @@ impl Gui {
         //    window with the events_loop.
         let display = glium::Display::new(wb, cb, &events_loop).unwrap();
 
-        // Create a communication channel between the UI thread and the rendering thread
-        // let (render_tx, ui_rx) = mpsc::channel::<Vec<Pixel>>();
+        let should_stop = Arc::new(AtomicBool::new(false));
 
-        let cloned_film = film.clone();
+        let render_film = film.clone();
+        let render_config = config.clone();
+        let render_should_stop = should_stop.clone();
+
         // Spawn the main rendering thread
-        std::thread::spawn(move || {
-            render(scene, cloned_film, config);
-        });
+        let mut render_job = Some(std::thread::spawn(move || {
+            render(scene, render_film, render_config, render_should_stop);
+        }));
 
         let (program, plane_vertex_buffer, plane_indices) = prepare_render_frame(&display);
 
@@ -126,11 +132,17 @@ impl Gui {
             match ev {
                 glutin::event::Event::WindowEvent { event, .. } => match event {
                     glutin::event::WindowEvent::CloseRequested => {
+                        // Stop the render and wait for result before exiting the program
+                        should_stop.store(true, AtomicOrdering::SeqCst);
+                        render_job.take().map(thread::JoinHandle::join);
                         *control_flow = glutin::event_loop::ControlFlow::Exit;
                     }
                     glutin::event::WindowEvent::KeyboardInput { input, .. } => {
                         match input.virtual_keycode {
                             Some(VirtualKeyCode::Escape) => {
+                                // Stop the render and wait for result before exiting the program
+                                should_stop.store(true, AtomicOrdering::SeqCst);
+                                render_job.take().map(thread::JoinHandle::join);
                                 *control_flow = glutin::event_loop::ControlFlow::Exit;
                             }
                             _ => {}

@@ -67,7 +67,7 @@ impl LightHierarchy {
 
         if check_visibility {
             let shadow_ray = Ray::new_shadow(
-                rec.emitter_sample.as_ref().unwrap().pos,
+                rec.emit_pos_rec.as_ref().unwrap().pos,
                 rec.dir.unwrap(),
                 rec.dist.unwrap(),
             );

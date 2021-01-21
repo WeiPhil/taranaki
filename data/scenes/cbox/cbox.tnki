@@ -3,7 +3,7 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 512
+sample_count = 32
 
 [integrator]
 type = "path_bsdf"
@@ -20,10 +20,13 @@ fov = 27.7856
   [sensor.film]
   width = 800
   height = 600
+  # [sensor.film.crop_region]  
+# min = [400, 400]  
+# max = [450, 450]
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/cbox_nori/meshes/walls.obj"
+filename = "data/scenes/cbox/meshes/walls.obj"
   [shape.bsdf]
   type = "diffuse"
   albedo = [0.725, 0.71, 0.68]
@@ -31,7 +34,7 @@ filename = "data/scenes/cbox_nori/meshes/walls.obj"
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/cbox_nori/meshes/light.obj"
+filename = "data/scenes/cbox/meshes/light.obj"
   # to_world = [{ type = "translation", translate = [0, -0.3, 0] }]
   [shape.bsdf]
   type = "diffuse"
@@ -43,21 +46,21 @@ filename = "data/scenes/cbox_nori/meshes/light.obj"
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/cbox_nori/meshes/sphere1.obj"
+filename = "data/scenes/cbox/meshes/sphere1.obj"
   [shape.bsdf]
   type = "diffuse"
   albedo = [0.5, 0.5, 0.5]
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/cbox_nori/meshes/sphere2.obj"
+filename = "data/scenes/cbox/meshes/sphere2.obj"
   [shape.bsdf]
   type = "diffuse"
   albedo = [0.5, 0.5, 0.5]
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/cbox_nori/meshes/leftwall.obj"
+filename = "data/scenes/cbox/meshes/leftwall.obj"
   [shape.bsdf]
   type = "diffuse"
   albedo = [0.630, 0.065, 0.05]
@@ -65,7 +68,7 @@ filename = "data/scenes/cbox_nori/meshes/leftwall.obj"
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/cbox_nori/meshes/rightwall.obj"
+filename = "data/scenes/cbox/meshes/rightwall.obj"
   [shape.bsdf]
   albedo = [0.161, 0.133, 0.427]
   type = "diffuse"

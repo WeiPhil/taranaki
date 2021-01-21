@@ -48,18 +48,14 @@ impl EmitterPlugin for Area {
     }
 
     fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {
-        if let Some(dir) = emit_direct_rec.dir {
-            if let Some(emit_sample) = &emit_direct_rec.emitter_sample {
-                if emit_sample.n.dot(&dir) > 0.0 {
-                    return self.radiance.eval(Point2f::origin(), emit_sample.pos);
-                } else {
-                    return Color3f::zeros();
-                }
-            } else {
-                panic!("emitter_sample is None")
-            }
+        let dir = emit_direct_rec.dir.unwrap();
+        let emit_pos_rec = emit_direct_rec.emit_pos_rec.as_ref().unwrap();
+
+        // Check that we are not on the backside of the light
+        if emit_pos_rec.n.dot(&dir) > 0.0 {
+            self.radiance.eval(Point2f::origin(), emit_pos_rec.pos)
         } else {
-            panic!("dir is None")
+            Color3f::zeros()
         }
     }
 

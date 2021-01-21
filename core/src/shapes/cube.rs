@@ -4,7 +4,7 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     ray::Ray,
-    records::{EmitterDirectRecord, ShapePositionSample},
+    records::{EmitterDirectRecord, PositionRecord},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -165,12 +165,12 @@ impl ShapePlugin for Cube {
     }
 
     #[inline(always)]
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         self.0.sample_position(sample)
     }
 
     #[inline(always)]
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         self.0.pdf_position(pos_sample)
     }
 

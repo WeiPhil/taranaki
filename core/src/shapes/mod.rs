@@ -15,7 +15,7 @@ use crate::{
     gen_enum_config,
     mediums::{Homogeneous, Medium, MediumRef},
     ray::Ray,
-    records::{EmitterDirectRecord, ItsRecord, ShapePositionSample},
+    records::{EmitterDirectRecord, ItsRecord, PositionRecord},
     utils::{
         vector::{Color3f, Vector2f},
         Float, UInt,
@@ -109,10 +109,10 @@ pub trait ShapePlugin {
     /** Uniformly samples a position on the shape and returns the sampled position,
      *  the associated shading normal and the probability of sampling that position.
      */
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample;
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord;
 
-    /// Returns the probability of sampling the position given by the ShapePositionSample, fills it and returns the pdf
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float;
+    /// Returns the probability of sampling the position given by the PositionRecord, fills it and returns the pdf
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float;
 
     /// Samples the direct illumination for emitter shapes
     fn sample_direct(
@@ -314,7 +314,7 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.sample_position(sample),
             ShapeRef::Sphere(shape) => shape.sample_position(sample),
@@ -329,7 +329,7 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Sphere(shape) => shape.pdf_position(pos_sample),

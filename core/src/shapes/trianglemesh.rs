@@ -4,7 +4,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    records::{EmitterDirectRecord, ShapePositionSample},
+    records::{EmitterDirectRecord, PositionRecord},
     utils::{pmf::PMF, vector::*, Float},
 };
 use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
@@ -363,15 +363,15 @@ impl ShapePlugin for TriangleMesh {
         self.area
     }
 
-    fn sample_position(&self, sample: Vector2f) -> ShapePositionSample {
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         // First sample a triangle proportionally to its surface area
         let triangle = self.area_dist.sample(sample.x);
 
-        // ShapePositionSample {}
+        // PositionRecord {}
         todo!()
     }
 
-    fn pdf_position(&self, pos_sample: &mut ShapePositionSample) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
         self.inv_area
     }

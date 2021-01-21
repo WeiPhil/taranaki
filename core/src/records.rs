@@ -91,20 +91,63 @@ impl Display for ItsRecord<'_> {
 }
 
 /**
- *  A structure representing a sampled position on a shape record for direct illumination.
- *  This is used when sampling the incident radiance at some reference point (e.g. next-event estimation)
+ *  A structure representing a position record on a surface.
+ *  This can be used when sampling the incident radiance at some reference point (e.g. next-event estimation)
  *  Options are either filled by the sampling process or by passing an emitter intersection to self.to_query(emit_its)
  *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
  */
-pub struct ShapePositionSample {
-    /// Sampled position on the shape in world coordinates
+pub struct PositionRecord {
+    /// Position on the shape in world coordinates
     pub pos: Point3f,
-    /// Sampled normal on the shape in world coordinates
+    /// Normal on the shape in world coordinates
     pub n: Normal3f,
-    /// Probability of sampling the returned position
+    /// Probability of sampling the returned position (invalid if measure = SamplingMeasure::Unknown)
     pub pdf: Float,
     /// In which measure the pdf is returned
     pub measure: SamplingMeasure,
+}
+
+impl PositionRecord {
+    /**
+     *  Creates a new PositionRecord with unknown measure and probabiliy 0.
+     */
+    pub fn new(pos: Point3f, n: Normal3f) -> Self {
+        PositionRecord {
+            pos,
+            n,
+            measure: SamplingMeasure::Unknown,
+            pdf: 0.0,
+        }
+    }
+
+    /**
+     *  Creates a new PositionRecord from an intersection record
+     *  with unknown measure and probabiliy 0.
+     */
+    pub fn from_its(its: &ItsRecord) -> Self {
+        PositionRecord {
+            pos: its.pos,
+            n: its.sh_frame.n,
+            measure: SamplingMeasure::Unknown,
+            pdf: 0.0,
+        }
+    }
+
+    /**
+     *  Sets a measure for sampling
+     */
+    pub fn with_measure(mut self, measure: SamplingMeasure) -> Self {
+        self.measure = measure;
+        self
+    }
+
+    /**
+     *  Sets a measure for sampling
+     */
+    pub fn with_pdf(mut self, pdf: Float) -> Self {
+        self.pdf = pdf;
+        self
+    }
 }
 
 /**
@@ -113,81 +156,57 @@ pub struct ShapePositionSample {
  *  Options are either filled by the sampling process or by passing an emitter intersection to self.to_query(emit_its)
  *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
  */
-pub struct EmitterDirectRecord<'its, 'emitter> {
+pub struct EmitterDirectRecord {
     /// In which measure the pdf is returned
     pub measure: SamplingMeasure,
 
-    /// Pointer to the reference intersection
-    pub ref_its: Option<&'its ItsRecord<'its>>,
+    /// The reference position
+    pub ref_pos: Point3f,
 
     /// Sampled position on the emitter in world coordinates
-    pub emitter_sample: Option<ShapePositionSample>,
+    pub emit_pos_rec: Option<PositionRecord>,
 
-    /// Sampled unit direction towards the reference point in world coordinates (ref_its.p - emit_pos)
+    /// Unit direction towards the reference point in world coordinates (ref_its.p - emit_pos)
     pub dir: Option<Vector3f>,
 
-    /// Distance to the sampled emitter position
+    /// Distance between the emitter and the reference point
     pub dist: Option<Float>,
-
-    pub emitter: Option<&'emitter Arc<Emitter>>,
 }
 
-impl<'its, 'emitter> EmitterDirectRecord<'its, 'emitter> {
+impl EmitterDirectRecord {
     /**
-     *  Creates a new emitter record to sample direct illumination at a reference intersection with
-     *  a given measure
+     *  Creates a new emitter record to sample direct illumination at a reference point
+     *  given a reference intersection record.
+     *  The measure is, by default, set to `SamplingMeasure::Area`
      */
-    pub fn for_sampling(ref_its: &'its ItsRecord, measure: SamplingMeasure) -> Self {
+    pub fn from(ref_pos: Point3f) -> Self {
         EmitterDirectRecord {
-            measure,
-            ref_its: Some(ref_its),
+            measure: SamplingMeasure::Area,
+            ref_pos,
+            emit_pos_rec: None,
             dir: None,
-            emitter_sample: None,
             dist: None,
-            emitter: None,
         }
     }
 
     /**
-     *  Creates a new emitter record to evaluate the direct illumination
-     *  on a reference position. (The reference intersection is not filled in)
+     *  Fills am existing record with an emitter position record to evaluate the direct illumination
+     *  on a reference position. The measure is also copied from the emitter position record.
      */
-    pub fn for_eval(
-        ref_pos: Point3f,
-        emit_its: &'its ItsRecord,
-        emitter: &'emitter Arc<Emitter>,
-        measure: SamplingMeasure,
-    ) -> Self {
-        let dir = ref_pos - emit_its.pos;
-        EmitterDirectRecord {
-            measure,
-            ref_its: None,
-            dist: Some(dir.norm()),
-            dir: Some(dir.normalize()),
-            emitter_sample: Some(ShapePositionSample {
-                pos: emit_its.pos,
-                n: emit_its.sh_frame.n,
-                pdf: 1.0,
-                measure,
-            }),
-            emitter: Some(emitter),
-        }
+    pub fn with_emit_pos_rec(mut self, emit_pos_rec: PositionRecord) -> Self {
+        let dir = self.ref_pos - emit_pos_rec.pos;
+        self.measure = emit_pos_rec.measure;
+        self.emit_pos_rec = Some(emit_pos_rec);
+        self.dist = Some(dir.norm());
+        self.dir = Some(dir.normalize());
+        self
     }
 
-    // Fills an emitter direct record from an emitter intersection (e.g. obtained by bsdf sampling)
-    // pub fn new_query_from(
-    //     mut self,
-    //     emit_its: &'emitter ItsRecord,
-    // ) -> EmitterDirectRecord<'its, 'emitter> {
-    //     self.emitter_sample = Some(ShapePositionSample {
-    //         pos: emit_its.pos,
-    //         n: emit_its.sh_frame.n,
-    //         pdf: 1.0,
-    //     });
-    //     let dir = self.ref_its.pos - emit_its.pos;
-    //     self.dist = Some(dir.norm());
-    //     self.dir = Some(dir);
-    //     self.emitter = emit_its.shape.emitter();
-    //     self
-    // }
+    /**
+     *  Sets a measure for sampling
+     */
+    pub fn with_measure(mut self, measure: SamplingMeasure) -> Self {
+        self.measure = measure;
+        self
+    }
 }
