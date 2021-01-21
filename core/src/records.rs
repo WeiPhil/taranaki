@@ -1,8 +1,7 @@
-use std::{fmt::Display, sync::Arc};
+use std::fmt::Display;
 
 use crate::{
     bsdfs::Bsdf,
-    emitters::Emitter,
     shapes::ShapeRef,
     utils::{frame::Frame, vector::*, Float},
 };

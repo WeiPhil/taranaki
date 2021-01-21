@@ -4,7 +4,7 @@ use crate::{
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
+    records::{EmitterDirectRecord, PositionRecord},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     shapes::ShapePlugin,

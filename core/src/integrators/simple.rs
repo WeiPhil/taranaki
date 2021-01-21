@@ -3,7 +3,7 @@ use crate::gen_struct_config;
 use crate::{
     bsdfs::{BsdfPlugin, BsdfRecord},
     ray::Ray,
-    records::{EmitterDirectRecord, SamplingMeasure},
+    records::EmitterDirectRecord,
     scene::Scene,
 };
 use crate::{samplers::Sampler, utils::vector::*};

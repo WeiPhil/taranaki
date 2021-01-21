@@ -145,7 +145,7 @@ impl TriangleMesh {
 
             index_offset += mesh.positions.len() / 3;
 
-            if mesh.texcoords.is_empty() {
+            if !mesh.texcoords.is_empty() {
                 vertex_text_coords.append(
                     &mut mesh
                         .texcoords
@@ -155,7 +155,7 @@ impl TriangleMesh {
                 );
             }
 
-            if mesh.normals.is_empty() {
+            if !mesh.normals.is_empty() {
                 vertex_normals.append(
                     &mut mesh
                         .normals
