@@ -3,11 +3,11 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 8192
+sample_count = 512
 
 [integrator]
-type = "path_bsdf"
-max_depth = 3
+type = "path_nee"
+# max_depth = 1
 
 [sensor]
 type = "perspective"
@@ -20,9 +20,13 @@ fov = 27.7856
   [sensor.film]
   width = 800
   height = 600
-    [sensor.film.crop_region]
-    min = [150, 340]
-    max = [360, 560]
+  # [sensor.film.crop_region]                                    
+# min = [150, 340]                                    
+# max = [360, 560]                    
+#  middle of the scene        
+# [sensor.film.crop_region]    
+# min = [300, 190]    
+# max = [400, 290]
 
 [[shape]]
 type = "obj"
@@ -72,3 +76,8 @@ filename = "data/scenes/cbox/meshes/rightwall.obj"
   [shape.bsdf]
   albedo = [0.161, 0.133, 0.427]
   type = "diffuse"
+
+  # [[emitter]]              
+# type = "point"              
+# intensity = [30, 30, 30]              
+# position = [0, 0.5, 0]

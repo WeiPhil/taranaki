@@ -35,7 +35,7 @@ impl EmitterPlugin for Point {
         &self,
         emit_direct_rec: &mut EmitterDirectRecord,
         _sample: Vector2f,
-    ) -> (Color3f, Float) {
+    ) -> Color3f {
         let dir = emit_direct_rec.ref_pos - self.position;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
@@ -46,7 +46,8 @@ impl EmitterPlugin for Point {
                 .with_measure(SamplingMeasure::Discrete)
                 .with_pdf(1.0),
         );
-        (self.intensity * INV_4PI * inv_dist * inv_dist, 1.0)
+        emit_direct_rec.pdf = Some(1.0);
+        self.intensity * INV_4PI * inv_dist * inv_dist
     }
 
     fn eval_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Color3f {

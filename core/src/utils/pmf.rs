@@ -68,7 +68,7 @@ impl PMF {
         self.is_valid
     }
 
-    // Returns the index associated with the uniformly distributed sample
+    /// Returns the index associated with the uniformly distributed sample
     pub fn sample(&self, sample: Float) -> usize {
         assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
@@ -76,6 +76,19 @@ impl PMF {
         (self.cdf.lower_bound_by(|x| x.partial_cmp(&sample).unwrap()) - 1)
             .max(0)
             .min(self.cdf.len() - 2)
+    }
+
+    /**
+     *  Returns the index associated with the uniformly distributed sample
+     *  and renormalizes the sample value for subsequent re-use
+     */
+    pub fn sample_reuse(&self, sample: &mut Float) -> usize {
+        assert!(self.cdf.len() > 1);
+        // This panics if any NaN is encountered in the cdf
+        // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
+        let index = self.sample(*sample);
+        *sample = (*sample - self.cdf[index]) / (self.probability(index));
+        index
     }
 
     /**

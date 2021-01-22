@@ -1,5 +1,5 @@
-use crate::ray::Ray;
 use crate::scene::Scene;
+use crate::{ray::Ray, records::SamplingMeasure};
 use std::sync::Arc;
 
 use crate::{
@@ -39,6 +39,7 @@ impl LightHierarchy {
     }
 
     pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
+        debug!("Adding emitter to light hierarchy: {}", emitter);
         self.emitters.push(emitter);
     }
 
@@ -56,26 +57,35 @@ impl LightHierarchy {
     pub fn sample_direct(
         &self,
         scene: &Scene,
-        rec: &mut EmitterDirectRecord,
+        emit_direct_rec: &mut EmitterDirectRecord,
         check_visibility: bool,
         sampler: &mut Sampler,
-    ) -> (Color3f, Float) {
+    ) -> Color3f {
         let idx = sampler.in_range(0, self.emitters.len());
         let emitter = &self.emitters[idx];
-        let pdf = 1.0 / self.emitters.len() as Float;
-        let (value, pdf_emitter) = emitter.sample_direct(rec, sampler.next_2d());
+        let emitter_pdf = 1.0 / self.emitters.len() as Float;
+        // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
+        let value = emitter.sample_direct(emit_direct_rec, sampler.next_2d());
+
+        assert_eq!(emit_direct_rec.measure, SamplingMeasure::SolidAngle);
 
         if check_visibility {
             let shadow_ray = Ray::new_shadow(
-                rec.emit_pos_rec.as_ref().unwrap().pos,
-                rec.dir.unwrap(),
-                rec.dist.unwrap(),
+                emit_direct_rec.emit_pos_rec.as_ref().unwrap().pos,
+                emit_direct_rec.dir.unwrap(),
+                emit_direct_rec.dist.unwrap(),
             );
             if scene.shadow_ray_intersect(&shadow_ray) {
-                return (Color3f::zeros(), 0.0);
+                return Color3f::zeros();
             }
         }
-        (value, pdf * pdf_emitter)
+        if emit_direct_rec.pdf.unwrap() != 0.0 {
+            // Todo: do we need the pdf to be updated?
+            emit_direct_rec.pdf = Some(emit_direct_rec.pdf.unwrap() * emitter_pdf);
+            value / emitter_pdf
+        } else {
+            Color3f::zeros()
+        }
     }
 
     /**

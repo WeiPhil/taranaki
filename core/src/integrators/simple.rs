@@ -31,9 +31,9 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
         let mut result = Vector3f::zeros();
 
         if let Some(its) = scene.ray_intersect(&ray) {
-            let mut emit_direct_rec = EmitterDirectRecord::from(its.pos);
+            let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
 
-            let (value, _pdf) =
+            let value =
                 scene
                     .lighthierarchy
                     .sample_direct(scene, &mut emit_direct_rec, true, sampler);

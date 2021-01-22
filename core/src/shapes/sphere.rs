@@ -4,7 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
-    records::{EmitterDirectRecord, SamplingMeasure, PositionRecord},
+    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
     shapes::instance::InstanceConfig,
     utils::{
         frame::Frame,
@@ -227,19 +227,15 @@ impl ShapePlugin for Sphere {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
         self.inv_area
     }
 
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
+    fn sample_direct(&self, _emit_direct_rec: &mut EmitterDirectRecord, _sample: Vector2f) {
         todo!()
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

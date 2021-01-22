@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// The different type of sampling measures used for query records
-#[derive(Copy, Debug, Clone)]
+#[derive(Copy, Debug, Clone, PartialEq)]
 pub enum SamplingMeasure {
     Unknown,
     Discrete,
@@ -159,8 +159,11 @@ pub struct EmitterDirectRecord {
     /// In which measure the pdf is returned
     pub measure: SamplingMeasure,
 
-    /// The reference position
+    /// The reference position (in world coordinates)
     pub ref_pos: Point3f,
+
+    /// The reference normal (in world coordinates)
+    pub ref_n: Option<Normal3f>,
 
     /// Sampled position on the emitter in world coordinates
     pub emit_pos_rec: Option<PositionRecord>,
@@ -170,21 +173,26 @@ pub struct EmitterDirectRecord {
 
     /// Distance between the emitter and the reference point
     pub dist: Option<Float>,
+
+    /// Probability of sampling that direct light contribution
+    pub pdf: Option<Float>,
 }
 
 impl EmitterDirectRecord {
     /**
      *  Creates a new emitter record to sample direct illumination at a reference point
      *  given a reference intersection record.
-     *  The measure is, by default, set to `SamplingMeasure::Area`
+     *  The measure is, by default, set to `SamplingMeasure::Unknown` and probability 0
      */
-    pub fn from(ref_pos: Point3f) -> Self {
+    pub fn from(ref_pos: Point3f, ref_n: Option<Normal3f>) -> Self {
         EmitterDirectRecord {
-            measure: SamplingMeasure::Area,
+            measure: SamplingMeasure::Unknown,
             ref_pos,
+            ref_n,
             emit_pos_rec: None,
             dir: None,
             dist: None,
+            pdf: None,
         }
     }
 

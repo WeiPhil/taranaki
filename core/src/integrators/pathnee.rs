@@ -4,8 +4,8 @@ use crate::{
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::{EmitterDirectRecord, SamplingMeasure},
-    samplers::{Sampler, SamplerPlugin},
+    records::{EmitterDirectRecord, PositionRecord},
+    samplers::Sampler,
     scene::Scene,
     shapes::ShapePlugin,
     utils::{vector::*, UInt},
@@ -13,7 +13,7 @@ use crate::{
 
 pub struct PathNeeIntegrator {
     /// Maximum number of bounces before terminating a path
-    max_depth: UInt,
+    _max_depth: UInt,
 }
 
 gen_struct_config!(PathNeeIntegratorConfig for PathNeeIntegrator, {
@@ -23,7 +23,7 @@ gen_struct_config!(PathNeeIntegratorConfig for PathNeeIntegrator, {
 impl PathNeeIntegrator {
     pub fn new(config: PathNeeIntegratorConfig) -> PathNeeIntegrator {
         PathNeeIntegrator {
-            max_depth: config.max_depth,
+            _max_depth: config.max_depth,
         }
     }
 }
@@ -35,33 +35,45 @@ impl Default for PathNeeIntegrator {
 }
 
 impl SamplingIntegratorPlugin for PathNeeIntegrator {
-    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
+    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
-        let mut bounces = 0;
+
         let mut result = Vector3f::zeros();
 
-        while let Some(its) = scene.ray_intersect(&ray) {
-            // if let Some(emitter) = its.shape.emitter() {
-            //     // we hit a light, add it's contribution and return
-            //     let emitter_rec = EmitterDirectRecord::from(&its, SamplingMeasure::Area);
-            //     throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
-            //     result += throughput;
-            //     return result;
-            // }
+        if let Some(its) = scene.ray_intersect(&ray) {
+            /* 1. Special case, we hit a light with the first ray */
 
-            if bounces < self.max_depth {
-                let mut bsdf_rec = BsdfRecord::from(&its);
+            // if we hit a light, add it's contribution and return
+            if let Some(emitter) = its.shape.emitter() {
+                let emitter_rec = EmitterDirectRecord::from(ray.origin, None)
+                    .with_emit_pos_rec(PositionRecord::from_its(&its));
 
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-                // if an outgoing direction was successfully sampled
-                if let Some(wo) = bsdf_rec.wo {
-                    ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
-                }
-                throughput.component_mul_assign(&bsdf_value);
-                bounces += 1;
-                continue;
+                throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
+                result += throughput;
+                return result;
             }
-            return result;
+
+            /* 2. On any other surface, sample an emitter and add its contribution  */
+
+            // Create a new direct sampling record
+            let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
+
+            let value =
+                scene
+                    .lighthierarchy
+                    .sample_direct(scene, &mut emit_direct_rec, true, sampler);
+
+            let mut bsdf_rec = BsdfRecord::from(&its);
+            // set the outgoing direction to point to the emitter
+            let local_light_dir: Vector3f = its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap());
+            bsdf_rec.wo = Some(local_light_dir);
+
+            // The eval function takes into account the cosine factor for the geometric term
+            // (the other cosine term is handled in the light hierarchy)
+            let bsdf_value = its.bsdf.eval(&bsdf_rec);
+
+            throughput.component_mul_assign(&value.component_mul(&bsdf_value));
+            result += throughput;
         }
 
         result

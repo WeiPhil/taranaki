@@ -16,10 +16,7 @@ use crate::{
     mediums::{Homogeneous, Medium, MediumRef},
     ray::Ray,
     records::{EmitterDirectRecord, ItsRecord, PositionRecord},
-    utils::{
-        vector::{Color3f, Vector2f},
-        Float, UInt,
-    },
+    utils::{vector::Vector2f, Float, UInt},
 };
 
 use std::sync::{atomic::Ordering, Arc};
@@ -115,11 +112,7 @@ pub trait ShapePlugin {
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float;
 
     /// Samples the direct illumination for emitter shapes
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float);
+    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f);
 
     /// Returns the probability of sampling the direct illumination on emitter shapes
     fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float;
@@ -344,11 +337,7 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
+    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f) {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.sample_direct(emit_direct_rec, sample),
             ShapeRef::Sphere(shape) => shape.sample_direct(emit_direct_rec, sample),

@@ -30,7 +30,6 @@ impl Diffuse {
 }
 
 impl BsdfPlugin for Diffuse {
-    /// Sample a lambertian bsdf (eval / pdf * cos(theta))
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
@@ -64,6 +63,7 @@ impl BsdfPlugin for Diffuse {
         }
     }
 
+    /// Returns the pdf of sampling that BRDF
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         // We importance sample the lambertian bsdf with a cosine weighted hemisphere pdf
         if let Some(wo) = &bsdf_rec.wo {

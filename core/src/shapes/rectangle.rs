@@ -151,23 +151,19 @@ impl ShapePlugin for Rectangle {
         todo!()
     }
 
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
+    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
         todo!()
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
         todo!()
     }
 
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
+    fn sample_direct(&self, _emit_direct_rec: &mut EmitterDirectRecord, _sample: Vector2f) {
         todo!()
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
         todo!()
     }
 }

@@ -4,7 +4,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
     utils::{pmf::PMF, vector::*, Float},
 };
 use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
@@ -365,10 +365,40 @@ impl ShapePlugin for TriangleMesh {
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         // First sample a triangle proportionally to its surface area
-        let triangle = self.area_dist.sample(sample.x);
+        let mut mut_sample = sample;
+        let triangle_idx = self.area_dist.sample_reuse(&mut mut_sample.x);
+        let triangle = &self.triangles[triangle_idx];
+        assert!(mut_sample.x != sample.x);
 
-        // PositionRecord {}
-        todo!()
+        // Sample a barycentric coordinate by sampling the uv coordinates
+        let temp = (1.0 - mut_sample.x).sqrt();
+        let u = 1.0 - temp;
+        let v = mut_sample.y * temp;
+
+        // Compute the barycentric coordinates
+        let bary = Vector3f::new(1.0 - (u + v), u, v);
+
+        // Get the positions of the triangle vertices
+        let p0 = self.vertex_positions()[triangle.indexes[0]];
+        let p1 = self.vertex_positions()[triangle.indexes[1]];
+        let p2 = self.vertex_positions()[triangle.indexes[2]];
+
+        // Calculate p using barycentric coordinates
+        let pos = Point3f::from((bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords);
+
+        // If vertex normals are available compute correct shading normal else fallback to the face normal
+        let n = if let Some(normals) = &self.vertex_normals {
+            (bary.x * normals[triangle.indexes[0]]
+                + bary.y * normals[triangle.indexes[1]]
+                + bary.z * normals[triangle.indexes[2]])
+                .normalize()
+        } else {
+            (p1 - p0).cross(&(p2 - p0)).normalize()
+        };
+
+        PositionRecord::new(pos, n)
+            .with_pdf(self.inv_area)
+            .with_measure(SamplingMeasure::Area)
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
@@ -376,16 +406,49 @@ impl ShapePlugin for TriangleMesh {
         self.inv_area
     }
 
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
-        todo!()
+    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) {
+        let mut emit_pos_rec = self.sample_position(sample);
+
+        let dir: Vector3f = rec.ref_pos - emit_pos_rec.pos;
+
+        let norm_squared = dir.norm_squared();
+        rec.dist = Some(norm_squared.sqrt());
+        rec.dir = Some(dir / rec.dist.unwrap());
+
+        // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
+        // of the geometric term, the other cosine factor is always embeded in the bsdf
+        // sampling (which returns eval/pdf * cos_theta_i)
+        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+
+        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let measure_factor = if abs_cos_theta != 0.0 {
+            norm_squared / abs_cos_theta
+        } else {
+            0.0
+        };
+        emit_pos_rec.pdf *= measure_factor;
+
+        rec.pdf = Some(emit_pos_rec.pdf);
+        rec.emit_pos_rec = Some(emit_pos_rec);
+        rec.measure = SamplingMeasure::SolidAngle;
     }
 
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
-        todo!()
+    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+        let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
+        let dist = rec.dist.unwrap();
+
+        // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
+        // of the geometric term, the other cosine factor is always embeded in the bsdf
+        // sampling (which returns eval/pdf * cos_theta_i)
+        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+
+        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let measure_factor = if abs_cos_theta != 0.0 {
+            (dist * dist) / abs_cos_theta
+        } else {
+            0.0
+        };
+        emit_pos_rec.pdf * measure_factor
     }
 }
 
@@ -440,7 +503,12 @@ impl Display for TriangleMesh {
             area = {:?},
             inv_area = {:?},
             area_dist = {:?}]",
-            -1, -1, self.emitter, self.area, self.inv_area, self.area_dist
+            self.vertex_count,
+            self.face_count,
+            self.is_emitter(),
+            self.area,
+            self.inv_area,
+            self.area_dist
         )
     }
 }

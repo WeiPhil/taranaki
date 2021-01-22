@@ -145,7 +145,7 @@ impl ShapePlugin for Homogeneous {
         &self,
         _emit_direct_rec: &mut crate::records::EmitterDirectRecord,
         _sample: Vector2f,
-    ) -> (Color3f, Float) {
+    ) {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 

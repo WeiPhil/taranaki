@@ -56,16 +56,27 @@ impl<'its> From<&'its ItsRecord<'its>> for BsdfRecord<'its> {
 
 #[enum_dispatch]
 pub trait BsdfPlugin {
-    /// Samples a direction from the BSDF and returns a BSDFRecord and eval/pdf * cos(theta)
+    /**     
+     *  Samples a direction from a BSDF and returns fr/pdf * cos(theta).
+     *  (fr : reflection function)
+     */
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f;
 
-    /// Evaluates a given set of incoming and outgoing direction for the BSDF (no cos(theta) weighting)
+    /**     
+     *  Evaluates a given set of incoming and outgoing direction for the BSDF
+     *  and returns fr * cos(theta).
+     */
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f;
 
-    /// Returns the probability distribution function value for the sampled outgoing direction
+    /**     
+     *  Returns the probability density function value for the sampled outgoing direction.
+     */
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float;
 
-    /// Samples a direction from the BSDF and returns the pdf as a byproduct, usefull when using multiple importance sampling
+    /**     
+     *  Samples a direction from the BSDF and returns the pdf as a byproduct.
+     *  This is usefull when doing multiple importance sampling
+     */
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float);
 }
 

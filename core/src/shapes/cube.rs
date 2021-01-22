@@ -42,8 +42,6 @@ impl DerefMut for Cube {
 }
 
 gen_struct_config!(CubeConfig for Cube, {
-    // min: Point3f where "default_min" = Point3f::new(0.0,0.0,0.0),
-    // max: Point3f where "default_max" = Point3f::new(1.0,1.0,1.0),
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
@@ -175,11 +173,7 @@ impl ShapePlugin for Cube {
     }
 
     #[inline(always)]
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float) {
+    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f) {
         self.0.sample_direct(emit_direct_rec, sample)
     }
 

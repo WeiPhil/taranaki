@@ -40,12 +40,9 @@ impl EmitterPlugin for Constant {
         &self,
         emit_direct_rec: &mut EmitterDirectRecord,
         _sample: Vector2f,
-    ) -> (Color3f, Float) {
+    ) -> Color3f {
         let emit_pos_rec = emit_direct_rec.emit_pos_rec.as_ref().unwrap();
-        (
-            self.intensity.eval(Point2f::origin(), emit_pos_rec.pos),
-            1.0,
-        )
+        self.intensity.eval(Point2f::origin(), emit_pos_rec.pos)
     }
 
     fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f {

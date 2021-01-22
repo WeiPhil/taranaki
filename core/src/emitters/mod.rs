@@ -39,13 +39,10 @@ pub trait EmitterPlugin {
      *  direction towards the reference point).
      *  
      *
-     *  The function returns both the incident radiance and the pdf as a by-product
+     *  The function returns eval/pdf
      */
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (Color3f, Float);
+    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f)
+        -> Color3f;
 
     /**
      *  Evaluates the incident radiance arriving at a reference point given a filled

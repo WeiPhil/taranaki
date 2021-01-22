@@ -164,11 +164,7 @@ impl ShapePlugin for Instance {
     }
 
     #[inline(always)]
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        sample: Vector2f,
-    ) -> (crate::utils::vector::Color3f, Float) {
+    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f) {
         self.shape.sample_direct(emit_direct_rec, sample)
     }
 

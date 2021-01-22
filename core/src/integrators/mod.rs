@@ -32,6 +32,7 @@ pub enum SamplingIntegrator {
 
 gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     PathBsdf as "path_bsdf" : PathBsdfIntegratorConfig,
+    PathNee as "path_nee" : PathNeeIntegratorConfig,
     Normal as "normal" : NormalIntegratorConfig,
     Simple as "simple" : SimpleIntegratorConfig,
     AmbientOcclusion as "ao" : AmbientOcclusionIntegratorConfig,
