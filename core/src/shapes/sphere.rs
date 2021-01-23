@@ -228,12 +228,59 @@ impl ShapePlugin for Sphere {
         self.inv_area
     }
 
-    fn sample_direct(&self, _emit_direct_rec: &mut EmitterDirectRecord, _sample: Vector2f) {
-        todo!()
+    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) {
+        let mut emit_pos_rec = self.sample_position(sample);
+
+        // In case we sampled a point on the non visible hemisphere flip the sample for efficiency
+        if emit_pos_rec.n.dot(&(rec.ref_pos - self.center)) < 0.0 {
+            emit_pos_rec.n = -emit_pos_rec.n;
+            emit_pos_rec.pos = self.center + emit_pos_rec.n * self.radius;
+        }
+        // Change the pdf accordingly (we only sample a hemisphere)
+        emit_pos_rec.pdf *= 2.0;
+
+        let dir: Vector3f = rec.ref_pos - emit_pos_rec.pos;
+
+        let norm_squared = dir.norm_squared();
+        rec.dist = Some(norm_squared.sqrt());
+        rec.dir = Some(dir / rec.dist.unwrap());
+
+        // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
+        // of the geometric term, the other cosine factor is always embeded in the bsdf
+        // sampling (which returns eval/pdf * cos_theta_i)
+        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+
+        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let measure_factor = if abs_cos_theta != 0.0 {
+            norm_squared / abs_cos_theta
+        } else {
+            0.0
+        };
+        emit_pos_rec.pdf *= measure_factor;
+
+        rec.pdf = emit_pos_rec.pdf;
+        rec.emit_pos_rec = Some(emit_pos_rec);
+        rec.measure = SamplingMeasure::SolidAngle;
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
-        todo!()
+    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+        // This is identical to the trianglemesh pdf_direct
+        // We assume the emitter direct record to be filled correctly with the relevant data
+        let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
+        let dist = rec.dist.unwrap();
+
+        // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
+        // of the geometric term, the other cosine factor is always embeded in the bsdf
+        // sampling (which returns eval/pdf * cos_theta_i)
+        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+
+        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let measure_factor = if abs_cos_theta != 0.0 {
+            (dist * dist) / abs_cos_theta
+        } else {
+            0.0
+        };
+        emit_pos_rec.pdf * measure_factor
     }
 }
 
@@ -241,12 +288,16 @@ impl Debug for Sphere {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Sphere [ center_start = {:?}
-            radius = {:?} 
-            bsdf = {:?}
+            "Sphere [ center = {:?},
+            radius = {:?},
+            area = {:?},
+            inv_area = {:?},
+            bsdf = {:?},
             bbox = {:?} ]",
             self.center.coords.as_slice(),
             self.radius,
+            self.area,
+            self.inv_area,
             self.bsdf,
             self.bbox(0, 0.0, 0.0).unwrap(),
         )

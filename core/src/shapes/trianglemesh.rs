@@ -364,15 +364,14 @@ impl ShapePlugin for TriangleMesh {
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         // First sample a triangle proportionally to its surface area
-        let mut mut_sample = sample;
-        let triangle_idx = self.area_dist.sample_reuse(&mut mut_sample.x);
+        let mut sample = sample;
+        let triangle_idx = self.area_dist.sample_reuse(&mut sample.x);
         let triangle = &self.triangles[triangle_idx];
-        assert!(mut_sample.x != sample.x);
 
         // Sample a barycentric coordinate by sampling the uv coordinates
-        let temp = (1.0 - mut_sample.x).sqrt();
+        let temp = (1.0 - sample.x).sqrt();
         let u = 1.0 - temp;
-        let v = mut_sample.y * temp;
+        let v = sample.y * temp;
 
         // Compute the barycentric coordinates
         let bary = Vector3f::new(1.0 - (u + v), u, v);

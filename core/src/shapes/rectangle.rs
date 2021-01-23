@@ -1,4 +1,3 @@
-use crate::bsdfs::BsdfConfig;
 use crate::bsdfs::DiffuseConfig;
 use crate::emitters::EmitterConfig;
 use crate::{
@@ -17,6 +16,7 @@ use crate::{
         Float,
     },
 };
+use crate::{bsdfs::BsdfConfig, records::SamplingMeasure};
 use std::{fmt::Debug, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -30,6 +30,12 @@ pub struct Rectangle {
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform,
     world_to_object: Transform,
+    /// The surface area of the rectangle
+    area: Float,
+    /// The inverse of the surface area of the rectangle
+    inv_area: Float,
+    /// The frame for the rectangle
+    frame: Frame,
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
@@ -43,12 +49,26 @@ impl Rectangle {
     pub fn new(config: RectangleConfig) -> Rectangle {
         let object_to_world: Transform = config.to_world.into();
         let world_to_object: Transform = object_to_world.inverse();
+
+        let side_x = object_to_world * Vector3f::new(2.0, 0.0, 0.0);
+        let side_y = object_to_world * Vector3f::new(0.0, 2.0, 0.0);
+
+        let area = side_x.norm() * side_y.norm();
+        let inv_area = 1.0 / area;
+
+        // We precalculate the frame as it never changes and store it
+        let n: Normal3f = object_to_world.transform_normal(&Normal3f::new(0.0, 0.0, 1.0));
+        let frame = Frame::from_vector(n);
+
         Rectangle {
             shape_id: Shape::gen_shape_id(),
             bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
             object_to_world,
             world_to_object,
+            area,
+            inv_area,
+            frame,
         }
     }
 }
@@ -85,13 +105,9 @@ impl ShapePlugin for Rectangle {
 
         let uv = Point2f::new(0.5 * (local_p.x + 1.0), 0.5 * (local_p.y + 1.0));
 
-        let n: Normal3f = self
-            .object_to_world
-            .transform_normal(&Normal3f::new(0.0, 0.0, 1.0));
-
         // Both the shading and geometric frame are equivalent for rectangles
-        let sh_frame = Frame::from_vector(n);
-        let geo_frame = sh_frame.clone();
+        let sh_frame = self.frame.clone();
+        let geo_frame = self.frame.clone();
 
         Some(ItsRecord::new(
             sh_frame.to_local(&-ray.dir),
@@ -141,27 +157,72 @@ impl ShapePlugin for Rectangle {
     }
 
     fn inverse_area(&self) -> Float {
-        todo!()
+        self.inv_area
     }
 
     fn area(&self) -> Float {
-        todo!()
+        self.area
     }
 
-    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
-        todo!()
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
+        // Sample a position between in [-1,1] x [-1,1] and apply the transformation to world
+        let pos =
+            self.object_to_world * Point3f::new(2.0 * sample.x - 1.0, 2.0 * sample.y - 1.0, 0.0);
+        PositionRecord::new(pos, self.frame.n)
+            .with_measure(SamplingMeasure::Area)
+            .with_pdf(self.inv_area)
     }
 
     fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
-        todo!()
+        self.inv_area
     }
 
-    fn sample_direct(&self, _emit_direct_rec: &mut EmitterDirectRecord, _sample: Vector2f) {
-        todo!()
+    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) {
+        // This is identical to the trianglemesh sample_direct for now
+        let mut emit_pos_rec = self.sample_position(sample);
+
+        let dir: Vector3f = rec.ref_pos - emit_pos_rec.pos;
+
+        let norm_squared = dir.norm_squared();
+        rec.dist = Some(norm_squared.sqrt());
+        rec.dir = Some(dir / rec.dist.unwrap());
+
+        // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
+        // of the geometric term, the other cosine factor is always embeded in the bsdf
+        // sampling (which returns eval/pdf * cos_theta_i)
+        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+
+        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let measure_factor = if abs_cos_theta != 0.0 {
+            norm_squared / abs_cos_theta
+        } else {
+            0.0
+        };
+        emit_pos_rec.pdf *= measure_factor;
+
+        rec.pdf = emit_pos_rec.pdf;
+        rec.emit_pos_rec = Some(emit_pos_rec);
+        rec.measure = SamplingMeasure::SolidAngle;
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
-        todo!()
+    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+        // This is identical to the trianglemesh pdf_direct for now
+        // We assume the emitter direct record to be filled correctly with the relevant data
+        let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
+        let dist = rec.dist.unwrap();
+
+        // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
+        // of the geometric term, the other cosine factor is always embeded in the bsdf
+        // sampling (which returns eval/pdf * cos_theta_i)
+        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+
+        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let measure_factor = if abs_cos_theta != 0.0 {
+            (dist * dist) / abs_cos_theta
+        } else {
+            0.0
+        };
+        emit_pos_rec.pdf * measure_factor
     }
 }
 
