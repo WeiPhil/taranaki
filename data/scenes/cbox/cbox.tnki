@@ -20,12 +20,12 @@ fov = 27.7856
   [sensor.film]
   width = 800
   height = 600
-  # [sensor.film.crop_region]                                    
-# min = [150, 340]                                    
-# max = [360, 560]                    
-#  middle of the scene        
-# [sensor.film.crop_region]    
-# min = [300, 190]    
+  # [sensor.film.crop_region]                                                  
+# min = [150, 340]                                                  
+# max = [360, 560]                                  
+#  middle of the scene                      
+# [sensor.film.crop_region]                  
+# min = [300, 190]                  
 # max = [400, 290]
 
 [[shape]]
@@ -76,8 +76,3 @@ filename = "data/scenes/cbox/meshes/rightwall.obj"
   [shape.bsdf]
   albedo = [0.161, 0.133, 0.427]
   type = "diffuse"
-
-  # [[emitter]]              
-# type = "point"              
-# intensity = [30, 30, 30]              
-# position = [0, 0.5, 0]

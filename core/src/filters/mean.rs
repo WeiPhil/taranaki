@@ -1,6 +1,6 @@
 use super::RecFilterPlugin;
 use crate::{gen_struct_config, utils::Float};
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /**
  *  This implements the simplest possible reconstruction filter : a mean filter, aka box filter.
@@ -9,7 +9,7 @@ use std::fmt::Display;
  *  However it can serve as a good baseline for comparing with other filters and
  *  is computationally very efficient when limiting it's radius to a pixel (i.e radius = 0.5).
  */
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Mean {
     radius: Float,
 }
@@ -41,7 +41,7 @@ impl RecFilterPlugin for Mean {
 }
 
 /// Printing Mean
-impl Display for Mean {
+impl Debug for Mean {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "MeanFilter [ radius = {} ]", self.radius)
     }

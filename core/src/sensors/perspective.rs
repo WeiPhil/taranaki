@@ -10,7 +10,7 @@ use crate::{
         Float,
     },
 };
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 pub struct Perspective {
     /// The film on which the image will be displayed
@@ -78,8 +78,7 @@ impl SensorPlugin for Perspective {
     }
 }
 
-/// Printing rays
-impl Display for Perspective {
+impl Debug for Perspective {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,

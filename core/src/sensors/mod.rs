@@ -8,10 +8,9 @@ pub use thinlens::*;
 use crate::{film::Film, gen_enum_config, utils::vector::Point2f};
 use crate::{ray::Ray, samplers::Sampler};
 
-use std::fmt::Display;
-
 /// A generic Sensor enum to store concrete types that implement the SensorPlugin trait
 #[enum_dispatch(SensorPlugin)]
+#[derive(Debug)]
 pub enum Sensor {
     Perspective(Perspective),
     Thinlens(Thinlens),
@@ -29,17 +28,4 @@ pub trait SensorPlugin {
 
     /// Returns an atomic reference to the film
     fn film(&self) -> Arc<Film>;
-}
-
-impl Display for Sensor {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Sensor::Perspective(sensor) => sensor.to_string(),
-                Sensor::Thinlens(sensor) => sensor.to_string(),
-            }
-        )
-    }
 }

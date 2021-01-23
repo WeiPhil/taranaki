@@ -4,11 +4,10 @@ use crate::{
     textures::*,
     utils::{vector::*, warp, Float},
 };
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /// A simple isotropic phase function with a given albedo
 /// If created with a color sets a constant texture
-#[derive(Debug)]
 pub struct Isotropic {
     albedo: Texture,
 }
@@ -33,7 +32,7 @@ impl Isotropic {
 impl BsdfPlugin for Isotropic {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         bsdf_rec.wo = Some(warp::square_to_uniform_sphere(sample));
-        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos)
+        self.albedo.eval(bsdf_rec.its.uv)
     }
 
     fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
@@ -50,8 +49,8 @@ impl BsdfPlugin for Isotropic {
 }
 
 /// Printing  Isotropic
-impl Display for Isotropic {
+impl Debug for Isotropic {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, " Isotropic [ albedo = {} ]", self.albedo)
+        write!(fmt, " Isotropic [ albedo = {:?} ]", self.albedo)
     }
 }

@@ -1,12 +1,12 @@
 use super::RecFilterPlugin;
 use crate::{gen_struct_config, utils::Float};
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /**
  *  This implements a gaussian filter. This is a very commonly used filter as it is quite robust to aliasing.
  *  As a result of the filtering, the image gets slightly blurred and usually perceived as more pleasing.   
  */
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Gaussian {
     /// Radius (in pixels) of the gaussian filter
     radius: Float,
@@ -48,7 +48,7 @@ impl RecFilterPlugin for Gaussian {
 }
 
 /// Printing Mean
-impl Display for Gaussian {
+impl Debug for Gaussian {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "MeanFilter [ radius = {} ]", self.radius)
     }

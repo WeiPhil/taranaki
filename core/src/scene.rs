@@ -3,7 +3,7 @@ use crate::{
     lighthierarchy::LightHierarchy, ray::Ray, records::ItsRecord, samplers::Sampler,
     sensors::Sensor, shapes::Shape, utils::Float,
 };
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
@@ -72,12 +72,12 @@ impl Scene {
 }
 
 /// Printing MovingSphere
-impl Display for Scene {
+impl Debug for Scene {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "\nScene [ {},
-                {},
+            "\nScene [ {:?},
+                {:?},
             ]",
             self.bvh, self.sensor
         )

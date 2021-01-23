@@ -39,7 +39,7 @@ impl LightHierarchy {
     }
 
     pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
-        debug!("Adding emitter to light hierarchy: {}", emitter);
+        debug!("Adding emitter to light hierarchy: {:?}", emitter);
         self.emitters.push(emitter);
     }
 
@@ -57,7 +57,7 @@ impl LightHierarchy {
     pub fn sample_direct(
         &self,
         scene: &Scene,
-        emit_direct_rec: &mut EmitterDirectRecord,
+        rec: &mut EmitterDirectRecord,
         check_visibility: bool,
         sampler: &mut Sampler,
     ) -> Color3f {
@@ -65,40 +65,29 @@ impl LightHierarchy {
         let emitter = &self.emitters[idx];
         let emitter_pdf = 1.0 / self.emitters.len() as Float;
         // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
-        let value = emitter.sample_direct(emit_direct_rec, sampler.next_2d());
+        let value = emitter.sample_direct(rec, sampler.next_2d());
 
-        assert_eq!(emit_direct_rec.measure, SamplingMeasure::SolidAngle);
+        assert!(
+            rec.measure == SamplingMeasure::SolidAngle || rec.measure == SamplingMeasure::Discrete
+        );
 
         if check_visibility {
             let shadow_ray = Ray::new_shadow(
-                emit_direct_rec.emit_pos_rec.as_ref().unwrap().pos,
-                emit_direct_rec.dir.unwrap(),
-                emit_direct_rec.dist.unwrap(),
+                rec.emit_pos_rec.as_ref().unwrap().pos,
+                rec.dir.unwrap(),
+                rec.dist.unwrap(),
             );
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return Color3f::zeros();
             }
         }
-        if emit_direct_rec.pdf.unwrap() != 0.0 {
+        if rec.pdf != 0.0 {
             // Todo: do we need the pdf to be updated?
-            emit_direct_rec.pdf = Some(emit_direct_rec.pdf.unwrap() * emitter_pdf);
+            rec.pdf *= emitter_pdf;
             value / emitter_pdf
         } else {
             Color3f::zeros()
         }
-    }
-
-    /**
-     *  Evaluates the incident radiance arriving at a reference point given a filled
-     *  emitter direct record.
-     */
-    pub fn eval_direct(
-        &self,
-        _scene: &Scene,
-        _emit_direct_rec: &EmitterDirectRecord,
-        _check_visibility: bool,
-    ) -> Color3f {
-        todo!()
     }
 
     /**

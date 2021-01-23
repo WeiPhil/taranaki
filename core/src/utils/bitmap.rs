@@ -1,8 +1,8 @@
 use crate::utils::{vector::*, Float, UInt};
 use exr::prelude::simple_image::*;
-use std::{fmt::Display, fs::File, io::BufReader, path::PathBuf};
+use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Bitmap {
     data: Vec<Color3f>,   // pixel color data
     resolution: Vector2u, //(x,y)
@@ -77,7 +77,7 @@ impl Bitmap {
             pixel_format: String::from("rgb"),
         };
 
-        info!("Successfully loaded bitmap: {}", bitmap);
+        info!("Successfully loaded bitmap: {:?}", bitmap);
 
         bitmap
     }
@@ -189,7 +189,7 @@ impl Bitmap {
     }
 }
 
-impl Display for Bitmap {
+impl Debug for Bitmap {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(
             fmt,

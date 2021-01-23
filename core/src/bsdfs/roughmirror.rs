@@ -1,9 +1,8 @@
 use super::{BsdfPlugin, BsdfRecord};
 use crate::gen_struct_config;
 use crate::utils::{vector::*, Float};
-use std::fmt::Display;
+use std::fmt::Debug;
 
-#[derive(Debug)]
 pub struct RoughMirror {
     albedo: Color3f,
     fuzziness: Float,
@@ -66,7 +65,7 @@ impl BsdfPlugin for RoughMirror {
 }
 
 /// Printing RoughMirror
-impl Display for RoughMirror {
+impl Debug for RoughMirror {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,

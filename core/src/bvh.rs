@@ -7,14 +7,13 @@ use super::{
 use crate::shapes::ShapePlugin;
 use crate::superslice::Ext;
 use crate::utils::{random::PCG32, Float};
-use std::{cmp::Ordering, fmt::Debug, fmt::Display, sync::Arc};
+use std::{cmp::Ordering, fmt::Debug, sync::Arc};
 
 /// BVH internal unique primitive id
 type BVHPrimId = usize;
 /// BVH internal shape index
 pub type BVHShapeIdx = usize;
 
-#[derive(Debug)]
 pub struct BVH {
     /// The root of the BVH once built otherwise None
     root: Option<BVHElement>,
@@ -27,7 +26,6 @@ pub struct BVH {
 }
 
 /// The structure used in the BVH
-#[derive(Debug)]
 enum BVHElement {
     /// Contains the bbox of the node aswell as pointers to the left and right child
     Node {
@@ -292,7 +290,7 @@ impl BVHElement {
 }
 
 /// Printing BVH
-impl Display for BVH {
+impl Debug for BVH {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
@@ -307,11 +305,11 @@ impl Display for BVH {
 }
 
 /// Debug Printing BVHElement
-impl Display for BVHElement {
+impl Debug for BVHElement {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         let string = match self {
             BVHElement::Node { bbox, left, right } => {
-                format!("bbox: {:?} left: {} right: {}", bbox, *left, *right)
+                format!("bbox: {:?} left: {:?} right: {:?}", bbox, *left, *right)
             }
             BVHElement::Leaf((shape_idx, prim_idx)) => {
                 format!("(Leaf) (shape_idx:{},prim_idx:{})", shape_idx, prim_idx)

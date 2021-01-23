@@ -6,11 +6,10 @@ use crate::{
     gen_enum_config,
     utils::{vector::*, Float, UInt},
 };
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(SamplerPlugin)]
-#[derive(Debug)]
 pub enum Sampler {
     Independent(Independent),
 }
@@ -35,16 +34,4 @@ pub trait SamplerPlugin {
 
     /// Returns a clone of that sampler with a specific seed
     fn clone_with(&self, seed: u64) -> Sampler;
-}
-
-impl Display for Sampler {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Sampler::Independent(bsdf) => bsdf.to_string(),
-            }
-        )
-    }
 }

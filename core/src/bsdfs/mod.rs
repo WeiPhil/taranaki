@@ -11,7 +11,7 @@ use crate::{
     records::ItsRecord,
     utils::{vector::*, Float},
 };
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]
@@ -78,22 +78,4 @@ pub trait BsdfPlugin {
      *  This is usefull when doing multiple importance sampling
      */
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float);
-}
-
-impl Display for Bsdf {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Bsdf::Dielectric(bsdf) => bsdf.to_string(),
-                Bsdf::Diffuse(bsdf) => bsdf.to_string(),
-                Bsdf::RoughMirror(bsdf) => bsdf.to_string(),
-                Bsdf::PhaseFunction(phase) => match phase {
-                    PhaseFunction::Isotropic(bsdf) => bsdf.to_string(),
-                },
-                Bsdf::Null(bsdf) => bsdf.to_string(),
-            }
-        )
-    }
 }

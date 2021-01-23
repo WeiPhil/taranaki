@@ -10,11 +10,10 @@ use crate::{
     utils::{frame::Frame, vector::*, Float, *},
 };
 use crate::{bsdfs::DiffuseConfig, gen_struct_config};
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
-#[derive(Debug)]
 pub struct MovingSphere {
     /// Unique shape id added at creation
     shape_id: ShapeId,
@@ -221,17 +220,16 @@ impl ShapePlugin for MovingSphere {
     }
 }
 
-/// Printing MovingSphere
-impl Display for MovingSphere {
+impl Debug for MovingSphere {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
             "MovingSphere [ center_start = {:?}
             center_end = {:?} 
-            radius = {} 
-            bsdf = \n\t{} 
-            time = ({}, {}) ,
-            bbox = {} ]",
+            radius = {:?} 
+            bsdf = \n\t{:?} 
+            time = ({:?}, {:?}) ,
+            bbox = {:?} ]",
             self.center_start.coords.as_slice(),
             self.center_end.coords.as_slice(),
             self.radius,

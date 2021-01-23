@@ -1,57 +1,77 @@
-use std::fmt::Display;
+use std::fmt::Debug;
 
 use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
     records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
     utils::Float,
-    utils::{vector::*, INV_4PI},
+    utils::{vector::*, INV_4PI, PI},
 };
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Point {
     /// The intensity of the point light or equivalently its power / 4Pi
+    power: Color3f,
     intensity: Color3f,
     position: Point3f,
 }
 
 gen_struct_config!(PointConfig for Point, {
-    intensity: Color3f where "default_intensity" = Color3f::new(1.0,1.0,1.0),
+    power: Option<Color3f> where "default_power" = None,
+    intensity: Option<Color3f> where "default_intensity" = None,
     position: Point3f where "default_position" = Point3f::new(0.0,0.0,0.0)
 });
 
 impl Point {
     /// Create a new point light
     pub fn new(config: PointConfig) -> Point {
+        let power;
+        let intensity;
+        if let Some(inner_power) = config.power {
+            if config.intensity.is_some() {
+                panic!("Only intensity OR power can be specified for a point light source");
+            } else {
+                power = inner_power;
+                intensity = inner_power * INV_4PI;
+            }
+        } else if let Some(inner_intensity) = config.intensity {
+            if config.power.is_some() {
+                panic!("Only intensity OR power can be specified for a point light source");
+            } else {
+                intensity = inner_intensity;
+                power = inner_intensity * 4.0 * PI;
+            }
+        } else {
+            panic!("An intensity OR power must be specified for a point light source");
+        }
+
         Point {
-            intensity: config.intensity.into(),
+            intensity,
+            power,
             position: config.position,
         }
     }
 }
 
 impl EmitterPlugin for Point {
-    fn sample_direct(
-        &self,
-        emit_direct_rec: &mut EmitterDirectRecord,
-        _sample: Vector2f,
-    ) -> Color3f {
-        let dir = emit_direct_rec.ref_pos - self.position;
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Color3f {
+        self.intensity
+    }
+
+    fn sample_direct(&self, rec: &mut EmitterDirectRecord, _sample: Vector2f) -> Color3f {
+        let dir = rec.ref_pos - self.position;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
-        emit_direct_rec.dist = Some(dir_norm);
-        emit_direct_rec.dir = Some(dir.normalize());
-        emit_direct_rec.emit_pos_rec = Some(
+        rec.dist = Some(dir_norm);
+        rec.dir = Some(dir.normalize());
+        rec.emit_pos_rec = Some(
             PositionRecord::new(self.position, Normal3f::zeros())
                 .with_measure(SamplingMeasure::Discrete)
                 .with_pdf(1.0),
         );
-        emit_direct_rec.pdf = Some(1.0);
-        self.intensity * INV_4PI * inv_dist * inv_dist
-    }
-
-    fn eval_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Color3f {
-        todo!()
+        rec.pdf = 1.0;
+        rec.measure = SamplingMeasure::Discrete;
+        self.intensity * inv_dist * inv_dist
     }
 
     fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
@@ -59,7 +79,7 @@ impl EmitterPlugin for Point {
     }
 }
 
-impl Display for Point {
+impl Debug for Point {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,

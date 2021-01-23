@@ -2,11 +2,11 @@ use super::TexturePlugin;
 use crate::gen_struct_config;
 use crate::utils;
 use crate::utils::vector::*;
-use std::{fmt::Display, path::PathBuf};
+use std::{fmt::Debug, path::PathBuf};
 use utils::{Float, UInt};
 
 /// A bitmap texture
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Bitmap {
     bitmap: utils::bitmap::Bitmap,
 }
@@ -23,7 +23,7 @@ impl Bitmap {
 }
 
 impl TexturePlugin for Bitmap {
-    fn eval(&self, uv: Point2f, _pos: Point3f) -> Color3f {
+    fn eval(&self, uv: Point2f) -> Color3f {
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         let mut pos = Point2u::new(
@@ -40,9 +40,8 @@ impl TexturePlugin for Bitmap {
     }
 }
 
-/// Printing Diffuse
-impl Display for Bitmap {
+impl Debug for Bitmap {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "BitmapTexture [ color = {} ]", self.bitmap)
+        write!(fmt, "BitmapTexture [ color = {:?} ]", self.bitmap)
     }
 }

@@ -17,18 +17,16 @@ use crate::{
         Float,
     },
 };
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 /// A z axis aligned rectangle in [-1,1] x [-1,1]
-#[derive(Debug)]
 pub struct Rectangle {
     /// Unique shape id added at creation (points to the parent if considered a primitive)
     shape_id: ShapeId,
     bsdf: Arc<Bsdf>,
     emitter: Option<Arc<Emitter>>,
-    is_primitive: bool,
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform,
     world_to_object: Transform,
@@ -49,7 +47,6 @@ impl Rectangle {
             shape_id: Shape::gen_shape_id(),
             bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
-            is_primitive: false,
             object_to_world,
             world_to_object,
         }
@@ -168,13 +165,12 @@ impl ShapePlugin for Rectangle {
     }
 }
 
-/// Printing Rectangle
-impl Display for Rectangle {
+impl Debug for Rectangle {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Rectangle [ bsdf = {}
-            bbox = {} ]",
+            "Rectangle [ bsdf = {:?}
+            bbox = {:?} ]",
             self.bsdf,
             self.bbox(0, 0.0, 0.0).unwrap(),
         )

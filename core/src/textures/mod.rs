@@ -10,8 +10,8 @@ pub use checkerboard::Checkerboard as CheckerboardTexture;
 pub use checkerboard::CheckerboardConfig as CheckerboardTextureConfig;
 pub use constant::Constant as ConstantTexture;
 pub use constant::ConstantConfig as ConstantTextureConfig;
-use std::fmt::Display;
 
+#[enum_dispatch(TexturePlugin)]
 #[derive(Debug, Clone)]
 pub enum Texture {
     Constant(ConstantTexture),
@@ -32,32 +32,8 @@ impl From<Color3f> for TextureConfig {
     }
 }
 
+#[enum_dispatch]
 pub trait TexturePlugin {
-    // Returns the scattered ray on this material if any with the attenuation
-    fn eval(&self, uv: Point2f, pos: Point3f) -> Color3f;
-}
-
-impl Display for Texture {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Texture::Constant(texture) => texture.to_string(),
-                Texture::Checkerboard(texture) => texture.to_string(),
-                Texture::Bitmap(texture) => texture.to_string(),
-            }
-        )
-    }
-}
-
-impl TexturePlugin for Texture {
-    #[inline(always)]
-    fn eval(&self, uv: Point2f, pos: Point3f) -> Color3f {
-        match self {
-            Texture::Constant(texture) => texture.eval(uv, pos),
-            Texture::Checkerboard(texture) => texture.eval(uv, pos),
-            Texture::Bitmap(texture) => texture.eval(uv, pos),
-        }
-    }
+    // Evaluates the underlying texture at a the given texture coordinate
+    fn eval(&self, uv: Point2f) -> Color3f;
 }

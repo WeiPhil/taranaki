@@ -9,12 +9,11 @@ use crate::{
     utils::{vector::*, Float},
 };
 use rand::thread_rng;
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 use super::MediumRef;
 
 /// A homogenous participating medium
-#[derive(Debug)]
 pub struct Homogeneous {
     shape_id: ShapeId,
     boundary: Arc<Shape>,
@@ -155,12 +154,12 @@ impl ShapePlugin for Homogeneous {
 }
 
 /// Printing  Homogeneous
-impl Display for Homogeneous {
+impl Debug for Homogeneous {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Homogeneous [ {}
-            bbox = {} ]",
+            "Homogeneous [ {:?}
+            bbox = {:?} ]",
             self.boundary,
             self.bbox(0, 0.0, 0.0).unwrap(),
         )

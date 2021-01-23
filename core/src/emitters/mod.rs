@@ -4,7 +4,7 @@ pub mod point;
 
 use crate::{
     gen_enum_config,
-    records::EmitterDirectRecord,
+    records::{EmitterDirectRecord, PositionRecord},
     shapes::Shape,
     utils::{vector::*, Float},
 };
@@ -14,7 +14,7 @@ pub use constant::Constant as ConstantEmitter;
 pub use constant::ConstantConfig as ConstantEmitterConfig;
 pub use point::Point as PointEmitter;
 pub use point::PointConfig as PointEmitterConfig;
-use std::{fmt::Display, sync::Arc};
+use std::sync::Arc;
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
 #[enum_dispatch(EmitterPlugin)]
@@ -34,6 +34,12 @@ gen_enum_config!(EmitterConfig for Emitter, {
 #[enum_dispatch]
 pub trait EmitterPlugin {
     /**
+     *  Evaluates the incident radiance arriving at a reference point given a filled
+     *  emitter position record and an incoming direction (i.e. emit_pos - ref_pos)
+     */
+    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f;
+
+    /**
      *  Samples the incident radiance arriving at a reference point and fills the emitter
      *  record with the obtained information (i.e. the sample's position,normal and
      *  direction towards the reference point).
@@ -45,12 +51,6 @@ pub trait EmitterPlugin {
         -> Color3f;
 
     /**
-     *  Evaluates the incident radiance arriving at a reference point given a filled
-     *  emitter direct record.
-     */
-    fn eval_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Color3f;
-
-    /**
      *  Returns the probability of sampling the filled in direction using the current
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
@@ -59,19 +59,5 @@ pub trait EmitterPlugin {
     /// Returns the associated shape if any or None
     fn shape(&self) -> Option<&Arc<Shape>> {
         None
-    }
-}
-
-impl Display for Emitter {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Emitter::Constant(emitter) => emitter.to_string(),
-                Emitter::Point(emitter) => emitter.to_string(),
-                Emitter::Area(emitter) => emitter.to_string(),
-            }
-        )
     }
 }

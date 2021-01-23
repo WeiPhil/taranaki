@@ -14,12 +14,11 @@ use crate::{
     utils::transform::{Transform, TransformConfig},
 };
 use core::panic;
-use std::{fmt::Display, path::PathBuf, sync::Arc};
+use std::{fmt::Debug, path::PathBuf, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 /// A Mesh composed of triangle shapes   
-#[derive(Debug)]
 pub struct TriangleMesh {
     /// Unique shape id added at creation
     shape_id: ShapeId,
@@ -428,12 +427,13 @@ impl ShapePlugin for TriangleMesh {
         };
         emit_pos_rec.pdf *= measure_factor;
 
-        rec.pdf = Some(emit_pos_rec.pdf);
+        rec.pdf = emit_pos_rec.pdf;
         rec.emit_pos_rec = Some(emit_pos_rec);
         rec.measure = SamplingMeasure::SolidAngle;
     }
 
     fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+        // We assume the emitter direct record to be filled correctly with the relevant data
         let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
         let dist = rec.dist.unwrap();
 
@@ -452,8 +452,7 @@ impl ShapePlugin for TriangleMesh {
     }
 }
 
-/// Printing Mesh
-impl Display for TriangleMesh {
+impl Debug for TriangleMesh {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         for f in 0..self.face_count() {
             debug!(
@@ -515,7 +514,7 @@ impl Display for TriangleMesh {
 
 /****** Triangle Primitive ********/
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 /// A triangle only stores the indices to the three vertices stored in some vertex buffer (usually vertex_positions in a TriMesh)
 pub struct Triangle {
     pub indexes: [usize; 3],
@@ -646,7 +645,7 @@ impl Triangle {
     }
 }
 
-impl Display for Triangle {
+impl Debug for Triangle {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "Triangle [ indexes = {:?} ]", self.indexes)
     }

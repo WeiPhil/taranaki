@@ -1,9 +1,7 @@
 use super::{BsdfPlugin, BsdfRecord};
 use crate::gen_struct_config;
 use crate::utils::{vector::*, Float};
-use std::fmt::Display;
-
-#[derive(Debug)]
+use std::fmt::Debug;
 pub struct Dielectric {
     eta: Float,
     inv_eta: Float,
@@ -29,16 +27,6 @@ impl Dielectric {
         };
         Vector3f::new(scaling * w.x, scaling * w.y, cos_theta_trans);
     }
-}
-
-#[test]
-fn test() {
-    let vec = Vector3f::new(1.0, 0.0, 0.0);
-    let vec2 = Vector3f::new(0.0, 0.0, 1.0);
-
-    println!("{}", -(vec.dot(&vec2)));
-    println!("{}", (-vec.dot(&vec2)));
-    println!("{}", -vec.dot(&vec2));
 }
 
 impl BsdfPlugin for Dielectric {
@@ -106,8 +94,22 @@ impl BsdfPlugin for Dielectric {
 }
 
 /// Printing Dielectric
-impl Display for Dielectric {
+impl Debug for Dielectric {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Dielectric [ eta = {} ]", self.eta)
+        write!(
+            fmt,
+            "Dielectric [ eta = {:?} , inv_eta = {:?}]",
+            self.eta, self.inv_eta
+        )
     }
+}
+
+#[test]
+fn test() {
+    let vec = Vector3f::new(1.0, 0.0, 0.0);
+    let vec2 = Vector3f::new(0.0, 0.0, 1.0);
+
+    println!("{}", -(vec.dot(&vec2)));
+    println!("{}", (-vec.dot(&vec2)));
+    println!("{}", -vec.dot(&vec2));
 }

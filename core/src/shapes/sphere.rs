@@ -14,10 +14,9 @@ use crate::{
     },
 };
 use crate::{gen_struct_config, textures::TextureConfig};
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
-#[derive(Debug)]
 pub struct Sphere {
     /// Unique shape id added at creation
     shape_id: ShapeId,
@@ -30,7 +29,6 @@ pub struct Sphere {
     /// Optional associated emitter
     emitter: Option<Arc<Emitter>>,
     /// Non-uniform scales not allowed TODO: check for nonunform scales
-    object_to_world: Transform,
     world_to_object: Transform,
     /// The surface area of the sphere
     area: Float,
@@ -69,7 +67,6 @@ impl Sphere {
             radius,
             bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
-            object_to_world,
             world_to_object,
             area,
             inv_area: 1.0 / area,
@@ -240,15 +237,14 @@ impl ShapePlugin for Sphere {
     }
 }
 
-/// Printing MovingSphere
-impl Display for Sphere {
+impl Debug for Sphere {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
             "Sphere [ center_start = {:?}
-            radius = {} 
-            bsdf = {}
-            bbox = {} ]",
+            radius = {:?} 
+            bsdf = {:?}
+            bbox = {:?} ]",
             self.center.coords.as_slice(),
             self.radius,
             self.bsdf,

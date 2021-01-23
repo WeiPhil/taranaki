@@ -19,8 +19,8 @@ use crate::{
     utils::{vector::Vector2f, Float, UInt},
 };
 
+use std::sync::atomic::AtomicU32;
 use std::sync::{atomic::Ordering, Arc};
-use std::{fmt::Display, sync::atomic::AtomicU32};
 
 /// Unique shape id
 pub type ShapeId = UInt;
@@ -125,26 +125,6 @@ impl Shape {
     pub fn gen_shape_id() -> ShapeId {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         COUNTER.fetch_add(1, Ordering::Relaxed)
-    }
-}
-
-impl Display for Shape {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                Shape::TriangleMesh(shape) => shape.to_string(),
-                Shape::Sphere(shape) => shape.to_string(),
-                Shape::MovingSphere(shape) => shape.to_string(),
-                Shape::Rectangle(shape) => shape.to_string(),
-                Shape::Cube(shape) => shape.to_string(),
-                Shape::Instance(shape) => shape.to_string(),
-                Shape::Medium(shape) => match shape {
-                    Medium::Homogeneous(medium) => medium.to_string(),
-                },
-            }
-        )
     }
 }
 
@@ -364,25 +344,5 @@ impl ShapePlugin for ShapeRef<'_> {
                 MediumRef::Homogeneous(medium) => medium.pdf_direct(emit_direct_rec),
             },
         }
-    }
-}
-
-impl Display for ShapeRef<'_> {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                ShapeRef::TriangleMesh(shape) => shape.to_string(),
-                ShapeRef::Sphere(shape) => shape.to_string(),
-                ShapeRef::MovingSphere(shape) => shape.to_string(),
-                ShapeRef::Rectangle(shape) => shape.to_string(),
-                ShapeRef::Cube(shape) => shape.to_string(),
-                ShapeRef::Instance(shape) => shape.to_string(),
-                ShapeRef::Medium(shape) => match shape {
-                    MediumRef::Homogeneous(medium) => medium.to_string(),
-                },
-            }
-        )
     }
 }

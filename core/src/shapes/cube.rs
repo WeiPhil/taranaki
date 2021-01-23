@@ -14,7 +14,7 @@ use crate::{
     },
 };
 use std::{
-    fmt::Display,
+    fmt::Debug,
     ops::{Deref, DerefMut},
     sync::Arc,
 };
@@ -22,7 +22,6 @@ use std::{
 use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, Triangle, TriangleMesh};
 
 /// A cube defined to be initially in [-1,1] x [-1,1] x [-1,1]
-#[derive(Debug)]
 pub struct Cube(TriangleMesh);
 
 /// A cube can be entirely seen as a TriangleMesh and we thus implement the deref operator for it
@@ -183,9 +182,8 @@ impl ShapePlugin for Cube {
     }
 }
 
-/// Printing Cube
-impl Display for Cube {
+impl Debug for Cube {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Cube [bsdf = {}]", self.0.bsdf())
+        write!(fmt, "Cube [bsdf = {:?}]", self.0.bsdf())
     }
 }

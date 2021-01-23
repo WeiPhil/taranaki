@@ -45,10 +45,8 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
             // if we hit a light, add it's contribution and return
             if let Some(emitter) = its.shape.emitter() {
-                let emitter_rec = EmitterDirectRecord::from(ray.origin, None)
-                    .with_emit_pos_rec(PositionRecord::from_its(&its));
-
-                throughput.component_mul_assign(&emitter.eval_direct(&emitter_rec));
+                let emit_pos_rec = PositionRecord::from_its(&its);
+                throughput.component_mul_assign(&emitter.eval(&emit_pos_rec, &ray.dir));
                 result += throughput;
                 return result;
             }

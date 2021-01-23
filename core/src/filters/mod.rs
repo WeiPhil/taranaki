@@ -1,8 +1,6 @@
 pub mod gaussian;
 pub mod mean;
 
-use std::fmt::Display;
-
 use crate::{gen_enum_config, utils::Float};
 
 use self::{gaussian::*, mean::*};
@@ -29,17 +27,4 @@ pub trait RecFilterPlugin {
 
     /// Returns the radius of the underlying filter
     fn radius(&self) -> Float;
-}
-
-impl Display for RecFilter {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "{}",
-            match self {
-                RecFilter::Mean(filter) => filter.to_string(),
-                RecFilter::Gaussian(filter) => filter.to_string(),
-            }
-        )
-    }
 }

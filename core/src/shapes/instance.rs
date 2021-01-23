@@ -11,14 +11,13 @@ use crate::{
     {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
 };
 use std::{
-    fmt::Display,
+    fmt::Debug,
     sync::{Arc, Weak},
 };
 
 use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, ShapeRef};
 
 /// An instance of a shape
-#[derive(Debug)]
 pub struct Instance {
     /// Unique shape id added at creation (independent of the instance)
     shape_id: ShapeId,
@@ -159,8 +158,8 @@ impl ShapePlugin for Instance {
     }
 
     #[inline(always)]
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
-        self.shape.pdf_position(pos_sample)
+    fn pdf_position(&self, pos_rec: &mut PositionRecord) -> Float {
+        self.shape.pdf_position(pos_rec)
     }
 
     #[inline(always)]
@@ -175,14 +174,8 @@ impl ShapePlugin for Instance {
 }
 
 /// Printing Instance
-impl Display for Instance {
+impl Debug for Instance {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "Instanceof [ {} ]",
-            // bbox = {}
-            self.shape,
-            // self.bbox(0.0, 0.0).unwrap(),
-        )
+        write!(fmt, "Instance of [ {:?} ]", self.shape,)
     }
 }

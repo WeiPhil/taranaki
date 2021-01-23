@@ -6,11 +6,10 @@ use crate::{
     utils::{vector::*, warp, Float, INV_PI},
 };
 use crate::{textures::TextureConfig, utils::frame::Frame};
-use core::fmt::Display;
+use core::fmt::Debug;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
 /// If created with a color sets a constant texture
-#[derive(Debug)]
 pub struct Diffuse {
     albedo: Texture,
 }
@@ -36,7 +35,7 @@ impl BsdfPlugin for Diffuse {
             return Color3f::zeros();
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
-        self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos)
+        self.albedo.eval(bsdf_rec.its.uv)
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
@@ -46,7 +45,7 @@ impl BsdfPlugin for Diffuse {
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         (
-            self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos),
+            self.albedo.eval(bsdf_rec.its.uv),
             warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
         )
     }
@@ -57,7 +56,7 @@ impl BsdfPlugin for Diffuse {
             if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
                 return Color3f::zeros();
             }
-            self.albedo.eval(bsdf_rec.its.uv, bsdf_rec.its.pos) * INV_PI * Frame::cos_theta(wo)
+            self.albedo.eval(bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(wo)
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -78,8 +77,8 @@ impl BsdfPlugin for Diffuse {
 }
 
 /// Printing Diffuse
-impl Display for Diffuse {
+impl Debug for Diffuse {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Diffuse [ albedo = {} ]", self.albedo)
+        write!(fmt, "Diffuse [ albedo = {:?} ]", self.albedo)
     }
 }

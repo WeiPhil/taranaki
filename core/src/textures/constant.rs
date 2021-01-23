@@ -1,10 +1,10 @@
 use super::TexturePlugin;
 use crate::gen_struct_config;
 use crate::utils::vector::*;
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /// A constant texture
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Constant {
     color: Color3f,
 }
@@ -21,13 +21,13 @@ impl Constant {
 }
 
 impl TexturePlugin for Constant {
-    fn eval(&self, _uv: Point2f, _pos: Point3f) -> Color3f {
+    fn eval(&self, _uv: Point2f) -> Color3f {
         self.color
     }
 }
 
 /// Printing Diffuse
-impl Display for Constant {
+impl Debug for Constant {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,

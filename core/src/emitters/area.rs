@@ -1,8 +1,8 @@
-use crate::textures::TextureConfig;
 use crate::textures::TexturePlugin;
 use crate::utils::parsing::from_texture_or_array;
+use crate::{records::PositionRecord, textures::TextureConfig};
 use std::{
-    fmt::Display,
+    fmt::Debug,
     sync::{Arc, Weak},
 };
 
@@ -16,7 +16,7 @@ use crate::{
     utils::Float,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Area {
     radiance: Texture,
     shape: Arc<Shape>,
@@ -52,35 +52,28 @@ impl EmitterPlugin for Area {
         self.shape.sample_direct(rec, sample);
 
         let dir = rec.dir.unwrap();
-        let pdf = rec.pdf.unwrap();
+        let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
 
-        if pdf != 0.0
-            && dir.dot(&rec.ref_n.unwrap()) < 0.0
-            && dir.dot(&rec.emit_pos_rec.as_ref().unwrap().n) >= 0.0
-        {
-            self.radiance
-                .eval(Point2f::origin(), rec.emit_pos_rec.as_ref().unwrap().pos)
-                / pdf
+        // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
+        if rec.pdf != 0.0 && dir.dot(&rec.ref_n.unwrap()) < 0.0 && dir.dot(&emit_n) >= 0.0 {
+            self.radiance.eval(Point2f::origin()) / rec.pdf
         } else {
-            rec.pdf = Some(0.0);
+            rec.pdf = 0.0;
             Color3f::zeros()
         }
     }
 
-    fn eval_direct(&self, rec: &EmitterDirectRecord) -> Color3f {
-        let dir = rec.dir.unwrap();
-        let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
-
+    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
         // Check that we are not on the backside of the light
-        if emit_pos_rec.n.dot(&dir) > 0.0 {
-            self.radiance.eval(Point2f::origin(), emit_pos_rec.pos)
+        if dir.dot(&emit_pos_rec.n) < 0.0 {
+            self.radiance.eval(Point2f::origin())
         } else {
             Color3f::zeros()
         }
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
-        todo!()
+    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+        self.shape.pdf_direct(rec)
     }
 
     fn shape(&self) -> Option<&Arc<Shape>> {
@@ -88,12 +81,12 @@ impl EmitterPlugin for Area {
     }
 }
 
-impl Display for Area {
+impl Debug for Area {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "AreaEmitter [ radiance = {}  
-            shape = {}]",
+            "AreaEmitter [ radiance = {:?}  
+            shape = {:?}]",
             self.radiance, self.shape
         )
     }

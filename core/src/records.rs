@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::fmt::Debug;
 
 use crate::{
     bsdfs::Bsdf,
@@ -67,7 +67,7 @@ impl<'its> ItsRecord<'its> {
     }
 }
 
-impl Display for ItsRecord<'_> {
+impl Debug for ItsRecord<'_> {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
@@ -162,7 +162,7 @@ pub struct EmitterDirectRecord {
     /// The reference position (in world coordinates)
     pub ref_pos: Point3f,
 
-    /// The reference normal (in world coordinates)
+    /// An optional reference normal (in world coordinates)
     pub ref_n: Option<Normal3f>,
 
     /// Sampled position on the emitter in world coordinates
@@ -174,8 +174,8 @@ pub struct EmitterDirectRecord {
     /// Distance between the emitter and the reference point
     pub dist: Option<Float>,
 
-    /// Probability of sampling that direct light contribution
-    pub pdf: Option<Float>,
+    /// Probability of sampling that direct light contribution (0 by default)
+    pub pdf: Float,
 }
 
 impl EmitterDirectRecord {
@@ -192,7 +192,7 @@ impl EmitterDirectRecord {
             emit_pos_rec: None,
             dir: None,
             dist: None,
-            pdf: None,
+            pdf: 0.0,
         }
     }
 

@@ -1,7 +1,7 @@
 use na::UniformNorm;
 
 use crate::utils::{vector::*, Float, INF};
-use std::fmt::Display;
+use std::fmt::Debug;
 
 /// Epsilon to not self-intersect the geometry at the origin
 #[cfg(not(feature = "double_precision"))]
@@ -79,7 +79,7 @@ impl Ray {
 }
 
 /// Printing rays
-impl Display for Ray {
+impl Debug for Ray {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
@@ -93,13 +93,16 @@ impl Display for Ray {
 
 #[test]
 fn at_test() {
+    use approx::abs_diff_eq;
+
     let ray = Ray::new(
         Point3f::new(0.0, 0.0, -1.0),
         Vector3f::new(0.0, 0.0, -1.0),
         0.0,
     );
 
-    println!("{}", ray);
-
-    // assert!(ray.at(2.0).all_close(Vector3f::new(0.0, 0.0, -3.0)));
+    assert!(abs_diff_eq!(
+        ray.at(2.0).coords,
+        Vector3f::new(0.0, 0.0, -3.0)
+    ));
 }

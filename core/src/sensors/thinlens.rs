@@ -8,7 +8,7 @@ use crate::{
     utils::transform::{Transform, TransformConfig},
     utils::{vector::*, warp, Float},
 };
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 pub struct Thinlens {
     /// The film on which the image will be displayed
@@ -119,8 +119,7 @@ impl SensorPlugin for Thinlens {
     }
 }
 
-/// Printing rays
-impl Display for Thinlens {
+impl Debug for Thinlens {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
