@@ -1,10 +1,9 @@
-use std::fmt::Debug;
-
 use crate::{
     bsdfs::Bsdf,
     shapes::ShapeRef,
     utils::{frame::Frame, vector::*, Float},
 };
+use std::fmt::Debug;
 
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]

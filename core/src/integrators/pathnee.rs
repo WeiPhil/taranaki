@@ -4,7 +4,7 @@ use crate::{
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::{EmitterDirectRecord, ItsRecord, PositionRecord},
+    records::{EmitterDirectRecord, PositionRecord},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
@@ -44,33 +44,37 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
         let mut depth = 1;
 
         // First intersection with the scene
-        let mut some_its = scene.ray_intersect(&ray);
-        let mut its: ItsRecord;
+        let mut its_opt = scene.ray_intersect(&ray);
+        let mut its;
+        let mut query_emitted_radiance = true;
 
         while depth <= self.max_depth {
-            /* 1. Special case, we hit a light with the first ray */
-
-            // If no intersection was found return
-            if let Some(found_its) = some_its {
-                its = found_its;
-            } else {
+            // If no intersection was found break out of the loop
+            if its_opt.is_none() {
                 break;
             }
+            // We can safely unwrap the intersection
+            its = its_opt.unwrap();
 
-            // if we hit an emissive shape, add it's contribution
-            if let Some(emitter) = its.shape.emitter() {
-                if depth == 1 {
+            /*
+             * Special case that should theoretically not be handled by next-event estimation.
+             * We add the contributiont of the intersected emitter if queried
+             */
+            if query_emitted_radiance {
+                // if we hit an emissive shape, add it's contribution
+                if let Some(emitter) = its.shape.emitter() {
                     let emit_pos_rec = PositionRecord::from_its(&its);
                     incident_rad +=
                         throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
                 }
             }
 
-            if depth == self.max_depth {
+            // Any contribution of depth less or equal to max_depth has been accounted for
+            if depth >= self.max_depth {
                 break;
             }
 
-            /* 2. On any other surface, sample an emitter and add its contribution  */
+            /**** Emitter Sampling ****/
 
             // Create a new direct sampling record
             let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
@@ -94,26 +98,25 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                 incident_rad += throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
             }
 
-            /* 3. Sample a new direction from the bsdf and update the throughput accordingly */
-            let mut bsdf_rec = BsdfRecord::from_its(&its);
+            /**** BSDF Sampling for next direction ****/
 
+            // Sample a new direction from the bsdf and update the throughput accordingly */
+            let mut bsdf_rec = BsdfRecord::from_its(&its);
             let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
             throughput.component_mul_assign(&bsdf_value);
 
             // if an outgoing direction was successfully sampled update the ray
-            // else, break out of the loop and return the current estiamte
+            // else, break out of the loop and return the current estimate
             if let Some(wo) = bsdf_rec.wo {
                 ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
             } else {
                 break;
             }
 
-            some_its = scene.ray_intersect(&ray);
-
-            if some_its.is_none() {
-                break;
-            }
-
+            // Get the next possible intersection
+            its_opt = scene.ray_intersect(&ray);
+            // Avoid double counting the energy of a possible emitter intersected by the recursive call
+            query_emitted_radiance = false;
             depth += 1;
         }
 
