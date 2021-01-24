@@ -128,7 +128,6 @@ impl From<Bbox3u> for Bbox3i {
     }
 }
 
-/// Printing Boxes
 impl<N, R> Display for Bbox<N, R>
 where
     R: DimName,

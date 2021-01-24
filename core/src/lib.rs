@@ -19,6 +19,8 @@ extern crate spin;
 extern crate superslice;
 extern crate tobj;
 extern crate toml;
+#[macro_use]
+extern crate bitflags;
 
 pub mod bbox;
 pub mod bsdfs;

@@ -40,7 +40,6 @@ impl TexturePlugin for Checkerboard {
     }
 }
 
-/// Printing Checkerboard
 impl Debug for Checkerboard {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

@@ -78,7 +78,6 @@ impl Ray {
     }
 }
 
-/// Printing rays
 impl Debug for Ray {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

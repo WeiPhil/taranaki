@@ -26,7 +26,6 @@ impl TexturePlugin for Constant {
     }
 }
 
-/// Printing Diffuse
 impl Debug for Constant {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

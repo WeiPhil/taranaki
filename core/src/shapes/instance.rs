@@ -173,7 +173,6 @@ impl ShapePlugin for Instance {
     }
 }
 
-/// Printing Instance
 impl Debug for Instance {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "Instance of [ {:?} ]", self.shape,)

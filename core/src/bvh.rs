@@ -289,7 +289,6 @@ impl BVHElement {
     }
 }
 
-/// Printing BVH
 impl Debug for BVH {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
@@ -304,7 +303,6 @@ impl Debug for BVH {
     }
 }
 
-/// Debug Printing BVHElement
 impl Debug for BVHElement {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         let string = match self {

@@ -71,7 +71,6 @@ impl Scene {
     }
 }
 
-/// Printing MovingSphere
 impl Debug for Scene {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

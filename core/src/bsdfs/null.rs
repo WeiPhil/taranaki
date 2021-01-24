@@ -1,6 +1,10 @@
 use super::{BsdfPlugin, BsdfRecord};
-use crate::gen_struct_config;
-use crate::utils::{vector::*, Float};
+
+use crate::{
+    gen_struct_config,
+    records::BsdfComponent,
+    utils::{vector::*, Float},
+};
 use std::fmt::Debug;
 
 /// A null BSDF which acts as noop on the incoming ray.
@@ -12,12 +16,8 @@ gen_struct_config!(NullConfig for Null);
 impl BsdfPlugin for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
+        bsdf_rec.sampled_component = BsdfComponent::NULL;
         Color3f::new(1.0, 1.0, 1.0)
-    }
-
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
-        bsdf_rec.wo = Some(-bsdf_rec.its.wi);
-        (Color3f::new(1.0, 1.0, 1.0), 1.0)
     }
 
     fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
@@ -27,9 +27,18 @@ impl BsdfPlugin for Null {
     fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
         1.0
     }
+
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+        bsdf_rec.wo = Some(-bsdf_rec.its.wi);
+        bsdf_rec.sampled_component = BsdfComponent::NULL;
+        (Color3f::new(1.0, 1.0, 1.0), 1.0)
+    }
+
+    fn components(&self) -> BsdfComponent {
+        BsdfComponent::NULL
+    }
 }
 
-/// Printing Null
 impl Debug for Null {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "Null []")

@@ -153,7 +153,6 @@ impl ShapePlugin for Homogeneous {
     }
 }
 
-/// Printing  Homogeneous
 impl Debug for Homogeneous {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

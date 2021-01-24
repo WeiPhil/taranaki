@@ -14,6 +14,55 @@ pub enum SamplingMeasure {
     SolidAngle,
 }
 
+bitflags! {
+    pub struct BsdfComponent: u32 {
+        /* Types of BSDF components */
+        const NULL = 0x1;
+        const DIRAC_REFLECTION = 0x2;
+        const DIRAC_TRANSMISSION = 0x4;
+        const DIFFUSE_REFLECTION = 0x8;
+        const DIFFUSE_TRANSMISSION = 0x10;
+        const GLOSSY_REFLECTION = 0x20;
+        const GLOSSY_TRANSMISSION = 0x40;
+        /* Combinations of types */
+        const DIRAC = Self::NULL.bits | Self::DIRAC_REFLECTION.bits | Self::DIRAC_TRANSMISSION.bits;
+        const DIFFUSE = Self::DIFFUSE_REFLECTION.bits | Self::DIFFUSE_TRANSMISSION.bits;
+        const GLOSSY = Self::GLOSSY_REFLECTION.bits | Self::GLOSSY_TRANSMISSION.bits;
+        const SMOOTH = Self::DIFFUSE.bits | Self::GLOSSY.bits;
+    }
+}
+
+pub struct BsdfRecord<'its> {
+    /// Reference to the intersection record
+    pub its: &'its ItsRecord<'its>,
+
+    /// Incident direction in local coordinates
+    pub wi: Vector3f,
+
+    /// Outgoing sampled direction in local coordinates
+    pub wo: Option<Vector3f>,
+
+    pub sampled_component: BsdfComponent,
+}
+
+impl<'its> BsdfRecord<'its> {
+    /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
+    pub fn from_its(its: &'its ItsRecord) -> BsdfRecord<'its> {
+        BsdfRecord {
+            its,
+            wi: its.wi,
+            wo: None,
+            sampled_component: BsdfComponent::NULL,
+        }
+    }
+
+    /// Fills the record with the specified outgoing direction
+    pub fn with_wo(mut self, wo: Vector3f) -> Self {
+        self.wo = Some(wo);
+        self
+    }
+}
+
 /// An intersection record storing all the relevant information to represent the information at an intersection.
 pub struct ItsRecord<'its> {
     /// The incident ray's direction (in local coordinates)
@@ -215,4 +264,29 @@ impl EmitterDirectRecord {
         self.measure = measure;
         self
     }
+}
+
+#[test]
+fn bsdf_types_flags() {
+    let a = BsdfComponent::DIRAC_REFLECTION;
+    let b = BsdfComponent::DIRAC_TRANSMISSION;
+    let c = BsdfComponent::DIFFUSE_REFLECTION;
+
+    assert!(!BsdfComponent::DIFFUSE.contains(a));
+    assert!(!BsdfComponent::DIFFUSE.contains(b));
+    assert!(BsdfComponent::DIFFUSE.contains(c));
+
+    assert!(BsdfComponent::DIRAC.contains(a));
+    assert!(BsdfComponent::DIRAC.contains(b));
+    assert!(!BsdfComponent::DIRAC.contains(c));
+
+    assert!(!BsdfComponent::DIFFUSE.contains(BsdfComponent::NULL));
+
+    assert!((BsdfComponent::DIFFUSE & a).is_empty());
+    assert!((BsdfComponent::DIFFUSE & b).is_empty());
+    assert!(!(BsdfComponent::DIFFUSE & c).is_empty());
+
+    assert!(!(BsdfComponent::DIRAC & BsdfComponent::DIRAC_REFLECTION).is_empty());
+    assert!(!BsdfComponent::DIRAC_REFLECTION.contains(BsdfComponent::DIRAC));
+    assert!(BsdfComponent::DIRAC.contains(BsdfComponent::DIRAC_REFLECTION));
 }

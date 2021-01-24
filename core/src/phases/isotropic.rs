@@ -1,6 +1,7 @@
 use crate::{
-    bsdfs::{BsdfPlugin, BsdfRecord},
+    bsdfs::BsdfPlugin,
     gen_struct_config,
+    records::{BsdfComponent, BsdfRecord},
     textures::*,
     utils::{vector::*, warp, Float},
 };
@@ -35,10 +36,6 @@ impl BsdfPlugin for Isotropic {
         self.albedo.eval(bsdf_rec.its.uv)
     }
 
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
-        todo!()
-    }
-
     fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
         todo!()
     }
@@ -46,9 +43,16 @@ impl BsdfPlugin for Isotropic {
     fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
         todo!()
     }
+
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+        todo!()
+    }
+
+    fn components(&self) -> BsdfComponent {
+        todo!()
+    }
 }
 
-/// Printing  Isotropic
 impl Debug for Isotropic {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, " Isotropic [ albedo = {:?} ]", self.albedo)

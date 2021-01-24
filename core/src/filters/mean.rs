@@ -40,7 +40,6 @@ impl RecFilterPlugin for Mean {
     }
 }
 
-/// Printing Mean
 impl Debug for Mean {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "MeanFilter [ radius = {} ]", self.radius)

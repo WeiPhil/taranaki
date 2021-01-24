@@ -2,6 +2,7 @@ use super::{BsdfPlugin, BsdfRecord};
 use crate::utils::parsing::from_texture_or_array;
 use crate::{
     gen_struct_config,
+    records::BsdfComponent,
     textures::{Texture, TexturePlugin},
     utils::{vector::*, warp, Float, INV_PI},
 };
@@ -35,19 +36,8 @@ impl BsdfPlugin for Diffuse {
             return Color3f::zeros();
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
+        bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
         self.albedo.eval(bsdf_rec.its.uv)
-    }
-
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        // Check that we are on the correct side of the hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Color3f::zeros(), 0.0);
-        }
-        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
-        (
-            self.albedo.eval(bsdf_rec.its.uv),
-            warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
-        )
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
@@ -74,9 +64,25 @@ impl BsdfPlugin for Diffuse {
             panic!("Cannot evaluate the pdf for an unkown outgoing direction")
         }
     }
+
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+        // Check that we are on the correct side of the hemisphere
+        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
+            return (Color3f::zeros(), 0.0);
+        }
+        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
+        bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
+        (
+            self.albedo.eval(bsdf_rec.its.uv),
+            warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
+        )
+    }
+
+    fn components(&self) -> BsdfComponent {
+        BsdfComponent::DIFFUSE_REFLECTION
+    }
 }
 
-/// Printing Diffuse
 impl Debug for Diffuse {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "Diffuse [ albedo = {:?} ]", self.albedo)

@@ -1,99 +1,94 @@
 use super::{BsdfPlugin, BsdfRecord};
-use crate::gen_struct_config;
-use crate::utils::{vector::*, Float};
+use crate::{
+    gen_struct_config,
+    records::BsdfComponent,
+    utils::{
+        common::{fresnel_no_swap, reflect},
+        frame::Frame,
+        vector::*,
+        Float,
+    },
+};
 use std::fmt::Debug;
 pub struct Dielectric {
+    /// Interior medium index of refraction
+    int_ior: Float,
+    /// Extorior medium index of refraction
+    ext_ior: Float,
+    /// The relative index of refraction
     eta: Float,
+    /// Inverse of the relative index of refraction
     inv_eta: Float,
 }
 
-gen_struct_config!(DielectricConfig for Dielectric, { eta : Float where "default_eta" = 1.5 });
+gen_struct_config!(DielectricConfig for Dielectric, {
+    ext_ior : Float where "default_ext_ior" = 1.0 ,
+    int_ior : Float where "default_int_ior" = 1.5 ,
+});
 
 impl Dielectric {
     pub fn new(config: DielectricConfig) -> Dielectric {
+        let eta = config.ext_ior / config.int_ior;
         Dielectric {
-            eta: config.eta,
-            inv_eta: 1.0 / config.eta,
+            int_ior: config.int_ior,
+            ext_ior: config.ext_ior,
+            eta,
+            inv_eta: 1.0 / eta,
         }
     }
 
     /// Refracts a direction in local coordinates given the transmitted cos(theta) and eta
     #[inline(always)]
-    fn _refract(&self, w: &Vector3f, cos_theta_trans: Float) {
-        let scaling = if cos_theta_trans < 0.0 {
-            -self.inv_eta
+    fn refract(&self, w: &Vector3f, cos_theta_t: Float) -> Vector3f {
+        let scaling = if cos_theta_t < 0.0 {
+            self.inv_eta
         } else {
-            -self.eta
+            self.eta
         };
-        Vector3f::new(scaling * w.x, scaling * w.y, cos_theta_trans);
+        Vector3f::new(scaling * -w.x, scaling * -w.y, cos_theta_t)
     }
 }
 
 impl BsdfPlugin for Dielectric {
-    // A simple labertian surface
-    // fn scatter(&self, ray: &Ray, its: &ItsRecord, sample: Vector2f) -> (Option<Ray>, Color3f) {
-    //     // vacuum / material or material / vacuum
-    //     let eta = if ray.dir.dot(&its.sh_frame.n) < 0.0 {
-    //         self.inv_eta
-    //     } else {
-    //         self.eta
-    //     };
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+        let cos_theta_i = Frame::cos_theta(&bsdf_rec.wi);
 
-    //     let n = its.sh_frame.n;
+        // Compute the fresnel to know if we should sample a reflection or a refraction
+        let (cos_theta_t, fresnel) = fresnel_no_swap(cos_theta_i, self.int_ior, self.ext_ior);
 
-    //     let normed_ray = ray.dir.normalize();
+        if sample.x < fresnel {
+            // sampling a reflection
 
-    //     let cos_theta = -normed_ray.dot(&n).min(1.0);
-    //     let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
+            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
+            bsdf_rec.sampled_component = BsdfComponent::DIRAC_REFLECTION;
+        } else {
+            // sampling a refraction
 
-    //     // handle total internal reflection
-    //     if eta * sin_theta > 1.0 {
-    //         let reflected = reflect(&normed_ray, &n);
-    //         return (
-    //             Some(Ray::new(its.p, reflected, ray.time)),
-    //             Color3f::new(1.0, 1.0, 1.0),
-    //         );
-    //     }
-
-    //     // Ray can either be reflected or refracted, for sake of simplicity
-    //     // we will use schlick's approximation of the fresnel equation
-    //     let approx_fresnel = schlick(cos_theta, eta);
-
-    //     if sample[0] < approx_fresnel {
-    //         // println!("{} {} ", sample, approx_fresnel);
-    //         let reflected = reflect(&normed_ray, &n);
-    //         return (
-    //             Some(Ray::new(its.p, reflected, ray.time)),
-    //             Color3f::new(1.0, 1.0, 1.0),
-    //         );
-    //     }
-
-    //     let refracted = refract(&normed_ray, &n, eta);
-
-    //     (
-    //         Some(Ray::new(its.p, refracted, ray.time)),
-    //         Color3f::new(1.0, 1.0, 1.0),
-    //     )
-    // }
-
-    fn sample(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
-        todo!()
-    }
-
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
-        todo!()
+            bsdf_rec.wo = Some(self.refract(&bsdf_rec.wi, cos_theta_t));
+            bsdf_rec.sampled_component = BsdfComponent::DIRAC_TRANSMISSION;
+        }
+        Color3f::new(1.0, 1.0, 1.0)
     }
 
     fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
-        todo!()
+        // No energy loss
+        Color3f::new(1.0, 1.0, 1.0)
     }
 
     fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
-        todo!()
+        // The probability of sampling a dirac distribution is 0
+        0.0
+    }
+
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+        (self.sample(bsdf_rec, sample), 1.0)
+    }
+
+    fn components(&self) -> BsdfComponent {
+        BsdfComponent::DIRAC
     }
 }
 
-/// Printing Dielectric
 impl Debug for Dielectric {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

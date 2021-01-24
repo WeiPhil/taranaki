@@ -1,14 +1,15 @@
 pub mod dielectric;
 pub mod diffuse;
+pub mod mirror;
 pub mod null;
 pub mod roughmirror;
 
-pub use self::{dielectric::*, diffuse::*, null::*, roughmirror::*};
+pub use self::{dielectric::*, diffuse::*, mirror::*, null::*, roughmirror::*};
 
 use crate::{
     gen_enum_config,
     phases::{PhaseFunction, PhaseFunctionConfig},
-    records::ItsRecord,
+    records::{BsdfComponent, BsdfRecord},
     utils::{vector::*, Float},
 };
 use std::fmt::Debug;
@@ -18,6 +19,7 @@ use std::fmt::Debug;
 #[derive(Debug)]
 pub enum Bsdf {
     Dielectric(Dielectric),
+    Mirror(Mirror),
     Diffuse(Diffuse),
     RoughMirror(RoughMirror),
     PhaseFunction(PhaseFunction),
@@ -26,39 +28,12 @@ pub enum Bsdf {
 
 gen_enum_config!(BsdfConfig for Bsdf, {
     Dielectric as "dielectric" : DielectricConfig,
+    Mirror as "mirror" : MirrorConfig,
     Diffuse as "diffuse" : DiffuseConfig,
     RoughMirror as "roughmirror" : RoughMirrorConfig,
     PhaseFunction as "phase" : PhaseFunctionConfig,
     Null as "null" : NullConfig,
 });
-
-pub struct BsdfRecord<'its> {
-    /// Reference to the intersection record
-    pub its: &'its ItsRecord<'its>,
-
-    /// Incident direction in local coordinates
-    pub wi: Vector3f,
-
-    /// Outgoing sampled direction in local coordinates
-    pub wo: Option<Vector3f>,
-}
-
-impl<'its> BsdfRecord<'its> {
-    /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
-    pub fn from_its(its: &'its ItsRecord) -> BsdfRecord<'its> {
-        BsdfRecord {
-            its,
-            wi: its.wi,
-            wo: None,
-        }
-    }
-
-    /// Fills the record with the specified outgoing direction
-    pub fn with_wo(mut self, wo: Vector3f) -> Self {
-        self.wo = Some(wo);
-        self
-    }
-}
 
 #[enum_dispatch]
 pub trait BsdfPlugin {
@@ -84,4 +59,11 @@ pub trait BsdfPlugin {
      *  This is usefull when doing multiple importance sampling
      */
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float);
+
+    /**     
+     *  Returns the samplable components of this BSDF, usefull e.g to avoid sampling the
+     *  light hierarchy for dirac distributions or particular queries that only work on
+     *  certain types of BSDFs
+     */
+    fn components(&self) -> BsdfComponent;
 }

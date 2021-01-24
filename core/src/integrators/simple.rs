@@ -1,9 +1,9 @@
 use super::SamplingIntegratorPlugin;
 use crate::gen_struct_config;
 use crate::{
-    bsdfs::{BsdfPlugin, BsdfRecord},
+    bsdfs::BsdfPlugin,
     ray::Ray,
-    records::EmitterDirectRecord,
+    records::{BsdfRecord, EmitterDirectRecord},
     scene::Scene,
 };
 use crate::{samplers::Sampler, utils::vector::*};

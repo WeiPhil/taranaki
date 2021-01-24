@@ -1660,6 +1660,7 @@ name = "taranaki-core"
 version = "0.1.0"
 dependencies = [
  "approx",
+ "bitflags",
  "enum_dispatch",
  "env_logger",
  "exr",

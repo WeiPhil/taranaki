@@ -1,8 +1,9 @@
 pub mod isotropic;
 
 use crate::{
-    bsdfs::{BsdfPlugin, BsdfRecord},
+    bsdfs::BsdfPlugin,
     gen_enum_config,
+    records::{BsdfComponent, BsdfRecord},
     utils::{
         vector::{Color3f, Vector2f},
         Float,

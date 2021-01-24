@@ -1,10 +1,10 @@
 use crate::{
-    bsdfs::{BsdfPlugin, BsdfRecord},
+    bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::PositionRecord,
+    records::{BsdfRecord, PositionRecord},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     shapes::ShapePlugin,

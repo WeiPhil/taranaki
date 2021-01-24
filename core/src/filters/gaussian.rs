@@ -47,7 +47,6 @@ impl RecFilterPlugin for Gaussian {
     }
 }
 
-/// Printing Mean
 impl Debug for Gaussian {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "MeanFilter [ radius = {} ]", self.radius)

@@ -1,10 +1,10 @@
 use crate::{
-    bsdfs::{BsdfPlugin, BsdfRecord},
+    bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{BsdfComponent, BsdfRecord, EmitterDirectRecord, PositionRecord},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
@@ -43,12 +43,13 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
         let mut incident_rad = Vector3f::zeros();
         let mut depth = 1;
 
-        // First intersection with the scene
+        // First intersection with the scene stored in an option
         let mut its_opt = scene.ray_intersect(&ray);
         let mut its;
+        //
         let mut query_emitted_radiance = true;
 
-        while depth <= self.max_depth {
+        loop {
             // If no intersection was found break out of the loop
             if its_opt.is_none() {
                 break;
@@ -69,33 +70,37 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                 }
             }
 
-            // Any contribution of depth less or equal to max_depth has been accounted for
+            // Any contribution of depth less or equal to max_depth has been accounted for, return
             if depth >= self.max_depth {
                 break;
             }
 
             /**** Emitter Sampling ****/
 
-            // Create a new direct sampling record
-            let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
+            // Ignore emitter sampling for non-smooth BSDFs
+            if !(its.bsdf.components() & BsdfComponent::SMOOTH).is_empty() {
+                // Create a new direct sampling record
+                let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
 
-            let emitted_rad =
-                scene
-                    .lighthierarchy
-                    .sample_direct(scene, &mut emit_direct_rec, true, sampler);
+                let emitted_rad =
+                    scene
+                        .lighthierarchy
+                        .sample_direct(scene, &mut emit_direct_rec, true, sampler);
 
-            // set the outgoing direction to point to the emitter
-            let bsdf_rec = BsdfRecord::from_its(&its)
-                .with_wo(its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
+                // set the outgoing direction to point to the emitter
+                let bsdf_rec = BsdfRecord::from_its(&its)
+                    .with_wo(its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
 
-            // The eval function takes into account the cosine factor for the geometric term
-            // (the other cosine term is handled in the light hierarchy)
-            let bsdf_eval = its.bsdf.eval(&bsdf_rec);
+                // The eval function takes into account the cosine factor for the geometric term
+                // (the other cosine term is handled in the light hierarchy)
+                let bsdf_eval = its.bsdf.eval(&bsdf_rec);
 
-            // Todo: add is_zero function from zero trait
-            if bsdf_eval != Color3f::zeros() {
-                // add the light contribution to the final estimate
-                incident_rad += throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                // Todo: add is_zero function from zero trait
+                if bsdf_eval != Color3f::zeros() {
+                    // add the light contribution to the final estimate
+                    incident_rad +=
+                        throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                }
             }
 
             /**** BSDF Sampling for next direction ****/
@@ -115,8 +120,10 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
             // Get the next possible intersection
             its_opt = scene.ray_intersect(&ray);
-            // Avoid double counting the energy of a possible emitter intersected by the recursive call
-            query_emitted_radiance = false;
+            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call
+            query_emitted_radiance =
+                !(bsdf_rec.sampled_component & (BsdfComponent::DIRAC)).is_empty();
+
             depth += 1;
         }
 
