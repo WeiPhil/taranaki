@@ -43,14 +43,20 @@ pub struct BsdfRecord<'its> {
     pub wo: Option<Vector3f>,
 }
 
-impl<'its> From<&'its ItsRecord<'its>> for BsdfRecord<'its> {
+impl<'its> BsdfRecord<'its> {
     /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
-    fn from(its: &'its ItsRecord) -> BsdfRecord<'its> {
+    pub fn from_its(its: &'its ItsRecord) -> BsdfRecord<'its> {
         BsdfRecord {
             its,
             wi: its.wi,
             wo: None,
         }
+    }
+
+    /// Fills the record with the specified outgoing direction
+    pub fn with_wo(mut self, wo: Vector3f) -> Self {
+        self.wo = Some(wo);
+        self
     }
 }
 

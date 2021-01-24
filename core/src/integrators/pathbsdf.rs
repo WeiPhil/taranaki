@@ -37,33 +37,30 @@ impl Default for PathBsdfIntegrator {
 impl SamplingIntegratorPlugin for PathBsdfIntegrator {
     fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
-        let mut bounces = 0;
-        let mut result = Vector3f::zeros();
+        let mut depth = 1;
+        let mut incident_rad = Vector3f::zeros();
 
         while let Some(its) = scene.ray_intersect(&ray) {
             if let Some(emitter) = its.shape.emitter() {
                 // we hit a light, add it's contribution and return
                 let emit_pos_rec = PositionRecord::from_its(&its);
-                throughput.component_mul_assign(&emitter.eval(&emit_pos_rec, &ray.dir));
-                result += throughput;
-                return result;
+                incident_rad += throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
+                return incident_rad;
             }
 
-            if bounces < self.max_depth {
-                let mut bsdf_rec = BsdfRecord::from(&its);
-
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-                // if an outgoing direction was successfully sampled
-                if let Some(wo) = bsdf_rec.wo {
-                    ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
-                }
-                throughput.component_mul_assign(&bsdf_value);
-                bounces += 1;
-                continue;
+            if depth >= self.max_depth {
+                break;
             }
-            return result;
+            let mut bsdf_rec = BsdfRecord::from_its(&its);
+            let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+            // if an outgoing direction was successfully sampled
+            if let Some(wo) = bsdf_rec.wo {
+                ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
+            }
+            throughput.component_mul_assign(&bsdf_value);
+            depth += 1;
         }
 
-        result
+        incident_rad
     }
 }

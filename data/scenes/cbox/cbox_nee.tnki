@@ -1,0 +1,83 @@
+# This is a scene configuration file for Taranaki
+name = "Simple Cornell Box"
+
+[sampler]
+type = "independent"
+sample_count = 128
+
+[integrator]
+type = "path_nee"
+max_depth = 3
+
+[sensor]
+type = "perspective"
+to_world = [
+  { type = "scaling", scale = [-1, 1, 1] },
+  { type = "lookat", origin = [0, 0.919769, 5.41159], target = [0, 0.893051, 4.41198], up = [0.0, 1.0, 0.0] },
+]
+fov = 27.7856
+
+  [sensor.film]
+  width = 800
+  height = 600
+  # [sensor.film.crop_region]                                                                          
+# min = [150, 340]                                                                          
+# max = [360, 560]                                                          
+#  middle of the scene                                              
+# [sensor.film.crop_region]                                          
+# min = [300, 190]                                          
+# max = [400, 290]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/walls.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.725, 0.71, 0.68]
+
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/light.obj"
+  # to_world = [{ type = "translation", translate = [0, -0.3, 0] }]
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.5, 0.5, 0.5]
+
+  [shape.emitter]
+  type = "area"
+  radiance = [40, 40, 40]
+
+[[shape]]
+# type = "obj"
+# filename = "data/scenes/cbox/meshes/sphere1.obj"
+type = "sphere"
+to_world = [
+  { type = "scaling", translate = [0.33, 0.33, 0.33] },
+  { type = "translation", translate = [-0.42211, 0.33, -0.279538] },
+]
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.5, 0.5, 0.5]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/sphere2.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.5, 0.5, 0.5]
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/leftwall.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.630, 0.065, 0.05]
+
+
+[[shape]]
+type = "obj"
+filename = "data/scenes/cbox/meshes/rightwall.obj"
+  [shape.bsdf]
+  albedo = [0.161, 0.133, 0.427]
+  type = "diffuse"

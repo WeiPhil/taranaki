@@ -38,10 +38,9 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
                     .lighthierarchy
                     .sample_direct(scene, &mut emit_direct_rec, true, sampler);
 
-            let mut bsdf_rec = BsdfRecord::from(&its);
             // set the outgoing direction to point to the emitter
-            let local_light_dir: Vector3f = its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap());
-            bsdf_rec.wo = Some(local_light_dir);
+            let bsdf_rec = BsdfRecord::from_its(&its)
+                .with_wo(its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
 
             let bsdf_value = its.bsdf.eval(&bsdf_rec);
 

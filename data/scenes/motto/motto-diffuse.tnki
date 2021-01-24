@@ -3,11 +3,11 @@ name = "motto-diffuse"
 
 [sampler]
 type = "independent"
-sample_count = 32
+sample_count = 1024
 
 [integrator]
 type = "path_nee"
-# max_depth = 5
+max_depth = 2
 
 [sensor]
 type = "perspective"
