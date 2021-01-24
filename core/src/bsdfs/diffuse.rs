@@ -37,6 +37,7 @@ impl BsdfPlugin for Diffuse {
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
+        bsdf_rec.eta = 1.0;
         self.albedo.eval(bsdf_rec.its.uv)
     }
 

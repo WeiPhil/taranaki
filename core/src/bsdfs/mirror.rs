@@ -23,6 +23,7 @@ impl BsdfPlugin for Mirror {
         }
         bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
         bsdf_rec.sampled_component = BsdfComponent::DIRAC_REFLECTION;
+        bsdf_rec.eta = 1.0;
         Color3f::new(1.0, 1.0, 1.0)
     }
 

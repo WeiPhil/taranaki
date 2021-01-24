@@ -17,6 +17,7 @@ impl BsdfPlugin for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_component = BsdfComponent::NULL;
+        bsdf_rec.eta = 1.0;
         Color3f::new(1.0, 1.0, 1.0)
     }
 

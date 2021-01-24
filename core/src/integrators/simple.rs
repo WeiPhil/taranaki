@@ -18,12 +18,6 @@ impl SimpleIntegrator {
     }
 }
 
-impl Default for SimpleIntegrator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl SamplingIntegratorPlugin for SimpleIntegrator {
     fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);

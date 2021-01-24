@@ -9,29 +9,27 @@ use crate::{
     samplers::SamplerPlugin,
     scene::Scene,
     shapes::ShapePlugin,
-    utils::{vector::*, UInt},
+    utils::{vector::*, Int},
 };
 
 pub struct PathNeeIntegrator {
-    /// Maximum number of bounces before terminating a path
-    max_depth: UInt,
+    /// Maximum number of bounces before terminating a path (-1 = infinity)
+    max_depth: Int,
+    /// Russian roulette starting depth (-1 = never use russian roulette)
+    rr_start_depth: Int,
 }
 
 gen_struct_config!(PathNeeIntegratorConfig for PathNeeIntegrator, {
-    max_depth: UInt where "default_max_depth" = 5,
+    max_depth: Int where "default_max_depth" = -1,
+    rr_start_depth: Int where "default_rr_start_depth" = 5,
 });
 
 impl PathNeeIntegrator {
     pub fn new(config: PathNeeIntegratorConfig) -> PathNeeIntegrator {
         PathNeeIntegrator {
             max_depth: config.max_depth,
+            rr_start_depth: config.rr_start_depth,
         }
-    }
-}
-
-impl Default for PathNeeIntegrator {
-    fn default() -> Self {
-        Self::new(PathNeeIntegratorConfig::default())
     }
 }
 
@@ -46,8 +44,10 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
         // First intersection with the scene stored in an option
         let mut its_opt = scene.ray_intersect(&ray);
         let mut its;
-        //
+        // If we directly hit an emitter should we account for the emitted radiance?
         let mut query_emitted_radiance = true;
+        // We keep track of the relative index of refraction of the path
+        let mut eta = 1.0;
 
         loop {
             // If no intersection was found break out of the loop
@@ -110,6 +110,9 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
             throughput.component_mul_assign(&bsdf_value);
 
+            // keep track of the relative index of refraction
+            eta *= bsdf_rec.eta;
+
             // if an outgoing direction was successfully sampled update the ray
             // else, break out of the loop and return the current estimate
             if let Some(wo) = bsdf_rec.wo {
@@ -124,6 +127,17 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             query_emitted_radiance =
                 !(bsdf_rec.sampled_component & (BsdfComponent::DIRAC)).is_empty();
 
+            /*
+             *  Use russian roulette to avoid long path that don't contribute significantly to the estimate.
+             *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
+             */
+            if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
+                let q = (throughput.max() * eta * eta).max(0.05);
+                if sampler.next() < q {
+                    break;
+                }
+                throughput /= 1.0 - q;
+            }
             depth += 1;
         }
 

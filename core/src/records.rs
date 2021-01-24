@@ -42,6 +42,13 @@ pub struct BsdfRecord<'its> {
     /// Outgoing sampled direction in local coordinates
     pub wo: Option<Vector3f>,
 
+    /**
+     *  The relative index of refraction to account for the solid angle
+     *  compression at refractive interfaces.
+     */
+    pub eta: Float,
+
+    /// The sambled bsdf component
     pub sampled_component: BsdfComponent,
 }
 
@@ -52,6 +59,7 @@ impl<'its> BsdfRecord<'its> {
             its,
             wi: its.wi,
             wo: None,
+            eta: 1.0,
             sampled_component: BsdfComponent::NULL,
         }
     }

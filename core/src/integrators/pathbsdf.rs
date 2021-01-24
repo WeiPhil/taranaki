@@ -8,29 +8,27 @@ use crate::{
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     shapes::ShapePlugin,
-    utils::{vector::*, UInt},
+    utils::{vector::*, Int},
 };
 
 pub struct PathBsdfIntegrator {
     /// Maximum number of bounces before terminating a path
-    max_depth: UInt,
+    max_depth: Int,
+    /// Russian roulette starting depth (-1 = never use russian roulette)
+    rr_start_depth: Int,
 }
 
 gen_struct_config!(PathBsdfIntegratorConfig for PathBsdfIntegrator, {
-    max_depth: UInt where "default_max_depth" = 5,
+    max_depth: Int where "default_max_depth" = -1,
+    rr_start_depth: Int where "default_rr_start_depth" = 5,
 });
 
 impl PathBsdfIntegrator {
     pub fn new(config: PathBsdfIntegratorConfig) -> PathBsdfIntegrator {
         PathBsdfIntegrator {
             max_depth: config.max_depth,
+            rr_start_depth: config.rr_start_depth,
         }
-    }
-}
-
-impl Default for PathBsdfIntegrator {
-    fn default() -> Self {
-        Self::new(PathBsdfIntegratorConfig::default())
     }
 }
 
@@ -39,6 +37,8 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
         let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
         let mut depth = 1;
         let mut incident_rad = Vector3f::zeros();
+        // We keep track of the relative index of refraction of the path
+        let mut eta = 1.0;
 
         while let Some(its) = scene.ray_intersect(&ray) {
             if let Some(emitter) = its.shape.emitter() {
@@ -58,6 +58,20 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
             }
             throughput.component_mul_assign(&bsdf_value);
+            // keep track of the relative index of refraction
+            eta *= bsdf_rec.eta;
+
+            /*
+             *  Use russian roulette to avoid long path that don't contribute significantly to the estimate.
+             *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
+             */
+            if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
+                let q = (throughput.max() * eta * eta).max(0.05);
+                if sampler.next() < q {
+                    break;
+                }
+                throughput /= 1.0 - q;
+            }
             depth += 1;
         }
 

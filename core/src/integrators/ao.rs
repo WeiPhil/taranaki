@@ -13,12 +13,6 @@ impl AmbientOcclusionIntegrator {
     }
 }
 
-impl Default for AmbientOcclusionIntegrator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
     fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
         if let Some(its) = scene.ray_intersect(&ray) {
