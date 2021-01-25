@@ -24,6 +24,7 @@ toml = "0.5.7"
 paste = "1.0.4"
 enum_dispatch = "0.3.5"
 bitflags = "1.2.1"
+statrs = "0.13.0"
 
 [dev-dependencies]
 approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats

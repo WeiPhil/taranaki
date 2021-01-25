@@ -4,6 +4,7 @@ pub mod frame;
 pub mod logger;
 #[macro_use]
 pub mod parsing;
+pub mod microfacet;
 pub mod pmf;
 pub mod random;
 pub mod transform;
@@ -34,6 +35,7 @@ pub const PI_4: Float = consts::FRAC_PI_4;
 pub const INV_PI: Float = consts::FRAC_1_PI;
 pub const INV_2PI: Float = 1.0 / (2.0 * PI);
 pub const INV_4PI: Float = 1.0 / (4.0 * PI);
+pub const INV_SQRT_PI: Float = 0.5 * consts::FRAC_2_SQRT_PI;
 
 pub const INF: Float = Float::INFINITY;
 pub const NEG_INF: Float = Float::NEG_INFINITY;
