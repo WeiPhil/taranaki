@@ -86,7 +86,7 @@ impl BsdfPlugin for RoughDiffSpec {
 
             let (_, fr) = fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
-            self.kd * fr * self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m) / self.ks
+            Color3f::repeat(fr * self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m) / self.ks)
         } else {
             // diffuse case
             sample.x = (sample.x - self.ks) / (1.0 - self.ks);
@@ -120,7 +120,7 @@ impl BsdfPlugin for RoughDiffSpec {
 
             // Note that the cos_theta(wo) factor cancels out for the microfacet component
             self.kd * INV_PI * Frame::cos_theta(&wo)
-                + Color3f::repeat((1.0 - self.ks) * (f * g * d) / (4.0 * cos_theta_i))
+                + Color3f::repeat(self.ks * (f * g * d) / (4.0 * cos_theta_i))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
