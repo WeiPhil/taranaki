@@ -51,6 +51,12 @@ impl Frame {
         v.z
     }
 
+    /// If v is in local coordinates returns the cos(theta)^2
+    #[inline(always)]
+    pub fn cos_theta_sqr(v: &Vector3f) -> Float {
+        v.z * v.z
+    }
+
     /// If v is in local coordinates returns the tan(theta)
     #[inline(always)]
     pub fn tan_theta(v: &Vector3f) -> Float {

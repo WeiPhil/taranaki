@@ -42,7 +42,7 @@ fov = 35
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/motto/meshes/motto_2018.obj"
+filename = "meshes/motto_2018.obj"
 
   [shape.bsdf]
   type = "diffuse"
@@ -50,7 +50,7 @@ filename = "data/scenes/motto/meshes/motto_2018.obj"
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/motto/meshes/floor.obj"
+filename = "meshes/floor.obj"
 
   [shape.bsdf]
   type = "diffuse"
@@ -58,7 +58,7 @@ filename = "data/scenes/motto/meshes/floor.obj"
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/motto/meshes/light1.obj"
+filename = "meshes/light1.obj"
 
   [shape.bsdf]
   type = "diffuse"
@@ -70,7 +70,7 @@ filename = "data/scenes/motto/meshes/light1.obj"
 
 [[shape]]
 type = "obj"
-filename = "data/scenes/motto/meshes/light2.obj"
+filename = "meshes/light2.obj"
 
   [shape.bsdf]
   type = "diffuse"

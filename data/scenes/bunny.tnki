@@ -29,7 +29,7 @@ fov = 16
 
 [[shape]]
 type = "obj"
-filename = "data/bunny.obj"
+filename = "../meshes/bunny.obj"
   
   [shape.bsdf]
   type = "diffuse"

@@ -10,8 +10,12 @@ use statrs::function::erf::*;
 //     GGX(GGXDistribution),
 // }
 
-/// Compute the effective roughness projected on direction w (Adapted from Mitsuba)
-fn project_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
+/**
+ * Helper function to computer the projected roughness onto the outgoing direction
+ * from an anisotropic roughness (alpha_x,alpha_y) alphaas described in
+ * "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs, Eric Heitz JCGT 2014"
+*/
+fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
     let inv_sin_theta_sqr = 1.0 / Frame::sin_theta_sqr(&w);
 
     if alpha_x == alpha_y || inv_sin_theta_sqr <= 0.0 {
@@ -24,15 +28,25 @@ fn project_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
     (cos_phi_sqr * alpha_x * alpha_x + sin_phi_sqr * alpha_y * alpha_y).sqrt()
 }
 
+/**
+ *  A trait for Microfacet Distribution with isotropic or anisotropic roughness.
+ *  Every implementation has two sampling techniques and associated pdfs :
+ *  `sample_naive` samples the distribution of microfacet normals (including non-visible ones)
+ *  `sample`, on the other hand, samples the distribution of _visible_ normals and should
+ *  be preferred as it greatly reduces the variance of the estimator.
+ */
 pub trait MicrofacetDistribution {
     /// Evaluates the microfacet distribution for the given microfacet normal
     fn eval(&self, m: &Normal3f) -> Float;
 
     /// Samples the visible distribution of microfacet normals
-    fn sample_visible(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f;
+    fn sample(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f;
+
+    /// Samples the distribution of microfacet normals (including non visible ones)
+    fn sample_naive(&self, sample: Vector2f) -> Normal3f;
 
     /// Returns the probability of sampling the visible microfacet normal m
-    fn pdf_visible(&self, wi: &Vector3f, m: &Normal3f) -> Float {
+    fn pdf(&self, wi: &Vector3f, m: &Normal3f) -> Float {
         if Frame::cos_theta(&wi) == 0.0 {
             0.0
         } else {
@@ -40,12 +54,24 @@ pub trait MicrofacetDistribution {
         }
     }
 
+    /// Returns the probability of sampling a microfacet normal m
+    fn pdf_naive(&self, m: &Normal3f) -> Float {
+        self.eval(&m) * Frame::cos_theta(&m)
+    }
+
+    /// Computes the Smith function for a vector w and microfacet normal m
     fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float;
 
     /// Returns the shadow-masking function for given incident, outgoing directions and microfact normal
     fn shadow_masking(&self, wi: &Vector3f, wo: &Vector3f, m: &Vector3f) -> Float {
         self.smith_g1(&wi, &m) * self.smith_g1(&wo, &m)
     }
+
+    /// Returns wether the distribution is isotropic
+    fn isotropic(&self) -> bool;
+
+    /// Returns wether the distribution is anisotropic
+    fn anisotropic(&self) -> bool;
 }
 
 pub struct BeckmannDistribtion {
@@ -58,13 +84,13 @@ pub struct GGXDistribution {
 }
 
 impl BeckmannDistribtion {
+    /// Creates a new microfacet model for a Beckmann distribution with roughness (alpha_x,alpha_y)
     pub fn new(alpha_x: Float, alpha_y: Float) -> Self {
         BeckmannDistribtion { alpha_x, alpha_y }
     }
 
-    // TODO: improve speed
     /**
-     *  Source from "Importance Sampling Microfacet-Based BSDFs using
+     *  Adapted from "Importance Sampling Microfacet-Based BSDFs using
      *  the Distribution of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
      */
     fn sample_visible_11(theta_i: Float, sample: Vector2f) -> Vector2f {
@@ -126,13 +152,19 @@ impl BeckmannDistribtion {
     }
 }
 
+/**
+ *  A Beckmann microfacet distribution implementation adapted from  
+ *  "Importance Sampling Microfacet-Based BSDFs using the Distribution
+ *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
+ *
+*/
 impl MicrofacetDistribution for BeckmannDistribtion {
     fn eval(&self, m: &Normal3f) -> Float {
         if Frame::cos_theta(&m) <= 0.0 {
             0.0;
         }
 
-        let cos_theta_sqr = Frame::cos_theta(&m) * Frame::cos_theta(&m);
+        let cos_theta_sqr = Frame::cos_theta_sqr(&m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)
             + (m.y * m.y) / (self.alpha_y * self.alpha_y))
             / cos_theta_sqr;
@@ -140,11 +172,7 @@ impl MicrofacetDistribution for BeckmannDistribtion {
         (-beckmann_exp).exp() / (PI * self.alpha_x * self.alpha_y * cos_theta_sqr * cos_theta_sqr)
     }
 
-    /**
-     *	Adapted from "Importance Sampling Microfacet-Based BSDFs using
-     *  the Distribution of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
-     */
-    fn sample_visible(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f {
+    fn sample(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f {
         /* Step 1: stretch wi */
         let wi = Vector3f::new(self.alpha_x * wi.x, self.alpha_y * wi.y, wi.z).normalize();
 
@@ -180,6 +208,39 @@ impl MicrofacetDistribution for BeckmannDistribtion {
         )
     }
 
+    // TODO : test correctness
+    fn sample_naive(&self, sample: Vector2f) -> Normal3f {
+        let (sin_phi_m, cos_phi_m);
+        let alpha_sqr;
+
+        if self.isotropic() {
+            sin_phi_m = (2.0 * PI * sample.y).sin();
+            cos_phi_m = (2.0 * PI * sample.y).cos();
+
+            alpha_sqr = self.alpha_x * self.alpha_x;
+        } else {
+            let phi_m = (self.alpha_x / self.alpha_y * (PI + 2.0 * PI * sample.y).tan()).atan()
+                + PI * (2.0 * sample.y + 0.5).floor();
+            sin_phi_m = phi_m.sin();
+            cos_phi_m = phi_m.cos();
+
+            let cos_scale = cos_phi_m / self.alpha_x;
+            let sin_scale = sin_phi_m / self.alpha_y;
+            alpha_sqr = 1.0 / (cos_scale * cos_scale + sin_scale * sin_scale);
+        }
+
+        let tan_theta_m_sqr = alpha_sqr * -(1.0 - sample.x).ln();
+        let cos_theta_m = 1.0 / (1.0 + tan_theta_m_sqr).sqrt();
+        let sin_theta_m = (1.0 - cos_theta_m * cos_theta_m).max(0.0).sqrt();
+
+        return Normal3f::new(
+            sin_theta_m * cos_phi_m,
+            sin_theta_m * sin_phi_m,
+            cos_theta_m,
+        );
+    }
+
+    // Smith's accurate rational approximation from "Walter et al. , EGSR 2007"
     fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
         let abs_tan_theta = Frame::tan_theta(&w).abs();
 
@@ -192,7 +253,7 @@ impl MicrofacetDistribution for BeckmannDistribtion {
             return 1.0;
         }
 
-        let alpha = project_roughness(&w, self.alpha_x, self.alpha_y);
+        let alpha = projected_roughness(&w, self.alpha_x, self.alpha_y);
 
         let a = 1.0 / (alpha * abs_tan_theta);
 
@@ -203,15 +264,31 @@ impl MicrofacetDistribution for BeckmannDistribtion {
         let a_sqr = a * a;
         (3.535 * a + 2.181 * a_sqr) / (1.0 + 2.276 * a + 2.577 * a_sqr)
     }
+
+    fn isotropic(&self) -> bool {
+        self.alpha_x == self.alpha_y
+    }
+
+    fn anisotropic(&self) -> bool {
+        self.alpha_x != self.alpha_y
+    }
 }
 
 impl GGXDistribution {
+    /// Creates a new microfacet model for a GGX distribution with roughness (alpha_x,alpha_y)
     pub fn new(alpha_x: Float, alpha_y: Float) -> Self {
         GGXDistribution { alpha_x, alpha_y }
     }
 }
 
+/**
+ *  A GGX (a.k.a Trowbridge-Reitz) microfacet distribution implementation adapted from  
+ *  "Importance Sampling Microfacet-Based BSDFs using the Distribution
+ *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014" and
+ *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
+*/
 impl MicrofacetDistribution for GGXDistribution {
+    // TODO : test correctness
     fn eval(&self, m: &Normal3f) -> Float {
         let cos_theta_sqr = Frame::cos_theta(&m) * Frame::cos_theta(&m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)
@@ -221,17 +298,41 @@ impl MicrofacetDistribution for GGXDistribution {
         let root = (1.0 + beckmann_exp) * cos_theta_sqr;
         1.0 / (PI * self.alpha_x * self.alpha_y * root * root)
     }
-    /**
-     *  Allows the sampling of the visible distribution of microfacet normal
-     *  for the GGX distribution (aka Trowbridge-Reitz microfacet distribution).
-     *  Adapted from "Eric Heitz, Sampling the GGX Distribution of Visible Normals,
-     *  Journal of Computer Graphics Techniques (JCGT), vol. 7, no. 4, 1-13, 2018"
-     */
-    // Input Ve: view direction
-    // Input alpha: roughness parameters
-    // Input sample: uniform random numbers
-    // Output n_e: normal sampled with PDF D_Ve(n_e) = G1(Ve) * max(0, dot(Ve, n_e)) * D(n_e) / Ve.z
-    fn sample_visible(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f {
+
+    // TODO : test correctness
+    fn sample_naive(&self, sample: Vector2f) -> Normal3f {
+        let (sin_phi_m, cos_phi_m);
+        let alpha_sqr;
+
+        if self.isotropic() {
+            sin_phi_m = (2.0 * PI * sample.y).sin();
+            cos_phi_m = (2.0 * PI * sample.y).cos();
+
+            alpha_sqr = self.alpha_x * self.alpha_x;
+        } else {
+            let phi_m = (self.alpha_x / self.alpha_y * (PI + 2.0 * PI * sample.y).tan()).atan()
+                + PI * (2.0 * sample.y + 0.5).floor();
+            sin_phi_m = phi_m.sin();
+            cos_phi_m = phi_m.cos();
+
+            let cos_scale = cos_phi_m / self.alpha_x;
+            let sin_scale = sin_phi_m / self.alpha_y;
+            alpha_sqr = 1.0 / (cos_scale * cos_scale + sin_scale * sin_scale);
+        }
+
+        let tan_theta_m_sqr = alpha_sqr * sample.x / (1.0 - sample.x);
+        let cos_theta_m = 1.0 / (1.0 + tan_theta_m_sqr).sqrt();
+        let sin_theta_m = (1.0 - cos_theta_m * cos_theta_m).max(0.0).sqrt();
+
+        return Normal3f::new(
+            sin_theta_m * cos_phi_m,
+            sin_theta_m * sin_phi_m,
+            cos_theta_m,
+        );
+    }
+
+    // TODO : test correctness
+    fn sample(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f {
         // Step 1: transforming the view direction to the hemisphere configuration
         let vh: Vector3f =
             Vector3f::new(self.alpha_x * wi.x, self.alpha_y * wi.y, wi.z).normalize();
@@ -257,6 +358,7 @@ impl MicrofacetDistribution for GGXDistribution {
         Normal3f::new(self.alpha_x * n_h.x, self.alpha_y * n_h.y, (n_h.z).max(0.0)).normalize()
     }
 
+    // TODO : test correctness
     fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
         let abs_tan_theta = Frame::tan_theta(&w).abs();
 
@@ -269,9 +371,17 @@ impl MicrofacetDistribution for GGXDistribution {
             return 1.0;
         }
 
-        let alpha = project_roughness(&w, self.alpha_x, self.alpha_y);
+        let alpha = projected_roughness(&w, self.alpha_x, self.alpha_y);
 
         let root = alpha * abs_tan_theta;
         2.0 / (1.0 + (1.0 as Float).hypot(root))
+    }
+
+    fn isotropic(&self) -> bool {
+        self.alpha_x == self.alpha_y
+    }
+
+    fn anisotropic(&self) -> bool {
+        self.alpha_x != self.alpha_y
     }
 }

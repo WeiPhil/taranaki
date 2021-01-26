@@ -28,11 +28,27 @@ struct SceneConfig {
 }
 
 impl TnkiParser {
+    /**
+     *  Loads a .tnki scene file and builds a new scene and associated film.
+     *  During the parsing the working directory is temporarily set to the scene file
+     *  for intuitive scene description.
+     */
     pub fn load_scene(filename: &PathBuf) -> (Scene, Arc<Film>) {
         info!("Loading scene file {:?}..", filename.file_name().unwrap());
 
         let toml_string =
             fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
+
+        // Save the current working directory
+        let current_working_dir = std::env::current_dir().unwrap();
+
+        // Set the working directory to the scene filename
+        std::env::set_current_dir(
+            filename
+                .parent()
+                .expect("Scene filepath has no parent directory!"),
+        )
+        .expect("Could not set new working directory");
 
         let config: SceneConfig = toml::from_str(&toml_string).unwrap();
 
@@ -68,6 +84,9 @@ impl TnkiParser {
         }
 
         info!("Scene Loaded!");
+
+        std::env::set_current_dir(current_working_dir)
+            .expect("Could not set saved working directory");
 
         scene.init();
 

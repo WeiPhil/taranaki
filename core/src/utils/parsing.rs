@@ -1,10 +1,13 @@
-use super::{transform::Matrix4f, Float};
+use super::{
+    transform::Matrix4f,
+    vector::{Vector2f, Vector3f},
+    Float,
+};
 use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use crate::utils::vector::Color3f;
-use serde::de::MapAccess;
-use serde::de::SeqAccess;
-use serde::de::Visitor;
+use serde::de;
+use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 /// TODO: niceer explanation, examples
@@ -408,7 +411,6 @@ where
 /// Vector3f which are then interpreted as constant textures
 pub fn from_texture_or_array<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
 where
-    // T: Deserialize<'de>, //+ FromStr<Err = Void>,
     D: Deserializer<'de>,
 {
     // We can both parse a texture config or an array using this specialized deserializer
@@ -448,4 +450,46 @@ where
     }
 
     deserializer.deserialize_any(TextureOrArray)
+}
+
+/// Deserialize from an array of 2 float or a single float
+pub fn from_array2f_or_float<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vector2f, D::Error> {
+    Ok(match toml::Value::deserialize(deserializer)? {
+        toml::Value::Float(float) => Vector2f::repeat(float as Float),
+        toml::Value::Array(vec) => {
+            if let (Some(val1), Some(val2)) = (vec[0].as_float(), vec[1].as_float()) {
+                return Ok(Vector2f::new(val1 as Float, val2 as Float));
+            }
+            return Err(de::Error::custom("Expected an array of two float"));
+        }
+        _ => {
+            return Err(de::Error::custom(
+                "Expected an array of two float or a single float",
+            ))
+        }
+    })
+}
+
+/// Deserialize from an array of 3 float or a single float
+pub fn from_array3f_or_float<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vector3f, D::Error> {
+    Ok(match toml::Value::deserialize(deserializer)? {
+        toml::Value::Float(float) => Vector3f::repeat(float as Float),
+        toml::Value::Array(vec) => {
+            if let (Some(val1), Some(val2), Some(val3)) =
+                (vec[0].as_float(), vec[1].as_float(), vec[2].as_float())
+            {
+                return Ok(Vector3f::new(val1 as Float, val2 as Float, val3 as Float));
+            }
+            return Err(de::Error::custom("Expected an array of two float"));
+        }
+        _ => {
+            return Err(de::Error::custom(
+                "Expected an array of two float or a single float",
+            ))
+        }
+    })
 }

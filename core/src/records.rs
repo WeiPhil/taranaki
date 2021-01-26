@@ -60,7 +60,7 @@ impl<'its> BsdfRecord<'its> {
             wi: its.wi,
             wo: None,
             eta: 1.0,
-            sampled_component: BsdfComponent::NULL,
+            sampled_component: BsdfComponent::empty(),
         }
     }
 

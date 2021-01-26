@@ -14,6 +14,8 @@ use crate::{
     utils::transform::{Transform, TransformConfig},
 };
 use core::panic;
+use std::io::BufReader;
+use std::{collections::HashMap, fs::File};
 use std::{fmt::Debug, path::PathBuf, sync::Arc};
 
 use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -91,8 +93,12 @@ impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
         let to_world = Transform::from(config.to_world);
 
-        // Load triangulated meshes
-        let models = match tobj::load_obj(config.filename.clone(), true) {
+        // We ignore any materials defined in the file for now
+        let models = match tobj::load_obj_buf(
+            &mut BufReader::new(File::open(config.filename.clone()).expect("Scene file not found")),
+            true,
+            |_| Ok((Vec::new(), HashMap::new())),
+        ) {
             Ok((models, _)) => models,
             Err(load_error) => panic!("{}", load_error),
         };

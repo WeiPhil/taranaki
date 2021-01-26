@@ -21,7 +21,7 @@ fov = 30.0
 
 [[shape]]
 type = "obj"
-filename = "data/ajax.obj"
+filename = "../meshes/ajax.obj"
   [shape.bsdf]
   type = "diffuse"
   albedo = [1.0, 1.0, 1.0]
