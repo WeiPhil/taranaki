@@ -15,7 +15,7 @@ use crate::{
     gen_enum_config,
     mediums::{Homogeneous, Medium, MediumRef},
     ray::Ray,
-    records::{EmitterDirectRecord, ItsRecord, PositionRecord},
+    records::{DirectLightRecord, ItsRecord, PositionRecord},
     utils::{vector::Vector2f, Float, UInt},
 };
 
@@ -112,10 +112,10 @@ pub trait ShapePlugin {
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float;
 
     /// Samples the direct illumination for emitter shapes
-    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f);
+    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f);
 
     /// Returns the probability of sampling the direct illumination on emitter shapes
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float;
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
 }
 
 /** Shape **/
@@ -317,31 +317,31 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
-    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f) {
+    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Sphere(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::MovingSphere(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Rectangle(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Cube(shape) => shape.sample_direct(emit_direct_rec, sample),
-            ShapeRef::Instance(shape) => shape.sample_direct(emit_direct_rec, sample),
+            ShapeRef::TriangleMesh(shape) => shape.sample_direct(direct_light_rec, sample),
+            ShapeRef::Sphere(shape) => shape.sample_direct(direct_light_rec, sample),
+            ShapeRef::MovingSphere(shape) => shape.sample_direct(direct_light_rec, sample),
+            ShapeRef::Rectangle(shape) => shape.sample_direct(direct_light_rec, sample),
+            ShapeRef::Cube(shape) => shape.sample_direct(direct_light_rec, sample),
+            ShapeRef::Instance(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.sample_direct(emit_direct_rec, sample),
+                MediumRef::Homogeneous(medium) => medium.sample_direct(direct_light_rec, sample),
             },
         }
     }
 
     #[inline]
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Sphere(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::MovingSphere(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Rectangle(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Cube(shape) => shape.pdf_direct(emit_direct_rec),
-            ShapeRef::Instance(shape) => shape.pdf_direct(emit_direct_rec),
+            ShapeRef::TriangleMesh(shape) => shape.pdf_direct(direct_light_rec),
+            ShapeRef::Sphere(shape) => shape.pdf_direct(direct_light_rec),
+            ShapeRef::MovingSphere(shape) => shape.pdf_direct(direct_light_rec),
+            ShapeRef::Rectangle(shape) => shape.pdf_direct(direct_light_rec),
+            ShapeRef::Cube(shape) => shape.pdf_direct(direct_light_rec),
+            ShapeRef::Instance(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.pdf_direct(emit_direct_rec),
+                MediumRef::Homogeneous(medium) => medium.pdf_direct(direct_light_rec),
             },
         }
     }

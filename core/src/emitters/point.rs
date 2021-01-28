@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
-    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
+    records::{DirectLightRecord, PositionRecord, SamplingMeasure},
     utils::Float,
     utils::{vector::*, INV_4PI, PI},
 };
@@ -58,7 +58,7 @@ impl EmitterPlugin for Point {
         self.intensity
     }
 
-    fn sample_direct(&self, rec: &mut EmitterDirectRecord, _sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Color3f {
         let dir = rec.ref_pos - self.position;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
@@ -74,8 +74,20 @@ impl EmitterPlugin for Point {
         self.intensity * inv_dist * inv_dist
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
         todo!()
+    }
+
+    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
+        PositionRecord::new(self.position, Normal3f::zeros())
+            .with_measure(SamplingMeasure::Discrete)
+            .with_pdf(1.0)
+    }
+
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+        pos_sample.pdf = 1.0;
+        pos_sample.measure = SamplingMeasure::Discrete;
+        1.0
     }
 }
 

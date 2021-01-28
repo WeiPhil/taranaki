@@ -142,13 +142,13 @@ impl ShapePlugin for Homogeneous {
 
     fn sample_direct(
         &self,
-        _emit_direct_rec: &mut crate::records::EmitterDirectRecord,
+        _direct_light_rec: &mut crate::records::DirectLightRecord,
         _sample: Vector2f,
     ) {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &crate::records::EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &crate::records::DirectLightRecord) -> Float {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 }

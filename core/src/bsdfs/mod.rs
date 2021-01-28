@@ -1,11 +1,11 @@
 pub mod dielectric;
 pub mod diffuse;
+pub mod diffuseglossy;
 pub mod mirror;
 pub mod null;
-pub mod roughdiffspec;
 pub mod roughmirror;
 
-pub use self::{dielectric::*, diffuse::*, mirror::*, null::*, roughdiffspec::*, roughmirror::*};
+pub use self::{dielectric::*, diffuse::*, diffuseglossy::*, mirror::*, null::*, roughmirror::*};
 
 use crate::{
     gen_enum_config,
@@ -22,7 +22,7 @@ pub enum Bsdf {
     Dielectric(Dielectric),
     Mirror(Mirror),
     Diffuse(Diffuse),
-    RoughDiffSpec(RoughDiffSpec),
+    DiffuseGlossy(DiffuseGlossy),
     RoughMirror(RoughMirror),
     PhaseFunction(PhaseFunction),
     Null(Null),
@@ -32,7 +32,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Dielectric as "dielectric" : DielectricConfig,
     Mirror as "mirror" : MirrorConfig,
     Diffuse as "diffuse" : DiffuseConfig,
-    RoughDiffSpec as "roughdiffspec" : RoughDiffSpecConfig,
+    DiffuseGlossy as "diffuseglossy" : DiffuseGlossyConfig,
     RoughMirror as "roughmirror" : RoughMirrorConfig,
     PhaseFunction as "phase" : PhaseFunctionConfig,
     Null as "null" : NullConfig,

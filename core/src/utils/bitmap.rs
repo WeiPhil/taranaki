@@ -230,7 +230,12 @@ fn srgb_to_linear(srbg_color: Color3f) -> Color3f {
 
 #[test]
 fn conversion_srgb_linear() {
+    use approx::abs_diff_eq;
+
     let srgb_color = Color3f::new(0.2, 0.5, 0.2);
 
-    assert_eq!(srgb_color, linear_to_srgb(srgb_to_linear(srgb_color)))
+    assert!(abs_diff_eq!(
+        srgb_color,
+        linear_to_srgb(srgb_to_linear(srgb_color))
+    ))
 }

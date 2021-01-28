@@ -9,7 +9,7 @@ use std::{
 use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
-    records::EmitterDirectRecord,
+    records::DirectLightRecord,
     shapes::{Shape, ShapePlugin},
     textures::Texture,
     utils::vector::*,
@@ -44,11 +44,20 @@ impl Area {
 }
 
 impl EmitterPlugin for Area {
+    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
+        // Check that we are not on the backside of the light
+        if dir.dot(&emit_pos_rec.n) < 0.0 {
+            self.radiance.eval(Point2f::origin())
+        } else {
+            Color3f::zeros()
+        }
+    }
+
     /**
      *  When sampling an area light we sample a position on the shape and assume
      *  area measure if not specified.
      */
-    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
         self.shape.sample_direct(rec, sample);
 
         let dir = rec.dir.unwrap();
@@ -63,17 +72,16 @@ impl EmitterPlugin for Area {
         }
     }
 
-    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
-        // Check that we are not on the backside of the light
-        if dir.dot(&emit_pos_rec.n) < 0.0 {
-            self.radiance.eval(Point2f::origin())
-        } else {
-            Color3f::zeros()
-        }
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
+        self.shape.pdf_direct(rec)
     }
 
-    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
-        self.shape.pdf_direct(rec)
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
+        self.shape.sample_position(sample)
+    }
+
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+        self.shape.pdf_position(pos_sample)
     }
 
     fn shape(&self) -> Option<&Arc<Shape>> {

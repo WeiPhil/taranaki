@@ -48,7 +48,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 return incident_rad;
             }
 
-            if depth >= self.max_depth {
+            if depth >= self.max_depth && !(self.max_depth < 0) {
                 break;
             }
             let mut bsdf_rec = BsdfRecord::from_its(&its);

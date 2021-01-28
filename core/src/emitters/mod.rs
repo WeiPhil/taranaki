@@ -4,7 +4,7 @@ pub mod point;
 
 use crate::{
     gen_enum_config,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{DirectLightRecord, PositionRecord},
     shapes::Shape,
     utils::{vector::*, Float},
 };
@@ -47,14 +47,22 @@ pub trait EmitterPlugin {
      *
      *  The function returns eval/pdf
      */
-    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f)
-        -> Color3f;
+    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f;
 
     /**
      *  Returns the probability of sampling the filled in direction using the current
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float;
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
+
+    /**
+     *  Uniformly samples a position on the shape and returns the sampled position,
+     *  the associated shading normal and the probability of sampling that position.
+     */
+    fn sample_position(&self, sample: Vector2f) -> PositionRecord;
+
+    /// Returns the probability of sampling the position given by the PositionRecord, fills it and returns the pdf
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float;
 
     /// Returns the associated shape if any or None
     fn shape(&self) -> Option<&Arc<Shape>> {

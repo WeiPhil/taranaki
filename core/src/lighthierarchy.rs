@@ -1,10 +1,11 @@
 use crate::scene::Scene;
 use crate::{ray::Ray, records::SamplingMeasure};
+use core::panic;
 use std::sync::Arc;
 
 use crate::{
     emitters::{Emitter, EmitterPlugin},
-    records::EmitterDirectRecord,
+    records::DirectLightRecord,
     samplers::Sampler,
     samplers::SamplerPlugin,
     utils::vector::Color3f,
@@ -38,9 +39,19 @@ impl LightHierarchy {
         LightHierarchy { emitters }
     }
 
+    /// Adds an emitter to the light hierarchy
     pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
         debug!("Adding emitter to light hierarchy: {:?}", emitter);
         self.emitters.push(emitter);
+    }
+
+    /**
+     *  Samples an emitter in the scene uniformly at random and returns the
+     *  associated pdf of sampling that emitter
+     */
+    fn uniform_emitter_pdf(&self, sampler: &mut Sampler) -> (&Emitter, Float) {
+        let idx = sampler.in_range(0, self.emitters.len());
+        (&self.emitters[idx], 1.0 / self.emitters.len() as Float)
     }
 
     /**
@@ -48,22 +59,14 @@ impl LightHierarchy {
      *  Subsequently, it samples a point on that light, check if it is visible from the reference point
      *  and if yes, returns the associated pdf, the incident radiance and
      */
-    /**
-     *  Samples the incident radiance arriving at a reference point and fills the emitter
-     *  record with the obtained information (i.e. the sample's position,normal and
-     *  direction towards the reference point).
-     *  The function returns both the incident radiance and the pdf as a by-product
-     */
     pub fn sample_direct(
         &self,
         scene: &Scene,
-        rec: &mut EmitterDirectRecord,
+        rec: &mut DirectLightRecord,
         check_visibility: bool,
         sampler: &mut Sampler,
     ) -> Color3f {
-        let idx = sampler.in_range(0, self.emitters.len());
-        let emitter = &self.emitters[idx];
-        let emitter_pdf = 1.0 / self.emitters.len() as Float;
+        let (emitter, emitter_pdf) = self.uniform_emitter_pdf(sampler);
         // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
         let value = emitter.sample_direct(rec, sampler.next_2d());
 
@@ -91,10 +94,35 @@ impl LightHierarchy {
     }
 
     /**
-     *  Returns the probability of sampling the filled in direction using the current
-     *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
+     *  Returns the probability of sampling an emitter from the filled DirectLightRecord
+     *  by converting the probability to the right measure.
      */
-    pub fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
-        todo!()
+    pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+        let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
+        let emit_pos_rec = direct_light_rec.emit_pos_rec.as_ref().unwrap();
+
+        // We expect a SolidAngle measure
+        assert!(direct_light_rec.measure == SamplingMeasure::SolidAngle);
+
+        if emit_pos_rec.measure == SamplingMeasure::Area {
+            // We convert the pdf to solid angle measure and check orientation
+            let dir = direct_light_rec.dir.unwrap();
+            let dist = direct_light_rec.dist.unwrap();
+
+            let abs_cos_theta = ((-dir).dot(&emit_pos_rec.n)).abs();
+            let measure_factor = if abs_cos_theta != 0.0 {
+                (dist * dist) / abs_cos_theta
+            } else {
+                0.0
+            };
+            emit_pos_rec.pdf * measure_factor * uniform_emitter_pdf
+        } else if emit_pos_rec.measure == SamplingMeasure::SolidAngle {
+            emit_pos_rec.pdf * uniform_emitter_pdf
+        } else {
+            panic!(
+                "Can't convert {:?} to SamplingMeasure::SolidAngle measure",
+                emit_pos_rec.measure
+            );
+        }
     }
 }

@@ -3,7 +3,7 @@ use crate::gen_struct_config;
 use crate::{
     bsdfs::BsdfPlugin,
     ray::Ray,
-    records::{BsdfRecord, EmitterDirectRecord},
+    records::{BsdfRecord, DirectLightRecord},
     scene::Scene,
 };
 use crate::{samplers::Sampler, utils::vector::*};
@@ -25,16 +25,16 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
         let mut result = Vector3f::zeros();
 
         if let Some(its) = scene.ray_intersect(&ray) {
-            let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
+            let mut direct_light_rec = DirectLightRecord::from(its.pos, Some(its.sh_frame.n));
 
             let value =
                 scene
                     .lighthierarchy
-                    .sample_direct(scene, &mut emit_direct_rec, true, sampler);
+                    .sample_direct(scene, &mut direct_light_rec, true, sampler);
 
             // set the outgoing direction to point to the emitter
             let bsdf_rec = BsdfRecord::from_its(&its)
-                .with_wo(its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
+                .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
 
             let bsdf_value = its.bsdf.eval(&bsdf_rec);
 

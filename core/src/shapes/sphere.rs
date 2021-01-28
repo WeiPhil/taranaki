@@ -4,7 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
+    records::{DirectLightRecord, PositionRecord, SamplingMeasure},
     shapes::instance::InstanceConfig,
     utils::{
         frame::Frame,
@@ -224,11 +224,13 @@ impl ShapePlugin for Sphere {
         }
     }
 
-    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+        pos_sample.pdf = self.inv_area;
+        pos_sample.measure = SamplingMeasure::Area;
         self.inv_area
     }
 
-    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) {
         let mut emit_pos_rec = self.sample_position(sample);
 
         // In case we sampled a point on the non visible hemisphere flip the sample for efficiency
@@ -263,7 +265,7 @@ impl ShapePlugin for Sphere {
         rec.measure = SamplingMeasure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         // This is identical to the trianglemesh pdf_direct
         // We assume the emitter direct record to be filled correctly with the relevant data
         let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();

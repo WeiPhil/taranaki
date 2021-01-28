@@ -4,7 +4,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{DirectLightRecord, PositionRecord},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{frame::Frame, vector::*, Float, *},
@@ -211,11 +211,11 @@ impl ShapePlugin for MovingSphere {
         todo!()
     }
 
-    fn sample_direct(&self, _emit_direct_rec: &mut EmitterDirectRecord, _sample: Vector2f) {
+    fn sample_direct(&self, _direct_light_rec: &mut DirectLightRecord, _sample: Vector2f) {
         todo!()
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
         todo!()
     }
 }

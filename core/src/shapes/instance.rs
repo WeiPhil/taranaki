@@ -1,7 +1,7 @@
 use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{DirectLightRecord, PositionRecord},
     utils::{
         frame::Frame,
         transform::{Transform, TransformConfig},
@@ -163,13 +163,13 @@ impl ShapePlugin for Instance {
     }
 
     #[inline(always)]
-    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f) {
-        self.shape.sample_direct(emit_direct_rec, sample)
+    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
+        self.shape.sample_direct(direct_light_rec, sample)
     }
 
     #[inline(always)]
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
-        self.shape.pdf_direct(emit_direct_rec)
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+        self.shape.pdf_direct(direct_light_rec)
     }
 }
 

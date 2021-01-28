@@ -4,7 +4,7 @@ use crate::{
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
     ray::Ray,
-    records::{BsdfComponent, BsdfRecord, EmitterDirectRecord, PositionRecord},
+    records::{BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
@@ -71,7 +71,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             }
 
             // Any contribution of depth less or equal to max_depth has been accounted for, return
-            if depth >= self.max_depth {
+            if depth >= self.max_depth && !(self.max_depth < 0) {
                 break;
             }
 
@@ -80,16 +80,16 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             // Ignore emitter sampling for non-smooth BSDFs
             if !(its.bsdf.components() & BsdfComponent::SMOOTH).is_empty() {
                 // Create a new direct sampling record
-                let mut emit_direct_rec = EmitterDirectRecord::from(its.pos, Some(its.sh_frame.n));
+                let mut direct_light_rec = DirectLightRecord::from(its.pos, Some(its.sh_frame.n));
 
                 let emitted_rad =
                     scene
                         .lighthierarchy
-                        .sample_direct(scene, &mut emit_direct_rec, true, sampler);
+                        .sample_direct(scene, &mut direct_light_rec, true, sampler);
 
                 // set the outgoing direction to point to the emitter
                 let bsdf_rec = BsdfRecord::from_its(&its)
-                    .with_wo(its.sh_frame.to_local(&-emit_direct_rec.dir.unwrap()));
+                    .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
 
                 // The eval function takes into account the cosine factor for the geometric term
                 // (the other cosine term is handled in the light hierarchy)

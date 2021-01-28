@@ -6,7 +6,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{DirectLightRecord, PositionRecord},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -173,11 +173,13 @@ impl ShapePlugin for Rectangle {
             .with_pdf(self.inv_area)
     }
 
-    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+        pos_sample.pdf = self.inv_area;
+        pos_sample.measure = SamplingMeasure::Area;
         self.inv_area
     }
 
-    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) {
         // This is identical to the trianglemesh sample_direct for now
         let mut emit_pos_rec = self.sample_position(sample);
 
@@ -205,7 +207,7 @@ impl ShapePlugin for Rectangle {
         rec.measure = SamplingMeasure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         // This is identical to the trianglemesh pdf_direct for now
         // We assume the emitter direct record to be filled correctly with the relevant data
         let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();

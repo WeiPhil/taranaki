@@ -1,9 +1,9 @@
-use crate::textures::TextureConfig;
 use crate::utils::parsing::from_texture_or_array;
 use crate::{
-    emitters::EmitterPlugin, gen_struct_config, records::EmitterDirectRecord, textures::Texture,
+    emitters::EmitterPlugin, gen_struct_config, records::DirectLightRecord, textures::Texture,
     utils::vector::*, utils::Float,
 };
+use crate::{records::PositionRecord, textures::TextureConfig};
 use std::fmt::Debug;
 
 /// A constant emitter
@@ -36,11 +36,19 @@ impl EmitterPlugin for Constant {
         todo!()
     }
 
-    fn sample_direct(&self, _rec: &mut EmitterDirectRecord, _sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, _rec: &mut DirectLightRecord, _sample: Vector2f) -> Color3f {
         todo!()
     }
 
-    fn pdf_direct(&self, _emit_direct_rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
+        todo!()
+    }
+
+    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
+        todo!()
+    }
+
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
         todo!()
     }
 }

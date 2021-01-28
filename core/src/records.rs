@@ -151,6 +151,7 @@ impl Debug for ItsRecord<'_> {
  *  Options are either filled by the sampling process or by passing an emitter intersection to self.to_query(emit_its)
  *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
  */
+#[derive(Debug, Clone)]
 pub struct PositionRecord {
     /// Position on the shape in world coordinates
     pub pos: Point3f,
@@ -158,7 +159,7 @@ pub struct PositionRecord {
     pub n: Normal3f,
     /// Probability of sampling the returned position (invalid if measure = SamplingMeasure::Unknown)
     pub pdf: Float,
-    /// In which measure the pdf is returned
+    /// The associated pdf measure
     pub measure: SamplingMeasure,
 }
 
@@ -206,13 +207,13 @@ impl PositionRecord {
 }
 
 /**
- *  A structure representing an emitter record for direct illumination.
- *  This is used when sampling the incident radiance at some reference point (e.g. next-event estimation)
+ *  A structure representing a record for direct illumination.
+ *  This is used when sampling the incident radiance at some reference point.
  *  Options are either filled by the sampling process or by passing an emitter intersection to self.to_query(emit_its)
  *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
  */
-pub struct EmitterDirectRecord {
-    /// In which measure the pdf is returned
+pub struct DirectLightRecord {
+    /// In which measure the pdf has to be returned
     pub measure: SamplingMeasure,
 
     /// The reference position (in world coordinates)
@@ -234,14 +235,14 @@ pub struct EmitterDirectRecord {
     pub pdf: Float,
 }
 
-impl EmitterDirectRecord {
+impl DirectLightRecord {
     /**
      *  Creates a new emitter record to sample direct illumination at a reference point
      *  given a reference intersection record.
      *  The measure is, by default, set to `SamplingMeasure::Unknown` and probability 0
      */
     pub fn from(ref_pos: Point3f, ref_n: Option<Normal3f>) -> Self {
-        EmitterDirectRecord {
+        DirectLightRecord {
             measure: SamplingMeasure::Unknown,
             ref_pos,
             ref_n,
@@ -254,11 +255,10 @@ impl EmitterDirectRecord {
 
     /**
      *  Fills am existing record with an emitter position record to evaluate the direct illumination
-     *  on a reference position. The measure is also copied from the emitter position record.
+     *  on a reference position. The measure is NOT copied from the emitter position record.
      */
     pub fn with_emit_pos_rec(mut self, emit_pos_rec: PositionRecord) -> Self {
         let dir = self.ref_pos - emit_pos_rec.pos;
-        self.measure = emit_pos_rec.measure;
         self.emit_pos_rec = Some(emit_pos_rec);
         self.dist = Some(dir.norm());
         self.dir = Some(dir.normalize());

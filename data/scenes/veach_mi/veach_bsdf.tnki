@@ -7,7 +7,7 @@ sample_count = 256
 
 [integrator]
 type = "path_bsdf"
-max_depth = 10
+max_depth = -1
 
 [sensor]
 type = "perspective"
@@ -27,7 +27,7 @@ type = "obj"
 filename = "meshes/plate1.obj"
 
   [shape.bsdf]
-  type = "roughdiffspec"
+  type = "diffuseglossy"
   kd = [0.0175, 0.0225, 0.0325]
   alpha = 0.005
 
@@ -36,7 +36,7 @@ type = "obj"
 filename = "meshes/plate2.obj"
 
   [shape.bsdf]
-  type = "roughdiffspec"
+  type = "diffuseglossy"
   kd = [0.0175, 0.0225, 0.0325]
   alpha = 0.02
 
@@ -45,7 +45,7 @@ type = "obj"
 filename = "meshes/plate3.obj"
 
   [shape.bsdf]
-  type = "roughdiffspec"
+  type = "diffuseglossy"
   kd = [0.0175, 0.0225, 0.0325]
   alpha = 0.05
 
@@ -63,7 +63,7 @@ type = "obj"
 filename = "meshes/plate4.obj"
 
   [shape.bsdf]
-  type = "roughdiffspec"
+  type = "diffuseglossy"
   kd = [0.0175, 0.0225, 0.0325]
   alpha = 0.1
 

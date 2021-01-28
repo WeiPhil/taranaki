@@ -4,7 +4,7 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord},
+    records::{DirectLightRecord, PositionRecord},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
     utils::{
@@ -172,13 +172,13 @@ impl ShapePlugin for Cube {
     }
 
     #[inline(always)]
-    fn sample_direct(&self, emit_direct_rec: &mut EmitterDirectRecord, sample: Vector2f) {
-        self.0.sample_direct(emit_direct_rec, sample)
+    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
+        self.0.sample_direct(direct_light_rec, sample)
     }
 
     #[inline(always)]
-    fn pdf_direct(&self, emit_direct_rec: &EmitterDirectRecord) -> Float {
-        self.0.pdf_direct(emit_direct_rec)
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+        self.0.pdf_direct(direct_light_rec)
     }
 }
 

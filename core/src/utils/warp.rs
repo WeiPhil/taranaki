@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use super::{frame::Frame, Float, INV_PI, PI};
+use super::{frame::Frame, Float, INV_2PI, INV_4PI, INV_PI, PI};
 use crate::utils::vector::*;
 
 pub fn square_to_random_unit_vector(sample: Vector2f) -> Vector3f {
@@ -28,6 +28,33 @@ pub fn square_to_uniform_sphere(sample: Vector2f) -> Vector3f {
     let phi = 2.0 * PI * sample[1];
     let (sin_phi, cos_phi) = phi.sin_cos();
     Vector3f::new(r * cos_phi, r * sin_phi, z)
+}
+
+pub fn square_to_uniform_sphere_pdf() -> Float {
+    INV_4PI
+}
+
+pub fn square_to_uniform_hemisphere_pdf(v: &Vector3f) -> Float {
+    if Frame::cos_theta(v) < 0.0 {
+        0.0
+    } else {
+        INV_2PI
+    }
+}
+
+pub fn square_to_uniform_hemisphere(sample: Vector2f) -> Vector3f {
+    let z = 2.0 * sample.x - 1.0;
+    let r = (1.0 - (z * z)).sqrt();
+    let phi = PI * sample.y;
+    let (sin_phi, cos_phi) = phi.sin_cos();
+    let x = r * sin_phi;
+    let y = r * cos_phi;
+    let result = Vector3f::new(x, y, z);
+    if result.dot(&Normal3f::new(0.0, 0.0, 1.0)) < 0.0 {
+        -result
+    } else {
+        result
+    }
 }
 
 pub fn square_to_uniform_disk(sample: Vector2f) -> Vector2f {

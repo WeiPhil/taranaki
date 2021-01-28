@@ -4,7 +4,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     ray::Ray,
-    records::{EmitterDirectRecord, PositionRecord, SamplingMeasure},
+    records::{DirectLightRecord, PositionRecord, SamplingMeasure},
     utils::{pmf::PMF, vector::*, Float},
 };
 use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
@@ -407,10 +407,11 @@ impl ShapePlugin for TriangleMesh {
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
+        pos_sample.measure = SamplingMeasure::Area;
         self.inv_area
     }
 
-    fn sample_direct(&self, rec: &mut EmitterDirectRecord, sample: Vector2f) {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) {
         let mut emit_pos_rec = self.sample_position(sample);
 
         let dir: Vector3f = rec.ref_pos - emit_pos_rec.pos;
@@ -437,7 +438,7 @@ impl ShapePlugin for TriangleMesh {
         rec.measure = SamplingMeasure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &EmitterDirectRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         // We assume the emitter direct record to be filled correctly with the relevant data
         let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
         let dist = rec.dist.unwrap();

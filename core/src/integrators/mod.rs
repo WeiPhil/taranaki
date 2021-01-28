@@ -1,5 +1,6 @@
 pub mod ao;
 pub mod normal;
+pub mod path;
 pub mod pathbsdf;
 pub mod pathnee;
 pub mod simple;
@@ -9,6 +10,7 @@ use crate::{samplers::Sampler, utils::vector::Color3f};
 
 use self::ao::*;
 use self::normal::*;
+use self::path::*;
 use self::pathbsdf::*;
 use self::pathnee::*;
 use self::simple::*;
@@ -23,19 +25,21 @@ gen_enum_config!(IntegratorConfig for Integrator, {
 
 #[enum_dispatch(SamplingIntegratorPlugin)]
 pub enum SamplingIntegrator {
-    PathBsdf(PathBsdfIntegrator),
-    PathNee(PathNeeIntegrator),
     Normal(NormalIntegrator),
     Simple(SimpleIntegrator),
     AmbientOcclusion(AmbientOcclusionIntegrator),
+    Path(PathIntegrator),
+    PathBsdf(PathBsdfIntegrator),
+    PathNee(PathNeeIntegrator),
 }
 
 gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
-    PathBsdf as "path_bsdf" : PathBsdfIntegratorConfig,
-    PathNee as "path_nee" : PathNeeIntegratorConfig,
     Normal as "normal" : NormalIntegratorConfig,
     Simple as "simple" : SimpleIntegratorConfig,
     AmbientOcclusion as "ao" : AmbientOcclusionIntegratorConfig,
+    Path as "path" : PathIntegratorConfig,
+    PathBsdf as "path_bsdf" : PathBsdfIntegratorConfig,
+    PathNee as "path_nee" : PathNeeIntegratorConfig,
 });
 
 #[enum_dispatch]
