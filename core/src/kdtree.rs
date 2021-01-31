@@ -311,6 +311,7 @@ impl KDTree {
             &mut prims0,
             &mut prims1,
             0,
+            false,
         );
         info!("Done!");
 
@@ -337,14 +338,14 @@ impl KDTree {
         prims0: &mut [usize],
         prims1: &mut [usize],
         bad_refines: Int,
+        prims0_aliased: bool,
     ) {
         let mut bad_refines = bad_refines;
-        // println!("prim_nums at depth {}: {:?}", depth, prim_nums);
         // Get next free node from nodes array
         assert_eq!(node_num, self.next_free_node);
         // TODO REMOVE ALL THIS ALLOCATION LOGIC (let rust do the work)
         if self.next_free_node == self.num_allocated_nodes {
-            let new_num_allocated_nodes = (2 * self.num_allocated_nodes).max(16);
+            let new_num_allocated_nodes = (2 * self.num_allocated_nodes).max(512);
             self.nodes
                 .resize_with(new_num_allocated_nodes, || KDNode::default());
             self.num_allocated_nodes = new_num_allocated_nodes;
@@ -355,7 +356,6 @@ impl KDTree {
         let mut obj_debugger = OBJ_DEBUGGER.write();
         obj_debugger.add_bbox(node_bbox);
         drop(obj_debugger);
-        //
 
         // Initialize leaf nodes if termination criteria is met
         if num_primitives <= MAX_PRIMS || depth == 0 {
@@ -376,7 +376,6 @@ impl KDTree {
         // choose which axis to split along
         let mut attempts = 0;
 
-        // retrySplit : (goto)
         let mut axis = node_extent.imax();
 
         loop {
@@ -408,12 +407,6 @@ impl KDTree {
             // However, the edge_compare function treats the case accordingly
             // Only sort valid edges!
             edges[axis][..2 * num_primitives].sort_unstable_by(edge_compare);
-
-            // println!("**** Depth {}", depth);
-            // for i in 0..num_primitives {
-            //     println!("{:?}", edges[axis as usize][2 * i]);
-            //     println!("{:?}", edges[axis as usize][2 * i + 1]);
-            // }
 
             // Compute the cost for of all the split planes for the current axis to find the best
             let mut prims_below = 0;
@@ -495,7 +488,12 @@ impl KDTree {
         let mut n0 = 0;
         for i in 0..best_offset {
             if edges[best_axis][i].edge_type == EdgeType::Start {
-                prims0[n0] = edges[best_axis][i].prim_num;
+                // prims_0 is actually prims_num
+                if prims0_aliased {
+                    prim_nums[n0] = edges[best_axis][i].prim_num;
+                } else {
+                    prims0[n0] = edges[best_axis][i].prim_num;
+                }
                 n0 += 1;
             }
         }
@@ -513,48 +511,43 @@ impl KDTree {
         let mut bbox1 = node_bbox.clone();
         bbox0.max[best_axis] = split_pos;
         bbox1.min[best_axis] = split_pos;
-        // TODO : AVOID COPYING!!
-        // prims below
-        let mut prim_nums = (0..prims0.len()).map(|i| prims0[i]).collect::<Vec<_>>();
-        // println!("prim_nums (prims0) : {:?}, depth :{}", prim_nums, depth);
+
         // Build recursively the primitives splitted below
-        // TODOs : The approach of reusing prims0 and eges won't work for a parallel implementation
+        // TODOs : The approach of reusing prims0 and edges won't work for a parallel implementatio
         // A similar approach as for prims1 should be used. Another issue would be the self.next_free_node
         // which would need to be replaced by some atomic integer. DONT CLONE ARRAY!
         self.build_recursive(
             node_num + 1,
             &bbox0,
             prim_bboxes,
-            &mut prim_nums,
+            // prims0,
+            if prims0_aliased { prim_nums } else { prims0 },
             n0,
             depth - 1,
             edges,
-            prims0,
+            &mut [],
             &mut prims1[num_primitives..], // Since they need to be preserved for the second recursive call
             bad_refines,
+            true,
         );
         let above_child = self.next_free_node;
         self.nodes[node_num].init_interior(best_axis as Int, above_child as Int, split_pos);
 
-        // println!(
-        //     "prim_nums (prims1) : {:?}, depth :{}, above_child :{}",
-        //     prim_nums, depth, above_child
-        // );
-
-        // prims above and
-        let (prims1_a, prims1_b) = prims1.split_at_mut(num_primitives);
+        // Split the primitives into two distinct sets
+        let (prims1_start, prims1_end) = prims1.split_at_mut(num_primitives);
 
         self.build_recursive(
             above_child,
             &bbox1,
             prim_bboxes,
-            prims1_a,
+            prims1_start,
             n1,
             depth - 1,
             edges,
-            prims0,
-            prims1_b,
+            if prims0_aliased { prim_nums } else { prims0 },
+            prims1_end,
             bad_refines,
+            false,
         );
     }
 }
