@@ -5,7 +5,7 @@ use crate::{
     shapes::{Shape, ShapePlugin},
     utils::{Float, Int},
 };
-use std::{fmt::Debug, sync::Arc};
+use std::{fmt::Debug, sync::Arc, time::Instant};
 
 // For debug only
 use crate::utils::debug::objdebugger::OBJ_DEBUGGER;
@@ -262,6 +262,7 @@ impl KDTree {
             self.primitive_indices_original.len(),
             self.shapes.len()
         );
+        let build_time = Instant::now();
 
         let max_depth;
         let num_primitives = self.primitive_indices_original.len();
@@ -313,13 +314,19 @@ impl KDTree {
             0,
             false,
         );
-        info!("Done!");
+
+        let elapsed_time = build_time.elapsed().as_secs();
+        if elapsed_time > 60 {
+            info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
+        } else {
+            info!("Done in {}s", elapsed_time);
+        }
 
         // TODO : debug only
-        let mut obj_debugger = OBJ_DEBUGGER.write();
-        obj_debugger
-            .write(std::path::Path::new("kdtree_bbox.obj"))
-            .expect("Couldn't write obj file");
+        // let mut obj_debugger = OBJ_DEBUGGER.write();
+        // obj_debugger
+        //     .write(std::path::Path::new("kdtree_bbox.obj"))
+        //     .expect("Couldn't write obj file");
 
         // println!("{:#?}", self);
         // println!("nodes: {:#?}", self.nodes);
@@ -353,9 +360,9 @@ impl KDTree {
         self.next_free_node += 1;
 
         // TODO : For debugging only
-        let mut obj_debugger = OBJ_DEBUGGER.write();
-        obj_debugger.add_bbox(node_bbox);
-        drop(obj_debugger);
+        // let mut obj_debugger = OBJ_DEBUGGER.write();
+        // obj_debugger.add_bbox(node_bbox);
+        // drop(obj_debugger);
 
         // Initialize leaf nodes if termination criteria is met
         if num_primitives <= MAX_PRIMS || depth == 0 {

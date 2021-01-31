@@ -7,7 +7,7 @@ use super::{
 use crate::shapes::ShapePlugin;
 use crate::superslice::Ext;
 use crate::utils::{random::PCG32, Float};
-use std::{cmp::Ordering, fmt::Debug, sync::Arc};
+use std::{cmp::Ordering, fmt::Debug, sync::Arc, time::Instant};
 
 /// BVH internal unique primitive id
 type BVHPrimId = usize;
@@ -69,6 +69,8 @@ impl BVH {
             self.primitives.len(),
             self.shapes.len()
         );
+        let build_time = Instant::now();
+
         self.root = Some(BVHElement::new(
             &self,
             self.primitives.clone(), // TODO: for now clone but we can improve this easilly by passing slices
@@ -76,7 +78,13 @@ impl BVH {
             1.0,
             &mut rng,
         ));
-        info!("Done!");
+
+        let elapsed_time = build_time.elapsed().as_secs();
+        if elapsed_time > 60 {
+            info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
+        } else {
+            info!("Done in {}s", elapsed_time);
+        }
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
