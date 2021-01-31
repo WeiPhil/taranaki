@@ -5,13 +5,16 @@ use crate::{
     shapes::{Shape, ShapePlugin},
     utils::{Float, Int},
 };
-use std::sync::Arc;
+use std::{fmt::Debug, sync::Arc};
 
-const ITS_COST: Float = 0.0;
-const TRAVERSAL_COST: Float = 0.0;
-const EMPTY_BONUS: Float = 0.0;
-const MAX_DEPTH: Int = 8;
-const MAX_PRIMS: usize = 1000000;
+// For debug only
+use crate::utils::debug::objdebugger::OBJ_DEBUGGER;
+
+const ITS_COST: Float = 80.0;
+const TRAVERSAL_COST: Float = 1.0;
+const EMPTY_BONUS: Float = 0.5;
+const MAX_DEPTH: Int = -1;
+const MAX_PRIMS: usize = 1;
 
 /// BVH internal unique primitive id
 type KDTreePrimId = usize;
@@ -20,6 +23,7 @@ pub type KDTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).
 /// The implementation in Taranaki is a simple port of PBRT's KD Tree.
+#[derive(Debug)]
 pub struct KDTree {
     /// List of indices to primitives created during kd-tree construction
     primitive_indices: Vec<KDTreePrimId>,
@@ -98,6 +102,36 @@ impl Default for BoundEdge {
 pub struct KDNode {
     union_a: KDNodeUnionA,
     union_b: KDNodeUnionB,
+}
+
+impl Debug for KDNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.is_leaf() {
+            if self.num_prims() != 1 {
+                f.write_fmt(format_args!(
+                    "KDNode (Leaf) [ prim_indices_offset : {}, num_prims : {} ]",
+                    unsafe { self.union_a.prim_indices_offset },
+                    self.num_prims()
+                ))
+            } else {
+                f.write_fmt(format_args!("KDNode (Leaf) [ one_prim : {} ]", unsafe {
+                    self.union_a.one_prim
+                }))
+            }
+        } else {
+            f.write_fmt(format_args!(
+                "KDNode (Interior) [ 
+                split_pos : {},
+                axis : {},
+                above_child : {},
+                ]
+            ",
+                self.split_pos(),
+                self.split_axis(),
+                self.above_child()
+            ))
+        }
+    }
 }
 
 impl Default for KDNode {
@@ -223,21 +257,33 @@ impl KDTree {
     /// Builds the KDTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated
     pub fn build(&mut self) {
+        info!(
+            "Building a KDTree containing {} primitives from {} shapes...",
+            self.primitive_indices_original.len(),
+            self.shapes.len()
+        );
+
         let max_depth;
-        let num_primitives = self.primitive_indices.len();
-        if MAX_DEPTH <= 0 {
-            max_depth = (8.0 + 1.3 * (num_primitives as Float).log2()).round() as Int
+        let num_primitives = self.primitive_indices_original.len();
+        max_depth = if MAX_DEPTH < 0 {
+            (8.0 + 1.3 * (num_primitives as Float).log2()).round() as Int
         } else {
-            max_depth = MAX_DEPTH;
-        }
+            MAX_DEPTH
+        };
 
         let mut prim_bboxes = Vec::with_capacity(num_primitives);
 
+        // Initialize prim_nums for kd-tree construction
+        // TODO : this should simply correspond to a clone of self.primitives_indices_original
+        let mut prim_nums = (0..num_primitives).collect::<Vec<_>>();
+
         // Compute bounds for kd-tree construction
-        for &prim_id in self.primitive_indices.iter() {
+        for &prim_id in prim_nums.iter() {
             let bbox = KDTree::bbox_prim_id(&self.shapes, &self.shape_offsets, prim_id).unwrap();
-            if let Some(kdtree_bbox) = self.bbox.as_mut() {
-                kdtree_bbox.expand_mut(&bbox)
+            if let Some(kdtree_bbox) = &mut self.bbox {
+                kdtree_bbox.expand_mut(&bbox);
+            } else {
+                self.bbox = Some(bbox.clone());
             }
             prim_bboxes.push(bbox);
         }
@@ -253,10 +299,6 @@ impl KDTree {
             vec![BoundEdge::default(); 2 * num_primitives],
         ];
 
-        // Initialize prim_nums for kd-tree construction
-        // TODO : this should simply correspond to a clone of self.primitives_indices_original
-        let mut prim_nums = (0..num_primitives).collect::<Vec<_>>();
-
         // Start recursive construction of kd-tree
         self.build_recursive(
             0,
@@ -268,8 +310,18 @@ impl KDTree {
             &mut edges,
             &mut prims0,
             &mut prims1,
-            &mut 0,
-        )
+            0,
+        );
+        info!("Done!");
+
+        // TODO : debug only
+        let mut obj_debugger = OBJ_DEBUGGER.write();
+        obj_debugger
+            .write(std::path::Path::new("kdtree_bbox.obj"))
+            .expect("Couldn't write obj file");
+
+        // println!("{:#?}", self);
+        // println!("nodes: {:#?}", self.nodes);
     }
 
     // A recursive KDTree construction algorithm
@@ -284,20 +336,26 @@ impl KDTree {
         edges: &mut [Vec<BoundEdge>; 3],
         prims0: &mut [usize],
         prims1: &mut [usize],
-        bad_refines: &mut Int,
+        bad_refines: Int,
     ) {
+        let mut bad_refines = bad_refines;
+        // println!("prim_nums at depth {}: {:?}", depth, prim_nums);
         // Get next free node from nodes array
-        debug_assert_eq!(node_num, self.next_free_node);
+        assert_eq!(node_num, self.next_free_node);
         // TODO REMOVE ALL THIS ALLOCATION LOGIC (let rust do the work)
         if self.next_free_node == self.num_allocated_nodes {
-            let new_num_allocated_nodes = (2 * self.num_allocated_nodes).max(512);
-            if self.num_allocated_nodes > 0 {
-                self.nodes
-                    .resize_with(new_num_allocated_nodes, || KDNode::default());
-            }
+            let new_num_allocated_nodes = (2 * self.num_allocated_nodes).max(16);
+            self.nodes
+                .resize_with(new_num_allocated_nodes, || KDNode::default());
             self.num_allocated_nodes = new_num_allocated_nodes;
         }
         self.next_free_node += 1;
+
+        // TODO : For debugging only
+        let mut obj_debugger = OBJ_DEBUGGER.write();
+        obj_debugger.add_bbox(node_bbox);
+        drop(obj_debugger);
+        //
 
         // Initialize leaf nodes if termination criteria is met
         if num_primitives <= MAX_PRIMS || depth == 0 {
@@ -348,7 +406,14 @@ impl KDTree {
             };
             // This sort function does not preserve ordering of equal elements.
             // However, the edge_compare function treats the case accordingly
-            edges[axis].sort_unstable_by(edge_compare);
+            // Only sort valid edges!
+            edges[axis][..2 * num_primitives].sort_unstable_by(edge_compare);
+
+            // println!("**** Depth {}", depth);
+            // for i in 0..num_primitives {
+            //     println!("{:?}", edges[axis as usize][2 * i]);
+            //     println!("{:?}", edges[axis as usize][2 * i + 1]);
+            // }
 
             // Compute the cost for of all the split planes for the current axis to find the best
             let mut prims_below = 0;
@@ -413,12 +478,12 @@ impl KDTree {
         // However, we let a few happen before creating a leaf node as a subsequent split
         // may still improve the cost
         if best_cost > old_cost {
-            *bad_refines += 1
+            bad_refines += 1
         }
         // Create leaf if no good splits were found
         if (best_cost > 4.0 * old_cost && num_primitives < 16)
             || best_axis.is_none()
-            || *bad_refines == 3
+            || bad_refines == 3
         {
             self.nodes[node_num].init_leaf(prim_nums, num_primitives, &mut self.primitive_indices);
             return;
@@ -451,7 +516,7 @@ impl KDTree {
         // TODO : AVOID COPYING!!
         // prims below
         let mut prim_nums = (0..prims0.len()).map(|i| prims0[i]).collect::<Vec<_>>();
-
+        // println!("prim_nums (prims0) : {:?}, depth :{}", prim_nums, depth);
         // Build recursively the primitives splitted below
         // TODOs : The approach of reusing prims0 and eges won't work for a parallel implementation
         // A similar approach as for prims1 should be used. Another issue would be the self.next_free_node
@@ -472,6 +537,12 @@ impl KDTree {
         self.nodes[node_num].init_interior(best_axis as Int, above_child as Int, split_pos);
         // prims above
         let mut prim_nums = (0..prims1.len()).map(|i| prims1[i]).collect::<Vec<_>>();
+
+        // println!(
+        //     "prim_nums (prims1) : {:?}, depth :{}, above_child :{}",
+        //     prim_nums, depth, above_child
+        // );
+
         self.build_recursive(
             above_child,
             &bbox1,

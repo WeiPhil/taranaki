@@ -21,6 +21,7 @@ extern crate tobj;
 extern crate toml;
 #[macro_use]
 extern crate bitflags;
+extern crate lazy_static;
 extern crate statrs;
 
 pub mod bbox;

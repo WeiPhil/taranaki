@@ -1752,6 +1752,7 @@ dependencies = [
  "env_logger",
  "exr",
  "image",
+ "lazy_static",
  "log",
  "nalgebra 0.24.0",
  "paste",

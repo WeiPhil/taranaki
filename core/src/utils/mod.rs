@@ -4,6 +4,7 @@ pub mod frame;
 pub mod logger;
 #[macro_use]
 pub mod parsing;
+pub mod debug;
 pub mod microfacet;
 pub mod pmf;
 pub mod random;
