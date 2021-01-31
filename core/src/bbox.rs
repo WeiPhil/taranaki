@@ -78,12 +78,9 @@ where
         }
     }
 
-    /// Compute the volume (area in 2D) of the bounding box
+    /// Compute the volume (area for Bbox2) of the bounding box
     pub fn volume(&self) -> N {
-        (self.max.clone() - self.min.clone())
-            .iter()
-            .cloned()
-            .product()
+        self.extent().iter().cloned().product()
     }
 
     /// Compute the diagonal of the bounding box
@@ -96,9 +93,21 @@ where
         Bbox::new(self.min.inf(&other.min), self.max.sup(&other.max))
     }
 
+    /// Expand the bounding box to contain another bounding box (mutable self version)
+    pub fn expand_mut(&mut self, other: &Bbox<N, R>) {
+        self.min = self.min.inf(&other.min);
+        self.max = self.max.sup(&other.max);
+    }
+
     /// Return the intersection between two bounding boxes
     pub fn intersect(&self, other: &Bbox<N, R>) -> Bbox<N, R> {
         Bbox::new(self.min.sup(&other.min), self.max.inf(&other.max))
+    }
+
+    /// Return the intersection between two bounding boxes (mutable self version)
+    pub fn intersect_mut(&mut self, other: &Bbox<N, R>) {
+        self.min = self.min.sup(&other.min);
+        self.max = self.max.inf(&other.max);
     }
 
     /// Expand the bounding box to contain another point
@@ -175,6 +184,8 @@ impl Bbox3f {
         &None
     }
 
+    /// Returns one of the corner of the bounding box using the three lower bits
+    /// of corner (u8)
     pub fn corner(&self, corner: u8) -> Point3f {
         Point3f::new(
             if corner & 1 == 0 {
@@ -193,6 +204,12 @@ impl Bbox3f {
                 self.max.z
             },
         )
+    }
+
+    /// Compute the surface area of the bounding box
+    pub fn surface_area(&self) -> Float {
+        let extent = self.extent();
+        2.0 * (extent.x * extent.y + extent.x * extent.z + extent.y * extent.z)
     }
 }
 

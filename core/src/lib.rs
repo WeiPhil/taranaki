@@ -30,6 +30,7 @@ pub mod emitters;
 pub mod film;
 pub mod filters;
 pub mod integrators;
+pub mod kdtree;
 pub mod lighthierarchy;
 pub mod mediums;
 pub mod parser;

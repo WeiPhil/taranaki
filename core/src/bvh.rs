@@ -104,7 +104,7 @@ impl BVH {
     }
 
     /// Returns the bbox of the queried primitive id or None if non-existent
-    pub fn get_bbox(
+    pub fn bbox_shape_prim_id(
         &self,
         shape_idx: BVHShapeIdx,
         prim_idx: PrimIdx,
@@ -115,7 +115,7 @@ impl BVH {
     }
 
     /// Returns the bbox of the queried primitive id or None if non-existent
-    pub fn get_bbox_from_id(
+    pub fn bbox_prim_id(
         &self,
         prim_id: BVHPrimId,
         time_start: Float,
@@ -159,8 +159,8 @@ impl BVHElement {
         let axis = rng.in_range::<usize>(0, 3);
 
         let box_compare = |prim_a: &BVHPrimId, prim_b: &BVHPrimId| match (
-            bvh.get_bbox_from_id(*prim_a, time_start, time_end),
-            bvh.get_bbox_from_id(*prim_b, time_start, time_end),
+            bvh.bbox_prim_id(*prim_a, time_start, time_end),
+            bvh.bbox_prim_id(*prim_b, time_start, time_end),
         ) {
             (None, _) => panic!("No bounding box in BVH construction!"),
             (_, None) => panic!("No bounding box in BVH construction!"),
@@ -177,8 +177,8 @@ impl BVHElement {
             }
 
             let bbox = match (
-                bvh.get_bbox_from_id(left_prim_id, time_start, time_end),
-                bvh.get_bbox_from_id(right_prim_id, time_start, time_end),
+                bvh.bbox_prim_id(left_prim_id, time_start, time_end),
+                bvh.bbox_prim_id(right_prim_id, time_start, time_end),
             ) {
                 (None, _) => panic!("No bounding box in BVH construction!"),
                 (_, None) => panic!("No bounding box in BVH construction!"),
@@ -283,7 +283,7 @@ impl BVHElement {
                 right: _,
             } => Some(bbox.clone()),
             BVHElement::Leaf((shape_idx, prim_idx)) => {
-                bvh.get_bbox(*shape_idx, *prim_idx, time_start, time_end)
+                bvh.bbox_shape_prim_id(*shape_idx, *prim_idx, time_start, time_end)
             }
         }
     }
