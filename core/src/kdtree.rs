@@ -30,7 +30,6 @@ pub struct KDTree {
     /// List of the primitives indices to index into their corresponding shape
     primitive_indices_original: Vec<KDTreePrimId>,
     nodes: Vec<KDNode>,
-    num_allocated_nodes: usize,
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
     shapes: Vec<Arc<Shape>>,
@@ -39,11 +38,12 @@ pub struct KDTree {
     bbox: Option<Bbox3f>,
 }
 
+#[derive(Clone, Copy)]
 #[repr(C)]
 union KDNodeUnionA {
     /// In case this is an interior node, we store the split position
     split_pos: Float, // Interior
-    /// In case this is a leaf node and TypeAndNumPrimOrChild::num_prims is 1
+    /// In case this is a leaf node and KDNodeUnionB::num_prims is 1
     /// Indexes the one primitive in KdTree::primitives
     one_prim: Int, // Leaf
     /// In case there are more than one primitive the primitives indices are
@@ -52,6 +52,7 @@ union KDNodeUnionA {
     prim_indices_offset: Int, // Leaf
 }
 
+#[derive(Clone, Copy)]
 #[repr(C)]
 union KDNodeUnionB {
     /// Used to differentiate between interior nodes or leaf nodes.
@@ -99,6 +100,7 @@ impl Default for BoundEdge {
 
 // Note : This is more dense using C unions than using an enum as enums in Rust are tagged and
 // would take some additional space to hold the tag.
+#[derive(Clone)]
 pub struct KDNode {
     union_a: KDNodeUnionA,
     union_b: KDNodeUnionB,
@@ -208,8 +210,7 @@ impl KDTree {
     /// Create a new uninitialised KDTree
     pub fn new() -> KDTree {
         KDTree {
-            nodes: Vec::new(),
-            num_allocated_nodes: 0,
+            nodes: vec![Default::default(); 512],
             next_free_node: 0,
             primitive_indices_original: Vec::new(),
             primitive_indices: Vec::new(),
@@ -250,10 +251,6 @@ impl KDTree {
         (shape_idx, prim_idx)
     }
 
-    // const std::vector<std::shared_ptr<Primitive>> &p,
-    // int isectCost, int traversalCost, Float emptyBonus,
-    // int maxPrims, int maxDepth
-
     /// Builds the KDTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated
     pub fn build(&mut self) {
@@ -290,7 +287,6 @@ impl KDTree {
         }
 
         // Allocate working memory for kd-tree construction
-        // TODO
         let mut prims0 = vec![0; num_primitives];
         let mut prims1 = vec![0; (max_depth as usize + 1) * num_primitives];
         // Create all the bbox boundary edges
@@ -350,12 +346,11 @@ impl KDTree {
         let mut bad_refines = bad_refines;
         // Get next free node from nodes array
         assert_eq!(node_num, self.next_free_node);
-        // TODO REMOVE ALL THIS ALLOCATION LOGIC (let rust do the work)
-        if self.next_free_node == self.num_allocated_nodes {
-            let new_num_allocated_nodes = (2 * self.num_allocated_nodes).max(512);
+        // realocate more nodes if needed
+        let nodes_allocated = self.nodes.len();
+        if self.next_free_node == nodes_allocated {
             self.nodes
-                .resize_with(new_num_allocated_nodes, || KDNode::default());
-            self.num_allocated_nodes = new_num_allocated_nodes;
+                .resize_with(2 * nodes_allocated, Default::default);
         }
         self.next_free_node += 1;
 
@@ -366,7 +361,6 @@ impl KDTree {
 
         // Initialize leaf nodes if termination criteria is met
         if num_primitives <= MAX_PRIMS || depth == 0 {
-            // TODO change to PUSH on nodes so that init creates
             self.nodes[node_num].init_leaf(prim_nums, num_primitives, &mut self.primitive_indices);
             return;
         }
