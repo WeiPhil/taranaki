@@ -525,7 +525,7 @@ impl KDTree {
             node_num + 1,
             &bbox0,
             prim_bboxes,
-            &mut prim_nums, //prims0,
+            &mut prim_nums,
             n0,
             depth - 1,
             edges,
@@ -535,24 +535,25 @@ impl KDTree {
         );
         let above_child = self.next_free_node;
         self.nodes[node_num].init_interior(best_axis as Int, above_child as Int, split_pos);
-        // prims above
-        let mut prim_nums = (0..prims1.len()).map(|i| prims1[i]).collect::<Vec<_>>();
 
         // println!(
         //     "prim_nums (prims1) : {:?}, depth :{}, above_child :{}",
         //     prim_nums, depth, above_child
         // );
 
+        // prims above and
+        let (prims1_a, prims1_b) = prims1.split_at_mut(num_primitives);
+
         self.build_recursive(
             above_child,
             &bbox1,
             prim_bboxes,
-            &mut prim_nums, //prims1,
+            prims1_a,
             n1,
             depth - 1,
             edges,
             prims0,
-            &mut prims1[num_primitives..],
+            prims1_b,
             bad_refines,
         );
     }
