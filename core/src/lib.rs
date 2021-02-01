@@ -26,7 +26,6 @@ extern crate statrs;
 
 pub mod bbox;
 pub mod bsdfs;
-pub mod bvh;
 pub mod emitters;
 pub mod film;
 pub mod filters;

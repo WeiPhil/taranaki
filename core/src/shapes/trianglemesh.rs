@@ -560,11 +560,11 @@ impl Triangle {
         if v >= 0.0 && u + v <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
             let t = f * edge2.dot(&q);
-            // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
+            // println!("min_t: {} max_t : {} t : {}", min_t, max_t, t);
 
             if t > ray.min_t && t < ray.max_t {
                 let mut geo_n = edge1.cross(&edge2).normalize();
-                // println!("t_min: {} t_max : {} t : {}", t_min, t_max, t);
+                // println!("min_t: {} max_t : {} t : {}", min_t, max_t, t);
 
                 // An intersection was found and we can fill the intersection record
                 // Get the barycentric coordinates

@@ -83,19 +83,21 @@ impl BsdfPlugin for DiffuseGlossy {
             if cos_theta_wo <= 0.0 {
                 return Color3f::new(0.0, 0.0, 0.0);
             }
-
-            let (_, fr) = fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
-
-            Color3f::repeat(fr * self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m) / self.ks)
         } else {
             // diffuse case
             sample.x = (sample.x - self.ks) / (1.0 - self.ks);
 
             bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
             bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
-
-            self.kd / (1.0 - self.ks)
         }
+
+        let pdf = self.pdf(&bsdf_rec);
+
+        if pdf <= 0.0 {
+            Color3f::new(0.0, 0.0, 0.0);
+        }
+
+        self.eval(&bsdf_rec) / pdf
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
@@ -126,7 +128,6 @@ impl BsdfPlugin for DiffuseGlossy {
         }
     }
 
-    // TODO: test correctness
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         if let Some(wo) = &bsdf_rec.wo {
             let cos_theta_i = Frame::cos_theta(&bsdf_rec.wi);

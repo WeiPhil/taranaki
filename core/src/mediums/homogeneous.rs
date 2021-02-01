@@ -56,17 +56,17 @@ impl ShapePlugin for Homogeneous {
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        let t_min = ray.min_t;
-        let t_max = ray.max_t;
+        let min_t = ray.min_t;
+        let max_t = ray.max_t;
         let mut ray = ray.clone();
         if let Some(rec1) = &mut self.boundary.ray_intersect(idx, &ray) {
             ray.min_t = rec1.t + 1e-4;
             if let Some(rec2) = &mut self.boundary.ray_intersect_shape(&ray) {
-                if rec1.t < t_min {
-                    rec1.t = t_min
+                if rec1.t < min_t {
+                    rec1.t = min_t
                 };
-                if rec2.t > t_max {
-                    rec2.t = t_max
+                if rec2.t > max_t {
+                    rec2.t = max_t
                 };
 
                 if rec1.t >= rec2.t {

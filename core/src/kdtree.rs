@@ -1,17 +1,14 @@
 use rayon::slice::ParallelSliceMut;
 
-use crate::superslice::Ext;
 use crate::{
     bbox::Bbox3f,
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapePlugin},
     utils::{Float, Int},
 };
+use crate::{ray::Ray, records::ItsRecord, superslice::Ext};
 
 use std::{fmt::Debug, sync::Arc, time::Instant};
-
-// For debug only
-use crate::utils::debug::objdebugger::OBJ_DEBUGGER;
 
 const ITS_COST: Float = 80.0;
 const TRAVERSAL_COST: Float = 1.0;
@@ -205,7 +202,7 @@ impl KDNode {
         self.union_b.axis_or_leaf = axis;
         // assign the above_child index
         unsafe {
-            self.union_b.above_child |= (above_child as Int) << 2;
+            self.union_b.above_child |= above_child << 2;
         }
         // store the split plane position
         self.union_a.split_pos = split_pos;
@@ -220,6 +217,14 @@ impl KDNode {
         unsafe { self.union_b.num_prims >> 2 }
     }
 
+    pub fn one_prim(&self) -> usize {
+        unsafe { self.union_a.one_prim as usize }
+    }
+
+    pub fn prim_indices_offset(&self) -> usize {
+        unsafe { self.union_a.prim_indices_offset as usize }
+    }
+
     /** Interior node access methods **/
     pub fn split_pos(&self) -> Float {
         unsafe { self.union_a.split_pos }
@@ -232,6 +237,13 @@ impl KDNode {
     pub fn above_child(&self) -> Int {
         unsafe { self.union_b.above_child >> 2 }
     }
+}
+
+struct QueuedNode<'kdtree> {
+    node: &'kdtree KDNode,
+    node_idx: usize,
+    min_t: Float,
+    max_t: Float,
 }
 
 impl KDTree {
@@ -345,15 +357,6 @@ impl KDTree {
         } else {
             info!("Done in {}s", elapsed_time);
         }
-
-        // TODO : debug only
-        // let mut obj_debugger = OBJ_DEBUGGER.write();
-        // obj_debugger
-        //     .write(std::path::Path::new("kdtree_bbox.obj"))
-        //     .expect("Couldn't write obj file");
-
-        // println!("{:#?}", self);
-        // println!("nodes: {:#?}", self.nodes);
     }
 
     // A recursive KDTree construction algorithm
@@ -382,11 +385,6 @@ impl KDTree {
         }
         self.next_free_node += 1;
 
-        // TODO : For debugging only
-        // let mut obj_debugger = OBJ_DEBUGGER.write();
-        // obj_debugger.add_bbox(node_bbox);
-        // drop(obj_debugger);
-
         // Initialize leaf nodes if termination criteria is met
         if num_primitives <= MAX_PRIMS || depth == 0 {
             self.nodes[node_num].init_leaf(prim_nums, num_primitives, &mut self.primitive_indices);
@@ -394,7 +392,7 @@ impl KDTree {
         }
 
         // Initialize interior node and continue recursion
-        // - Choose split axis position for interior node
+        // Choose split axis position for interior node
         let mut best_axis = None;
         let mut best_offset = None;
         let mut best_cost = Float::INFINITY;
@@ -534,9 +532,6 @@ impl KDTree {
         bbox1.min[best_axis] = split_pos;
 
         // Build recursively the primitives splitted below
-        // TODOs : The approach of reusing prims0 and edges won't work for a parallel implementatio
-        // A similar approach as for prims1 should be used. Another issue would be the self.next_free_node
-        // which would need to be replaced by some atomic integer. DONT CLONE ARRAY!
         self.build_recursive(
             node_num + 1,
             &bbox0,
@@ -570,5 +565,206 @@ impl KDTree {
             bad_refines,
             false,
         );
+    }
+
+    /* Intersection Methods */
+
+    pub fn ray_intersect<'kdtree>(&self, ray: &Ray) -> Option<ItsRecord> {
+        if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
+            let mut ray = ray.clone();
+            // This should maximum contain the maximum depth of the tree, 64 should be largely enough
+            let mut queued_nodes = Vec::with_capacity(64);
+
+            // Keep track of the current's node position
+            let mut node_pos = 0;
+            let mut node = &self.nodes[0];
+            let mut some_its = None;
+
+            loop {
+                if ray.max_t < min_t {
+                    break;
+                }
+                // process interior node
+                if !node.is_leaf() {
+                    // Compute the parametric distance t of the split plane
+                    let node_split_pos = node.split_pos();
+                    let axis = node.split_axis() as usize;
+                    let split_plane_t: Float =
+                        (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
+
+                    // Check which node to intersect first
+                    let close_child;
+                    let far_child;
+                    // Note the special case where the origin of the ray lies on the split plane
+                    let below_closer = (ray.origin[axis] < node_split_pos)
+                        || (ray.origin[axis] == node_split_pos && ray.dir[axis] <= 0.0);
+
+                    let close_idx;
+                    let far_idx;
+                    if below_closer {
+                        close_idx = node_pos + 1;
+                        far_idx = node.above_child() as usize;
+                    } else {
+                        close_idx = node.above_child() as usize;
+                        far_idx = node_pos + 1;
+                    }
+                    close_child = &self.nodes[close_idx];
+                    far_child = &self.nodes[far_idx];
+
+                    if split_plane_t > max_t || split_plane_t <= 0.0 {
+                        node = close_child;
+                        node_pos = close_idx;
+                    } else if split_plane_t < min_t {
+                        node = far_child;
+                        node_pos = far_idx;
+                    } else {
+                        // Queue up the far node
+                        queued_nodes.push(QueuedNode {
+                            node: far_child,
+                            node_idx: far_idx,
+                            min_t: split_plane_t,
+                            max_t: max_t,
+                        });
+                        node = close_child;
+                        node_pos = close_idx;
+                        max_t = split_plane_t;
+                    }
+                } else {
+                    // process leaf node
+                    let num_primitives = node.num_prims();
+                    if num_primitives == 1 {
+                        let prim_id = node.one_prim();
+                        let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
+                        // Get the potential intersection
+                        if let Some(its) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray) {
+                            ray.max_t = its.t;
+                            some_its = Some(its);
+                        }
+                    } else {
+                        // Check for closest hit by updating the ray
+                        for i in 0..num_primitives as usize {
+                            // assert!(false);
+                            let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
+                            let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
+
+                            if let Some(its) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray)
+                            {
+                                ray.max_t = its.t;
+                                some_its = Some(its);
+                            }
+                        }
+                    }
+                    // Get next node
+                    if let Some(queued_node) = queued_nodes.pop() {
+                        node = queued_node.node;
+                        node_pos = queued_node.node_idx;
+                        min_t = queued_node.min_t;
+                        max_t = queued_node.max_t;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            some_its
+        } else {
+            None
+        }
+    }
+
+    pub fn shadow_ray_intersect(&self, ray: &Ray) -> bool {
+        if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
+            // This should maximum contain the maximum depth of the tree, 64 should be largely enough
+            let mut queued_nodes = Vec::with_capacity(64);
+
+            // Keep track of the current's node position
+            let mut node_pos = 0;
+            let mut node = &self.nodes[0];
+
+            loop {
+                if ray.max_t < min_t {
+                    break;
+                }
+                // process interior node
+                if !node.is_leaf() {
+                    // Compute the parametric distance t of the split plane
+                    let node_split_pos = node.split_pos();
+                    let axis = node.split_axis() as usize;
+                    let split_plane_t: Float =
+                        (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
+
+                    // Check which node to intersect first
+                    let close_child;
+                    let far_child;
+                    // Note the special case where the origin of the ray lies on the split plane
+                    let below_closer = (ray.origin[axis] < node_split_pos)
+                        || (ray.origin[axis] == node_split_pos && ray.dir[axis] <= 0.0);
+
+                    let close_idx;
+                    let far_idx;
+                    if below_closer {
+                        close_idx = node_pos + 1;
+                        far_idx = node.above_child() as usize;
+                    } else {
+                        close_idx = node.above_child() as usize;
+                        far_idx = node_pos + 1;
+                    }
+                    close_child = &self.nodes[close_idx];
+                    far_child = &self.nodes[far_idx];
+
+                    if split_plane_t > max_t || split_plane_t <= 0.0 {
+                        node = close_child;
+                        node_pos = close_idx;
+                    } else if split_plane_t < min_t {
+                        node = far_child;
+                        node_pos = far_idx;
+                    } else {
+                        // Queue up the far node
+                        queued_nodes.push(QueuedNode {
+                            node: far_child,
+                            node_idx: far_idx,
+                            min_t: split_plane_t,
+                            max_t: max_t,
+                        });
+                        node = close_child;
+                        node_pos = close_idx;
+                        max_t = split_plane_t;
+                    }
+                } else {
+                    // process leaf node
+                    let num_primitives = node.num_prims();
+                    if num_primitives == 1 {
+                        let prim_id = node.one_prim();
+                        let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
+                        // Get the potential intersection
+                        if let Some(_) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray) {
+                            return true;
+                        }
+                    } else {
+                        // Check for closest hit by updating the ray
+                        for i in 0..num_primitives as usize {
+                            // assert!(false);
+                            let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
+                            let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
+
+                            if let Some(_) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray) {
+                                return true;
+                            }
+                        }
+                    }
+                    // Get next node
+                    if let Some(queued_node) = queued_nodes.pop() {
+                        node = queued_node.node;
+                        node_pos = queued_node.node_idx;
+                        min_t = queued_node.min_t;
+                        max_t = queued_node.max_t;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            false
+        } else {
+            false
+        }
     }
 }

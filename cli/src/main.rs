@@ -24,5 +24,5 @@ fn main() {
     })
     .unwrap();
 
-    // render(scene, film, config, should_stop);
+    render(scene, film, config, should_stop);
 }

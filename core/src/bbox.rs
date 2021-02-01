@@ -1,4 +1,3 @@
-use super::emitters::Emitter;
 use crate::{
     gen_struct_config_with_attributes,
     ray::Ray,
@@ -155,9 +154,10 @@ where
 }
 
 impl Bbox3f {
-    pub fn ray_intersect(&self, ray: &Ray) -> bool {
-        let mut t_min = ray.min_t;
-        let mut t_max = ray.max_t;
+    /// Intersect a ray with a bounding box and returns the max and min t if an intersection was found
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<(Float, Float)> {
+        let mut min_t = ray.min_t;
+        let mut max_t = ray.max_t;
 
         for axis in 0..3 {
             let mut t0 = (self.min[axis] - ray.origin[axis]) * ray.inv_dir[axis];
@@ -166,22 +166,14 @@ impl Bbox3f {
                 std::mem::swap(&mut t0, &mut t1);
             }
 
-            t_min = if t0 > t_min { t0 } else { t_min };
-            t_max = if t1 < t_max { t1 } else { t_max };
+            min_t = if t0 > min_t { t0 } else { min_t };
+            max_t = if t1 < max_t { t1 } else { max_t };
 
-            if t_max <= t_min {
-                return false;
+            if max_t <= min_t {
+                return None;
             }
         }
-        true
-    }
-
-    pub fn is_emitter(&self) -> bool {
-        false
-    }
-
-    pub fn emitter(&self) -> &Option<Emitter> {
-        &None
+        Some((min_t, max_t))
     }
 
     /// Returns one of the corner of the bounding box using the three lower bits

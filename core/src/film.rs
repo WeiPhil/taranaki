@@ -354,7 +354,7 @@ struct FilmBlockGeneratorMutData {
     pub num_rounds_left: UInt,
     pub current_direction: BlockDirection,
     pub left_steps: UInt,
-    pub next_max_steps: UInt,
+    pub nexmax_t_steps: UInt,
     pub round_blocks_left: UInt,
 }
 
@@ -387,7 +387,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
                 num_rounds_left: 1,
                 current_direction: BlockDirection::Left,
                 left_steps: 1,
-                next_max_steps: 1,
+                nexmax_t_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
             }),
         }
@@ -421,7 +421,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
                 num_rounds_left: sampler.sample_count(),
                 current_direction: BlockDirection::Left,
                 left_steps: 1,
-                next_max_steps: 1,
+                nexmax_t_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
             }),
         }
@@ -507,9 +507,9 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
                         if mut_data.current_direction == BlockDirection::Left as isize
                             || mut_data.current_direction == BlockDirection::Right as isize
                         {
-                            mut_data.next_max_steps += 1;
+                            mut_data.nexmax_t_steps += 1;
                         }
-                        mut_data.left_steps = mut_data.next_max_steps;
+                        mut_data.left_steps = mut_data.nexmax_t_steps;
                     }
 
                     if mut_data.processed_block.x >= 0
@@ -527,7 +527,7 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
                 mut_data.processed_block.x = self.num_blocks.x as Int / 2;
                 mut_data.processed_block.y = self.num_blocks.y as Int / 2;
                 mut_data.current_direction = BlockDirection::Left;
-                mut_data.next_max_steps = 1;
+                mut_data.nexmax_t_steps = 1;
                 mut_data.left_steps = 1;
             }
 
@@ -595,9 +595,9 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                             if mut_data.current_direction == BlockDirection::Left as isize
                                 || mut_data.current_direction == BlockDirection::Right as isize
                             {
-                                mut_data.next_max_steps += 1;
+                                mut_data.nexmax_t_steps += 1;
                             }
-                            mut_data.left_steps = mut_data.next_max_steps;
+                            mut_data.left_steps = mut_data.nexmax_t_steps;
                         }
 
                         if mut_data.processed_block.x >= 0
@@ -615,7 +615,7 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                     mut_data.processed_block.x = self.num_blocks.x as Int / 2;
                     mut_data.processed_block.y = self.num_blocks.y as Int / 2;
                     mut_data.current_direction = BlockDirection::Left;
-                    mut_data.next_max_steps = 1;
+                    mut_data.nexmax_t_steps = 1;
                     mut_data.left_steps = 1;
                 }
 
