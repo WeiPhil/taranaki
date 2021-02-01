@@ -1,3 +1,5 @@
+use rayon::slice::ParallelSliceMut;
+
 use crate::superslice::Ext;
 use crate::{
     bbox::Bbox3f,
@@ -5,6 +7,7 @@ use crate::{
     shapes::{Shape, ShapePlugin},
     utils::{Float, Int},
 };
+
 use std::{fmt::Debug, sync::Arc, time::Instant};
 
 // For debug only
@@ -65,22 +68,47 @@ union KDNodeUnionB {
     above_child: Int, // Interior
 }
 
-#[derive(Debug, PartialEq, PartialOrd, Clone)]
+#[derive(Debug, PartialEq, PartialOrd, Clone, Eq)]
 pub enum EdgeType {
     Start = 0,
     End = 1,
 }
 
 #[derive(Debug, Clone)]
-pub struct BoundEdge {
+pub struct BboxEdge {
     pub t: Float,
     pub prim_num: usize,
     pub edge_type: EdgeType,
 }
 
-impl BoundEdge {
+impl Eq for BboxEdge {}
+
+impl PartialEq for BboxEdge {
+    fn eq(&self, other: &Self) -> bool {
+        self.t == other.t && self.edge_type == other.edge_type
+    }
+}
+
+impl PartialOrd for BboxEdge {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        // sort the edges given their position or, if equal, the starting edge first
+        if self.t == other.t {
+            self.edge_type.partial_cmp(&other.edge_type)
+        } else {
+            self.t.partial_cmp(&other.t)
+        }
+    }
+}
+
+impl Ord for BboxEdge {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.partial_cmp(&other).unwrap()
+    }
+}
+
+impl BboxEdge {
     pub fn new(t: Float, prim_num: usize, edge_type: EdgeType) -> Self {
-        BoundEdge {
+        BboxEdge {
             t,
             prim_num,
             edge_type,
@@ -88,9 +116,9 @@ impl BoundEdge {
     }
 }
 
-impl Default for BoundEdge {
+impl Default for BboxEdge {
     fn default() -> Self {
-        BoundEdge {
+        BboxEdge {
             t: 0.0,
             prim_num: 0,
             edge_type: EdgeType::Start,
@@ -275,7 +303,7 @@ impl KDTree {
         // TODO : this should simply correspond to a clone of self.primitives_indices_original
         let mut prim_nums = (0..num_primitives).collect::<Vec<_>>();
 
-        // Compute bounds for kd-tree construction
+        // Compute bbox for kd-tree construction
         for &prim_id in prim_nums.iter() {
             let bbox = KDTree::bbox_prim_id(&self.shapes, &self.shape_offsets, prim_id).unwrap();
             if let Some(kdtree_bbox) = &mut self.bbox {
@@ -289,11 +317,11 @@ impl KDTree {
         // Allocate working memory for kd-tree construction
         let mut prims0 = vec![0; num_primitives];
         let mut prims1 = vec![0; (max_depth as usize + 1) * num_primitives];
-        // Create all the bbox boundary edges
-        let mut edges: [Vec<BoundEdge>; 3] = [
-            vec![BoundEdge::default(); 2 * num_primitives],
-            vec![BoundEdge::default(); 2 * num_primitives],
-            vec![BoundEdge::default(); 2 * num_primitives],
+        // Create all the bbox edges
+        let mut edges: [Vec<BboxEdge>; 3] = [
+            vec![BboxEdge::default(); 2 * num_primitives],
+            vec![BboxEdge::default(); 2 * num_primitives],
+            vec![BboxEdge::default(); 2 * num_primitives],
         ];
 
         // Start recursive construction of kd-tree
@@ -337,7 +365,7 @@ impl KDTree {
         prim_nums: &mut [usize],
         num_primitives: usize,
         depth: Int,
-        edges: &mut [Vec<BoundEdge>; 3],
+        edges: &mut [Vec<BboxEdge>; 3],
         prims0: &mut [usize],
         prims1: &mut [usize],
         bad_refines: Int,
@@ -385,29 +413,21 @@ impl KDTree {
             for i in 0..num_primitives {
                 let prim_num = prim_nums[i];
                 let bbox = &prim_bboxes[prim_num];
-                edges[axis][2 * i] = BoundEdge {
+                edges[axis][2 * i] = BboxEdge {
                     prim_num,
                     t: bbox.min[axis],
                     edge_type: EdgeType::Start,
                 };
-                edges[axis][2 * i + 1] = BoundEdge {
+                edges[axis][2 * i + 1] = BboxEdge {
                     prim_num,
                     t: bbox.max[axis],
                     edge_type: EdgeType::End,
                 };
             }
-            // sort the edges given their position or, if equal, the starting edge first
-            let edge_compare = |edge_a: &BoundEdge, edge_b: &BoundEdge| {
-                if edge_a.t == edge_b.t {
-                    edge_a.edge_type.partial_cmp(&edge_b.edge_type).unwrap()
-                } else {
-                    edge_a.t.partial_cmp(&edge_b.t).unwrap()
-                }
-            };
+
             // This sort function does not preserve ordering of equal elements.
             // However, the edge_compare function treats the case accordingly
-            // Only sort valid edges!
-            edges[axis][..2 * num_primitives].sort_unstable_by(edge_compare);
+            edges[axis][..2 * num_primitives].par_sort_unstable();
 
             // Compute the cost for of all the split planes for the current axis to find the best
             let mut prims_below = 0;
