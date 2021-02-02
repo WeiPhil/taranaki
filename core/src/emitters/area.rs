@@ -44,6 +44,10 @@ impl Area {
 }
 
 impl EmitterPlugin for Area {
+    fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
+        self.radiance.eval(Point2f::origin())
+    }
+
     fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
         // Check that we are not on the backside of the light
         if dir.dot(&emit_pos_rec.n) < 0.0 {
@@ -64,7 +68,7 @@ impl EmitterPlugin for Area {
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
 
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
-        if rec.pdf != 0.0 && dir.dot(&rec.ref_n.unwrap()) < 0.0 && dir.dot(&emit_n) >= 0.0 {
+        if rec.pdf != 0.0 && dir.dot(&rec.ref_n) < 0.0 && dir.dot(&emit_n) >= 0.0 {
             self.radiance.eval(Point2f::origin()) / rec.pdf
         } else {
             rec.pdf = 0.0;

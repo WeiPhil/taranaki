@@ -80,7 +80,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             // Ignore emitter sampling for non-smooth BSDFs
             if !(its.bsdf.components() & BsdfComponent::SMOOTH).is_empty() {
                 // Create a new direct sampling record
-                let mut direct_light_rec = DirectLightRecord::from(its.pos, Some(its.sh_frame.n));
+                let mut direct_light_rec = DirectLightRecord::from(&its);
 
                 let emitted_rad =
                     scene
@@ -132,11 +132,11 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
              *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
              */
             if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
-                let q = (throughput.max() * eta * eta).max(0.05);
-                if sampler.next() < q {
+                let q = (throughput.max() * eta * eta).min(0.95);
+                if sampler.next() >= q {
                     break;
                 }
-                throughput /= 1.0 - q;
+                throughput /= q;
             }
             depth += 1;
         }

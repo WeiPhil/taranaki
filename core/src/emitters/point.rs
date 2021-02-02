@@ -54,6 +54,10 @@ impl Point {
 }
 
 impl EmitterPlugin for Point {
+    fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
+        self.intensity
+    }
+
     fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Color3f {
         self.intensity
     }

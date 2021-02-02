@@ -25,7 +25,7 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
         let mut result = Vector3f::zeros();
 
         if let Some(its) = scene.ray_intersect(&ray) {
-            let mut direct_light_rec = DirectLightRecord::from(its.pos, Some(its.sh_frame.n));
+            let mut direct_light_rec = DirectLightRecord::from(&its);
 
             let value =
                 scene

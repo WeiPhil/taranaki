@@ -212,7 +212,7 @@ impl PositionRecord {
  *  Options are either filled by the sampling process or by passing an emitter intersection to self.to_query(emit_its)
  *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
  */
-pub struct DirectLightRecord {
+pub struct DirectLightRecord<'its> {
     /// In which measure the pdf has to be returned
     pub measure: SamplingMeasure,
 
@@ -220,7 +220,7 @@ pub struct DirectLightRecord {
     pub ref_pos: Point3f,
 
     /// An optional reference normal (in world coordinates)
-    pub ref_n: Option<Normal3f>,
+    pub ref_n: Normal3f,
 
     /// Sampled position on the emitter in world coordinates
     pub emit_pos_rec: Option<PositionRecord>,
@@ -233,23 +233,27 @@ pub struct DirectLightRecord {
 
     /// Probability of sampling that direct light contribution (0 by default)
     pub pdf: Float,
+
+    /// An optional pointer to the underlying emitter shape
+    pub emit_shape: Option<&'its ShapeRef<'its>>,
 }
 
-impl DirectLightRecord {
+impl<'its> DirectLightRecord<'its> {
     /**
      *  Creates a new emitter record to sample direct illumination at a reference point
      *  given a reference intersection record.
      *  The measure is, by default, set to `SamplingMeasure::Unknown` and probability 0
      */
-    pub fn from(ref_pos: Point3f, ref_n: Option<Normal3f>) -> Self {
+    pub fn from(ref_its: &'its ItsRecord) -> Self {
         DirectLightRecord {
             measure: SamplingMeasure::Unknown,
-            ref_pos,
-            ref_n,
+            ref_pos: ref_its.pos,
+            ref_n: ref_its.sh_frame.n,
             emit_pos_rec: None,
             dir: None,
             dist: None,
             pdf: 0.0,
+            emit_shape: None,
         }
     }
 
@@ -257,11 +261,12 @@ impl DirectLightRecord {
      *  Fills am existing record with an emitter position record to evaluate the direct illumination
      *  on a reference position. The measure is NOT copied from the emitter position record.
      */
-    pub fn with_emit_pos_rec(mut self, emit_pos_rec: PositionRecord) -> Self {
-        let dir = self.ref_pos - emit_pos_rec.pos;
-        self.emit_pos_rec = Some(emit_pos_rec);
+    pub fn fill_with_emit_its(mut self, emit_its: &'its ItsRecord<'its>) -> Self {
+        let dir = self.ref_pos - emit_its.pos;
+        self.emit_pos_rec = Some(PositionRecord::from_its(&emit_its));
         self.dist = Some(dir.norm());
         self.dir = Some(dir.normalize());
+        self.emit_shape = Some(&emit_its.shape);
         self
     }
 

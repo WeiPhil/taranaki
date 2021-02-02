@@ -1,3 +1,4 @@
+pub mod conductor;
 pub mod dielectric;
 pub mod diffuse;
 pub mod diffuseglossy;
@@ -5,7 +6,9 @@ pub mod mirror;
 pub mod null;
 pub mod roughmirror;
 
-pub use self::{dielectric::*, diffuse::*, diffuseglossy::*, mirror::*, null::*, roughmirror::*};
+pub use self::{
+    conductor::*, dielectric::*, diffuse::*, diffuseglossy::*, mirror::*, null::*, roughmirror::*,
+};
 
 use crate::{
     gen_enum_config,
@@ -21,6 +24,7 @@ use std::fmt::Debug;
 pub enum Bsdf {
     Dielectric(Dielectric),
     Mirror(Mirror),
+    Conductor(Conductor),
     Diffuse(Diffuse),
     DiffuseGlossy(DiffuseGlossy),
     RoughMirror(RoughMirror),
@@ -30,6 +34,7 @@ pub enum Bsdf {
 
 gen_enum_config!(BsdfConfig for Bsdf, {
     Dielectric as "dielectric" : DielectricConfig,
+    Conductor as "conductor" : ConductorConfig,
     Mirror as "mirror" : MirrorConfig,
     Diffuse as "diffuse" : DiffuseConfig,
     DiffuseGlossy as "diffuseglossy" : DiffuseGlossyConfig,

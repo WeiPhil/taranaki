@@ -1,13 +1,14 @@
-use crate::scene::Scene;
-use crate::{ray::Ray, records::SamplingMeasure};
 use core::panic;
 use std::sync::Arc;
 
 use crate::{
     emitters::{Emitter, EmitterPlugin},
-    records::DirectLightRecord,
+    ray::Ray,
+    records::{DirectLightRecord, SamplingMeasure},
     samplers::Sampler,
     samplers::SamplerPlugin,
+    scene::Scene,
+    shapes::ShapePlugin,
     utils::vector::Color3f,
     utils::Float,
 };
@@ -98,8 +99,13 @@ impl LightHierarchy {
      *  by converting the probability to the right measure.
      */
     pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+        let mut emit_pos_rec = direct_light_rec.emit_pos_rec.clone().unwrap();
+        let sampled_emitter_pdf = direct_light_rec
+            .emit_shape
+            .unwrap()
+            .pdf_position(&mut emit_pos_rec);
+
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
-        let emit_pos_rec = direct_light_rec.emit_pos_rec.as_ref().unwrap();
 
         // We expect a SolidAngle measure
         assert!(direct_light_rec.measure == SamplingMeasure::SolidAngle);
@@ -115,9 +121,9 @@ impl LightHierarchy {
             } else {
                 0.0
             };
-            emit_pos_rec.pdf * measure_factor * uniform_emitter_pdf
+            sampled_emitter_pdf * measure_factor * uniform_emitter_pdf
         } else if emit_pos_rec.measure == SamplingMeasure::SolidAngle {
-            emit_pos_rec.pdf * uniform_emitter_pdf
+            sampled_emitter_pdf * uniform_emitter_pdf
         } else {
             panic!(
                 "Can't convert {:?} to SamplingMeasure::SolidAngle measure",

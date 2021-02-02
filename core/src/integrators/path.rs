@@ -99,9 +99,8 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 break;
             }
 
-            // Prepare an direct lighting record for direct light sampling and evaluation
-            // TODO : check if from(ref_pos,normal) can be merged
-            let mut direct_light_rec = DirectLightRecord::from(its.pos, Some(its.sh_frame.n));
+            // Prepare a direct lighting record for direct light sampling and evaluation
+            let mut direct_light_rec = DirectLightRecord::from(&its);
 
             /**** Emitter Sampling ****/
 
@@ -160,25 +159,21 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // Get the next possible intersection
             its_opt = scene.ray_intersect(&ray);
 
-            // TODO : CLEANUP to allow nicer pdf_direct call, maybe pdf_direct
             // Add an MIS weighted contribution if we happen to hit an emitter
-            if let Some(its_emit) = its_opt.as_ref() {
-                if let Some(emitter) = its_emit.shape.emitter() {
-                    // Get the probability of sampling that direction with the bsdf sampling
+            if let Some(emit_its) = its_opt.as_ref() {
+                if let Some(emitter) = emit_its.shape.emitter() {
+                    // Get the probability of sampling that direction using bsdf sampling
                     let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
 
-                    // Create a position record, fill it with the probability of sampling that emitter position
-                    let mut emit_pos_rec = PositionRecord::from_its(&its_emit);
-                    its_emit.shape.pdf_position(&mut emit_pos_rec);
-
+                    // Fill in the direct light record and ask the light hierarchy for the pdf in Solid Angle Measure
                     direct_light_rec = direct_light_rec
-                        .with_emit_pos_rec(emit_pos_rec.clone())
+                        .fill_with_emit_its(&emit_its)
                         .with_measure(SamplingMeasure::SolidAngle);
 
                     let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
 
                     incident_rad += mis_weight(bsdf_pdf, emitter_pdf)
-                        * throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
+                        * throughput.component_mul(&emitter.emitted_radiance(&-ray.dir));
                 }
             }
 
@@ -191,11 +186,11 @@ impl SamplingIntegratorPlugin for PathIntegrator {
              *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
              */
             if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
-                let q = (throughput.max() * eta * eta).max(0.05);
-                if sampler.next() < q {
+                let q = (throughput.max() * eta * eta).min(0.95);
+                if sampler.next() >= q {
                     break;
                 }
-                throughput /= 1.0 - q;
+                throughput /= q;
             }
             depth += 1;
         }

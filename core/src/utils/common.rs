@@ -34,22 +34,23 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
         return (-cos_theta_i, 0.0);
     }
 
-    let mut eta = eta;
     let mut cos_theta_i = cos_theta_i;
 
     let flip = cos_theta_i > 0.0;
     // Swap the relative index of refractions if we are coming from the exterior of the shape
+    let factor;
     if flip {
-        eta = inv_eta;
+        factor = inv_eta;
     } else {
+        factor = eta;
         cos_theta_i = -cos_theta_i;
     }
 
     // Compute the squared sin_theta using Snell's law
-    let sin_theta_sqr = eta * eta * (1.0 - cos_theta_i * cos_theta_i);
+    let sin_theta_sqr = factor * factor * (1.0 - cos_theta_i * cos_theta_i);
 
     // Total internal reflection when the square root would be undefined
-    if sin_theta_sqr > 1.0 {
+    if sin_theta_sqr >= 1.0 {
         return (0.0, 1.0);
     }
     let mut cos_theta_t = (1.0 - sin_theta_sqr).sqrt();

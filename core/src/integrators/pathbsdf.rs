@@ -66,11 +66,11 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
              *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
              */
             if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
-                let q = (throughput.max() * eta * eta).max(0.05);
-                if sampler.next() < q {
+                let q = (throughput.max() * eta * eta).min(0.95);
+                if sampler.next() >= q {
                     break;
                 }
-                throughput /= 1.0 - q;
+                throughput /= q;
             }
             depth += 1;
         }

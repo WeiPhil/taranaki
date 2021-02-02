@@ -49,21 +49,19 @@ impl BsdfPlugin for Dielectric {
 
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
             bsdf_rec.sampled_component = BsdfComponent::DIRAC_TRANSMISSION;
-            bsdf_rec.eta = if cos_theta_t < 0.0 {
-                self.eta
-            } else {
-                self.inv_eta
-            };
 
             /*
-             *  When a transmission occurs we need to rescale the outgoing radiance to take into
-             *  account the solid angle compression. This usually cancels out but can lead
-             *  to small errors in certain setups.
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
              */
-            let compression = if cos_theta_t < 0.0 {
-                self.inv_eta
+            let compression;
+            if cos_theta_t < 0.0 {
+                bsdf_rec.eta = self.eta;
+                compression = self.inv_eta;
             } else {
-                self.eta
+                bsdf_rec.eta = self.inv_eta;
+                compression = self.eta;
             };
 
             Color3f::new(1.0, 1.0, 1.0) * compression * compression

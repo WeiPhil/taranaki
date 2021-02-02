@@ -32,6 +32,10 @@ impl Constant {
 }
 
 impl EmitterPlugin for Constant {
+    fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
+        todo!()
+    }
+
     fn eval(&self, _emit_pos_rec: &crate::records::PositionRecord, _dir: &Vector3f) -> Color3f {
         todo!()
     }
