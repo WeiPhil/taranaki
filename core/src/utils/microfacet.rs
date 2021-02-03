@@ -5,10 +5,12 @@ use super::{
 };
 
 use statrs::function::erf::*;
-// pub enum MicrofacetDistribution {
-//     Beckmann(BeckmannDistribtion),
-//     GGX(GGXDistribution),
-// }
+
+#[enum_dispatch(MicrofacetDistributionPlugin)]
+pub enum MicrofacetDistribution {
+    Beckmann(BeckmannDistribtion),
+    GGX(GGXDistribution),
+}
 
 /**
  * Helper function to computer the projected roughness onto the outgoing direction
@@ -35,7 +37,8 @@ fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
  *  `sample`, on the other hand, samples the distribution of _visible_ normals and should
  *  be preferred as it greatly reduces the variance of the estimator.
  */
-pub trait MicrofacetDistribution {
+#[enum_dispatch]
+pub trait MicrofacetDistributionPlugin {
     /// Evaluates the microfacet distribution for the given microfacet normal
     fn eval(&self, m: &Normal3f) -> Float;
 
@@ -158,7 +161,7 @@ impl BeckmannDistribtion {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
  *
 */
-impl MicrofacetDistribution for BeckmannDistribtion {
+impl MicrofacetDistributionPlugin for BeckmannDistribtion {
     fn eval(&self, m: &Normal3f) -> Float {
         if Frame::cos_theta(&m) <= 0.0 {
             0.0;
@@ -169,7 +172,15 @@ impl MicrofacetDistribution for BeckmannDistribtion {
             + (m.y * m.y) / (self.alpha_y * self.alpha_y))
             / cos_theta_sqr;
 
-        (-beckmann_exp).exp() / (PI * self.alpha_x * self.alpha_y * cos_theta_sqr * cos_theta_sqr)
+        let val = (-beckmann_exp).exp()
+            / (PI * self.alpha_x * self.alpha_y * cos_theta_sqr * cos_theta_sqr);
+
+        // Avoid numerical issues
+        if val * Frame::cos_theta(&m) < 1e-20 {
+            0.0
+        } else {
+            val
+        }
     }
 
     fn sample(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f {
@@ -287,7 +298,7 @@ impl GGXDistribution {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014" and
  *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
 */
-impl MicrofacetDistribution for GGXDistribution {
+impl MicrofacetDistributionPlugin for GGXDistribution {
     // TODO : test correctness
     fn eval(&self, m: &Normal3f) -> Float {
         let cos_theta_sqr = Frame::cos_theta(&m) * Frame::cos_theta(&m);

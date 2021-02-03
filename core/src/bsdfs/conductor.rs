@@ -15,7 +15,7 @@ gen_struct_config!(ConductorConfig for Conductor, {
     /// Index of refraction
     eta : Color3f where "default_eta" = Color3f::new(1.0,1.0,1.0),
     /// Absorption coefficient
-    kappa : Color3f where "default_kappa" = Color3f::new(0.0,0.0,0.0),
+    kappa : Color3f where "default_kappa" = Color3f::zeros(),
 });
 
 impl Conductor {

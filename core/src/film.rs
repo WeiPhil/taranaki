@@ -232,8 +232,18 @@ impl<'film> FilmBlock<'film> {
         let width = self.bounds.max.x - self.bounds.min.x;
         let offset = (pos.x - self.bounds.min.x) + (pos.y - self.bounds.min.y) * width;
         let pixel = &mut self.data[offset as usize];
-        pixel.radiance_estimate += weighted_radiance_estimate;
-        pixel.filter_weights += filter_weight;
+        if !weighted_radiance_estimate.x.is_finite()
+            || !weighted_radiance_estimate.y.is_finite()
+            || !weighted_radiance_estimate.z.is_finite()
+        {
+            error!(
+                "Got invalid radiance value : {}, discarding sample",
+                weighted_radiance_estimate
+            );
+        } else {
+            pixel.radiance_estimate += weighted_radiance_estimate;
+            pixel.filter_weights += filter_weight;
+        }
     }
 
     /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras (1.0 for thinlens/perspective camera)

@@ -1755,6 +1755,7 @@ dependencies = [
  "lazy_static",
  "log",
  "nalgebra 0.24.0",
+ "num-traits",
  "paste",
  "rand",
  "rand_pcg",

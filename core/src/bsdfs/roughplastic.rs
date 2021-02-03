@@ -6,14 +6,18 @@ use crate::{
     utils::{
         common::fresnel,
         frame::Frame,
-        microfacet::{BeckmannDistribtion, MicrofacetDistribution},
+        microfacet::{
+            BeckmannDistribtion, GGXDistribution, MicrofacetDistribution,
+            MicrofacetDistributionPlugin,
+        },
         parsing::from_array2f_or_float,
         vector::*,
         warp, Float, INV_PI,
     },
 };
+
 use std::fmt::Debug;
-pub struct DiffuseGlossy {
+pub struct RoughPlastic {
     /// The relative index of refraction
     eta: Float,
     /// Inverse of the relative index of refraction
@@ -21,14 +25,14 @@ pub struct DiffuseGlossy {
     /// Roughness of the material (alpha_x, alpha_y)
     _alpha: Vector2f,
     /// Microfacet distribution
-    micro_dist: BeckmannDistribtion,
+    micro_dist: MicrofacetDistribution,
     /// Albedo of the diffuse component
     kd: Color3f,
     /// Specular normalization factor for energy conservation
     ks: Float,
 }
 
-gen_struct_config!(DiffuseGlossyConfig for DiffuseGlossy, {
+gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     #[serde(deserialize_with = "from_array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
     /// Interior medium index of refraction, default = air
@@ -37,16 +41,28 @@ gen_struct_config!(DiffuseGlossyConfig for DiffuseGlossy, {
     int_ior : Float where "default_int_ior" = 1.5046 ,
     /// Albedo of the diffuse component
     kd : Color3f where "default_kd" = Color3f::new(0.5,0.5,0.5),
+    ///
+    distribution : String where "default_distribution" = String::from("ggx")
 });
 
-impl DiffuseGlossy {
-    pub fn new(config: DiffuseGlossyConfig) -> DiffuseGlossy {
+impl RoughPlastic {
+    pub fn new(config: RoughPlasticConfig) -> RoughPlastic {
         let eta = config.int_ior / config.ext_ior;
         let alpha = config.alpha;
-        DiffuseGlossy {
+
+        let micro_dist: MicrofacetDistribution;
+        micro_dist = match config.distribution.as_ref() {
+            "ggx" => GGXDistribution::new(alpha.x, alpha.y).into(),
+            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
+            _ => {
+                panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
+            }
+        };
+
+        RoughPlastic {
             eta,
             inv_eta: 1.0 / eta,
-            micro_dist: BeckmannDistribtion::new(alpha.x, alpha.y),
+            micro_dist,
             _alpha: alpha,
             kd: config.kd,
             ks: 1.0 - config.kd.max(),
@@ -55,7 +71,7 @@ impl DiffuseGlossy {
 }
 
 // TODO : Add naive sampling strategies
-impl BsdfPlugin for DiffuseGlossy {
+impl BsdfPlugin for RoughPlastic {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
@@ -75,7 +91,12 @@ impl BsdfPlugin for DiffuseGlossy {
             // Sample the distribution of visible microfacet normal
             let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
 
-            // Reflected incident direction about wh
+            // Avoids a rare case where the normal constructed had infinite slope
+            if !m.x.is_finite() || !m.y.is_finite() {
+                return Color3f::new(0.0, 0.0, 0.0);
+            }
+
+            // Reflected incident direction about m
             bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
             bsdf_rec.sampled_component = BsdfComponent::GLOSSY_REFLECTION;
 
@@ -93,8 +114,8 @@ impl BsdfPlugin for DiffuseGlossy {
 
         let pdf = self.pdf(&bsdf_rec);
 
-        if pdf <= 0.0 {
-            Color3f::new(0.0, 0.0, 0.0);
+        if pdf == 0.0 {
+            return Color3f::zeros();
         }
 
         self.eval(&bsdf_rec) / pdf
@@ -114,8 +135,9 @@ impl BsdfPlugin for DiffuseGlossy {
 
             let d = self.micro_dist.eval(&wh);
 
+            // Only diffuse component
             if d == 0.0 {
-                Color3f::zeros();
+                return self.kd * INV_PI * Frame::cos_theta(&wo);
             }
             let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
             let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
@@ -130,14 +152,20 @@ impl BsdfPlugin for DiffuseGlossy {
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         if let Some(wo) = &bsdf_rec.wo {
-            let cos_theta_i = Frame::cos_theta(&bsdf_rec.wi);
-            if cos_theta_i <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
                 return 0.0;
             }
             let m = (bsdf_rec.wi + wo).normalize();
 
-            self.ks * self.micro_dist.eval(&m) * self.micro_dist.smith_g1(&bsdf_rec.wi, &m)
-                / (4.0 * cos_theta_i)
+            let d = self.micro_dist.eval(&m);
+            let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+
+            // Only diffuse component
+            if d == 0.0 {
+                return (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(&wo);
+            }
+
+            self.ks * d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
                 + (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(&wo)
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
@@ -155,8 +183,8 @@ impl BsdfPlugin for DiffuseGlossy {
     }
 }
 
-impl Debug for DiffuseGlossy {
+impl Debug for RoughPlastic {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "DiffuseGlossy []",)
+        write!(fmt, "RoughPlastic []",)
     }
 }

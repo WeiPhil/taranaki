@@ -105,6 +105,8 @@ impl LightHierarchy {
             .unwrap()
             .pdf_position(&mut emit_pos_rec);
 
+        assert!(sampled_emitter_pdf.is_finite());
+
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
 
         // We expect a SolidAngle measure
@@ -121,6 +123,14 @@ impl LightHierarchy {
             } else {
                 0.0
             };
+
+            if !measure_factor.is_finite() {
+                error!(
+                    "measure factor is not finite, dir {} dist {} abs_cos_theta {}",
+                    dir, dist, abs_cos_theta
+                );
+            }
+
             sampled_emitter_pdf * measure_factor * uniform_emitter_pdf
         } else if emit_pos_rec.measure == SamplingMeasure::SolidAngle {
             sampled_emitter_pdf * uniform_emitter_pdf

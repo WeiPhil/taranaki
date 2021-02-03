@@ -11,6 +11,7 @@ use crate::{
     shapes::ShapePlugin,
     utils::{vector::*, Float, Int},
 };
+use num_traits::Zero;
 
 pub struct PathIntegrator {
     /// Maximum number of bounces before terminating a path (-1 = infinity)
@@ -122,8 +123,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 // (the other cosine term is handled in the light hierarchy)
                 let bsdf_eval = its.bsdf.eval(&bsdf_rec);
 
-                // Todo: add is_zero function from zero trait
-                if bsdf_eval != Color3f::zeros() && emitted_rad != Color3f::zeros() {
+                if !bsdf_eval.is_zero() && !emitted_rad.is_zero() {
                     // Compute the probability of hypothetically sampling this direction with bsdf sampling
                     let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
 
@@ -141,6 +141,10 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // Sample a new direction from the bsdf and update the throughput accordingly */
             let mut bsdf_rec = BsdfRecord::from_its(&its);
             let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+
+            if bsdf_value.is_zero() {
+                break;
+            }
 
             // Update the throughput of the ray
             throughput.component_mul_assign(&bsdf_value);
@@ -172,8 +176,10 @@ impl SamplingIntegratorPlugin for PathIntegrator {
 
                     let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
 
-                    incident_rad += mis_weight(bsdf_pdf, emitter_pdf)
-                        * throughput.component_mul(&emitter.emitted_radiance(&-ray.dir));
+                    let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
+
+                    incident_rad +=
+                        mis_weight * throughput.component_mul(&emitter.emitted_radiance(&-ray.dir));
                 }
             }
 
