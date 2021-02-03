@@ -1,19 +1,18 @@
-use super::{BsdfPlugin, BsdfRecord};
-
+use super::BsdfPlugin;
 use crate::{
-    gen_struct_config,
-    records::BsdfComponent,
-    utils::{
-        common::fresnel,
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GGXDistribution, MicrofacetDistribution,
             MicrofacetDistributionPlugin,
         },
+        optics::fresnel,
         parsing::from_array2f_or_float,
         vector::*,
         warp, Float, INV_PI,
     },
+    gen_struct_config,
 };
 
 use std::fmt::Debug;

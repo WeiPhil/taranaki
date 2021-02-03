@@ -1,12 +1,12 @@
 use rayon::slice::ParallelSliceMut;
 
 use crate::{
-    bbox::Bbox3f,
+    base::bbox::Bbox3f,
+    base::{Float, Int},
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapePlugin},
-    utils::{Float, Int},
 };
-use crate::{ray::Ray, records::ItsRecord, superslice::Ext};
+use crate::{base::ray::Ray, base::records::ItsRecord, superslice::Ext};
 
 use std::{fmt::Debug, sync::Arc, time::Instant};
 

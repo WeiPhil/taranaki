@@ -1,13 +1,13 @@
 pub mod isotropic;
 
 use crate::{
-    bsdfs::BsdfPlugin,
-    gen_enum_config,
-    records::{BsdfComponent, BsdfRecord},
-    utils::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{
         vector::{Color3f, Vector2f},
         Float,
     },
+    bsdfs::BsdfPlugin,
+    gen_enum_config,
 };
 use std::fmt::Debug;
 

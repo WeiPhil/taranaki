@@ -1,23 +1,22 @@
-use crate::bbox::Bbox2uConfig;
 use crate::filters::gaussian::GaussianConfig;
 use crate::filters::RecFilterConfig;
 use spin::Mutex;
 use spin::RwLock;
 
 use crate::{
-    bbox::Bbox2i,
-    bbox::Bbox2u,
-    filters::{RecFilter, RecFilterPlugin},
-    gen_struct_config,
-    samplers::Sampler,
-    samplers::SamplerPlugin,
-    utils::vector::Color3f,
-    utils::vector::Point2i,
-    utils::{
+    base::vector::Color3f,
+    base::vector::Point2i,
+    base::{
+        bbox::Bbox2u,
+        bbox::{Bbox2i, Bbox2uConfig},
         vector::Point2u,
         vector::{Point2f, Vector2f, Vector2u},
         Float, Int, UInt,
     },
+    filters::{RecFilter, RecFilterPlugin},
+    gen_struct_config,
+    samplers::Sampler,
+    samplers::SamplerPlugin,
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 

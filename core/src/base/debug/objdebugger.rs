@@ -5,12 +5,10 @@ use std::{
     path::PathBuf,
 };
 
-use crate::{
+use crate::base::{
     bbox::Bbox3f,
-    utils::{
-        vector::{Point3f, Vector2i, Vector3i},
-        Int,
-    },
+    vector::{Point3f, Vector2i, Vector3i},
+    Int,
 };
 
 use lazy_static::lazy_static;

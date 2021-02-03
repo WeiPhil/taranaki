@@ -1,17 +1,17 @@
 use crate::{
-    bbox::Bbox3f,
-    bsdfs::{BsdfConfig, DiffuseConfig},
-    emitters::{Emitter, EmitterConfig},
-    gen_struct_config,
-    ray::Ray,
-    records::{DirectLightRecord, PositionRecord},
-    shapes::instance::InstanceConfig,
-    textures::TextureConfig,
-    utils::{
+    base::{
+        bbox::Bbox3f,
+        ray::Ray,
+        records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform, TransformConfig},
         vector::*,
         Float,
     },
+    bsdfs::{BsdfConfig, DiffuseConfig},
+    emitters::{Emitter, EmitterConfig},
+    gen_struct_config,
+    shapes::instance::InstanceConfig,
+    textures::TextureConfig,
 };
 use std::{
     fmt::Debug,
@@ -19,7 +19,7 @@ use std::{
     sync::Arc,
 };
 
-use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, Triangle, TriangleMesh};
+use super::{PrimIdx, ShapeId, ShapePlugin, Triangle, TriangleMesh};
 
 /// A cube defined to be initially in [-1,1] x [-1,1] x [-1,1]
 pub struct Cube(TriangleMesh);

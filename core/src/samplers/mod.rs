@@ -3,8 +3,8 @@ pub mod independent;
 pub use self::independent::*;
 
 use crate::{
+    base::{vector::*, Float, UInt},
     gen_enum_config,
-    utils::{vector::*, Float, UInt},
 };
 use std::fmt::Debug;
 

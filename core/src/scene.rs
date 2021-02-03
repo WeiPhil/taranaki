@@ -1,6 +1,7 @@
 use crate::{
-    emitters::Emitter, integrators::Integrator, kdtree::KDTree, lighthierarchy::LightHierarchy,
-    ray::Ray, records::ItsRecord, samplers::Sampler, sensors::Sensor, shapes::Shape,
+    base::ray::Ray, base::records::ItsRecord, emitters::Emitter, integrators::Integrator,
+    kdtree::KDTree, lighthierarchy::LightHierarchy, samplers::Sampler, sensors::Sensor,
+    shapes::Shape,
 };
 use std::{fmt::Debug, sync::Arc};
 

@@ -1,7 +1,7 @@
 use crate::{
+    base::{frame::Frame, vector::*, Float},
     bsdfs::Bsdf,
     shapes::ShapeRef,
-    utils::{frame::Frame, vector::*, Float},
 };
 use std::fmt::Debug;
 

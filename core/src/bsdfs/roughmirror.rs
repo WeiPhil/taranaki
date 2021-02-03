@@ -1,8 +1,8 @@
-use super::{BsdfPlugin, BsdfRecord};
+use super::BsdfPlugin;
 use crate::gen_struct_config;
 use crate::{
-    records::BsdfComponent,
-    utils::{vector::*, Float},
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{vector::*, Float},
 };
 use std::fmt::Debug;
 

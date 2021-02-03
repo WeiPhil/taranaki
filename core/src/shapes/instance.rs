@@ -1,21 +1,22 @@
 use crate::{
-    bsdfs::{Bsdf, BsdfConfig},
-    gen_struct_config,
-    records::{DirectLightRecord, PositionRecord},
-    utils::{
+    base::{
         frame::Frame,
+        records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform, TransformConfig},
         vector::Vector2f,
         Float,
+        {bbox::Bbox3f, ray::Ray},
     },
-    {bbox::Bbox3f, emitters::Emitter, ray::Ray, shapes::Shape},
+    bsdfs::{Bsdf, BsdfConfig},
+    gen_struct_config,
+    {emitters::Emitter, shapes::Shape},
 };
 use std::{
     fmt::Debug,
     sync::{Arc, Weak},
 };
 
-use super::{ItsRecord, PrimIdx, ShapeId, ShapePlugin, ShapeRef};
+use super::{PrimIdx, ShapeId, ShapePlugin, ShapeRef};
 
 /// An instance of a shape
 pub struct Instance {

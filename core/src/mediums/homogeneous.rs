@@ -1,12 +1,12 @@
 use crate::{
-    bbox::Bbox3f,
+    base::bbox::Bbox3f,
+    base::frame::Frame,
+    base::ray::Ray,
+    base::records::{ItsRecord, PositionRecord},
+    base::{records::DirectLightRecord, vector::*, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
-    ray::Ray,
-    records::{ItsRecord, PositionRecord},
     shapes::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef},
-    utils::frame::Frame,
-    utils::{vector::*, Float},
 };
 use rand::thread_rng;
 use std::{fmt::Debug, sync::Arc};
@@ -140,15 +140,11 @@ impl ShapePlugin for Homogeneous {
         self.boundary.pdf_position(pos_sample)
     }
 
-    fn sample_direct(
-        &self,
-        _direct_light_rec: &mut crate::records::DirectLightRecord,
-        _sample: Vector2f,
-    ) {
+    fn sample_direct(&self, _direct_light_rec: &mut DirectLightRecord, _sample: Vector2f) {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 
-    fn pdf_direct(&self, _direct_light_rec: &crate::records::DirectLightRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
         panic!("`sample_direct` Not implemented for homogeneous mediums")
     }
 }

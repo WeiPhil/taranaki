@@ -1,12 +1,12 @@
 use super::SamplingIntegratorPlugin;
 use crate::gen_struct_config;
 use crate::{
+    base::ray::Ray,
+    base::records::{BsdfRecord, DirectLightRecord},
     bsdfs::BsdfPlugin,
-    ray::Ray,
-    records::{BsdfRecord, DirectLightRecord},
     scene::Scene,
 };
-use crate::{samplers::Sampler, utils::vector::*};
+use crate::{base::vector::*, samplers::Sampler};
 
 pub struct SimpleIntegrator {}
 

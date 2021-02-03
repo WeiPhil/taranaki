@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use super::{frame::Frame, Float, INV_2PI, INV_4PI, INV_PI, PI};
-use crate::utils::vector::*;
+use crate::base::vector::*;
 
 pub fn square_to_random_unit_vector(sample: Vector2f) -> Vector3f {
     let a = 2.0 * PI * sample[0];

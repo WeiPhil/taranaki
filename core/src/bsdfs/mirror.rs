@@ -1,9 +1,9 @@
-use super::{BsdfPlugin, BsdfRecord};
+use super::BsdfPlugin;
 
 use crate::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{frame::Frame, optics::reflect, vector::*, Float},
     gen_struct_config,
-    records::BsdfComponent,
-    utils::{common::reflect, frame::Frame, vector::*, Float},
 };
 use std::fmt::Debug;
 pub struct Mirror;

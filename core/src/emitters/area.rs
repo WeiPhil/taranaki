@@ -1,19 +1,20 @@
-use crate::textures::TexturePlugin;
-use crate::utils::parsing::from_texture_or_array;
-use crate::{records::PositionRecord, textures::TextureConfig};
 use std::{
     fmt::Debug,
     sync::{Arc, Weak},
 };
 
 use crate::{
+    base::parsing::from_texture_or_array,
+    base::records::DirectLightRecord,
+    base::records::PositionRecord,
+    base::vector::*,
+    base::Float,
     emitters::EmitterPlugin,
     gen_struct_config,
-    records::DirectLightRecord,
     shapes::{Shape, ShapePlugin},
     textures::Texture,
-    utils::vector::*,
-    utils::Float,
+    textures::TextureConfig,
+    textures::TexturePlugin,
 };
 
 #[derive(Clone)]

@@ -1,7 +1,7 @@
 pub mod gaussian;
 pub mod mean;
 
-use crate::{gen_enum_config, utils::Float};
+use crate::{base::Float, gen_enum_config};
 
 use self::{gaussian::*, mean::*};
 

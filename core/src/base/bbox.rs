@@ -1,7 +1,7 @@
 use crate::{
+    base::ray::Ray,
+    base::{vector::*, Float, Int, UInt},
     gen_struct_config_with_attributes,
-    ray::Ray,
-    utils::{vector::*, Float, Int, UInt},
 };
 use na::{
     allocator::Allocator, ClosedAdd, ClosedMul, ClosedSub, DefaultAllocator, DimName, Point,
@@ -207,7 +207,7 @@ impl Bbox3f {
 
 #[test]
 fn bbox_expand() {
-    use crate::utils::vector::Point3f;
+    use crate::base::vector::Point3f;
 
     let a = Bbox::new(Point3f::new(0.0, -50.0, 0.0), Point3f::new(1.0, 6.0, 1.0));
     let b = Bbox::new(Point3f::new(-2.0, -3.0, 3.0), Point3f::new(2.0, -2.0, 10.0));
@@ -218,10 +218,10 @@ fn bbox_expand() {
 
 #[test]
 fn bbox_volume() {
-    use crate::utils::vector::Point3f;
+    use crate::base::vector::Point3f;
 
     let a = Bbox::new(
-        crate::utils::vector::Point3f::new(-2.0, -3.0, 3.0),
+        crate::base::vector::Point3f::new(-2.0, -3.0, 3.0),
         Point3f::new(2.0, -2.0, 10.0),
     );
     let product = 28.0;
@@ -237,7 +237,7 @@ fn bbox_volume() {
 
 #[test]
 fn bbox_intersect() {
-    use crate::utils::vector::Point2f;
+    use crate::base::vector::Point2f;
 
     let a = Bbox::new(Point2f::new(0.0, 0.0), Point2f::new(10.0, 8.0));
     let b = Bbox::new(Point2f::new(1.0, 0.5), Point2f::new(12.0, 6.0));

@@ -3,10 +3,10 @@ pub mod constant;
 pub mod point;
 
 use crate::{
+    base::records::{DirectLightRecord, PositionRecord},
+    base::{vector::*, Float},
     gen_enum_config,
-    records::{DirectLightRecord, PositionRecord},
     shapes::Shape,
-    utils::{vector::*, Float},
 };
 pub use area::Area as AreaEmitter;
 pub use area::AreaConfig as AreaEmitterConfig;

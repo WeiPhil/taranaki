@@ -3,9 +3,9 @@ use super::{
     vector::{Vector2f, Vector3f},
     Float,
 };
+use crate::base::vector::Color3f;
 use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
-use crate::utils::vector::Color3f;
 use serde::de;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};

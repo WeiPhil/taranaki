@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{App, Arg};
 
-use taranaki_core::{renderer::RenderConfiguration, utils::UInt};
+use taranaki_core::{renderer::RenderConfiguration, base::UInt};
 
 pub fn parse_command_line() -> RenderConfiguration {
     let matches = App::new("Taranaki")

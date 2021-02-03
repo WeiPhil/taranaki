@@ -1,12 +1,12 @@
-use super::{BsdfPlugin, BsdfRecord};
-use crate::utils::parsing::from_texture_or_array;
+use super::BsdfPlugin;
+use crate::base::parsing::from_texture_or_array;
+use crate::{base::frame::Frame, textures::TextureConfig};
 use crate::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{vector::*, warp, Float, INV_PI},
     gen_struct_config,
-    records::BsdfComponent,
     textures::{Texture, TexturePlugin},
-    utils::{vector::*, warp, Float, INV_PI},
 };
-use crate::{textures::TextureConfig, utils::frame::Frame};
 use core::fmt::Debug;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
@@ -92,8 +92,8 @@ impl Debug for Diffuse {
 
 #[test]
 fn sample_equal_eval_over_pdf() {
+    use crate::base::records::*;
     use crate::bsdfs::*;
-    use crate::records::*;
     use crate::samplers::*;
     use crate::shapes::*;
     use approx::abs_diff_eq;

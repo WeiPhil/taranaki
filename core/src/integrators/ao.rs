@@ -1,7 +1,7 @@
 use super::SamplingIntegratorPlugin;
-use crate::{gen_struct_config, utils::INF};
-use crate::{ray::Ray, samplers::SamplerPlugin, scene::Scene, utils::warp};
-use crate::{samplers::Sampler, utils::vector::*};
+use crate::{base::ray::Ray, base::warp, samplers::SamplerPlugin, scene::Scene};
+use crate::{base::vector::*, samplers::Sampler};
+use crate::{base::INF, gen_struct_config};
 
 pub struct AmbientOcclusionIntegrator {}
 

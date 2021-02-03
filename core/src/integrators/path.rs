@@ -1,15 +1,17 @@
 use crate::{
+    base::ray::Ray,
+    base::records::{
+        BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord, SamplingMeasure,
+    },
+    base::{vector::*, Float, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
-    ray::Ray,
-    records::{BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord, SamplingMeasure},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
     shapes::ShapePlugin,
-    utils::{vector::*, Float, Int},
 };
 use num_traits::Zero;
 

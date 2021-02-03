@@ -1,9 +1,9 @@
-use crate::utils::parsing::from_texture_or_array;
+use crate::base::parsing::from_texture_or_array;
 use crate::{
-    emitters::EmitterPlugin, gen_struct_config, records::DirectLightRecord, textures::Texture,
-    utils::vector::*, utils::Float,
+    base::records::DirectLightRecord, base::vector::*, base::Float, emitters::EmitterPlugin,
+    gen_struct_config, textures::Texture,
 };
-use crate::{records::PositionRecord, textures::TextureConfig};
+use crate::{base::records::PositionRecord, textures::TextureConfig};
 use std::fmt::Debug;
 
 /// A constant emitter
@@ -36,7 +36,7 @@ impl EmitterPlugin for Constant {
         todo!()
     }
 
-    fn eval(&self, _emit_pos_rec: &crate::records::PositionRecord, _dir: &Vector3f) -> Color3f {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Color3f {
         todo!()
     }
 

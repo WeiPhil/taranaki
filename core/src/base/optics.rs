@@ -1,4 +1,4 @@
-use crate::utils::{vector::Vector3f, Float};
+use crate::base::{vector::Vector3f, Float};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
 #[inline(always)]

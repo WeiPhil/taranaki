@@ -1,4 +1,4 @@
-use crate::utils::{vector::*, Float, UInt};
+use crate::base::{vector::*, Float, UInt};
 use exr::prelude::simple_image::*;
 use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
 

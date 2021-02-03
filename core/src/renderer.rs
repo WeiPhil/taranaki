@@ -1,12 +1,12 @@
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use crate::{
+    base::{bitmap::Bitmap, vector::*, Float, UInt},
     film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     sensors::SensorPlugin,
-    utils::{bitmap::Bitmap, vector::*, Float, UInt},
 };
 use log::info;
 use rayon::prelude::*;

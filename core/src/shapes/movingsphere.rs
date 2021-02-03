@@ -1,18 +1,18 @@
 use crate::emitters::EmitterConfig;
 use crate::{
-    bbox::Bbox3f,
+    base::bbox::Bbox3f,
+    base::ray::Ray,
+    base::records::{DirectLightRecord, ItsRecord, PositionRecord},
+    base::{frame::Frame, vector::*, Float, *},
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
-    ray::Ray,
-    records::{DirectLightRecord, PositionRecord},
     shapes::instance::InstanceConfig,
     textures::TextureConfig,
-    utils::{frame::Frame, vector::*, Float, *},
 };
 use crate::{bsdfs::DiffuseConfig, gen_struct_config};
 use std::{fmt::Debug, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
+use super::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 pub struct MovingSphere {
     /// Unique shape id added at creation

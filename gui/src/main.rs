@@ -1,6 +1,6 @@
 use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
-use taranaki_core::{parser::TnkiParser, utils::logger};
+use taranaki_core::{base::logger, parser::TnkiParser};
 use taranaki_gui::gui::Gui;
 
 fn main() {

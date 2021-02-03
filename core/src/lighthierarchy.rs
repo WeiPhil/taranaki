@@ -2,15 +2,15 @@ use core::panic;
 use std::sync::Arc;
 
 use crate::{
+    base::ray::Ray,
+    base::records::{DirectLightRecord, SamplingMeasure},
+    base::vector::Color3f,
+    base::Float,
     emitters::{Emitter, EmitterPlugin},
-    ray::Ray,
-    records::{DirectLightRecord, SamplingMeasure},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
     shapes::ShapePlugin,
-    utils::vector::Color3f,
-    utils::Float,
 };
 /**
  *  A simplistic light hierarchy to sample lights efficiently.

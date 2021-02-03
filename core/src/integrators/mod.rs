@@ -5,8 +5,8 @@ pub mod pathbsdf;
 pub mod pathnee;
 pub mod simple;
 
-use crate::{gen_enum_config, ray::Ray, scene::Scene};
-use crate::{samplers::Sampler, utils::vector::Color3f};
+use crate::{base::ray::Ray, gen_enum_config, scene::Scene};
+use crate::{base::vector::Color3f, samplers::Sampler};
 
 use self::ao::*;
 use self::normal::*;

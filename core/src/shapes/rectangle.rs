@@ -1,25 +1,24 @@
 use crate::bsdfs::DiffuseConfig;
 use crate::emitters::EmitterConfig;
 use crate::{
-    bbox::Bbox3f,
-    bsdfs::Bsdf,
-    emitters::Emitter,
-    gen_struct_config,
-    ray::Ray,
-    records::{DirectLightRecord, PositionRecord},
-    shapes::instance::InstanceConfig,
-    textures::TextureConfig,
-    utils::{
+    base::{
+        bbox::Bbox3f,
         frame::Frame,
+        ray::Ray,
+        records::{DirectLightRecord, ItsRecord, PositionRecord, SamplingMeasure},
         transform::{Transform, TransformConfig},
         vector::*,
         Float,
     },
+    bsdfs::{Bsdf, BsdfConfig},
+    emitters::Emitter,
+    gen_struct_config,
+    shapes::instance::InstanceConfig,
+    textures::TextureConfig,
 };
-use crate::{bsdfs::BsdfConfig, records::SamplingMeasure};
 use std::{fmt::Debug, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
+use super::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 
 /// A z axis aligned rectangle in [-1,1] x [-1,1]
 pub struct Rectangle {

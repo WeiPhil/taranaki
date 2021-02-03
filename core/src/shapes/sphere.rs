@@ -1,22 +1,22 @@
 use crate::emitters::EmitterConfig;
 use crate::{
-    bbox::Bbox3f,
-    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
-    emitters::Emitter,
-    ray::Ray,
-    records::{DirectLightRecord, PositionRecord, SamplingMeasure},
-    shapes::instance::InstanceConfig,
-    utils::{
+    base::{
+        bbox::Bbox3f,
         frame::Frame,
+        ray::Ray,
+        records::{DirectLightRecord, ItsRecord, PositionRecord, SamplingMeasure},
         transform::{Transform, TransformConfig},
         vector::*,
         Float, *,
     },
+    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
+    emitters::Emitter,
+    shapes::instance::InstanceConfig,
 };
 use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Debug, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
+use super::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
 pub struct Sphere {
     /// Unique shape id added at creation
     shape_id: ShapeId,

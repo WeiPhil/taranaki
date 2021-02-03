@@ -1,13 +1,16 @@
 pub mod bitmap;
-pub mod common;
 pub mod frame;
 pub mod logger;
+pub mod optics;
 #[macro_use]
 pub mod parsing;
+pub mod bbox;
 pub mod debug;
 pub mod microfacet;
 pub mod pmf;
 pub mod random;
+pub mod ray;
+pub mod records;
 pub mod transform;
 pub mod vector;
 pub mod warp;

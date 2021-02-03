@@ -5,7 +5,7 @@ use std::{
 
 use super::Float;
 use crate::{
-    gen_enum_config, gen_struct_config, ray::Ray, utils::parsing::from_rows, utils::vector::*,
+    base::parsing::from_rows, base::ray::Ray, base::vector::*, gen_enum_config, gen_struct_config,
 };
 use na::{
     Affine3, Matrix3, Matrix4, Perspective3, Projective3, Rotation3, SimilarityMatrix3,

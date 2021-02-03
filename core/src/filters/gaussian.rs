@@ -1,5 +1,5 @@
 use super::RecFilterPlugin;
-use crate::{gen_struct_config, utils::Float};
+use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
 /**

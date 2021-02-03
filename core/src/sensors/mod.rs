@@ -5,8 +5,8 @@ pub use perspective::*;
 use std::sync::Arc;
 pub use thinlens::*;
 
-use crate::{film::Film, gen_enum_config, utils::vector::Point2f};
-use crate::{ray::Ray, samplers::Sampler};
+use crate::{base::ray::Ray, samplers::Sampler};
+use crate::{base::vector::Point2f, film::Film, gen_enum_config};
 
 /// A generic Sensor enum to store concrete types that implement the SensorPlugin trait
 #[enum_dispatch(SensorPlugin)]

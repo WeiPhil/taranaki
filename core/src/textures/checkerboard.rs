@@ -1,6 +1,6 @@
 use super::TexturePlugin;
+use crate::base::vector::*;
 use crate::gen_struct_config;
-use crate::utils::vector::*;
 use std::fmt::Debug;
 
 /// A checkerboard texture given two colors, the uv_scale defines the frequency of the pattern

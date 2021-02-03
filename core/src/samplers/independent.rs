@@ -1,7 +1,7 @@
 use super::{Sampler, SamplerPlugin};
 use crate::{
+    base::{random::PCG32, vector::*, Float, UInt},
     gen_struct_config,
-    utils::{random::PCG32, vector::*, Float, UInt},
 };
 use std::fmt::Debug;
 

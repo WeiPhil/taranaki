@@ -1,15 +1,15 @@
 use crate::{
+    base::ray::Ray,
+    base::records::{BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord},
+    base::{vector::*, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
-    ray::Ray,
-    records::{BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
     shapes::ShapePlugin,
-    utils::{vector::*, Int},
 };
 
 pub struct PathNeeIntegrator {

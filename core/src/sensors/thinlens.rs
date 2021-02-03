@@ -1,12 +1,12 @@
 use super::SensorPlugin;
 use crate::{
+    base::ray::Ray,
+    base::transform::{Transform, TransformConfig},
+    base::{vector::*, warp, Float},
     film::{Film, FilmConfig},
     gen_struct_config,
-    ray::Ray,
     samplers::Sampler,
     samplers::SamplerPlugin,
-    utils::transform::{Transform, TransformConfig},
-    utils::{vector::*, warp, Float},
 };
 use std::{fmt::Debug, sync::Arc};
 

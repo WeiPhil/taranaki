@@ -1,9 +1,9 @@
 use crate::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{vector::*, warp, Float},
     bsdfs::BsdfPlugin,
     gen_struct_config,
-    records::{BsdfComponent, BsdfRecord},
     textures::*,
-    utils::{vector::*, warp, Float},
 };
 use std::fmt::Debug;
 

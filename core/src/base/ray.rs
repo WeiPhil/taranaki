@@ -1,6 +1,6 @@
 use na::UniformNorm;
 
-use crate::utils::{vector::*, Float, INF};
+use crate::base::{vector::*, Float, INF};
 use std::fmt::Debug;
 
 /// Epsilon to not self-intersect the geometry at the origin

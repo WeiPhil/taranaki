@@ -1,8 +1,8 @@
-use super::{BsdfPlugin, BsdfRecord};
+use super::BsdfPlugin;
 use crate::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{frame::Frame, optics::*, vector::*, Float},
     gen_struct_config,
-    records::BsdfComponent,
-    utils::{common::*, frame::Frame, vector::*, Float},
 };
 use std::fmt::Debug;
 pub struct Dielectric {

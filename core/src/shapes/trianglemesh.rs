@@ -1,17 +1,19 @@
 use crate::{
-    bbox::Bbox3f,
+    base::{
+        bbox::Bbox3f,
+        frame::Frame,
+        ray::Ray,
+        ray::RAY_EPSILON,
+        records::{DirectLightRecord, PositionRecord, SamplingMeasure},
+        transform::{Transform, TransformConfig},
+        pmf::PMF, vector::*, Float
+    },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
+    emitters::EmitterConfig,
     gen_struct_config,
-    ray::Ray,
-    records::{DirectLightRecord, PositionRecord, SamplingMeasure},
-    utils::{pmf::PMF, vector::*, Float},
-};
-use crate::{emitters::EmitterConfig, ray::RAY_EPSILON};
-use crate::{shapes::instance::InstanceConfig, utils::frame::Frame};
-use crate::{
+    shapes::instance::InstanceConfig,
     textures::TextureConfig,
-    utils::transform::{Transform, TransformConfig},
 };
 use core::panic;
 use std::io::BufReader;

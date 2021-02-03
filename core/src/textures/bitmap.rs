@@ -1,14 +1,14 @@
 use super::TexturePlugin;
+use crate::base;
+use crate::base::vector::*;
 use crate::gen_struct_config;
-use crate::utils;
-use crate::utils::vector::*;
+use base::{Float, UInt};
 use std::{fmt::Debug, path::PathBuf};
-use utils::{Float, UInt};
 
 /// A bitmap texture
 #[derive(Clone)]
 pub struct Bitmap {
-    bitmap: utils::bitmap::Bitmap,
+    bitmap: base::bitmap::Bitmap,
 }
 
 gen_struct_config!(BitmapConfig for Bitmap, { filename: PathBuf where "default_filename" = PathBuf::new() });
@@ -17,7 +17,7 @@ impl Bitmap {
     /// Create a new constant texture with the given color
     pub fn new(config: BitmapConfig) -> Bitmap {
         Bitmap {
-            bitmap: utils::bitmap::Bitmap::from_file(&config.filename),
+            bitmap: base::bitmap::Bitmap::from_file(&config.filename),
         }
     }
 }

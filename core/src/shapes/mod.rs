@@ -10,13 +10,13 @@ pub use self::{
 };
 
 use crate::{
-    bbox::Bbox3f,
+    base::bbox::Bbox3f,
+    base::ray::Ray,
+    base::records::{DirectLightRecord, ItsRecord, PositionRecord},
+    base::{vector::Vector2f, Float, UInt},
     emitters::Emitter,
     gen_enum_config,
     mediums::{Homogeneous, Medium, MediumRef},
-    ray::Ray,
-    records::{DirectLightRecord, ItsRecord, PositionRecord},
-    utils::{vector::Vector2f, Float, UInt},
 };
 
 use std::sync::atomic::AtomicU32;

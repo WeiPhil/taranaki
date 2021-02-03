@@ -1,11 +1,11 @@
 use std::fmt::Debug;
 
 use crate::{
+    base::records::{DirectLightRecord, PositionRecord, SamplingMeasure},
+    base::Float,
+    base::{vector::*, INV_4PI, PI},
     emitters::EmitterPlugin,
     gen_struct_config,
-    records::{DirectLightRecord, PositionRecord, SamplingMeasure},
-    utils::Float,
-    utils::{vector::*, INV_4PI, PI},
 };
 
 #[derive(Clone)]

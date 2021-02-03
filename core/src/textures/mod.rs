@@ -2,8 +2,8 @@ pub mod bitmap;
 pub mod checkerboard;
 pub mod constant;
 
+use crate::base::vector::*;
 use crate::gen_enum_config;
-use crate::utils::vector::*;
 pub use bitmap::Bitmap as BitmapTexture;
 pub use bitmap::BitmapConfig as BitmapTextureConfig;
 pub use checkerboard::Checkerboard as CheckerboardTexture;

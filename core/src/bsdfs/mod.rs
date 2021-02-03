@@ -11,10 +11,10 @@ pub use self::{
 };
 
 use crate::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{vector::*, Float},
     gen_enum_config,
     phases::{PhaseFunction, PhaseFunctionConfig},
-    records::{BsdfComponent, BsdfRecord},
-    utils::{vector::*, Float},
 };
 use std::fmt::Debug;
 

@@ -1,14 +1,14 @@
 use crate::{
+    base::ray::Ray,
+    base::records::{BsdfRecord, PositionRecord},
+    base::{vector::*, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
     integrators::SamplingIntegratorPlugin,
-    ray::Ray,
-    records::{BsdfRecord, PositionRecord},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     shapes::ShapePlugin,
-    utils::{vector::*, Int},
 };
 
 pub struct PathBsdfIntegrator {
