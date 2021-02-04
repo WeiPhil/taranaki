@@ -75,6 +75,9 @@ pub trait MicrofacetDistributionPlugin {
 
     /// Returns wether the distribution is anisotropic
     fn anisotropic(&self) -> bool;
+
+    // Returns the roughness parmeter of the distribution
+    fn roughness(&self) -> Vector2f;
 }
 
 pub struct BeckmannDistribtion {
@@ -283,6 +286,10 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
     fn anisotropic(&self) -> bool {
         self.alpha_x != self.alpha_y
     }
+
+    fn roughness(&self) -> Vector2f {
+        Vector2f::new(self.alpha_x, self.alpha_y)
+    }
 }
 
 impl GGXDistribution {
@@ -394,5 +401,9 @@ impl MicrofacetDistributionPlugin for GGXDistribution {
 
     fn anisotropic(&self) -> bool {
         self.alpha_x != self.alpha_y
+    }
+
+    fn roughness(&self) -> Vector2f {
+        Vector2f::new(self.alpha_x, self.alpha_y)
     }
 }

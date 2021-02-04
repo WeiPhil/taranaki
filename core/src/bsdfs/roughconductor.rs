@@ -1,0 +1,159 @@
+use super::BsdfPlugin;
+
+use crate::{
+    base::records::{BsdfComponent, BsdfRecord},
+    base::{
+        frame::Frame,
+        microfacet::MicrofacetDistributionPlugin,
+        microfacet::{BeckmannDistribtion, GGXDistribution, MicrofacetDistribution},
+        optics::fresnel_complex_exact,
+        parsing::from_array2f_or_float,
+        vector::*,
+        Float,
+    },
+    gen_struct_config,
+};
+
+use std::fmt::Debug;
+pub struct RoughConductor {
+    /// Relative index of refraction eta = n_t / n_i
+    eta: Color3f,
+    /// Absorption coefficient kappa = k_t / n_i
+    kappa: Color3f,
+    /// Microfacet distribution
+    micro_dist: MicrofacetDistribution,
+}
+
+gen_struct_config!(RoughConductorConfig for RoughConductor, {
+    #[serde(deserialize_with = "from_array2f_or_float")]
+    alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
+    /// Relative index of refraction
+    eta : Color3f where "default_eta" = Color3f::new(1.0,1.0,1.0),
+    /// Absorption coefficient
+    kappa : Color3f where "default_kappa" = Color3f::zeros(),
+    /// Microfacet distribution model used
+    distribution : String where "default_distribution" = String::from("ggx")
+});
+
+impl RoughConductor {
+    pub fn new(config: RoughConductorConfig) -> RoughConductor {
+        let alpha = config.alpha;
+        let micro_dist: MicrofacetDistribution;
+        micro_dist = match config.distribution.as_ref() {
+            "ggx" => GGXDistribution::new(alpha.x, alpha.y).into(),
+            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
+            _ => {
+                panic!(
+                    "[RoughConductor] expects \"ggx\" or \"beckmann\" as microfacet distribution!"
+                )
+            }
+        };
+
+        RoughConductor {
+            micro_dist,
+            eta: config.eta,
+            kappa: config.kappa,
+        }
+    }
+}
+
+impl BsdfPlugin for RoughConductor {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+        // If the incident direction is not in the right hemisphere
+        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
+            return Color3f::zeros();
+        }
+
+        bsdf_rec.eta = 1.0;
+
+        // Sample the distribution of visible microfacet normal
+        let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
+
+        // Avoids a rare case where the normal constructed had infinite slope
+        if !m.x.is_finite() || !m.y.is_finite() {
+            return Color3f::new(0.0, 0.0, 0.0);
+        }
+
+        // Reflected incident direction about m
+        bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
+        bsdf_rec.sampled_component = BsdfComponent::GLOSSY_REFLECTION;
+
+        let cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
+        if cos_theta_wo <= 0.0 {
+            return Color3f::new(0.0, 0.0, 0.0);
+        }
+
+        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+        let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
+
+        // eval / pdf
+        f * g1
+    }
+
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+        if let Some(wo) = &bsdf_rec.wo {
+            let cos_theta_i = Frame::cos_theta(&bsdf_rec.wi);
+
+            // Check that we are on the correct side of the hemisphere
+            if cos_theta_i <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+                return Color3f::zeros();
+            }
+
+            // Compute half-vector
+            let wh = (bsdf_rec.wi + wo).normalize();
+
+            let d = self.micro_dist.eval(&wh);
+
+            if d == 0.0 {
+                return Color3f::zeros();
+            }
+            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
+            let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&wh), &self.eta, &self.kappa);
+
+            // The cos_theta(wo) factor in the denominator cancels out because
+            // we evalute eval * cos_theta(wo)
+            f * g * d / (4.0 * cos_theta_i)
+        } else {
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        }
+    }
+
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+        if let Some(wo) = &bsdf_rec.wo {
+            if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+                return 0.0;
+            }
+            let m = (bsdf_rec.wi + wo).normalize();
+
+            let d = self.micro_dist.eval(&m);
+            let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+
+            if d == 0.0 {
+                return 0.0;
+            }
+
+            // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
+            d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
+        } else {
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        }
+    }
+
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+        (self.sample(bsdf_rec, sample), self.pdf(bsdf_rec))
+    }
+
+    fn components(&self) -> BsdfComponent {
+        BsdfComponent::DIRAC_REFLECTION
+    }
+}
+
+impl Debug for RoughConductor {
+    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
+        write!(
+            fmt,
+            "RoughConductor [ eta : {} , kappa : {}]",
+            self.eta, self.kappa
+        )
+    }
+}

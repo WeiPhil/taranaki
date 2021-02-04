@@ -69,11 +69,12 @@ impl BsdfPlugin for Dielectric {
     }
 
     fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
-        // No energy loss
-        Color3f::new(1.0, 1.0, 1.0)
+        // TODO : allow the eval to be evaluated correctly only if very close to the perfectly specular direction
+        Color3f::repeat(1.0)
     }
 
     fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
+        // TODO : allow the pdf to be evaluated if very close to the perfectly specular direction
         // The probability of sampling a dirac distribution is 0
         0.0
     }

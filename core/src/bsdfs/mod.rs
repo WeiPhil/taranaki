@@ -1,13 +1,12 @@
 pub mod conductor;
 pub mod dielectric;
 pub mod diffuse;
-pub mod mirror;
 pub mod null;
-pub mod roughmirror;
+pub mod roughconductor;
 pub mod roughplastic;
 
 pub use self::{
-    conductor::*, dielectric::*, diffuse::*, mirror::*, null::*, roughmirror::*, roughplastic::*,
+    conductor::*, dielectric::*, diffuse::*, null::*, roughconductor::*, roughplastic::*,
 };
 
 use crate::{
@@ -23,11 +22,10 @@ use std::fmt::Debug;
 #[derive(Debug)]
 pub enum Bsdf {
     Dielectric(Dielectric),
-    Mirror(Mirror),
-    Conductor(Conductor),
     Diffuse(Diffuse),
     RoughPlastic(RoughPlastic),
-    RoughMirror(RoughMirror),
+    Conductor(Conductor),
+    RoughConductor(RoughConductor),
     PhaseFunction(PhaseFunction),
     Null(Null),
 }
@@ -35,10 +33,9 @@ pub enum Bsdf {
 gen_enum_config!(BsdfConfig for Bsdf, {
     Dielectric as "dielectric" : DielectricConfig,
     Conductor as "conductor" : ConductorConfig,
-    Mirror as "mirror" : MirrorConfig,
     Diffuse as "diffuse" : DiffuseConfig,
     RoughPlastic as "roughplastic" : RoughPlasticConfig,
-    RoughMirror as "roughmirror" : RoughMirrorConfig,
+    RoughConductor as "roughconductor" : RoughConductorConfig,
     PhaseFunction as "phase" : PhaseFunctionConfig,
     Null as "null" : NullConfig,
 });

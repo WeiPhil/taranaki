@@ -1,4 +1,7 @@
-use crate::base::{vector::Vector3f, Float};
+use crate::base::{
+    vector::{Color3f, Vector3f},
+    Float,
+};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
 #[inline(always)]
@@ -18,7 +21,7 @@ pub fn refract(w: &Vector3f, cos_theta_t: Float, eta: Float, inv_eta: Float) -> 
 
 /// Schlick's approximation of the fresnel for dielectric
 #[inline(always)]
-pub fn schlick(cos_theta: Float, eta: Float) -> Float {
+pub fn fresnel_schlick(cos_theta: Float, eta: Float) -> Float {
     let r0 = (1.0 - eta) / (1.0 + eta);
     let r0 = r0 * r0;
     r0 + (1.0 - r0) * (1.0 - cos_theta).powi(5)
@@ -55,9 +58,9 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
     }
     let mut cos_theta_t = (1.0 - sin_theta_sqr).sqrt();
 
-    // The reflectance for s-polarized light
+    // The reflectance for s-polarized (German - senkrecht) light
     let rs = (cos_theta_i - eta * cos_theta_t) / (cos_theta_i + eta * cos_theta_t);
-    // The reflectance for p-polarized light
+    // The reflectance for p-polarized (parallel) light
     let rp = (eta * cos_theta_i - cos_theta_t) / (eta * cos_theta_i + cos_theta_t);
 
     // Make sure the transmitted cos_theta is on the opposite side of the incident cos_theta
@@ -67,3 +70,62 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
 
     return (cos_theta_t, (rs * rs + rp * rp) * 0.5);
 }
+
+/**
+ *  Computes the complex fresnel and the transmitted direction's cos_theta for a given incident
+ *  direction's cos_theta and the complex index of refraction given by ior = eta + i * kappa
+ *  The function assumes that the exterior medium is always a dielectric medium with ior n_i.
+ *  We then define eta = n_t / n_i and kappa = k_t / eta_i where the complex index of refraction
+ *  of the conductor is n_complex = n_t + i * k_t.
+ *  More info in https://seblagarde.wordpress.com/2013/04/29/memo-on-fresnel-equations/
+ */
+pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Color3f, kappa: &Color3f) -> Color3f {
+    let cos_theta_i_sqr = cos_theta_i * cos_theta_i;
+    let sin_theta_i_sqr = 1.0 - cos_theta_i_sqr;
+    let eta_sqr = eta.component_mul(&eta);
+    let kappa_sqr = kappa.component_mul(&kappa);
+
+    let t0: Color3f = eta_sqr - kappa_sqr - Color3f::repeat(sin_theta_i_sqr);
+    let a2plusb2: Color3f =
+        (t0.component_mul(&t0) + 4.0 * eta_sqr.component_mul(&kappa_sqr)).map(Float::sqrt);
+
+    let t1: Color3f = a2plusb2 + Color3f::repeat(cos_theta_i_sqr);
+    let a: Color3f = (0.5 * (a2plusb2 + t0)).map(Float::sqrt);
+    let t2: Color3f = 2.0 * a * cos_theta_i;
+    // The reflectance for s-polarized (German - senkrecht) light
+    let rs = (t1 - t2).component_div(&(t1 + t2));
+
+    let t3: Color3f =
+        cos_theta_i_sqr * a2plusb2 + Color3f::repeat(sin_theta_i_sqr * sin_theta_i_sqr);
+    let t4: Color3f = t2 * sin_theta_i_sqr;
+    // The reflectance for p-polarized (parallel) light
+    let rp = rs.component_mul(&(t3 - t4)).component_div(&(t3 + t4));
+
+    0.5 * (rp + rs)
+}
+
+// /**
+//  *  This is a faster approximation of fresnel_complex_exact assuming only an air-conductor interface
+//  *  with ior_air = 1.0 instead of 1.000293.
+//  */
+// pub fn fresnel_complex_approx(cos_theta_i: Float, eta: Color3f, kappa: Color3f) -> Float {
+//     let cos_theta_i_sqr = cos_theta_i * cos_theta_i;
+//     let sin_theta_i_sqr = 1.0 - cos_theta_i_sqr;
+//     let eta_sqr = eta * eta;
+//     let kappa_sqr = kappa * kappa;
+
+//     let t0 = eta_sqr - kappa_sqr - sin_theta_i_sqr;
+//     let a2plusb2 = (t0 * t0 + 4 * eta_sqr * kappa_sqr).sqrt();
+//     let t1 = a2plusb2 + cos_theta_i_sqr;
+//     let a = (0.5 * (a2plusb2 + t0)).sqrt();
+//     let t2 = 2.0 * a * cos_theta_i;
+//     // The reflectance for s-polarized (German - senkrecht) light
+//     let rs = (t1 - t2) / (t1 + t2);
+
+//     let t3 = cos_theta_i_sqr * a2plusb2 + sin_theta_i_sqr * sin_theta_i_sqr;
+//     let t4 = t2 * sin_theta_i_sqr;
+//     // The reflectance for p-polarized (parallel) light
+//     let rp = rs * (t3 - t4) / (t3 + t4);
+
+//     0.5 * (rp + rs)
+// }

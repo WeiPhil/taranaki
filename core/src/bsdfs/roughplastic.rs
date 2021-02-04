@@ -21,8 +21,6 @@ pub struct RoughPlastic {
     eta: Float,
     /// Inverse of the relative index of refraction
     inv_eta: Float,
-    /// Roughness of the material (alpha_x, alpha_y)
-    _alpha: Vector2f,
     /// Microfacet distribution
     micro_dist: MicrofacetDistribution,
     /// Albedo of the diffuse component
@@ -40,7 +38,7 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     int_ior : Float where "default_int_ior" = 1.5046 ,
     /// Albedo of the diffuse component
     kd : Color3f where "default_kd" = Color3f::new(0.5,0.5,0.5),
-    ///
+    /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });
 
@@ -62,7 +60,6 @@ impl RoughPlastic {
             eta,
             inv_eta: 1.0 / eta,
             micro_dist,
-            _alpha: alpha,
             kd: config.kd,
             ks: 1.0 - config.kd.max(),
         }
@@ -77,7 +74,7 @@ impl BsdfPlugin for RoughPlastic {
             return Color3f::zeros();
         }
 
-        /* Relative index of refraction */
+        // Relative index of refraction
         bsdf_rec.eta = 1.0;
 
         let mut sample = sample;
@@ -172,9 +169,7 @@ impl BsdfPlugin for RoughPlastic {
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        let sample = self.sample(bsdf_rec, sample);
-        let pdf = self.pdf(bsdf_rec);
-        (sample, pdf)
+        (self.sample(bsdf_rec, sample), self.pdf(bsdf_rec))
     }
 
     fn components(&self) -> BsdfComponent {
