@@ -2,5 +2,6 @@
 /*.exr
 /*.png
 /data/ajax.obj
+Cargo.lock
 .taplo.toml
 .DS_Store

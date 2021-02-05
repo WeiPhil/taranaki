@@ -23,34 +23,34 @@ pub type Rotation3f = Rotation3<Float>;
 pub type Perspective3f = Perspective3<Float>;
 
 #[derive(Debug, Clone, Copy)]
-pub struct Transform {
+pub struct Transform3 {
     matrix: Matrix4f,
     inv_matrix: Matrix4f,
 }
 
-impl Display for Transform {
+impl Display for Transform3 {
     fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(fmt, "{}", self.matrix)
     }
 }
 
-impl Transform {
-    pub fn new(config: TransformConfig) -> Transform {
-        let mut transform = Transform::identity();
+impl Transform3 {
+    pub fn new(config: Transform3Config) -> Transform3 {
+        let mut transform = Transform3::identity();
 
         // We apply transformations in the reverse order such that the listed transforms are applied in logical order
         for transform_config in config.0.into_iter().rev() {
-            let next_transform: Transform = match transform_config {
-                TransformVariantConfig::RawMatrix(config) => Transform::raw(config.matrix),
-                TransformVariantConfig::Scaling(config) => Transform::scale(config.scale),
-                TransformVariantConfig::Translation(config) => {
-                    Transform::translation(config.translate)
+            let next_transform: Transform3 = match transform_config {
+                Transform3VariantConfig::RawMatrix(config) => Transform3::raw(config.matrix),
+                Transform3VariantConfig::Scaling(config) => Transform3::scale(config.scale),
+                Transform3VariantConfig::Translation(config) => {
+                    Transform3::translation(config.translate)
                 }
-                TransformVariantConfig::Rotation(config) => {
-                    Transform::axis_rotation(Unit::new_normalize(config.axis), config.angle)
+                Transform3VariantConfig::Rotation(config) => {
+                    Transform3::axis_rotation(Unit::new_normalize(config.axis), config.angle)
                 }
-                TransformVariantConfig::Lookat(config) => {
-                    Transform::lookat(config.origin, config.target, config.up)
+                Transform3VariantConfig::Lookat(config) => {
+                    Transform3::lookat(config.origin, config.target, config.up)
                 }
             };
             transform *= next_transform;
@@ -63,39 +63,39 @@ impl Transform {
         &self.matrix
     }
 
-    /// Returns the inverse Transform
-    pub fn inverse(&self) -> Transform {
-        Transform {
+    /// Returns the inverse of Transform3
+    pub fn inverse(&self) -> Transform3 {
+        Transform3 {
             matrix: self.inv_matrix,
             inv_matrix: self.matrix,
         }
     }
 
-    /// Returns the transpose Transform
-    pub fn transpose(&self) -> Transform {
-        Transform {
+    /// Returns the transpose of the Transform3
+    pub fn transpose(&self) -> Transform3 {
+        Transform3 {
             matrix: self.matrix.transpose(),
             inv_matrix: self.inv_matrix.transpose(),
         }
     }
 
-    pub fn identity() -> Transform {
-        Transform {
+    pub fn identity() -> Transform3 {
+        Transform3 {
             matrix: Matrix4f::identity(),
             inv_matrix: Matrix4f::identity(),
         }
     }
 
-    pub fn raw(matrix: Matrix4f) -> Transform {
+    pub fn raw(matrix: Matrix4f) -> Transform3 {
         let transform = Transform3f::from_matrix_unchecked(matrix);
-        Transform {
+        Transform3 {
             matrix,
             inv_matrix: transform.inverse().into_inner(),
         }
     }
 
-    pub fn translation(translation: Vector3f) -> Transform {
-        Transform {
+    pub fn translation(translation: Vector3f) -> Transform3 {
+        Transform3 {
             matrix: Matrix4f::from_rows(&[
                 [1.0, 0.0, 0.0, translation.x].into(),
                 [0.0, 1.0, 0.0, translation.y].into(),
@@ -111,8 +111,8 @@ impl Transform {
         }
     }
 
-    pub fn scale(scale: Vector3f) -> Transform {
-        Transform {
+    pub fn scale(scale: Vector3f) -> Transform3 {
+        Transform3 {
             matrix: Matrix4f::from_rows(&[
                 [scale.x, 0.0, 0.0, 0.0].into(),
                 [0.0, scale.y, 0.0, 0.0].into(),
@@ -129,21 +129,21 @@ impl Transform {
     }
 
     #[inline(always)]
-    pub fn uniform_scale(scale: Float) -> Transform {
-        Transform::scale(Vector3f::new(scale, scale, scale))
+    pub fn uniform_scale(scale: Float) -> Transform3 {
+        Transform3::scale(Vector3f::new(scale, scale, scale))
     }
 
-    pub fn axis_rotation(axis: Unit<Vector3f>, angle: Float) -> Transform {
+    pub fn axis_rotation(axis: Unit<Vector3f>, angle: Float) -> Transform3 {
         let transform = Transform3f::from_matrix_unchecked(
             Rotation3f::from_axis_angle(&axis, angle.to_radians()).to_homogeneous(),
         );
-        Transform {
+        Transform3 {
             matrix: transform.into_inner(),
             inv_matrix: transform.inverse().into_inner(),
         }
     }
 
-    pub fn perspective(aspect: f32, fovy: f32, znear: f32, zfar: f32) -> Transform {
+    pub fn perspective(aspect: f32, fovy: f32, znear: f32, zfar: f32) -> Transform3 {
         let tan_half_fov = 1.0 / (fovy * 0.5).tan();
 
         let mut matrix = Matrix4f::zeros();
@@ -156,13 +156,13 @@ impl Transform {
 
         let transform = Transform3f::from_matrix_unchecked(matrix);
 
-        Transform {
+        Transform3 {
             matrix: transform.into_inner(),
             inv_matrix: transform.inverse().into_inner(),
         }
     }
 
-    pub fn lookat(origin: Point3f, target: Point3f, up: Vector3f) -> Transform {
+    pub fn lookat(origin: Point3f, target: Point3f, up: Vector3f) -> Transform3 {
         // Camera direction looking at z
         let z_axis: Vector3f = (target - origin).normalize();
         let x_axis: Vector3f = up.normalize().cross(&z_axis).normalize();
@@ -176,7 +176,7 @@ impl Transform {
 
         let transform = Transform3f::from_matrix_unchecked(lookat);
 
-        Transform {
+        Transform3 {
             matrix: transform.into_inner(),
             inv_matrix: transform.inverse().into_inner(),
         }
@@ -197,7 +197,7 @@ impl Transform {
 
 macro_rules! impl_transform_mul_variant {
     ($self:ident,$other:ident; $withtype:ty => $result:block) => {
-        impl Mul<$withtype> for Transform {
+        impl Mul<$withtype> for Transform3 {
             type Output = $withtype;
 
             fn mul($self, $other: $withtype) -> $withtype {
@@ -205,7 +205,7 @@ macro_rules! impl_transform_mul_variant {
             }
         }
 
-        impl Mul<$withtype> for &Transform {
+        impl Mul<$withtype> for &Transform3 {
             type Output = $withtype;
 
             fn mul($self, $other: $withtype) -> $withtype {
@@ -213,7 +213,7 @@ macro_rules! impl_transform_mul_variant {
             }
         }
 
-        impl Mul<&$withtype> for Transform {
+        impl Mul<&$withtype> for Transform3 {
             type Output = $withtype;
 
             fn mul($self, $other: &$withtype) -> $withtype {
@@ -221,7 +221,7 @@ macro_rules! impl_transform_mul_variant {
             }
         }
 
-        impl Mul<&$withtype> for &Transform {
+        impl Mul<&$withtype> for &Transform3 {
             type Output = $withtype;
 
             fn mul($self, $other: &$withtype) -> $withtype {
@@ -231,8 +231,8 @@ macro_rules! impl_transform_mul_variant {
     };
 }
 
-impl_transform_mul_variant!(self, other; Transform => {
-    Transform {
+impl_transform_mul_variant!(self, other; Transform3 => {
+    Transform3 {
         matrix : self.matrix * other.matrix,
         inv_matrix: other.inv_matrix * self.inv_matrix,
     }
@@ -254,16 +254,16 @@ impl_transform_mul_variant!(self, ray; Ray => {
     transformed_ray
 });
 
-impl MulAssign for Transform {
+impl MulAssign for Transform3 {
     fn mul_assign(&mut self, rhs: Self) {
         self.matrix *= rhs.matrix;
         self.inv_matrix = rhs.inv_matrix * self.inv_matrix;
     }
 }
 
-// Different abstract representation of a transform
+// Different abstract representation of a 3d transform
 // used for scene configuration files
-gen_enum_config!(TransformVariantConfig, {
+gen_enum_config!(Transform3VariantConfig, {
     RawMatrix as "raw" : RawMatrixConfig,
     Scaling as "scaling" : ScalingConfig,
     Translation as "translation" : TranslationConfig,
@@ -271,8 +271,8 @@ gen_enum_config!(TransformVariantConfig, {
     Lookat as "lookat" : LookatConfig,
 });
 
-gen_struct_config!(TransformConfig for Transform, {
-    Vec<TransformVariantConfig> = vec![TransformVariantConfig::RawMatrix(RawMatrixConfig::default())]
+gen_struct_config!(Transform3Config for Transform3, {
+    Vec<Transform3VariantConfig> = vec![Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())]
 });
 
 // A raw matrix

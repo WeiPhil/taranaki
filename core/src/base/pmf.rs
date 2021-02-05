@@ -1,6 +1,6 @@
 use crate::superslice::Ext;
 
-use super::Float;
+use super::{Float, Int};
 /**
  *  A probabilty mass function (pmf) defining a discrete probability distribution.
  *  Given a uniform 1D sample the PMF can be sampled and give back a corresponding index and probability.
@@ -70,12 +70,12 @@ impl PMF {
 
     /// Returns the index associated with the uniformly distributed sample
     pub fn sample(&self, sample: Float) -> usize {
-        assert!(self.cdf.len() > 1);
+        debug_assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
         // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
-        (self.cdf.lower_bound_by(|x| x.partial_cmp(&sample).unwrap()) - 1)
+        (self.cdf.lower_bound_by(|x| x.partial_cmp(&sample).unwrap()) as Int - 1)
             .max(0)
-            .min(self.cdf.len() - 2)
+            .min(self.cdf.len() as Int - 2) as usize
     }
 
     /**
@@ -83,7 +83,7 @@ impl PMF {
      *  and renormalizes the sample value for subsequent re-use
      */
     pub fn sample_reuse(&self, sample: &mut Float) -> usize {
-        assert!(self.cdf.len() > 1);
+        debug_assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
         // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
         let index = self.sample(*sample);

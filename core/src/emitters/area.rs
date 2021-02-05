@@ -50,7 +50,7 @@ impl EmitterPlugin for Area {
     }
 
     fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
-        // Check that we are not on the backside of the light
+        // Check that we are not on the backside of the light assuming dir to point to the light
         if dir.dot(&emit_pos_rec.n) < 0.0 {
             self.radiance.eval(Point2f::origin())
         } else {

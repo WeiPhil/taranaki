@@ -18,7 +18,7 @@ use std::fmt::Debug;
 pub struct RoughConductor {
     /// Relative index of refraction eta = n_t / n_i
     eta: Color3f,
-    /// Absorption coefficient kappa = k_t / n_i
+    /// Extinction coefficient kappa = k_t / n_i
     kappa: Color3f,
     /// Microfacet distribution
     micro_dist: MicrofacetDistribution,
@@ -28,9 +28,9 @@ gen_struct_config!(RoughConductorConfig for RoughConductor, {
     #[serde(deserialize_with = "from_array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
     /// Relative index of refraction
-    eta : Color3f where "default_eta" = Color3f::new(1.0,1.0,1.0),
-    /// Absorption coefficient
-    kappa : Color3f where "default_kappa" = Color3f::zeros(),
+    eta : Color3f where "default_eta" = Color3f::zeros(),
+    /// Extinction coefficient
+    kappa : Color3f where "default_kappa" = Color3f::new(1.0,1.0,1.0),
     /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });

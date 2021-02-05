@@ -3,7 +3,7 @@ use crate::{
         bbox::Bbox3f,
         ray::Ray,
         records::{DirectLightRecord, ItsRecord, PositionRecord},
-        transform::{Transform, TransformConfig},
+        transform::{Transform3, Transform3Config},
         vector::*,
         Float,
     },
@@ -44,7 +44,7 @@ gen_struct_config!(CubeConfig for Cube, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
 });
 
 #[rustfmt::skip]
@@ -62,7 +62,7 @@ impl Cube {
         let mut triangles = Vec::with_capacity(CUBE_FACES.len());
         let mut vertex_normals = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
         let mut vertex_text_coords = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
-        let to_world = Transform::from(config.to_world);
+        let to_world = Transform3::from(config.to_world);
 
         for i in 0..CUBE_VERTEX_POSITIONS.len() {
             let vertex = Point3f::new(

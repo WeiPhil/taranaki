@@ -117,24 +117,26 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                         .lighthierarchy
                         .sample_direct(scene, &mut direct_light_rec, true, sampler);
 
-                // set the outgoing direction to point to the emitter
-                let bsdf_rec = BsdfRecord::from_its(&its)
-                    .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
+                if !emitted_rad.is_zero() {
+                    // set the outgoing direction to point to the emitter
+                    let bsdf_rec = BsdfRecord::from_its(&its)
+                        .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
 
-                // The eval function takes into account the cosine factor for the geometric term
-                // (the other cosine term is handled in the light hierarchy)
-                let bsdf_eval = its.bsdf.eval(&bsdf_rec);
+                    // The eval function takes into account the cosine factor for the geometric term
+                    // (the other cosine term is handled in the light hierarchy)
+                    let bsdf_eval = its.bsdf.eval(&bsdf_rec);
 
-                if !bsdf_eval.is_zero() && !emitted_rad.is_zero() {
-                    // Compute the probability of hypothetically sampling this direction with bsdf sampling
-                    let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
+                    if !bsdf_eval.is_zero() {
+                        // Compute the probability of hypothetically sampling this direction with bsdf sampling
+                        let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
 
-                    // Get the probability that this direction was sampled
-                    let emitter_pdf = direct_light_rec.pdf;
+                        // Get the probability that this direction was sampled
+                        let emitter_pdf = direct_light_rec.pdf;
 
-                    // add the MIS weightted light contribution to the final estimate
-                    incident_rad += mis_weight(emitter_pdf, bsdf_pdf)
-                        * throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                        // add the MIS weightted light contribution to the final estimate
+                        incident_rad += mis_weight(emitter_pdf, bsdf_pdf)
+                            * throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                    }
                 }
             }
 
@@ -171,17 +173,19 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                     // Get the probability of sampling that direction using bsdf sampling
                     let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
 
-                    // Fill in the direct light record and ask the light hierarchy for the pdf in Solid Angle Measure
+                    // Fill in the direct light record to later get the pdf from the light hierarchy
                     direct_light_rec = direct_light_rec
                         .fill_with_emit_its(&emit_its)
                         .with_measure(SamplingMeasure::SolidAngle);
 
-                    let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
+                    let emitter_value =
+                        emitter.eval(&direct_light_rec.emit_pos_rec.as_ref().unwrap(), &ray.dir);
 
-                    let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
-
-                    incident_rad +=
-                        mis_weight * throughput.component_mul(&emitter.emitted_radiance(&-ray.dir));
+                    if !emitter_value.is_zero() {
+                        let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
+                        let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
+                        incident_rad += mis_weight * throughput.component_mul(&emitter_value);
+                    }
                 }
             }
 

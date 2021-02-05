@@ -3,10 +3,10 @@ name = "Simple Cornell Box with Ajax Bust"
 
 [sampler]
 type = "independent"
-sample_count = 256
+sample_count = 32
 
 [integrator]
-type = "path_bsdf"
+type = "path"
 max_depth = -1
 
 [sensor]

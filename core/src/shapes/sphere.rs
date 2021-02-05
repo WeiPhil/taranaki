@@ -5,7 +5,7 @@ use crate::{
         frame::Frame,
         ray::Ray,
         records::{DirectLightRecord, ItsRecord, PositionRecord, SamplingMeasure},
-        transform::{Transform, TransformConfig},
+        transform::{Transform3, Transform3Config},
         vector::*,
         Float, *,
     },
@@ -29,7 +29,7 @@ pub struct Sphere {
     /// Optional associated emitter
     emitter: Option<Arc<Emitter>>,
     /// Non-uniform scales not allowed TODO: check for nonunform scales
-    world_to_object: Transform,
+    world_to_object: Transform3,
     /// The surface area of the sphere
     area: Float,
     /// The inverse of the surface area of the sphere
@@ -42,19 +42,19 @@ gen_struct_config!(SphereConfig for Sphere, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
 });
 
 impl Sphere {
     pub fn new(config: SphereConfig) -> Sphere {
-        let translation = Transform::translation(config.center.coords);
+        let translation = Transform3::translation(config.center.coords);
 
-        let mut object_to_world = Transform::from(config.to_world);
+        let mut object_to_world = Transform3::from(config.to_world);
 
         let mut radius = (object_to_world * Vector3f::new(1.0, 0.0, 0.0)).norm();
 
         let inv_rad = 1.0 / radius;
-        let unscale = Transform::uniform_scale(inv_rad);
+        let unscale = Transform3::uniform_scale(inv_rad);
         radius *= config.radius;
 
         object_to_world = object_to_world * unscale * translation;
@@ -74,13 +74,10 @@ impl Sphere {
     }
 
     /// Computes the uv coordinate for a sphere. (for a unit sphere centered at the origin)
-    /// u and v are respectively theta and phi in spherical coordinates
+    /// u and v are calculated from theta and phi in spherical coordinates
     fn get_uv(&self, pos: Point3f) -> Point2f {
-        let mut phi = pos.y.atan2(pos.x);
-        if phi < 0.0 {
-            phi += 2.0 * PI;
-        }
-        let theta = (na::clamp(pos.z / self.radius, -1.0, 1.0)).acos();
+        let phi = pos.z.atan2(pos.x) + PI;
+        let theta = (na::clamp(pos.y / self.radius, -1.0, 1.0)).acos();
         Point2f::new(phi * INV_2PI, theta * INV_PI)
     }
 }

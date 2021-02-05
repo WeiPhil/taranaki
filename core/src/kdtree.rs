@@ -681,9 +681,6 @@ impl KDTree {
             let mut node = &self.nodes[0];
 
             loop {
-                if ray.max_t < min_t {
-                    break;
-                }
                 // process interior node
                 if !node.is_leaf() {
                     // Compute the parametric distance t of the split plane
@@ -736,7 +733,7 @@ impl KDTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if let Some(_) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray) {
+                        if self.shapes[shape_idx].shadow_ray_intersect(prim_idx, &ray) {
                             return true;
                         }
                     } else {
@@ -746,7 +743,7 @@ impl KDTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if let Some(_) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray) {
+                            if self.shapes[shape_idx].shadow_ray_intersect(prim_idx, &ray) {
                                 return true;
                             }
                         }

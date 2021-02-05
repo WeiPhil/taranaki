@@ -1,6 +1,6 @@
 use crate::base::{vector::*, Float, UInt};
-use exr::prelude::simple_image::*;
-use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
+use exr::prelude::*;
+use std::{ffi::OsStr, fmt::Debug, fs::File, io::BufReader, path::PathBuf};
 
 #[derive(Clone)]
 pub struct Bitmap {
@@ -21,24 +21,77 @@ impl Bitmap {
 
     /// Create a bitmap from an image file
     pub fn from_file(filename: &PathBuf) -> Bitmap {
-        let file = File::open(filename).expect("Problem opening the image file");
-        // Using a BufWriter is ESSENTIAL, else a lock is taken at each write reducing speed a lot
-
-        let image_format;
-
-        if filename.ends_with(".png") {
-            image_format = image::ImageFormat::Png;
-        } else if filename.ends_with(".exr") {
-            todo!("exr image support");
-        } else if filename.ends_with(".tiff") {
-            image_format = image::ImageFormat::Tiff;
-        } else if filename.ends_with(".gif") {
-            image_format = image::ImageFormat::Gif;
-        } else if filename.ends_with(".jpg") {
-            image_format = image::ImageFormat::Jpeg;
+        let bitmap = if filename
+            .extension()
+            .map(|ext| ext == "exr")
+            .unwrap_or(false)
+        {
+            Bitmap::load_exr(&filename)
+        } else if filename
+            .extension()
+            .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
+            .unwrap_or(false)
+        {
+            Bitmap::load_png_gif_jpg_tiff(&filename)
         } else {
-            panic!("Unsupported file format for Bitmap!");
+            panic!("Unsupported image file format!");
+        };
+
+        info!("Successfully loaded bitmap: {:?}", bitmap);
+
+        bitmap
+    }
+
+    pub fn width(&self) -> UInt {
+        self.resolution.x
+    }
+
+    pub fn height(&self) -> UInt {
+        self.resolution.y
+    }
+
+    pub fn resolution(&self) -> &Vector2u {
+        &self.resolution
+    }
+
+    pub fn at(&self, pos: Point2u) -> Color3f {
+        self.data[(self.resolution.x * pos.y + pos.x) as usize]
+    }
+
+    pub fn write(&self, filename: &PathBuf) {
+        let mut filename = filename.clone();
+        if filename.extension().and_then(OsStr::to_str) == Some("exr") {
+            self.write_exr(&filename);
+        } else if filename
+            .extension()
+            .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
+            .unwrap_or(false)
+        {
+            self.write_png_gif_jpg_tiff(&filename);
+        } else {
+            warn!("Did not found any compatible image format, falling back to .exr");
+            filename.set_extension("exr");
+            self.write_exr(&filename);
         }
+    }
+
+    /// Loads png, gif, jpg and tiff files from disk and stores them in an internal Bitmap structure
+    fn load_png_gif_jpg_tiff(filename: &PathBuf) -> Bitmap {
+        let file = File::open(filename).expect("Problem opening the image file");
+
+        let extension = filename.extension().and_then(OsStr::to_str);
+
+        let image_format = if extension == Some("png") {
+            image::ImageFormat::Png
+        } else if extension == Some("tiff") {
+            image::ImageFormat::Tiff
+        } else if extension == Some("gif") {
+            image::ImageFormat::Gif
+        } else if extension == Some("jpg") || extension == Some("jpeg") {
+            image::ImageFormat::Jpeg
+        } else {
+            panic!("Unsupported image file format!");
+        };
 
         let buf = BufReader::new(file);
         let image = image::load(buf, image_format).unwrap();
@@ -71,54 +124,14 @@ impl Bitmap {
                 )
             })
             .collect();
-        let bitmap = Bitmap {
+        Bitmap {
             data,
             resolution,
             pixel_format: String::from("rgb"),
-        };
-
-        info!("Successfully loaded bitmap: {:?}", bitmap);
-
-        bitmap
-    }
-
-    pub fn width(&self) -> UInt {
-        self.resolution.x
-    }
-
-    pub fn height(&self) -> UInt {
-        self.resolution.y
-    }
-
-    pub fn resolution(&self) -> &Vector2u {
-        &self.resolution
-    }
-
-    pub fn at(&self, pos: Point2u) -> Color3f {
-        self.data[(self.resolution.x * pos.y + pos.x) as usize]
-    }
-
-    pub fn write(&self, filename: &PathBuf) {
-        let mut filename = filename.clone();
-        if filename
-            .extension()
-            .map(|ext| ext == "exr")
-            .unwrap_or(false)
-        {
-            self.write_exr(&filename);
-        } else if filename
-            .extension()
-            .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
-            .unwrap_or(false)
-        {
-            self.write_png_gif_jpg_tiff(&filename);
-        } else {
-            warn!("Did not found any compatible image format, falling back to .exr");
-            filename.set_extension("exr");
-            self.write_exr(&filename);
         }
     }
 
+    /// Writes png, gif, jpg and tiff files to the disk
     fn write_png_gif_jpg_tiff(&self, filename: &PathBuf) {
         // We make sure to invert the y axis to write the image correctly
         let buffer: Vec<u8> = self
@@ -143,6 +156,11 @@ impl Bitmap {
         .unwrap()
     }
 
+    /// Loads openexr format from the specified filename
+    fn load_exr(filename: &PathBuf) -> Bitmap {
+        todo!()
+    }
+
     /// Writes openexr format to the specified filename
     fn write_exr(&self, filename: &PathBuf) {
         let mut r_data = Vec::with_capacity(self.data.len());
@@ -154,37 +172,27 @@ impl Bitmap {
             b_data.push(pixel.z as f32);
         }
 
-        let r = Channel::color_data("R".try_into().unwrap(), Samples::F32(r_data));
-        let g = Channel::color_data("G".try_into().unwrap(), Samples::F32(g_data));
-        let b = Channel::color_data("B".try_into().unwrap(), Samples::F32(b_data));
+        let r = AnyChannel::new("R", FlatSamples::F32(r_data));
+        let g = AnyChannel::new("G", FlatSamples::F32(g_data));
+        let b = AnyChannel::new("B", FlatSamples::F32(b_data));
 
         if self.pixel_format != "rgb" {
             panic!("Unsupported pixel_format {}", self.pixel_format);
         }
 
-        let layer;
+        let mut layer = Layer::new(
+            (self.resolution.x as usize, self.resolution.y as usize),
+            LayerAttributes::named("final"),
+            Encoding::FAST_LOSSLESS,
+            AnyChannels::sorted(smallvec![r, g, b]),
+        );
 
-        // Nice for debuging pixel just add the pixels here
-        if !cfg!(feature = "pixel_debug") {
-            layer = Layer::new(
-                "test-image".try_into().unwrap(),
-                (self.resolution.x as usize, self.resolution.y as usize),
-                smallvec![r, g, b],
-            );
-        } else {
-            layer = Layer::new("test-image".try_into().unwrap(), (1, 1), smallvec![r, g, b]);
-        }
+        layer.attributes.owner = Some(Text::from("Philippe Weier"));
+        layer.attributes.comments = Some(Text::from("Rendered in Taranaki"));
 
-        // lossless Run-length enconding of the exrs
-        let mut layer = layer
-            .with_compression(Compression::RLE)
-            .with_block_format(None, attribute::LineOrder::Increasing);
-
-        layer.attributes.owner = Some("Philippe Weier".try_into().unwrap());
-        layer.attributes.comments = Some("Rendered in Taranaki".try_into().unwrap());
-
-        Image::new_from_single_layer(layer)
-            .write_to_file(filename, write_options::high())
+        Image::from_single_layer(layer)
+            .write()
+            .to_file(filename)
             .unwrap();
     }
 }

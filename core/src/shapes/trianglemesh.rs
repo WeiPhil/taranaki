@@ -2,11 +2,13 @@ use crate::{
     base::{
         bbox::Bbox3f,
         frame::Frame,
+        pmf::PMF,
         ray::Ray,
         ray::RAY_EPSILON,
         records::{DirectLightRecord, PositionRecord, SamplingMeasure},
-        transform::{Transform, TransformConfig},
-        pmf::PMF, vector::*, Float
+        transform::{Transform3, Transform3Config},
+        vector::*,
+        Float,
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
@@ -75,7 +77,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
 });
 
 impl Clone for TriangleMesh {
@@ -93,7 +95,7 @@ impl Clone for TriangleMesh {
 
 impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
-        let to_world = Transform::from(config.to_world);
+        let to_world = Transform3::from(config.to_world);
 
         // We ignore any materials defined in the file for now
         let models = match tobj::load_obj_buf(
@@ -595,7 +597,17 @@ impl Triangle {
                 };
                 let geo_frame = Frame::from_vector(geo_n);
 
-                // TODO : replace U,V with the given texture coordinates!
+                // TODO : check correctness
+                let uv_coords = if let Some(texcoords) = trimesh.vertex_text_coords() {
+                    let uv0: Point2f = texcoords[self.indexes[0]];
+                    let uv1: Point2f = texcoords[self.indexes[1]];
+                    let uv2: Point2f = texcoords[self.indexes[2]];
+                    Point2f::from(
+                        (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
+                    )
+                } else {
+                    Point2f::from(bary.yz())
+                };
 
                 return Some(ItsRecord::new(
                     sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
@@ -603,7 +615,7 @@ impl Triangle {
                     p,
                     geo_frame,
                     sh_frame,
-                    Point2f::from(bary.yz()),
+                    uv_coords,
                     trimesh.bsdf(),
                     ShapeRef::TriangleMesh(trimesh),
                 ));

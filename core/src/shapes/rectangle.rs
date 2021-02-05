@@ -6,7 +6,7 @@ use crate::{
         frame::Frame,
         ray::Ray,
         records::{DirectLightRecord, ItsRecord, PositionRecord, SamplingMeasure},
-        transform::{Transform, TransformConfig},
+        transform::{Transform3, Transform3Config},
         vector::*,
         Float,
     },
@@ -27,8 +27,8 @@ pub struct Rectangle {
     bsdf: Arc<Bsdf>,
     emitter: Option<Arc<Emitter>>,
     /// Shears not allowed TODO: check for shears
-    object_to_world: Transform,
-    world_to_object: Transform,
+    object_to_world: Transform3,
+    world_to_object: Transform3,
     /// The surface area of the rectangle
     area: Float,
     /// The inverse of the surface area of the rectangle
@@ -41,13 +41,13 @@ gen_struct_config!(RectangleConfig for Rectangle, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
 });
 
 impl Rectangle {
     pub fn new(config: RectangleConfig) -> Rectangle {
-        let object_to_world: Transform = config.to_world.into();
-        let world_to_object: Transform = object_to_world.inverse();
+        let object_to_world: Transform3 = config.to_world.into();
+        let world_to_object: Transform3 = object_to_world.inverse();
 
         let side_x = object_to_world * Vector3f::new(2.0, 0.0, 0.0);
         let side_y = object_to_world * Vector3f::new(0.0, 2.0, 0.0);

@@ -2,7 +2,7 @@ use crate::{
     base::{
         frame::Frame,
         records::{DirectLightRecord, ItsRecord, PositionRecord},
-        transform::{Transform, TransformConfig},
+        transform::{Transform3, Transform3Config},
         vector::Vector2f,
         Float,
         {bbox::Bbox3f, ray::Ray},
@@ -23,15 +23,15 @@ pub struct Instance {
     /// Unique shape id added at creation (independent of the instance)
     shape_id: ShapeId,
     shape: Arc<Shape>,
-    object_to_world: Transform,
+    object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Arc<Bsdf>>,
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
     #[serde(skip)]
-    shape: Weak<Shape> where "default_shape" = Weak::new() ,
-    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    shape: Weak<Shape> where "default_shape" = Weak::new(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     bsdf: Option<BsdfConfig> where "default_bsdf" = None,
 });
 

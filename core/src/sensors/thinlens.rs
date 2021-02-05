@@ -1,7 +1,7 @@
 use super::SensorPlugin;
 use crate::{
     base::ray::Ray,
-    base::transform::{Transform, TransformConfig},
+    base::transform::{Transform3, Transform3Config},
     base::{vector::*, warp, Float},
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -18,11 +18,11 @@ pub struct Thinlens {
     /// The distance (z) at which the focus plane is located
     focus_dist: Float,
     /// Transformation to be applied to any ray sent by the camera
-    camera_to_world: Transform,
+    camera_to_world: Transform3,
     /// Transformation from normalized image plane coordinates to camera space.
-    sample_to_camera: Transform,
+    sample_to_camera: Transform3,
     /// Transformation from camera space to normalized image plane coordinates.
-    camera_to_sample: Transform,
+    camera_to_sample: Transform3,
     /// Shutter open time for motion blur
     shutter_start: Float,
     /// Shutter close time for motion blur
@@ -31,7 +31,7 @@ pub struct Thinlens {
 
 gen_struct_config!(ThinlensConfig for Thinlens, {
     film: FilmConfig where "default_film" = FilmConfig::default(),
-    to_world: TransformConfig where "default_to_world" = TransformConfig::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     fov : Float where "default_fov" = 30.0,
     aperture: Float where "default_aperture" = 0.0,
     focus_dist: Float where "default_focus_dist" = 0.0,
@@ -49,12 +49,12 @@ impl Thinlens {
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective =
-            Transform::perspective(film.aspect_ratio, config.fov.to_radians(), z_near, z_far);
+            Transform3::perspective(film.aspect_ratio, config.fov.to_radians(), z_near, z_far);
 
         // After projecting into clip space we rescale the image space between 0 and 1 and make sure
         // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
-        let to_ndc = Transform::scale(Vector3f::new(0.5, -0.5, 1.0))
-            * Transform::translation(Vector3f::new(1.0, -1.0, 0.0));
+        let to_ndc = Transform3::scale(Vector3f::new(0.5, -0.5, 1.0))
+            * Transform3::translation(Vector3f::new(1.0, -1.0, 0.0));
 
         /* Applies a perspective projection followed by a translation and
         scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
