@@ -1,4 +1,4 @@
-# This is a scene configuration file for Taranaki
+# Configuration file for Taranaki
 name = "Simple Cornell Box"
 
 [sampler]
@@ -20,16 +20,16 @@ fov = 27.7856
   [sensor.film]
   width = 800
   height = 600
-  # [sensor.film.crop_region]                                                                                                                                      
-# min = [150, 340]                                                                                                                                      
-# max = [360, 560]                                                                                                                      
-#  middle of the scene                                                                                                          
-# [sensor.film.crop_region]                                                                                                      
-# min = [300, 190]                                                                                                      
-# max = [400, 290]                                            
-#  sphere 1 only                    
-# [sensor.film.crop_region]                              
-# min = [469, 350]                              
+  # [sensor.film.crop_region]                                                                                                                                          
+# min = [150, 340]                                                                                                                                          
+# max = [360, 560]                                                                                                                          
+#  middle of the scene                                                                                                              
+# [sensor.film.crop_region]                                                                                                          
+# min = [300, 190]                                                                                                          
+# max = [400, 290]                                                
+#  sphere 1 only                        
+# [sensor.film.crop_region]                                  
+# min = [469, 350]                                  
 # max = [556, 476]
 
 [[shape]]

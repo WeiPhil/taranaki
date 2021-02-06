@@ -145,6 +145,6 @@ impl TnkiParser {
             };
         }
 
-        parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere, MovingSphere)
+        parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)
     }
 }

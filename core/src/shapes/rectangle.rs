@@ -102,7 +102,7 @@ impl ShapePlugin for Rectangle {
             return None;
         }
 
-        let uv = Point2f::new(0.5 * (local_p.x + 1.0), 0.5 * (local_p.y + 1.0));
+        let uv = 0.5 * (local_p.xy() + Vector2f::repeat(1.0));
 
         // Both the shading and geometric frame are equivalent for rectangles
         let sh_frame = self.frame.clone();

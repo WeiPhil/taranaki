@@ -597,11 +597,11 @@ impl Triangle {
                 };
                 let geo_frame = Frame::from_vector(geo_n);
 
-                // TODO : check correctness
+                // Handle any potential uv texture coordinates stored in the mesh
                 let uv_coords = if let Some(texcoords) = trimesh.vertex_text_coords() {
-                    let uv0: Point2f = texcoords[self.indexes[0]];
-                    let uv1: Point2f = texcoords[self.indexes[1]];
-                    let uv2: Point2f = texcoords[self.indexes[2]];
+                    let uv0 = texcoords[self.indexes[0]];
+                    let uv1 = texcoords[self.indexes[1]];
+                    let uv2 = texcoords[self.indexes[2]];
                     Point2f::from(
                         (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
                     )

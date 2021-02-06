@@ -1,12 +1,27 @@
 use crate::base::{vector::*, Float, UInt};
-use exr::prelude::*;
-use std::{ffi::OsStr, fmt::Debug, fs::File, io::BufReader, path::PathBuf};
+use exr::prelude as exrs;
+use image::codecs::hdr;
+use std::{
+    ffi::OsStr,
+    fmt::Debug,
+    fs::File,
+    io::{BufReader, BufWriter},
+    path::PathBuf,
+};
+
+#[derive(Clone, Debug, Copy, PartialEq)]
+pub enum PixelFormat {
+    RGB,
+    RGBA,
+    XYZ,
+    XYZA,
+}
 
 #[derive(Clone)]
 pub struct Bitmap {
     data: Vec<Color3f>,   // pixel color data
-    resolution: Vector2u, //(x,y)
-    pixel_format: String,
+    resolution: Vector2u, // (x,y)
+    pixel_format: PixelFormat,
 }
 
 impl Bitmap {
@@ -15,7 +30,7 @@ impl Bitmap {
         Bitmap {
             data,
             resolution,
-            pixel_format: String::from("rgb"),
+            pixel_format: PixelFormat::RGB,
         }
     }
 
@@ -27,14 +42,18 @@ impl Bitmap {
             .unwrap_or(false)
         {
             Bitmap::load_exr(&filename)
+        } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
+            Bitmap::load_hdr(&filename)
         } else if filename
             .extension()
-            .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
+            .map(|ext| {
+                ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg" || ext == "hdr"
+            })
             .unwrap_or(false)
         {
             Bitmap::load_png_gif_jpg_tiff(&filename)
         } else {
-            panic!("Unsupported image file format!");
+            panic!("Unsupported image file format {:#?}!", filename.extension());
         };
 
         info!("Successfully loaded bitmap: {:?}", bitmap);
@@ -54,14 +73,24 @@ impl Bitmap {
         &self.resolution
     }
 
-    pub fn at(&self, pos: Point2u) -> Color3f {
+    pub fn at(&self, pos: Vector2u) -> Color3f {
         self.data[(self.resolution.x * pos.y + pos.x) as usize]
+    }
+
+    pub fn compute_mean(&self) -> Color3f {
+        let mut mean = Color3f::zeros();
+        for rgb in &self.data {
+            mean = mean + rgb;
+        }
+        (1.0 / self.data.len() as Float) * mean
     }
 
     pub fn write(&self, filename: &PathBuf) {
         let mut filename = filename.clone();
         if filename.extension().and_then(OsStr::to_str) == Some("exr") {
             self.write_exr(&filename);
+        } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
+            self.write_hdr(&filename);
         } else if filename
             .extension()
             .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
@@ -89,27 +118,16 @@ impl Bitmap {
             image::ImageFormat::Gif
         } else if extension == Some("jpg") || extension == Some("jpeg") {
             image::ImageFormat::Jpeg
+        } else if extension == Some("hdr") {
+            image::ImageFormat::Hdr
         } else {
-            panic!("Unsupported image file format!");
+            panic!("Unsupported image file format {:#?}!", extension);
         };
 
         let buf = BufReader::new(file);
         let image = image::load(buf, image_format).unwrap();
 
-        let max_value_norm;
-        match image.color() {
-            image::ColorType::Rgb8
-            | image::ColorType::L8
-            | image::ColorType::Rgba8
-            | image::ColorType::La8 => max_value_norm = 1.0 / 255.0,
-            image::ColorType::Rgb16
-            | image::ColorType::L16
-            | image::ColorType::Rgba16
-            | image::ColorType::La16 => max_value_norm = 1.0 / 65535.0,
-            _ => {
-                panic!("Unsuported format");
-            }
-        }
+        let normalization = 1.0 / 255.0;
         let image = image.into_rgb8();
         let resolution = Vector2u::new(image.width() as UInt, image.height() as UInt);
         let raw_data = image.into_raw();
@@ -117,17 +135,16 @@ impl Bitmap {
             .chunks_exact(3)
             .map(|rgb| {
                 // we just assume srgb profile images which is a good approximation in most case
-                // the best is still to use exrs!
+                // the best is still to use exrs or hdrs!
                 srgb_to_linear(
-                    Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
-                        * max_value_norm,
+                    Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float) * normalization,
                 )
             })
             .collect();
         Bitmap {
             data,
             resolution,
-            pixel_format: String::from("rgb"),
+            pixel_format: PixelFormat::RGB,
         }
     }
 
@@ -156,13 +173,37 @@ impl Bitmap {
         .unwrap()
     }
 
-    /// Loads openexr format from the specified filename
+    /// Loads an openexr image from the specified filename on disk
     fn load_exr(filename: &PathBuf) -> Bitmap {
-        todo!()
+        let image = exrs::read_first_rgba_layer_from_file(
+            filename,
+            |info| {
+                let empty_line = vec![Color3f::zeros(); info.resolution.width()];
+                vec![empty_line; info.resolution.height()]
+            },
+            |pixel_vector: &mut Vec<Vec<Color3f>>, position, pixel: exrs::RgbaPixel| {
+                pixel_vector[position.y()][position.x()] = Color3f::new(
+                    pixel.red.to_f32(),
+                    pixel.green.to_f32(),
+                    pixel.blue.to_f32(),
+                )
+            },
+        )
+        .unwrap();
+        let data_2d = image.layer_data.channel_data.storage;
+        let resolution = Vector2u::new(data_2d[0].len() as UInt, data_2d.len() as UInt);
+
+        let data = data_2d.into_iter().flatten().collect::<Vec<Color3f>>();
+        Bitmap {
+            data,
+            resolution,
+            pixel_format: PixelFormat::RGB,
+        }
     }
 
-    /// Writes openexr format to the specified filename
+    /// Writes an openexr image to the specified filename on disk
     fn write_exr(&self, filename: &PathBuf) {
+        use crate::exr::prelude::WritableImage;
         let mut r_data = Vec::with_capacity(self.data.len());
         let mut g_data = Vec::with_capacity(self.data.len());
         let mut b_data = Vec::with_capacity(self.data.len());
@@ -172,28 +213,67 @@ impl Bitmap {
             b_data.push(pixel.z as f32);
         }
 
-        let r = AnyChannel::new("R", FlatSamples::F32(r_data));
-        let g = AnyChannel::new("G", FlatSamples::F32(g_data));
-        let b = AnyChannel::new("B", FlatSamples::F32(b_data));
+        let r = exrs::AnyChannel::new("R", exrs::FlatSamples::F32(r_data));
+        let g = exrs::AnyChannel::new("G", exrs::FlatSamples::F32(g_data));
+        let b = exrs::AnyChannel::new("B", exrs::FlatSamples::F32(b_data));
 
-        if self.pixel_format != "rgb" {
-            panic!("Unsupported pixel_format {}", self.pixel_format);
+        if self.pixel_format != PixelFormat::RGB {
+            panic!("Unsupported pixel_format {:?}", self.pixel_format);
         }
 
-        let mut layer = Layer::new(
+        let mut layer = exrs::Layer::new(
             (self.resolution.x as usize, self.resolution.y as usize),
-            LayerAttributes::named("final"),
-            Encoding::FAST_LOSSLESS,
-            AnyChannels::sorted(smallvec![r, g, b]),
+            exrs::LayerAttributes::named("final"),
+            exrs::Encoding::FAST_LOSSLESS,
+            exrs::AnyChannels::sorted(smallvec![r, g, b]),
         );
 
-        layer.attributes.owner = Some(Text::from("Philippe Weier"));
-        layer.attributes.comments = Some(Text::from("Rendered in Taranaki"));
+        layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
+        layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
 
-        Image::from_single_layer(layer)
+        exrs::Image::from_single_layer(layer)
             .write()
             .to_file(filename)
             .unwrap();
+    }
+
+    /// Loads an hdr image from the specified filename on disk
+    fn load_hdr(filename: &PathBuf) -> Bitmap {
+        let file = File::open(filename).unwrap();
+        let reader = BufReader::new(file);
+
+        let hdr_decoder = hdr::HdrDecoder::new(reader).unwrap();
+        let resolution = Vector2u::new(hdr_decoder.metadata().width, hdr_decoder.metadata().height);
+
+        let mut data = Vec::with_capacity((resolution.x * resolution.y) as usize);
+        for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
+            data.push(Color3f::new(rgb[0], rgb[1], rgb[2]));
+        }
+        Bitmap {
+            data,
+            resolution,
+            pixel_format: PixelFormat::RGB,
+        }
+    }
+
+    /// Writes an hdr image from the specified filename on disk
+    fn write_hdr(&self, filename: &PathBuf) {
+        let buffer = BufWriter::new(File::create(&filename).unwrap());
+        let hdr_encoder = hdr::HdrEncoder::new(buffer);
+        let mut data = Vec::with_capacity((self.resolution.x * self.resolution.y) as usize);
+
+        for rgb in &self.data {
+            data.push(image::Rgb {
+                0: [rgb[0], rgb[1], rgb[2]],
+            });
+        }
+        hdr_encoder
+            .encode(
+                &data,
+                self.resolution.x as usize,
+                self.resolution.y as usize,
+            )
+            .expect("Error while writing hdr image");
     }
 }
 

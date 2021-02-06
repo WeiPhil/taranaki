@@ -200,9 +200,9 @@ macro_rules! gen_struct_config {
 
         $(
             paste!{
-            pub fn [<default_ $param>]() -> $typename{
-                $defaultvalue
-            }
+                pub fn [<default_ $param>]() -> $typename{
+                    $defaultvalue
+                }
             }
         )*
 
@@ -216,6 +216,7 @@ macro_rules! gen_struct_config {
         }
 
         impl $configstructname {
+            #[allow(dead_code)] // Not all config struct necesarly need this
             pub fn new( $( $param : $typename ),* ) -> Self {
                 $configstructname {
                     $($param),*

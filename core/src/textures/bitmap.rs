@@ -1,35 +1,57 @@
 use super::TexturePlugin;
-use crate::base;
-use crate::base::vector::*;
+use crate::base::{
+    bitmap::Bitmap as BitmapStorage,
+    transform::{Transform2, Transform2Config},
+    vector::*,
+    Float, UInt,
+};
 use crate::gen_struct_config;
-use base::{Float, UInt};
 use std::{fmt::Debug, path::PathBuf};
 
 /// A bitmap texture
 #[derive(Clone)]
 pub struct Bitmap {
-    bitmap: base::bitmap::Bitmap,
+    /// The underlying data
+    bitmap: BitmapStorage,
+    /// An optional transform to apply to the uv coordinates
+    transform: Transform2,
+    /// The mean value of the texture
+    mean: Color3f,
 }
 
-gen_struct_config!(BitmapConfig for Bitmap, { filename: PathBuf where "default_filename" = PathBuf::new() });
+gen_struct_config!(BitmapConfig for Bitmap, {
+    filename: PathBuf where "default_filename" = PathBuf::new(),
+    transform: Transform2Config where "default_transform" = Transform2Config::default(),
+});
 
 impl Bitmap {
     /// Create a new constant texture with the given color
     pub fn new(config: BitmapConfig) -> Bitmap {
+        let bitmap = BitmapStorage::from_file(&config.filename);
+        let mean = bitmap.compute_mean();
+
         Bitmap {
-            bitmap: base::bitmap::Bitmap::from_file(&config.filename),
+            bitmap,
+            transform: config.transform.into(),
+            mean,
         }
     }
 }
 
 impl TexturePlugin for Bitmap {
     fn eval(&self, uv: Point2f) -> Color3f {
+        let mut uv = self.transform * uv;
+        // Repeat textures
+        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
-        let mut pos = Point2u::new(
+        // Image-space and uv-space are not the same
+        // We can simply use v'= 1-v to get the correct pixel
+        let mut pos = Vector2u::new(
             (uv.x * width as Float) as UInt,
-            (uv.y * height as Float) as UInt,
+            ((1.0 - uv.y) * height as Float) as UInt,
         );
+        // Clamping to storage space
         if pos.x > width - 1 {
             pos.x = width - 1
         }
@@ -37,6 +59,10 @@ impl TexturePlugin for Bitmap {
             pos.y = height - 1
         }
         self.bitmap.at(pos)
+    }
+
+    fn mean(&self) -> Color3f {
+        self.mean
     }
 }
 

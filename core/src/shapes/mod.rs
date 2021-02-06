@@ -1,13 +1,10 @@
 pub mod cube;
 pub mod instance;
-pub mod movingsphere;
 pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;
 
-pub use self::{
-    cube::*, instance::Instance, movingsphere::*, rectangle::*, sphere::*, trianglemesh::*,
-};
+pub use self::{cube::*, instance::Instance, rectangle::*, sphere::*, trianglemesh::*};
 
 use crate::{
     base::bbox::Bbox3f,
@@ -33,7 +30,6 @@ pub type PrimIdx = usize;
 pub enum Shape {
     TriangleMesh(TriangleMesh),
     Sphere(Sphere),
-    MovingSphere(MovingSphere),
     Rectangle(Rectangle),
     Cube(Cube),
     Instance(Instance),
@@ -45,7 +41,6 @@ gen_enum_config!(ShapeConfig for Shape, {
     Rectangle as "rectangle" : RectangleConfig,
     Cube as "cube" : CubeConfig,
     Sphere as "sphere" : SphereConfig,
-    MovingSphere as "moving_sphere" : MovingSphereConfig,
 });
 
 /// A reference wrapper to a generic shape
@@ -53,7 +48,6 @@ gen_enum_config!(ShapeConfig for Shape, {
 pub enum ShapeRef<'shape> {
     TriangleMesh(&'shape TriangleMesh),
     Sphere(&'shape Sphere),
-    MovingSphere(&'shape MovingSphere),
     Rectangle(&'shape Rectangle),
     Cube(&'shape Cube),
     Instance(&'shape Instance),
@@ -135,7 +129,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.get_num_primitives(),
             ShapeRef::Sphere(shape) => shape.get_num_primitives(),
-            ShapeRef::MovingSphere(shape) => shape.get_num_primitives(),
             ShapeRef::Rectangle(shape) => shape.get_num_primitives(),
             ShapeRef::Cube(shape) => shape.get_num_primitives(),
             ShapeRef::Instance(shape) => shape.get_num_primitives(),
@@ -150,7 +143,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.get_shape_id(),
             ShapeRef::Sphere(shape) => shape.get_shape_id(),
-            ShapeRef::MovingSphere(shape) => shape.get_shape_id(),
             ShapeRef::Rectangle(shape) => shape.get_shape_id(),
             ShapeRef::Cube(shape) => shape.get_shape_id(),
             ShapeRef::Instance(shape) => shape.get_shape_id(),
@@ -166,7 +158,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Sphere(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::MovingSphere(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray),
@@ -181,7 +172,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::MovingSphere(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray),
@@ -196,7 +186,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::MovingSphere(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
@@ -211,7 +200,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Sphere(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::MovingSphere(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
@@ -226,7 +214,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.is_emitter(),
             ShapeRef::Sphere(shape) => shape.is_emitter(),
-            ShapeRef::MovingSphere(shape) => shape.is_emitter(),
             ShapeRef::Rectangle(shape) => shape.is_emitter(),
             ShapeRef::Cube(shape) => shape.is_emitter(),
             ShapeRef::Instance(shape) => shape.is_emitter(),
@@ -241,7 +228,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.emitter(),
             ShapeRef::Sphere(shape) => shape.emitter(),
-            ShapeRef::MovingSphere(shape) => shape.emitter(),
             ShapeRef::Rectangle(shape) => shape.emitter(),
             ShapeRef::Cube(shape) => shape.emitter(),
             ShapeRef::Instance(shape) => shape.emitter(),
@@ -261,7 +247,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
             ShapeRef::Sphere(shape) => shape.inverse_area(),
-            ShapeRef::MovingSphere(shape) => shape.inverse_area(),
             ShapeRef::Rectangle(shape) => shape.inverse_area(),
             ShapeRef::Cube(shape) => shape.inverse_area(),
             ShapeRef::Instance(shape) => shape.inverse_area(),
@@ -276,7 +261,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.area(),
             ShapeRef::Sphere(shape) => shape.area(),
-            ShapeRef::MovingSphere(shape) => shape.area(),
             ShapeRef::Rectangle(shape) => shape.area(),
             ShapeRef::Cube(shape) => shape.area(),
             ShapeRef::Instance(shape) => shape.area(),
@@ -291,7 +275,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.sample_position(sample),
             ShapeRef::Sphere(shape) => shape.sample_position(sample),
-            ShapeRef::MovingSphere(shape) => shape.sample_position(sample),
             ShapeRef::Rectangle(shape) => shape.sample_position(sample),
             ShapeRef::Cube(shape) => shape.sample_position(sample),
             ShapeRef::Instance(shape) => shape.sample_position(sample),
@@ -306,7 +289,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Sphere(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::MovingSphere(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Rectangle(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Cube(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Instance(shape) => shape.pdf_position(pos_sample),
@@ -321,7 +303,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Sphere(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::MovingSphere(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Rectangle(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Cube(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Instance(shape) => shape.sample_direct(direct_light_rec, sample),
@@ -336,7 +317,6 @@ impl ShapePlugin for ShapeRef<'_> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Sphere(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::MovingSphere(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Rectangle(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Cube(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Instance(shape) => shape.pdf_direct(direct_light_rec),

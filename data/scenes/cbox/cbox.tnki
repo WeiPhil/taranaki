@@ -1,4 +1,4 @@
-# This is a scene configuration file for Taranaki
+# Configuration file for Taranaki
 name = "Simple Cornell Box"
 
 [sampler]
@@ -7,7 +7,7 @@ sample_count = 512
 
 [integrator]
 type = "path"
-max_depth = 5
+max_depth = 3
 
 [sensor]
 type = "perspective"
@@ -20,13 +20,6 @@ fov = 27.7856
   [sensor.film]
   width = 800
   height = 600
-  # [sensor.film.crop_region]                          
-# min = [150, 340]                          
-# max = [360, 560]                          
-#  middle of the scene                          
-# [sensor.film.crop_region]                          
-# min = [300, 190]                          
-# max = [400, 290]
 
 [[shape]]
 type = "obj"
@@ -39,7 +32,7 @@ filename = "meshes/walls.obj"
 [[shape]]
 type = "obj"
 filename = "meshes/light.obj"
-
+  # to_world = [{ type = "translation", translate = [0, -0.3, 0] }]
   [shape.bsdf]
   type = "diffuse"
   albedo = [0.0, 0.0, 0.0]
@@ -48,47 +41,31 @@ filename = "meshes/light.obj"
   type = "area"
   radiance = [40, 40, 40]
 
-  # [[shape]]                                        
-# type = "obj"                                        
-# filename = "meshes/sphere1.obj"                                        
-#   [shape.bsdf]                                        
-#   type = "diffuse"                                        
-#   albedo = { type = "bitmap", filename = "../../textures/grid.png" }                                        
-#   # [0.5, 0.5, 0.5]
-
 [[shape]]
-type = "sphere"
-to_world = [
-  { type = "scaling", scale = [0.4, 0.4, 0.4] },
-  { type = "translation", translate = [0.5, 0.4, 0.0] },
-]
+type = "obj"
+filename = "meshes/sphere1.obj"
+
   [shape.bsdf]
   type = "diffuse"
-  albedo = { type = "bitmap", filename = "../../textures/earthmap.jpg" }
-  # [0.5, 0.5, 0.5]
+  albedo = [0.5, 0.5, 0.5]
 
 [[shape]]
 type = "obj"
 filename = "meshes/sphere2.obj"
-
   [shape.bsdf]
   type = "diffuse"
-  albedo = { type = "checkerboard", uv_scale = [5, 5] }
-  # albedo = [0.5, 0.5, 0.5]
+  albedo = [0.5, 0.5, 0.5]
 
 [[shape]]
 type = "obj"
 filename = "meshes/leftwall.obj"
   [shape.bsdf]
   type = "diffuse"
-  # albedo = [0.630, 0.065, 0.05]                              
-  albedo = { type = "bitmap", filename = "../../textures/kitchen_wood_diff_2k.png" }
-  # albedo = { type="checkerboard" }
+  albedo = [0.630, 0.065, 0.05]
 
 [[shape]]
 type = "obj"
 filename = "meshes/rightwall.obj"
   [shape.bsdf]
-  albedo = { type = "bitmap", filename = "../../textures/grid.png" }
-  # albedo = [0.161, 0.133, 0.427]                              
+  albedo = [0.161, 0.133, 0.427]
   type = "diffuse"

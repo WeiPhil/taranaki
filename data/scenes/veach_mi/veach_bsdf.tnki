@@ -1,5 +1,5 @@
-# This is a scene configuration file for Taranaki
-name = "Simple Cornell Box with Ajax Bust"
+# Configuration file for Taranaki
+name = "Scene inspired from Veach's scene for MIS"
 
 [sampler]
 type = "independent"
@@ -29,7 +29,7 @@ filename = "meshes/plate1.obj"
   [shape.bsdf]
   type = "roughplastic"
   distribution = "beckmann"
-  kd = [0.0175, 0.0225, 0.0325]
+  albedo = [0.0175, 0.0225, 0.0325]
   alpha = 0.005
 
 [[shape]]
@@ -39,7 +39,7 @@ filename = "meshes/plate2.obj"
   [shape.bsdf]
   type = "roughplastic"
   distribution = "beckmann"
-  kd = [0.0175, 0.0225, 0.0325]
+  albedo = [0.0175, 0.0225, 0.0325]
   alpha = 0.02
 
 [[shape]]
@@ -49,7 +49,7 @@ filename = "meshes/plate3.obj"
   [shape.bsdf]
   type = "roughplastic"
   distribution = "beckmann"
-  kd = [0.0175, 0.0225, 0.0325]
+  albedo = [0.0175, 0.0225, 0.0325]
   alpha = 0.05
 
 [[shape]]
@@ -68,7 +68,7 @@ filename = "meshes/plate4.obj"
   [shape.bsdf]
   type = "roughplastic"
   distribution = "beckmann"
-  kd = [0.0175, 0.0225, 0.0325]
+  albedo = [0.0175, 0.0225, 0.0325]
   alpha = 0.1
 
   ##### LIGHTS #####

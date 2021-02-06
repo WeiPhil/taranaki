@@ -73,11 +73,11 @@ impl Sphere {
         }
     }
 
-    /// Computes the uv coordinate for a sphere. (for a unit sphere centered at the origin)
+    /// Computes the uv coordinate for a sphere. (assuming a unit sphere centered at the origin)
     /// u and v are calculated from theta and phi in spherical coordinates
     fn get_uv(&self, pos: Point3f) -> Point2f {
-        let phi = pos.z.atan2(pos.x) + PI;
-        let theta = (na::clamp(pos.y / self.radius, -1.0, 1.0)).acos();
+        let phi = pos.x.atan2(pos.z) + PI;
+        let theta = PI - (na::clamp(pos.y / self.radius, -1.0, 1.0)).acos();
         Point2f::new(phi * INV_2PI, theta * INV_PI)
     }
 }

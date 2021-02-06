@@ -24,6 +24,10 @@ impl TexturePlugin for Constant {
     fn eval(&self, _uv: Point2f) -> Color3f {
         self.color
     }
+
+    fn mean(&self) -> Color3f {
+        self.color
+    }
 }
 
 impl Debug for Constant {

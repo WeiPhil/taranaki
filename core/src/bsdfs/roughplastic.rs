@@ -1,5 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
+    base::parsing::from_texture_or_array,
     base::records::{BsdfComponent, BsdfRecord},
     base::{
         frame::Frame,
@@ -13,6 +14,7 @@ use crate::{
         warp, Float, INV_PI,
     },
     gen_struct_config,
+    textures::{Texture, TextureConfig, TexturePlugin},
 };
 
 use std::fmt::Debug;
@@ -24,7 +26,7 @@ pub struct RoughPlastic {
     /// Microfacet distribution
     micro_dist: MicrofacetDistribution,
     /// Albedo of the diffuse component
-    kd: Color3f,
+    albedo: Texture,
     /// Specular normalization factor for energy conservation
     ks: Float,
 }
@@ -36,8 +38,8 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     ext_ior : Float where "default_ext_ior" = 1.000277 ,
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float where "default_int_ior" = 1.5046 ,
-    /// Albedo of the diffuse component
-    kd : Color3f where "default_kd" = Color3f::new(0.5,0.5,0.5),
+    #[serde(deserialize_with = "from_texture_or_array")]
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.5,0.5,0.5)),
     /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });
@@ -56,12 +58,15 @@ impl RoughPlastic {
             }
         };
 
+        let albedo = Texture::from(config.albedo);
+        let mean: Color3f = albedo.mean();
+
         RoughPlastic {
             eta,
             inv_eta: 1.0 / eta,
             micro_dist,
-            kd: config.kd,
-            ks: 1.0 - config.kd.max(),
+            albedo,
+            ks: 1.0 - mean.max(),
         }
     }
 }
@@ -133,13 +138,13 @@ impl BsdfPlugin for RoughPlastic {
 
             // Only diffuse component
             if d == 0.0 {
-                return self.kd * INV_PI * Frame::cos_theta(&wo);
+                return self.albedo.eval(bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo);
             }
             let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
             let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
 
             // Note that the cos_theta(wo) factor cancels out for the microfacet component
-            self.kd * INV_PI * Frame::cos_theta(&wo)
+            self.albedo.eval(bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo)
                 + Color3f::repeat(self.ks * (f * g * d) / (4.0 * cos_theta_i))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")

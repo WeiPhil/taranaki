@@ -1,4 +1,4 @@
-# This is a scene configuration file for Taranaki
+# Configuration file for Taranaki
 name = "Ajax ambient occlusion"
 
 [sampler]
@@ -28,7 +28,7 @@ filename = "../meshes/ajax.obj"
   type = "roughplastic"
   int_ior = 1.7
   alpha = [0.3, 0.3]
-  kd = [0.05, 0.2, 0.5]
+  albedo = [0.05, 0.2, 0.5]
 
 [[shape]]
 type = "obj"
