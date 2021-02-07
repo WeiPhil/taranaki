@@ -34,7 +34,7 @@ impl SamplingIntegratorPlugin for SimpleIntegrator {
 
             // set the outgoing direction to point to the emitter
             let bsdf_rec = BsdfRecord::from_its(&its)
-                .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
+                .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
 
             let bsdf_value = its.bsdf.eval(&bsdf_rec);
 

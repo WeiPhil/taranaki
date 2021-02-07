@@ -1,6 +1,12 @@
 use crate::{
-    base::ray::Ray, base::records::ItsRecord, emitters::Emitter, integrators::Integrator,
-    kdtree::KDTree, lighthierarchy::LightHierarchy, samplers::Sampler, sensors::Sensor,
+    base::ray::Ray,
+    base::{bbox::Bbox3f, records::ItsRecord},
+    emitters::Emitter,
+    integrators::Integrator,
+    kdtree::KDTree,
+    lighthierarchy::LightHierarchy,
+    samplers::Sampler,
+    sensors::Sensor,
     shapes::Shape,
 };
 use std::{fmt::Debug, sync::Arc};
@@ -30,6 +36,19 @@ pub struct Scene {
     emitters: Vec<Arc<Emitter>>,
 }
 
+/// A trait that can be implemented by members of the scene.
+/// This is usefull when a plugin needs additional information about the scene
+/// after the acceleration datastructure and has been set.
+#[enum_dispatch]
+pub trait ConfigureWithScene
+where
+    Self: Sized,
+{
+    fn configure_with_scene(&mut self, _scene: &mut Scene) {
+        ()
+    }
+}
+
 impl Scene {
     pub fn empty(sensor: Sensor, integrator: Integrator, sampler: Sampler) -> Scene {
         Scene {
@@ -43,9 +62,15 @@ impl Scene {
         }
     }
 
-    /// Initializes the scene components including the construction of the BVH
+    /// Initializes the scene components and build the acceleration datastructure
     pub fn init(&mut self) {
         self.kdtree.build();
+        // Configure all the plugins that implement ConfigureWithScene
+        let mut configured_emitters = self.emitters.clone();
+        for emitter in &mut configured_emitters {
+            unsafe { Arc::get_mut_unchecked(emitter).configure_with_scene(self) };
+        }
+        self.emitters = configured_emitters;
     }
 
     ///Adds a shape to the scene and to the underlying acceleration datastructure
@@ -65,6 +90,10 @@ impl Scene {
 
     pub fn shadow_ray_intersect(&self, ray: &Ray) -> bool {
         self.kdtree.shadow_ray_intersect(ray)
+    }
+
+    pub fn bbox(&self) -> Option<Bbox3f> {
+        self.kdtree.bbox()
     }
 }
 

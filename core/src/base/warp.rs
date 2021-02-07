@@ -3,6 +3,17 @@
 use super::{frame::Frame, Float, INV_2PI, INV_4PI, INV_PI, PI};
 use crate::base::vector::*;
 
+/// Returns the cartesian coordinates corresponding to theta, phi and r in spherical coordinates
+pub fn cartesian_from_spherical(theta: Float, phi: Float, r: Float) -> Vector3f {
+    let (sin_theta, cos_theta) = theta.sin_cos();
+    let (sin_phi, cos_phi) = phi.sin_cos();
+    Vector3f::new(
+        r * sin_theta * cos_phi,
+        r * sin_theta * sin_phi,
+        r * cos_theta,
+    )
+}
+
 pub fn square_to_random_unit_vector(sample: Vector2f) -> Vector3f {
     let a = 2.0 * PI * sample[0];
     let z = 2.0 * sample[1] - 1.0;

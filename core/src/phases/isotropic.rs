@@ -33,7 +33,7 @@ impl Isotropic {
 impl BsdfPlugin for Isotropic {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         bsdf_rec.wo = Some(warp::square_to_uniform_sphere(sample));
-        self.albedo.eval(bsdf_rec.its.uv)
+        self.albedo.eval(&bsdf_rec.its.uv)
     }
 
     fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {

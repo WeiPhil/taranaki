@@ -21,7 +21,7 @@ impl Constant {
 }
 
 impl TexturePlugin for Constant {
-    fn eval(&self, _uv: Point2f) -> Color3f {
+    fn eval(&self, _uv: &Point2f) -> Color3f {
         self.color
     }
 

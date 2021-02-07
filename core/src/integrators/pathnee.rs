@@ -50,8 +50,15 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
         let mut eta = 1.0;
 
         loop {
-            // If no intersection was found break out of the loop
+            // If no intersection was found we might still hit an environment map
             if its_opt.is_none() {
+                if query_emitted_radiance {
+                    if let Some((emitter_value, _)) =
+                        scene.lighthierarchy.eval_environment(&ray.dir)
+                    {
+                        incident_rad += throughput.component_mul(&emitter_value);
+                    }
+                }
                 break;
             }
             // We can safely unwrap the intersection
@@ -89,7 +96,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
                 // set the outgoing direction to point to the emitter
                 let bsdf_rec = BsdfRecord::from_its(&its)
-                    .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
+                    .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
 
                 // The eval function takes into account the cosine factor for the geometric term
                 // (the other cosine term is handled in the light hierarchy)

@@ -138,13 +138,13 @@ impl BsdfPlugin for RoughPlastic {
 
             // Only diffuse component
             if d == 0.0 {
-                return self.albedo.eval(bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo);
+                return self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo);
             }
             let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
             let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
 
             // Note that the cos_theta(wo) factor cancels out for the microfacet component
-            self.albedo.eval(bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo)
+            self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo)
                 + Color3f::repeat(self.ks * (f * g * d) / (4.0 * cos_theta_i))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")

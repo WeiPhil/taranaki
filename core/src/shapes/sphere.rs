@@ -238,7 +238,7 @@ impl ShapePlugin for Sphere {
         // Change the pdf accordingly (we only sample a hemisphere)
         emit_pos_rec.pdf *= 2.0;
 
-        let dir: Vector3f = rec.ref_pos - emit_pos_rec.pos;
+        let dir: Vector3f = emit_pos_rec.pos - rec.ref_pos;
 
         let norm_squared = dir.norm_squared();
         rec.dist = Some(norm_squared.sqrt());
@@ -249,7 +249,7 @@ impl ShapePlugin for Sphere {
         // sampling (which returns eval/pdf * cos_theta_i)
         assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
 
-        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+        let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
         let measure_factor = if abs_cos_theta != 0.0 {
             norm_squared / abs_cos_theta
         } else {
@@ -264,22 +264,27 @@ impl ShapePlugin for Sphere {
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         // This is identical to the trianglemesh pdf_direct
-        // We assume the emitter direct record to be filled correctly with the relevant data
-        let emit_pos_rec = rec.emit_pos_rec.as_ref().unwrap();
+        let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
+
+        let pdf = self.pdf_position(&mut emit_pos_rec);
         let dist = rec.dist.unwrap();
 
         // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
         // of the geometric term, the other cosine factor is always embeded in the bsdf
         // sampling (which returns eval/pdf * cos_theta_i)
-        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
-
-        let abs_cos_theta = ((-rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
-        let measure_factor = if abs_cos_theta != 0.0 {
-            (dist * dist) / abs_cos_theta
+        if rec.measure == SamplingMeasure::SolidAngle {
+            let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
+            let measure_factor = if abs_cos_theta != 0.0 {
+                (dist * dist) / abs_cos_theta
+            } else {
+                0.0
+            };
+            pdf * measure_factor
+        } else if rec.measure == SamplingMeasure::Area {
+            pdf
         } else {
-            0.0
-        };
-        emit_pos_rec.pdf * measure_factor
+            panic!("Can't convert the pdf to {:?}", rec.measure);
+        }
     }
 }
 

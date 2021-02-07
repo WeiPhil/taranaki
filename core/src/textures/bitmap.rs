@@ -36,10 +36,14 @@ impl Bitmap {
             mean,
         }
     }
+
+    pub fn storage(&self) -> &BitmapStorage {
+        &self.bitmap
+    }
 }
 
 impl TexturePlugin for Bitmap {
-    fn eval(&self, uv: Point2f) -> Color3f {
+    fn eval(&self, uv: &Point2f) -> Color3f {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);

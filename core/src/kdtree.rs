@@ -260,6 +260,11 @@ impl KDTree {
         }
     }
 
+    /// Returns the bbox of the top node, i.e. the boundaries of the scene
+    pub fn bbox(&self) -> Option<Bbox3f> {
+        self.bbox.clone()
+    }
+
     /** Adds a shape to the kd tree. Note that this does not update the kdtree dynamically.
      *  Only thread-safe references to every shape are stored in the BVH
      */
@@ -303,6 +308,12 @@ impl KDTree {
 
         let max_depth;
         let num_primitives = self.primitive_indices_original.len();
+
+        assert_eq!(*self.shape_offsets.last().unwrap(), num_primitives);
+
+        // Reserve space for the primitives
+        self.primitive_indices.reserve(num_primitives);
+
         max_depth = if MAX_DEPTH < 0 {
             (8.0 + 1.3 * (num_primitives as Float).log2()).round() as Int
         } else {

@@ -107,10 +107,7 @@ impl TnkiParser {
                                 EmitterConfig::Area(mut area_config) =>{
                                     area_config.shape = Arc::downgrade(&shape);
                                     let tmp_emitter: Arc<Emitter> = Arc::new(Emitter::Area(area_config.into()));
-                                    let mut_shape;
-                                    unsafe {
-                                        mut_shape = Arc::get_mut_unchecked(&mut shape);
-                                    }
+                                    let mut_shape = unsafe { Arc::get_mut_unchecked(&mut shape) };
                                     match mut_shape {
                                         Shape::$shapevariant(inner_shape) => {
                                             inner_shape.set_emitter(tmp_emitter.clone());

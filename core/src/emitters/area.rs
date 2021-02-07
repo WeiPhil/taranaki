@@ -7,10 +7,11 @@ use crate::{
     base::parsing::from_texture_or_array,
     base::records::DirectLightRecord,
     base::records::PositionRecord,
-    base::vector::*,
     base::Float,
+    base::{records::SamplingMeasure, vector::*},
     emitters::EmitterPlugin,
     gen_struct_config,
+    scene::ConfigureWithScene,
     shapes::{Shape, ShapePlugin},
     textures::Texture,
     textures::TextureConfig,
@@ -44,23 +45,25 @@ impl Area {
     }
 }
 
+impl ConfigureWithScene for Area {}
+
 impl EmitterPlugin for Area {
     fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
-        self.radiance.eval(Point2f::origin())
+        self.radiance.eval(&Point2f::origin())
     }
 
     fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
         // Check that we are not on the backside of the light assuming dir to point to the light
         if dir.dot(&emit_pos_rec.n) < 0.0 {
-            self.radiance.eval(Point2f::origin())
+            self.radiance.eval(&Point2f::origin())
         } else {
             Color3f::zeros()
         }
     }
 
     /**
-     *  When sampling an area light we sample a position on the shape and assume
-     *  area measure if not specified.
+     *  When sampling an area light we sample a position on the shape and
+     *  converts from Area Measure to Solid Angle measure when neeeded.
      */
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
         self.shape.sample_direct(rec, sample);
@@ -68,9 +71,11 @@ impl EmitterPlugin for Area {
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
 
+        assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
+
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
-        if rec.pdf != 0.0 && dir.dot(&rec.ref_n) < 0.0 && dir.dot(&emit_n) >= 0.0 {
-            self.radiance.eval(Point2f::origin()) / rec.pdf
+        if rec.pdf != 0.0 && dir.dot(&rec.ref_n) >= 0.0 && dir.dot(&emit_n) <= 0.0 {
+            self.radiance.eval(&Point2f::origin()) / rec.pdf
         } else {
             rec.pdf = 0.0;
             Color3f::zeros()

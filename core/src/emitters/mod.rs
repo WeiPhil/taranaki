@@ -1,5 +1,6 @@
 pub mod area;
 pub mod constant;
+pub mod environment;
 pub mod point;
 
 use crate::{
@@ -12,23 +13,27 @@ pub use area::Area as AreaEmitter;
 pub use area::AreaConfig as AreaEmitterConfig;
 pub use constant::Constant as ConstantEmitter;
 pub use constant::ConstantConfig as ConstantEmitterConfig;
+pub use environment::Environment as EnvironmentEmitter;
+pub use environment::EnvironmentConfig as EnvironmentEmitterConfig;
 pub use point::Point as PointEmitter;
 pub use point::PointConfig as PointEmitterConfig;
 use std::sync::Arc;
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
-#[enum_dispatch(EmitterPlugin)]
+#[enum_dispatch(EmitterPlugin, ConfigureWithScene)]
 #[derive(Debug, Clone)]
 pub enum Emitter {
     Constant(ConstantEmitter),
     Point(PointEmitter),
     Area(AreaEmitter),
+    Environment(EnvironmentEmitter),
 }
 
 gen_enum_config!(EmitterConfig for Emitter, {
     Constant as "constant" : ConstantEmitterConfig,
     Point as "point" : PointEmitterConfig,
     Area as "area" : AreaEmitterConfig,
+    Environment as "environment" : EnvironmentEmitterConfig,
 });
 
 #[enum_dispatch]
@@ -72,5 +77,10 @@ pub trait EmitterPlugin {
     /// Returns the associated shape if any or None
     fn shape(&self) -> Option<&Arc<Shape>> {
         None
+    }
+
+    /// Returns if the emitter is an environment emitter or not
+    fn is_environment(&self) -> bool {
+        false
     }
 }

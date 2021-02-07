@@ -1,9 +1,10 @@
 use crate::{
     base::{frame::Frame, vector::*, Float},
     bsdfs::Bsdf,
-    shapes::ShapeRef,
+    emitters::Emitter,
+    shapes::{ShapePlugin, ShapeRef},
 };
-use std::fmt::Debug;
+use std::{fmt::Debug, sync::Arc};
 
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
@@ -225,7 +226,7 @@ pub struct DirectLightRecord<'its> {
     /// Sampled position on the emitter in world coordinates
     pub emit_pos_rec: Option<PositionRecord>,
 
-    /// Unit direction towards the reference point in world coordinates (ref_its.p - emit_pos)
+    /// Unit direction towards the emitter in world coordinates (emit_its.pos - self.ref_pos)
     pub dir: Option<Vector3f>,
 
     /// Distance between the emitter and the reference point
@@ -235,7 +236,9 @@ pub struct DirectLightRecord<'its> {
     pub pdf: Float,
 
     /// An optional pointer to the underlying emitter shape
-    pub emit_shape: Option<&'its ShapeRef<'its>>,
+    // pub emit_shape: Option<&'its ShapeRef<'its>>,
+    /// An optional pointer to the underlying emitter
+    pub emitter: Option<&'its Arc<Emitter>>,
 }
 
 impl<'its> DirectLightRecord<'its> {
@@ -253,7 +256,7 @@ impl<'its> DirectLightRecord<'its> {
             dir: None,
             dist: None,
             pdf: 0.0,
-            emit_shape: None,
+            emitter: None,
         }
     }
 
@@ -262,11 +265,26 @@ impl<'its> DirectLightRecord<'its> {
      *  on a reference position. The measure is NOT copied from the emitter position record.
      */
     pub fn fill_with_emit_its(mut self, emit_its: &'its ItsRecord<'its>) -> Self {
-        let dir = self.ref_pos - emit_its.pos;
+        let dir = emit_its.pos - self.ref_pos;
         self.emit_pos_rec = Some(PositionRecord::from_its(&emit_its));
         self.dist = Some(dir.norm());
         self.dir = Some(dir.normalize());
-        self.emit_shape = Some(&emit_its.shape);
+        self.emitter = emit_its.shape.emitter();
+        self
+    }
+
+    /**
+     *  Fills am existing record from an environment emitter and a direction towards the emitter
+     */
+    pub fn fill_with_env_emitter(
+        mut self,
+        env_emitter: &'its Arc<Emitter>,
+        dir: &Vector3f,
+    ) -> Self {
+        self.emit_pos_rec = None;
+        self.dist = None;
+        self.dir = Some(dir.clone());
+        self.emitter = Some(env_emitter);
         self
     }
 

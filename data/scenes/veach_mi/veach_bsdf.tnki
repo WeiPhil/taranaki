@@ -3,10 +3,10 @@ name = "Scene inspired from Veach's scene for MIS"
 
 [sampler]
 type = "independent"
-sample_count = 32
+sample_count = 256
 
 [integrator]
-type = "path"
+type = "path_bsdf"
 max_depth = -1
 
 [sensor]

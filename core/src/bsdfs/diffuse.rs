@@ -38,7 +38,7 @@ impl BsdfPlugin for Diffuse {
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
         bsdf_rec.eta = 1.0;
-        self.albedo.eval(bsdf_rec.its.uv)
+        self.albedo.eval(&bsdf_rec.its.uv)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
@@ -47,7 +47,7 @@ impl BsdfPlugin for Diffuse {
             if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
                 return Color3f::zeros();
             }
-            self.albedo.eval(bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(wo)
+            self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(wo)
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -74,7 +74,7 @@ impl BsdfPlugin for Diffuse {
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
         (
-            self.albedo.eval(bsdf_rec.its.uv),
+            self.albedo.eval(&bsdf_rec.its.uv),
             warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
         )
     }

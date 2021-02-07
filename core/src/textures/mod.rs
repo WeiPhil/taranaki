@@ -35,7 +35,7 @@ impl From<Color3f> for TextureConfig {
 #[enum_dispatch]
 pub trait TexturePlugin {
     // Evaluates the underlying texture at a the given texture coordinate
-    fn eval(&self, uv: Point2f) -> Color3f;
+    fn eval(&self, uv: &Point2f) -> Color3f;
     // Returns the mean value of the texture
     fn mean(&self) -> Color3f;
 }

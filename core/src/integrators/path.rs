@@ -77,8 +77,15 @@ impl SamplingIntegratorPlugin for PathIntegrator {
         let mut eta = 1.0;
 
         loop {
-            // If no intersection was found break out of the loop
+            // If no intersection was found we might still hit an environment map
             if its_opt.is_none() {
+                if query_emitted_radiance {
+                    if let Some((emitter_value, _)) =
+                        scene.lighthierarchy.eval_environment(&ray.dir)
+                    {
+                        incident_rad += throughput.component_mul(&emitter_value);
+                    }
+                }
                 break;
             }
             // We can safely unwrap the intersection
@@ -120,7 +127,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 if !emitted_rad.is_zero() {
                     // set the outgoing direction to point to the emitter
                     let bsdf_rec = BsdfRecord::from_its(&its)
-                        .with_wo(its.sh_frame.to_local(&-direct_light_rec.dir.unwrap()));
+                        .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
 
                     // The eval function takes into account the cosine factor for the geometric term
                     // (the other cosine term is handled in the light hierarchy)
@@ -167,26 +174,38 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // Get the next possible intersection
             its_opt = scene.ray_intersect(&ray);
 
-            // Add an MIS weighted contribution if we happen to hit an emitter
+            let mut emitter_value = Color3f::zeros();
+            // Fill the direct light record and the value associated to it
             if let Some(emit_its) = its_opt.as_ref() {
                 if let Some(emitter) = emit_its.shape.emitter() {
-                    // Get the probability of sampling that direction using bsdf sampling
-                    let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
-
                     // Fill in the direct light record to later get the pdf from the light hierarchy
                     direct_light_rec = direct_light_rec
                         .fill_with_emit_its(&emit_its)
                         .with_measure(SamplingMeasure::SolidAngle);
 
-                    let emitter_value =
+                    emitter_value =
                         emitter.eval(&direct_light_rec.emit_pos_rec.as_ref().unwrap(), &ray.dir);
-
-                    if !emitter_value.is_zero() {
-                        let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
-                        let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
-                        incident_rad += mis_weight * throughput.component_mul(&emitter_value);
-                    }
                 }
+            } else {
+                // If no intersection was found we might still hit an environment map
+                if let Some((value, env_emitter)) = scene.lighthierarchy.eval_environment(&ray.dir)
+                {
+                    emitter_value = value;
+
+                    // Fill in the direct light record to later get the pdf from the light hierarchy
+                    direct_light_rec = direct_light_rec
+                        .fill_with_env_emitter(env_emitter, &ray.dir)
+                        .with_measure(SamplingMeasure::SolidAngle);
+                }
+            }
+            // Add an MIS weighted contribution if there is any contribution
+            if !emitter_value.is_zero() {
+                // Get the probability of sampling that direction using bsdf sampling
+                let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
+
+                let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
+                let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
+                incident_rad += mis_weight * throughput.component_mul(&emitter_value);
             }
 
             // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call

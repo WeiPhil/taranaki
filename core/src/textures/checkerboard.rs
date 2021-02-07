@@ -33,7 +33,7 @@ impl Checkerboard {
 }
 
 impl TexturePlugin for Checkerboard {
-    fn eval(&self, uv: Point2f) -> Color3f {
+    fn eval(&self, uv: &Point2f) -> Color3f {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
             self.color0

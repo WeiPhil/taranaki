@@ -6,6 +6,7 @@ use crate::{
     base::{vector::*, INV_4PI, PI},
     emitters::EmitterPlugin,
     gen_struct_config,
+    scene::ConfigureWithScene,
 };
 
 #[derive(Clone)]
@@ -53,6 +54,8 @@ impl Point {
     }
 }
 
+impl ConfigureWithScene for Point {}
+
 impl EmitterPlugin for Point {
     fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
         self.intensity
@@ -63,7 +66,7 @@ impl EmitterPlugin for Point {
     }
 
     fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Color3f {
-        let dir = rec.ref_pos - self.position;
+        let dir = self.position - rec.ref_pos;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
         rec.dist = Some(dir_norm);

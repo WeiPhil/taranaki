@@ -47,13 +47,13 @@ macro_rules! gen_struct_config {
         pub struct $configstructname;
 
         impl $configstructname {
-            pub fn new() -> Self {
+            pub fn new() -> $configstructname {
                 $configstructname {}
             }
         }
 
         impl Default for $configstructname {
-            fn default() -> Self {
+            fn default() -> $configstructname {
                 $configstructname {}
             }
         }

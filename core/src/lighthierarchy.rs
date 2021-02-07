@@ -4,14 +4,15 @@ use std::sync::Arc;
 use crate::{
     base::ray::Ray,
     base::records::{DirectLightRecord, SamplingMeasure},
-    base::vector::Color3f,
+    base::vector::{Color3f, Vector3f},
     base::Float,
     emitters::{Emitter, EmitterPlugin},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
-    shapes::ShapePlugin,
 };
+use num_traits::Zero;
+
 /**
  *  A simplistic light hierarchy to sample lights efficiently.
  *  
@@ -20,8 +21,10 @@ use crate::{
  *  on the light's overall contribution to the scene.
  */
 pub struct LightHierarchy {
-    /// An list of references to the emitters
+    /// A list of references to the emitters (environment included if any)
     emitters: Vec<Arc<Emitter>>,
+    /// An optional environment emitter
+    env_emitter: Option<Arc<Emitter>>,
 }
 
 // TODO: in the future we will both need to be able to sample positions and directions on lights
@@ -32,17 +35,29 @@ impl LightHierarchy {
     pub fn default() -> LightHierarchy {
         LightHierarchy {
             emitters: Vec::new(),
+            env_emitter: None,
         }
     }
 
     /// Constructs a light hierarchy with the given list of emitters
-    pub fn new(emitters: Vec<Arc<Emitter>>) -> LightHierarchy {
-        LightHierarchy { emitters }
+    pub fn new(emitters: Vec<Arc<Emitter>>, env_emitter: Option<Arc<Emitter>>) -> LightHierarchy {
+        LightHierarchy {
+            emitters,
+            env_emitter,
+        }
     }
 
     /// Adds an emitter to the light hierarchy
     pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
         debug!("Adding emitter to light hierarchy: {:?}", emitter);
+        // If no shapes are associated the emitter is considered an environment emitter
+        if emitter.is_environment() {
+            if self.env_emitter.is_some() {
+                panic!("Only one environemnt emitter per scene can be specified!")
+            } else {
+                self.env_emitter = Some(emitter.clone())
+            }
+        }
         self.emitters.push(emitter);
     }
 
@@ -76,17 +91,12 @@ impl LightHierarchy {
         );
 
         if check_visibility {
-            let shadow_ray = Ray::new_shadow(
-                rec.emit_pos_rec.as_ref().unwrap().pos,
-                rec.dir.unwrap(),
-                rec.dist.unwrap(),
-            );
+            let shadow_ray = Ray::new_shadow(rec.ref_pos, rec.dir.unwrap(), rec.dist.unwrap());
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return Color3f::zeros();
             }
         }
         if rec.pdf != 0.0 {
-            // Todo: do we need the pdf to be updated?
             rec.pdf *= emitter_pdf;
             value / emitter_pdf
         } else {
@@ -95,50 +105,38 @@ impl LightHierarchy {
     }
 
     /**
-     *  Returns the probability of sampling an emitter from the filled DirectLightRecord
-     *  by converting the probability to the right measure.
+     *  This method evaluates any possible environment for a given direction pointing
+     *  away from the reference point.
+     */
+    pub fn eval_environment(&self, dir: &Vector3f) -> Option<(Color3f, &Arc<Emitter>)> {
+        if let Some(env_emitter) = &self.env_emitter {
+            let emitter_value = env_emitter.emitted_radiance(&-dir);
+            if !emitter_value.is_zero() {
+                Some((emitter_value, env_emitter))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    }
+
+    /**
+     *  Returns the probability of sampling an emitter given the filled DirectLightRecord.
      */
     pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
-        let mut emit_pos_rec = direct_light_rec.emit_pos_rec.clone().unwrap();
         let sampled_emitter_pdf = direct_light_rec
-            .emit_shape
+            .emitter
             .unwrap()
-            .pdf_position(&mut emit_pos_rec);
+            .pdf_direct(&direct_light_rec);
 
         assert!(sampled_emitter_pdf.is_finite());
 
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
 
-        // We expect a SolidAngle measure
+        // We expect to return a SolidAngle measure
         assert!(direct_light_rec.measure == SamplingMeasure::SolidAngle);
 
-        if emit_pos_rec.measure == SamplingMeasure::Area {
-            // We convert the pdf to solid angle measure and check orientation
-            let dir = direct_light_rec.dir.unwrap();
-            let dist = direct_light_rec.dist.unwrap();
-
-            let abs_cos_theta = ((-dir).dot(&emit_pos_rec.n)).abs();
-            let measure_factor = if abs_cos_theta != 0.0 {
-                (dist * dist) / abs_cos_theta
-            } else {
-                0.0
-            };
-
-            if !measure_factor.is_finite() {
-                error!(
-                    "measure factor is not finite, dir {} dist {} abs_cos_theta {}",
-                    dir, dist, abs_cos_theta
-                );
-            }
-
-            sampled_emitter_pdf * measure_factor * uniform_emitter_pdf
-        } else if emit_pos_rec.measure == SamplingMeasure::SolidAngle {
-            sampled_emitter_pdf * uniform_emitter_pdf
-        } else {
-            panic!(
-                "Can't convert {:?} to SamplingMeasure::SolidAngle measure",
-                emit_pos_rec.measure
-            );
-        }
+        sampled_emitter_pdf * uniform_emitter_pdf
     }
 }
