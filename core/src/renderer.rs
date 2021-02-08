@@ -169,7 +169,7 @@ impl Renderer {
 
                 Bitmap::new(
                     self.film.get_current_image(),
-                    Vector2u::new(film_res.x as UInt, film_res.y as UInt),
+                    Vector2s::new(film_res.x as usize, film_res.y as usize),
                 )
             }
         }
@@ -218,7 +218,7 @@ impl Renderer {
 
                 Bitmap::new(
                     self.film.get_current_image(),
-                    Vector2u::new(film_res.x as UInt, film_res.y as UInt),
+                    Vector2s::new(film_res.x as usize, film_res.y as usize),
                 )
             }
         }

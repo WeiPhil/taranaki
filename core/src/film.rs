@@ -236,8 +236,8 @@ impl<'film> FilmBlock<'film> {
             || !weighted_radiance_estimate.z.is_finite()
         {
             error!(
-                "Got invalid radiance value : {}, discarding sample",
-                weighted_radiance_estimate
+                "Got invalid radiance value : {:?}, discarding sample",
+                weighted_radiance_estimate.as_slice()
             );
         } else {
             pixel.radiance_estimate += weighted_radiance_estimate;

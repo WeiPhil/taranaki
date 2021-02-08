@@ -5,8 +5,11 @@ pub mod optics;
 #[macro_use]
 pub mod parsing;
 pub mod bbox;
+pub mod color;
 pub mod debug;
+pub mod math;
 pub mod microfacet;
+pub mod mipmap;
 pub mod pmf;
 pub mod random;
 pub mod ray;

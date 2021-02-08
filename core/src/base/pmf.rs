@@ -93,6 +93,20 @@ impl PMF {
 
     /**
      *  Returns the index associated with the uniformly distributed sample
+     *  and renormalizes the sample value for subsequent re-use
+     */
+    pub fn sample_reuse_pdf(&self, sample: &mut Float) -> (usize, Float) {
+        debug_assert!(self.cdf.len() > 1);
+        // This panics if any NaN is encountered in the cdf
+        // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
+        let index = self.sample(*sample);
+        let pdf = self.probability(index);
+        *sample = (*sample - self.cdf[index]) / pdf;
+        (index, pdf)
+    }
+
+    /**
+     *  Returns the index associated with the uniformly distributed sample
      *  aswell as the probability associated with it.
      */
     pub fn sample_pdf(&self, sample: Float) -> (usize, Float) {

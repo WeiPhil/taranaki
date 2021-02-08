@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use super::{frame::Frame, Float, INV_2PI, INV_4PI, INV_PI, PI};
+use super::{frame::Frame, mipmap::Mipmap, pmf::PMF, Float, INV_2PI, INV_4PI, INV_PI, PI};
 use crate::base::vector::*;
 
 /// Returns the cartesian coordinates corresponding to theta, phi and r in spherical coordinates
@@ -78,4 +78,148 @@ pub fn square_to_uniform_disk(sample: Vector2f) -> Vector2f {
 /// Linear interpolation between start and end given a fraction
 pub fn lerp_1d(frac: Float, start: Float, end: Float) -> Float {
     (start * (1.0 - frac)) + (end * frac)
+}
+
+pub struct HierarchicalWarp {
+    mipmap: Mipmap,
+}
+
+/**
+ *  This is an implementation of the hierarchical sampling for environment maps described in
+ *  "Wavelet importance sampling: efficiently evaluating products of complex functions, Petrik et al. 2005"
+*/
+impl HierarchicalWarp {
+    pub fn new(mipmap: Mipmap) -> HierarchicalWarp {
+        HierarchicalWarp { mipmap }
+    }
+
+    /// Samples a position in the hierarchical structure and returns the probability
+    pub fn sample_discrete_pos(&self, sample: Vector2f) -> (Vector2s, Float) {
+        let mut sample = sample;
+        // The sampled position, during the traversal corresponds to the top left corner
+        let mut sampled_pos = Vector2s::zeros();
+        let mut level = self.mipmap.levels() - 1;
+
+        // The last level is a 1d distribution
+        let mut pdf = 1.0;
+
+        let (width, height) = (self.mipmap.width_at(level), self.mipmap.height_at(level));
+        // First handle the special case of the last level
+        if height != width {
+            // let fixed_dim;
+            // let variable_dim;
+            if height == 1 {
+                // 1d distribution along x
+                let mut pmf = PMF::new(width);
+                for x in 0..width {
+                    pmf.add_value(self.mipmap.lookup(x, 0, level));
+                }
+                pmf.normalize();
+                // Sample the 1d discrete distribution
+                let (idx, pdf_1d) = pmf.sample_reuse_pdf(&mut sample.x);
+                sampled_pos.x += idx;
+                pdf *= pdf_1d;
+            } else if width == 1 {
+                // 1d distribution along y
+                let mut pmf = PMF::new(height);
+                for y in 0..height {
+                    pmf.add_value(self.mipmap.lookup(0, y, level));
+                }
+                pmf.normalize();
+                let (idx, pdf_1d) = pmf.sample_reuse_pdf(&mut sample.x);
+                sampled_pos.y += idx;
+                pdf *= pdf_1d;
+            }
+        }
+
+        if level != 0 {
+            sampled_pos.x *= 2;
+            sampled_pos.y *= 2;
+            level -= 1;
+        } else {
+            return (sampled_pos, pdf);
+        }
+
+        loop {
+            // create a 1d pmf from which to sample
+            let mut pmf = PMF::new(4);
+            // top left
+            pmf.add_value(self.mipmap.lookup(sampled_pos.x, sampled_pos.y, level));
+            // top right
+            pmf.add_value(self.mipmap.lookup(sampled_pos.x + 1, sampled_pos.y, level));
+            // bottom left
+            pmf.add_value(self.mipmap.lookup(sampled_pos.x, sampled_pos.y + 1, level));
+            // bottom right
+            pmf.add_value(
+                self.mipmap
+                    .lookup(sampled_pos.x + 1, sampled_pos.y + 1, level),
+            );
+            pmf.normalize();
+
+            let (idx, pdf_1d) = pmf.sample_reuse_pdf(&mut sample.x);
+            assert!(pdf_1d != 0.0);
+            pdf *= pdf_1d;
+            // Offset for next level or terminate
+            sampled_pos.x += idx % 2;
+            sampled_pos.y += idx / 2;
+
+            // If we haven't reached the top level adjust sampled_pos else finish
+            if level != 0 {
+                sampled_pos.x *= 2;
+                sampled_pos.y *= 2;
+            } else {
+                break;
+            }
+            level -= 1;
+        }
+        (sampled_pos, pdf)
+    }
+
+    pub fn pdf_discrete_pos() {}
+}
+
+#[test]
+fn hierachical_sampling() {
+    use super::bitmap::Bitmap;
+    use crate::samplers::Sampler;
+    use crate::samplers::SamplerPlugin;
+    use crate::samplers::{Independent, IndependentConfig};
+    use std::path::PathBuf;
+
+    // let file = "color_4x1";
+    // let file = "color_5x7";
+    let file = "lilienstein_1k";
+    let file_ext = "hdr";
+    // let file = "neurathen_rock_castle_2k";
+    // let file_ext = "exr";
+
+    let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
+
+    let bitmap = Bitmap::from_file(&filename);
+
+    let mut sampler = Sampler::from(Independent::new(IndependentConfig::new(1, 512)));
+
+    let hierarchical = HierarchicalWarp::new(Mipmap::new(&bitmap, true));
+
+    let res = Vector2s::new(
+        hierarchical.mipmap.width_at(0),
+        hierarchical.mipmap.height_at(0),
+    );
+
+    let nun_frequencies = 1000000;
+    let mut sampling_frequencies = vec![0.0; res.x * res.y];
+    for _ in 0..nun_frequencies {
+        let sample = sampler.next_2d();
+
+        let (pos, pdf) = hierarchical.sample_discrete_pos(sample);
+        // Add frequency
+        if pdf != 0.0 {
+            sampling_frequencies[res.x * pos.y + pos.x] += 1.0;
+        }
+    }
+
+    Bitmap::new_grayscale(sampling_frequencies, res).write(&PathBuf::from(format!(
+        "../data/tests/tmp/{}_frequencies.exr",
+        file
+    )));
 }

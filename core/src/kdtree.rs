@@ -27,9 +27,9 @@ pub type KDTreeShapeIdx = usize;
 pub struct KDTree {
     /// List of indices to primitives created during kd-tree construction
     primitive_indices: Vec<KDTreePrimId>,
-    /// List of the primitives indices to index into their corresponding shape
-    primitive_indices_original: Vec<KDTreePrimId>,
+    /// List of nodes contained in the kdtree
     nodes: Vec<KDNode>,
+    /// Index of the next free node
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
     shapes: Vec<Arc<Shape>>,
@@ -252,7 +252,6 @@ impl KDTree {
         KDTree {
             nodes: vec![Default::default(); 512],
             next_free_node: 0,
-            primitive_indices_original: Vec::new(),
             primitive_indices: Vec::new(),
             shapes: Vec::new(),
             shape_offsets: vec![0], // This will have length shape.len()+1
@@ -272,8 +271,6 @@ impl KDTree {
         let num_prim_before = *self.shape_offsets.last().unwrap();
         let num_prim_after = num_prim_before + shape.get_num_primitives();
         self.shape_offsets.push(num_prim_after);
-        self.primitive_indices_original
-            .append(&mut (num_prim_before..num_prim_after).collect());
         self.shapes.push(shape);
     }
 
@@ -301,15 +298,13 @@ impl KDTree {
     pub fn build(&mut self) {
         info!(
             "Building a KDTree containing {} primitives from {} shapes...",
-            self.primitive_indices_original.len(),
+            self.shape_offsets.last().unwrap(),
             self.shapes.len()
         );
         let build_time = Instant::now();
 
         let max_depth;
-        let num_primitives = self.primitive_indices_original.len();
-
-        assert_eq!(*self.shape_offsets.last().unwrap(), num_primitives);
+        let num_primitives = *self.shape_offsets.last().unwrap();
 
         // Reserve space for the primitives
         self.primitive_indices.reserve(num_primitives);

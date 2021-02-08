@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
 #[enum_dispatch(EmitterPlugin, ConfigureWithScene)]
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum Emitter {
     Constant(ConstantEmitter),
     Point(PointEmitter),

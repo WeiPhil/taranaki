@@ -12,6 +12,7 @@ pub type Vector3u = Vector3<UInt>;
 pub type Vector2f = Vector2<Float>;
 pub type Vector2u = Vector2<UInt>;
 pub type Vector2i = Vector2<Int>;
+pub type Vector2s = Vector2<usize>;
 
 /**
  *  Typefs of the different n-dimensional points used.

@@ -1,10 +1,13 @@
 use std::{fmt::Debug, path::PathBuf};
 
+use warp::HierarchicalWarp;
+
 use crate::{
     base::records::DirectLightRecord,
     base::records::PositionRecord,
     base::Float,
     base::{
+        mipmap::Mipmap,
         records::SamplingMeasure,
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
@@ -23,12 +26,12 @@ use crate::{
  *  The IBL simulates the emitted radiance from an infinite distance for all
  *  incoming direction.
 */
-#[derive(Clone)]
 pub struct Environment {
     /// A texture representing the environment map
     env_map: BitmapTexture,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
+    hierarchical: HierarchicalWarp,
     _to_world: Transform3,
 }
 
@@ -45,10 +48,18 @@ impl Environment {
             config.filename,
             config.uv_transform,
         ));
+
+        // Create mipmap for hierarchicalwarp
+        info!("Creating a mipmap for the hierarchical sampling..");
+        // The hierarchical warp will Convert Bitmap to luminance values and adjust luminance for spherical mapping distortion
+        let hierarchical = HierarchicalWarp::new(Mipmap::new(env_map.storage(), true));
+        info!("Done!");
+
         Environment {
             env_map,
             scene_center: None,
             scene_radius: None,
+            hierarchical,
             _to_world: config.to_world.into(),
         }
     }

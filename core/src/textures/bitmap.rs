@@ -3,7 +3,7 @@ use crate::base::{
     bitmap::Bitmap as BitmapStorage,
     transform::{Transform2, Transform2Config},
     vector::*,
-    Float, UInt,
+    Float,
 };
 use crate::gen_struct_config;
 use std::{fmt::Debug, path::PathBuf};
@@ -51,9 +51,9 @@ impl TexturePlugin for Bitmap {
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
-        let mut pos = Vector2u::new(
-            (uv.x * width as Float) as UInt,
-            ((1.0 - uv.y) * height as Float) as UInt,
+        let mut pos = Vector2s::new(
+            (uv.x * width as Float) as usize,
+            ((1.0 - uv.y) * height as Float) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {
@@ -62,7 +62,7 @@ impl TexturePlugin for Bitmap {
         if pos.y > height - 1 {
             pos.y = height - 1
         }
-        self.bitmap.at(pos)
+        *self.bitmap.at(pos.x, pos.y)
     }
 
     fn mean(&self) -> Color3f {
