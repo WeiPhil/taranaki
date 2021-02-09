@@ -1,5 +1,6 @@
 use crate::base::{vector::*, Float};
 use exr::prelude as exrs;
+use exr::prelude::*;
 use image::codecs::hdr;
 use std::{
     ffi::OsStr,
@@ -201,20 +202,19 @@ impl Bitmap {
     fn load_exr(filename: &PathBuf) -> Bitmap {
         let image = exrs::read_first_rgba_layer_from_file(
             filename,
-            |info| {
-                let empty_line = vec![Color3f::zeros(); info.resolution.width()];
-                vec![empty_line; info.resolution.height()]
+            |resolution, _channels: &RgbaChannels| {
+                let empty_line = vec![Color3f::zeros(); resolution.width()];
+                vec![empty_line; resolution.height()]
             },
-            |pixel_vector: &mut Vec<Vec<Color3f>>, position, pixel: exrs::RgbaPixel| {
-                pixel_vector[position.y()][position.x()] = Color3f::new(
-                    pixel.red.to_f32(),
-                    pixel.green.to_f32(),
-                    pixel.blue.to_f32(),
-                )
+            |pixel_vector: &mut Vec<Vec<Color3f>>,
+             position,
+             (r, g, b, _a): (f32, f32, f32, f32)| {
+                pixel_vector[position.y()][position.x()] =
+                    Color3f::new(r as Float, g as Float, b as Float)
             },
         )
         .unwrap();
-        let data_2d = image.layer_data.channel_data.storage;
+        let data_2d = image.layer_data.channel_data.pixels;
         let resolution = Vector2s::new(data_2d[0].len(), data_2d.len());
 
         let data = data_2d.into_iter().flatten().collect::<Vec<Color3f>>();
@@ -231,31 +231,22 @@ impl Bitmap {
             panic!("Unsupported pixel_format {:?}", self.pixel_format);
         }
 
-        use crate::exr::prelude::WritableImage;
-        let mut r_data = Vec::with_capacity(self.data.len());
-        let mut g_data = Vec::with_capacity(self.data.len());
-        let mut b_data = Vec::with_capacity(self.data.len());
-        for pixel in &self.data {
-            r_data.push(pixel.x as f32);
-            g_data.push(pixel.y as f32);
-            b_data.push(pixel.z as f32);
-        }
-
-        let r = exrs::AnyChannel::new("R", exrs::FlatSamples::F32(r_data));
-        let g = exrs::AnyChannel::new("G", exrs::FlatSamples::F32(g_data));
-        let b = exrs::AnyChannel::new("B", exrs::FlatSamples::F32(b_data));
+        let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
+            let pixel = self.at(position.x(), position.y());
+            (pixel[0], pixel[1], pixel[2])
+        };
 
         let mut layer = exrs::Layer::new(
             (self.resolution.x, self.resolution.y),
             exrs::LayerAttributes::named("final"),
             exrs::Encoding::FAST_LOSSLESS,
-            exrs::AnyChannels::sorted(smallvec![r, g, b]),
+            SpecificChannels::rgb(lookup_pixels),
         );
 
         layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
         layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
 
-        exrs::Image::from_single_layer(layer)
+        exrs::Image::from_layer(layer)
             .write()
             .to_file(filename)
             .unwrap();

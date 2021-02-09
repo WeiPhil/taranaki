@@ -80,8 +80,12 @@ pub fn lerp_1d(frac: Float, start: Float, end: Float) -> Float {
     (start * (1.0 - frac)) + (end * frac)
 }
 
+/// A hierarchical warping strategy given a mipmap
 pub struct HierarchicalWarp {
+    /// The mipmap used for the hierarchical sampling
     mipmap: Mipmap,
+    /// The precomputed inverse resolution of the level 0 mipmap
+    root_inv_res: Vector2f,
 }
 
 /**
@@ -90,12 +94,17 @@ pub struct HierarchicalWarp {
 */
 impl HierarchicalWarp {
     pub fn new(mipmap: Mipmap) -> HierarchicalWarp {
-        HierarchicalWarp { mipmap }
+        let width = 1.0 / mipmap.width_at(0) as Float;
+        let height = 1.0 / mipmap.height_at(0) as Float;
+        HierarchicalWarp {
+            mipmap,
+            root_inv_res: Vector2f::new(width, height),
+        }
     }
 
-    /// Samples a position in the hierarchical structure and returns the probability
-    pub fn sample_discrete_pos(&self, sample: Vector2f) -> (Vector2s, Float) {
-        let mut sample = sample;
+    /// Samples a discrete position in the hierarchical structure and the associated probability
+    /// The sample can be safely reused for further uses
+    pub fn sample_discrete_reuse(&self, sample: &mut Vector2f) -> (Vector2s, Float) {
         // The sampled position, during the traversal corresponds to the top left corner
         let mut sampled_pos = Vector2s::zeros();
         let mut level = self.mipmap.levels() - 1;
@@ -106,8 +115,6 @@ impl HierarchicalWarp {
         let (width, height) = (self.mipmap.width_at(level), self.mipmap.height_at(level));
         // First handle the special case of the last level
         if height != width {
-            // let fixed_dim;
-            // let variable_dim;
             if height == 1 {
                 // 1d distribution along x
                 let mut pmf = PMF::new(width);
@@ -175,7 +182,84 @@ impl HierarchicalWarp {
         (sampled_pos, pdf)
     }
 
-    pub fn pdf_discrete_pos() {}
+    /// Samples the uv coordinate in the hierarchical structure and the associated probability
+    pub fn sample_continuous(&self, sample: Vector2f) -> (Vector2f, Float) {
+        let mut sample = sample;
+        let (sampled_pos, pdf) = self.sample_discrete_reuse(&mut sample);
+
+        // Transform the sampled position to the continous coordinates in [0,1]x[0,1] and adjusts the pdf
+        (
+            Vector2f::new(
+                (sampled_pos.x as Float + sample.x) * self.root_inv_res.x,
+                (sampled_pos.y as Float + sample.y) * self.root_inv_res.y,
+            ),
+            pdf * self.mipmap.width_at(0) as Float * self.mipmap.height_at(0) as Float,
+        )
+    }
+
+    /// Performs an "inverse walk" through the hierarchy to get the pdf of discrete sampled position
+    pub fn pdf_discrete(&self, sampled_pos: Vector2s) -> Float {
+        todo!();
+        let mut pdf = 1.0;
+
+        let mut sampled_pos = sampled_pos;
+
+        for level in 0..(self.mipmap.levels() - 2) {
+            let sampled = self.mipmap.lookup(sampled_pos.x, sampled_pos.y, level);
+            if sampled == 0.0 {
+                return 0.0;
+            }
+
+            // Round down to be at the top left corner of the 4 possible quadrants
+            let upper_left = Vector2s::new((sampled_pos.x >> 1) << 1, (sampled_pos.y >> 1) << 1);
+
+            pdf *= sampled
+                / (self.mipmap.lookup(upper_left.x, upper_left.y, level)
+                    + self.mipmap.lookup(upper_left.x + 1, upper_left.y, level)
+                    + self.mipmap.lookup(upper_left.x, upper_left.y + 1, level)
+                    + self
+                        .mipmap
+                        .lookup(upper_left.x + 1, upper_left.y + 1, level));
+
+            // Go to the next level by diving by 2
+            sampled_pos.x = sampled_pos.x >> 1;
+            sampled_pos.y = sampled_pos.y >> 1;
+        }
+        // Special case at the last level when not square
+        let level = self.mipmap.levels() - 1;
+        let (width, height) = (self.mipmap.width_at(level), self.mipmap.height_at(level));
+        if height != width {
+            let mut sum = 0.0;
+            if height == 1 {
+                let sampled = self.mipmap.lookup(sampled_pos.x - 1, 0, level);
+                if sampled == 0.0 {
+                    return 0.0;
+                }
+                for x in 0..width {
+                    sum += self.mipmap.lookup(x, 0, level);
+                }
+                pdf *= sampled / sum;
+            } else if width == 1 {
+                let sampled = self.mipmap.lookup(0, sampled_pos.y - 1, level);
+                if sampled == 0.0 {
+                    return 0.0;
+                }
+                for y in 0..height {
+                    sum += self.mipmap.lookup(0, y, level);
+                }
+                pdf *= sampled / sum;
+            }
+        }
+
+        pdf
+    }
+    pub fn pdf_continuous(&self, sampled_pos: Vector2f) -> Float {
+        let pdf = self.pdf_discrete(Vector2s::new(
+            (sampled_pos.x * self.mipmap.width_at(0) as Float) as usize,
+            (sampled_pos.y * self.mipmap.height_at(0) as Float) as usize,
+        ));
+        pdf * self.mipmap.width_at(0) as Float * self.mipmap.height_at(0) as Float
+    }
 }
 
 #[test]
@@ -188,7 +272,8 @@ fn hierachical_sampling() {
 
     // let file = "color_4x1";
     // let file = "color_5x7";
-    let file = "lilienstein_1k";
+    // let file = "lilienstein_1k";
+    let file = "white_ibl";
     let file_ext = "hdr";
     // let file = "neurathen_rock_castle_2k";
     // let file_ext = "exr";
@@ -197,7 +282,7 @@ fn hierachical_sampling() {
 
     let bitmap = Bitmap::from_file(&filename);
 
-    let mut sampler = Sampler::from(Independent::new(IndependentConfig::new(1, 512)));
+    let mut sampler = Sampler::from(Independent::new(IndependentConfig::default()));
 
     let hierarchical = HierarchicalWarp::new(Mipmap::new(&bitmap, true));
 
@@ -209,9 +294,9 @@ fn hierachical_sampling() {
     let nun_frequencies = 1000000;
     let mut sampling_frequencies = vec![0.0; res.x * res.y];
     for _ in 0..nun_frequencies {
-        let sample = sampler.next_2d();
+        let mut sample = sampler.next_2d();
 
-        let (pos, pdf) = hierarchical.sample_discrete_pos(sample);
+        let (pos, pdf) = hierarchical.sample_discrete_reuse(&mut sample);
         // Add frequency
         if pdf != 0.0 {
             sampling_frequencies[res.x * pos.y + pos.x] += 1.0;

@@ -144,7 +144,7 @@ impl BsdfPlugin for RoughConductor {
     }
 
     fn components(&self) -> BsdfComponent {
-        BsdfComponent::DIRAC_REFLECTION
+        BsdfComponent::GLOSSY_REFLECTION
     }
 }
 

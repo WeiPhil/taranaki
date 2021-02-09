@@ -1,7 +1,5 @@
 use std::{fmt::Debug, path::PathBuf};
 
-use warp::HierarchicalWarp;
-
 use crate::{
     base::records::DirectLightRecord,
     base::records::PositionRecord,
@@ -19,6 +17,7 @@ use crate::{
     textures::BitmapTexture,
     textures::{BitmapTextureConfig, TexturePlugin},
 };
+use warp::HierarchicalWarp;
 
 /**
  *  An environment map emitter represents a spherical radiance distribution
@@ -32,7 +31,8 @@ pub struct Environment {
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
     hierarchical: HierarchicalWarp,
-    _to_world: Transform3,
+    env_to_world: Transform3,
+    world_to_env: Transform3,
 }
 
 gen_struct_config!(EnvironmentConfig for Environment, {
@@ -55,12 +55,16 @@ impl Environment {
         let hierarchical = HierarchicalWarp::new(Mipmap::new(env_map.storage(), true));
         info!("Done!");
 
+        let env_to_world: Transform3 = config.to_world.into();
+        let world_to_env: Transform3 = env_to_world.inverse();
+
         Environment {
             env_map,
             scene_center: None,
             scene_radius: None,
             hierarchical,
-            _to_world: config.to_world.into(),
+            env_to_world,
+            world_to_env,
         }
     }
 }
@@ -76,13 +80,14 @@ impl ConfigureWithScene for Environment {
 
 impl EmitterPlugin for Environment {
     fn emitted_radiance(&self, dir: &Vector3f) -> Color3f {
+        let dir = self.world_to_env * -dir;
         // Compute theta and phi in spherical coordinates from
         let theta = (na::clamp(dir.y, -1.0, 1.0)).acos();
-        let phi = dir.x.atan2(-dir.z) + PI;
-        let v = theta * INV_PI;
-        let u = phi * INV_2PI;
-        // Note that 2*PI*u -> phi and PI*v -> theta.
-        let uv = Point2f::new(u, v);
+        let mut phi = dir.x.atan2(-dir.z);
+        if phi < 0.0 {
+            phi += 2.0 * PI;
+        }
+        let uv = Point2f::new(phi * INV_2PI, 1.0 - theta * INV_PI);
         self.env_map.eval(&uv)
     }
 
@@ -96,32 +101,28 @@ impl EmitterPlugin for Environment {
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
         rec.measure = SamplingMeasure::SolidAngle;
 
-        // TODO : compute sample from non-uniform distribution
-        let u = sample.y;
-        let v = sample.x;
-        // eval / pdf
-        let eval_emit = self.env_map.eval(&Point2f::new(1.0 - u, v));
+        let (sampled_pos, pdf) = self.hierarchical.sample_continuous(sample);
+        let eval_emit = self
+            .env_map
+            .eval(&Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y));
 
         // Compute corresponding spherical coordinates
-        let theta = v * PI;
-        let phi = u * 2.0 * PI;
+        let phi = sampled_pos.x * 2.0 * PI;
+        let theta = sampled_pos.y * PI;
 
         let (sin_theta, cos_theta) = theta.sin_cos();
         let (sin_phi, cos_phi) = phi.sin_cos();
 
-        // Note that world coordinates have y pointing up
-        rec.dir = Some(Vector3f::new(
-            sin_theta * sin_phi,
-            cos_theta,
-            sin_theta * cos_phi,
-        ));
-        rec.dist = Some(self.scene_radius.unwrap());
+        rec.dir = Some(
+            self.env_to_world * Vector3f::new(sin_theta * sin_phi, cos_theta, -sin_theta * cos_phi),
+        );
+        rec.dist = self.scene_radius;
 
         // Apply the jacobian of the transformation from the envmap pdf to solid angle measure
-        // g(u,v)  = (PI * sample.y, 2*PI * sample.x) = (theta,phi) -> det|J| = 2*PI^2
-        // then from spherical to cartesian det|J| = sin_theta
-        if sin_theta != 0.0 {
-            rec.pdf = 1.0 / (2.0 * PI * PI * sin_theta);
+        // g(u,v)  = (PI * sampled_pos.y, 2*PI * sampled_pos.x) = (theta,phi) -> det|J| = 2*PI^2
+        // then teh  spherical to cartesian det|J| = sin_theta
+        if pdf != 0.0 && sin_theta != 0.0 {
+            rec.pdf = pdf / (2.0 * PI * PI * sin_theta);
             eval_emit / rec.pdf
         } else {
             rec.pdf = 0.0;
@@ -130,13 +131,22 @@ impl EmitterPlugin for Environment {
     }
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
-        let dir = rec.dir.unwrap();
-        let theta = (na::clamp(dir.y, -1.0, 1.0)).acos();
-
         assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
+        let dir = self.world_to_env * -rec.dir.unwrap();
+        // Compute theta and phi in spherical coordinates from
+        let theta = (na::clamp(dir.y, -1.0, 1.0)).acos();
+        let mut phi = dir.x.atan2(-dir.z);
+        if phi < 0.0 {
+            phi += 2.0 * PI;
+        }
+
+        let pdf = self
+            .hierarchical
+            .pdf_continuous(Vector2f::new(phi * INV_2PI, theta * INV_PI));
+
         let sin_theta = theta.sin();
-        if sin_theta != 0.0 {
-            1.0 / (2.0 * PI * PI * sin_theta)
+        if pdf != 0.0 && sin_theta != 0.0 {
+            pdf / (2.0 * PI * PI * sin_theta)
         } else {
             0.0
         }
