@@ -1,0 +1,74 @@
+# Configuration file for Taranaki
+name = "Environment map test"
+
+[sampler]
+type = "independent"
+sample_count = 512
+
+[integrator]
+type = "path"
+max_depth = 3
+
+[sensor]
+to_world = [{ type = "lookat", origin = [0, 8, 17], target = [0, 0.5, 0], up = [0, 1, 0] }]
+type = "perspective"
+fov = 25
+
+  [sensor.film]
+  width = 512
+  height = 512
+
+[[shape]]
+type = "obj"
+filename = "../meshes/bunny_subdivided.obj"
+to_world = [
+  { type = "rotation", axis = [0, 1, 0], angle = -45 },
+  { type = "translation", translate = [0, 0, 0] },
+]
+
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.1, 0.3, 0.4]
+
+[[shape]]
+type = "obj"
+filename = "../meshes/bunny_subdivided.obj"
+to_world = [
+  { type = "rotation", axis = [0, 1, 0], angle = -45 },
+  { type = "translation", translate = [-2.5, 0, -3] },
+]
+
+  [shape.bsdf]
+  type = "roughconductor"
+
+[[shape]]
+type = "obj"
+filename = "../meshes/bunny_subdivided.obj"
+to_world = [
+  { type = "rotation", axis = [0, 1, 0], angle = -60 },
+  { type = "translation", translate = [2.3, 0, 1.5] },
+]
+
+  [shape.bsdf]
+  type = "roughplastic"
+  albedo = [0.7, 0.05, 0.05]
+
+[[shape]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [40, 40, 40] },
+  { type = "rotation", axis = [1, 0, 0], angle = -90 },
+]
+
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.1, 0.1, 0.1]
+
+  # [shape.bsdf]                                                                                                                                                                                                                                                                                                                                        
+# type = "conductor"
+
+[[emitter]]
+type = "environment"
+# filename = "../textures/white_ibl.hdr"
+filename = "../textures/lilienstein_1k.hdr"
+# filename = "../textures/neurathen_rock_castle_2k.exr"

@@ -101,7 +101,7 @@ impl EmitterPlugin for Environment {
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
         rec.measure = SamplingMeasure::SolidAngle;
 
-        let (sampled_pos, pdf) = self.hierarchical.sample_continuous(sample);
+        let (sampled_pos, pdf) = self.hierarchical.sample(sample);
         let eval_emit = self
             .env_map
             .eval(&Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y));
@@ -132,7 +132,7 @@ impl EmitterPlugin for Environment {
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
-        let dir = self.world_to_env * -rec.dir.unwrap();
+        let dir = self.world_to_env * rec.dir.unwrap();
         // Compute theta and phi in spherical coordinates from
         let theta = (na::clamp(dir.y, -1.0, 1.0)).acos();
         let mut phi = dir.x.atan2(-dir.z);
@@ -142,7 +142,7 @@ impl EmitterPlugin for Environment {
 
         let pdf = self
             .hierarchical
-            .pdf_continuous(Vector2f::new(phi * INV_2PI, theta * INV_PI));
+            .pdf(Vector2f::new(phi * INV_2PI, theta * INV_PI));
 
         let sin_theta = theta.sin();
         if pdf != 0.0 && sin_theta != 0.0 {

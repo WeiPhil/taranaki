@@ -1,3 +1,4 @@
+use core::panic;
 use std::vec;
 
 use crate::base::Float;
@@ -23,6 +24,7 @@ impl Mipmap {
 
         if width != bitmap.width() || height != bitmap.height() {
             info!("Using the closest upper power of 2 for the mipmap resolution");
+            panic!("Only power of two are supported for now");
         }
         // Initialize and fill level 0
         let mut mipmaps = Vec::new();
