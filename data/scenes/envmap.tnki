@@ -3,19 +3,21 @@ name = "Environment map test"
 
 [sampler]
 type = "independent"
-sample_count = 512
+sample_count = 2048
 
 [integrator]
 type = "path"
 max_depth = 3
 
 [sensor]
-to_world = [{ type = "lookat", origin = [0, 8, 17], target = [0, 0.5, 0], up = [0, 1, 0] }]
-type = "perspective"
-fov = 25
+to_world = [{ type = "lookat", origin = [0, 10, 30], target = [0, 0, 0], up = [0, 1, 0] }]
+type = "thinlens"
+aperture = 0.5
+focus_dist = 31.0
+fov = 30
 
   [sensor.film]
-  width = 512
+  width = 1024
   height = 512
 
 [[shape]]
@@ -23,35 +25,32 @@ type = "obj"
 filename = "../meshes/bunny_subdivided.obj"
 to_world = [
   { type = "rotation", axis = [0, 1, 0], angle = -45 },
-  { type = "translation", translate = [0, 0, 0] },
+  { type = "translation", translate = [-6, 0, 0] },
 ]
-
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = [0.1, 0.3, 0.4]
-
-[[shape]]
-type = "obj"
-filename = "../meshes/bunny_subdivided.obj"
-to_world = [
-  { type = "rotation", axis = [0, 1, 0], angle = -45 },
-  { type = "translation", translate = [-2.5, 0, -3] },
+bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.0] }
+instances = [
+  { to_world = [{ type = "translation", translate = [0, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.15] } },
+  { to_world = [{ type = "translation", translate = [2, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.3] } },
+  { to_world = [{ type = "translation", translate = [4, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.45] } },
+  { to_world = [{ type = "translation", translate = [6, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.6] } },
+  { to_world = [{ type = "translation", translate = [8, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.75] } },
+  { to_world = [{ type = "translation", translate = [10, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 0.9] } },
+  { to_world = [{ type = "translation", translate = [12, 0, 0] }], bsdf = { type = "diffuse", albedo = [0.1, 0.3, 1.0] } },
+  { to_world = [{ type = "translation", translate = [0, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.05, albedo = [0.6, 0.3, 0.15] } },
+  { to_world = [{ type = "translation", translate = [2, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.05, albedo = [0.6, 0.3, 0.3] } },
+  { to_world = [{ type = "translation", translate = [4, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.1, albedo = [0.6, 0.3, 0.45] } },
+  { to_world = [{ type = "translation", translate = [6, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.05, albedo = [0.6, 0.3, 0.6] } },
+  { to_world = [{ type = "translation", translate = [8, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.05, albedo = [0.6, 0.3, 0.75] } },
+  { to_world = [{ type = "translation", translate = [10, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.05, albedo = [0.6, 0.3, 0.9] } },
+  { to_world = [{ type = "translation", translate = [12, 0, 6] }], bsdf = { type = "roughplastic", alpha = 0.05, albedo = [0.6, 0.3, 1.0] } },
+  { to_world = [{ type = "translation", translate = [0, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.1, eta = [0.3, 0.8, 0.15], kappa = [0.7, 1.4, 0.15] } },
+  { to_world = [{ type = "translation", translate = [2, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.1, eta = [0.3, 0.8, 0.3], kappa = [0.7, 1.4, 0.3] } },
+  { to_world = [{ type = "translation", translate = [4, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.15, eta = [0.3, 0.8, 0.45], kappa = [0.7, 1.4, 0.45] } },
+  { to_world = [{ type = "translation", translate = [6, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.2, eta = [0.3, 0.8, 0.6], kappa = [0.7, 1.4, 0.6] } },
+  { to_world = [{ type = "translation", translate = [8, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.2, eta = [0.3, 0.8, 0.75], kappa = [0.7, 1.4, 0.75] } },
+  { to_world = [{ type = "translation", translate = [10, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.25, eta = [0.3, 0.8, 0.9], kappa = [0.7, 1.4, 0.9] } },
+  { to_world = [{ type = "translation", translate = [12, 0, -6] }], bsdf = { type = "roughconductor", alpha = 0.3, eta = [0.3, 0.8, 1.0], kappa = [0.7, 1.4, 1.0] } },
 ]
-
-  [shape.bsdf]
-  type = "roughconductor"
-
-[[shape]]
-type = "obj"
-filename = "../meshes/bunny_subdivided.obj"
-to_world = [
-  { type = "rotation", axis = [0, 1, 0], angle = -60 },
-  { type = "translation", translate = [2.3, 0, 1.5] },
-]
-
-  [shape.bsdf]
-  type = "roughplastic"
-  albedo = [0.7, 0.05, 0.05]
 
 [[shape]]
 type = "rectangle"
@@ -59,16 +58,8 @@ to_world = [
   { type = "scaling", scale = [40, 40, 40] },
   { type = "rotation", axis = [1, 0, 0], angle = -90 },
 ]
-
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = [0.1, 0.1, 0.1]
-
-  # [shape.bsdf]                                                                                                                                                                                                                                                                                                                                              
-# type = "conductor"
+bsdf = { type = "diffuse", albedo = { type = "checkerboard", color0 = [0.05, 0.05, 0.05], color1 = [0.65, 0.65, 0.65], transform = [{ type = "scaling", scale = [20, 20] }] } }
 
 [[emitter]]
 type = "environment"
-# filename = "../textures/white_ibl.hdr"
-filename = "../textures/lilienstein_1k.hdr"
-# filename = "../textures/neurathen_rock_castle_2k.exr"
+filename = "../textures/solitude_night_2k.hdr"

@@ -119,6 +119,8 @@ fn sample_equal_eval_over_pdf() {
             frame.clone(),
             frame.clone(),
             Point2f::origin(),
+            Vector3f::zeros(),
+            Vector3f::zeros(),
             &bsdf,
             crate::shapes::ShapeRef::Sphere(&dummy_shape),
         );

@@ -215,9 +215,10 @@ impl Renderer {
                         warn!("{}", message)
                     }
                 };
+
                 use crate::base::debug::objdebugger::OBJ_DEBUGGER;
                 let mut debugger = OBJ_DEBUGGER.write();
-                debugger.write(&PathBuf::from("rays.obj")).unwrap();
+                debugger.write(&PathBuf::from("debug_output.obj")).unwrap();
 
                 Bitmap::new(
                     self.film.get_current_image(),

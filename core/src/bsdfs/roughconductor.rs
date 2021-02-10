@@ -37,7 +37,8 @@ gen_struct_config!(RoughConductorConfig for RoughConductor, {
 
 impl RoughConductor {
     pub fn new(config: RoughConductorConfig) -> RoughConductor {
-        let alpha = config.alpha;
+        // We clamp the roughness to 1e-4 to avoid any issues
+        let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist: MicrofacetDistribution;
         micro_dist = match config.distribution.as_ref() {
             "ggx" => GGXDistribution::new(alpha.x, alpha.y).into(),

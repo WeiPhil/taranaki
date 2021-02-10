@@ -11,7 +11,7 @@ use std::{fmt::Debug, path::PathBuf};
 /// A bitmap texture
 #[derive(Clone)]
 pub struct Bitmap {
-    /// The underlying data
+    /// The underlying data representing the bitmap texture
     bitmap: BitmapStorage,
     /// An optional transform to apply to the uv coordinates
     transform: Transform2,

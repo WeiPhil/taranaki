@@ -1,4 +1,7 @@
+use debug::objdebugger::OBJ_DEBUGGER;
+
 use crate::emitters::EmitterConfig;
+use crate::gen_struct_config;
 use crate::{
     base::{
         bbox::Bbox3f,
@@ -13,7 +16,6 @@ use crate::{
     emitters::Emitter,
     shapes::instance::InstanceConfig,
 };
-use crate::{gen_struct_config, textures::TextureConfig};
 use std::{fmt::Debug, sync::Arc};
 
 use super::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
@@ -28,8 +30,10 @@ pub struct Sphere {
     bsdf: Arc<Bsdf>,
     /// Optional associated emitter
     emitter: Option<Arc<Emitter>>,
-    /// Non-uniform scales not allowed TODO: check for nonunform scales
+    /// Non-uniform scales not allowed TODO: check for nonuniform scales
     world_to_object: Transform3,
+    /// Object to world transform
+    object_to_world: Transform3,
     /// The surface area of the sphere
     area: Float,
     /// The inverse of the surface area of the sphere
@@ -39,7 +43,7 @@ pub struct Sphere {
 gen_struct_config!(SphereConfig for Sphere, {
     center: Point3f where "default_center" = Point3f::new(0.0,0.0,0.0),
     radius: Float where "default_radius" = 1.0,
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
@@ -68,17 +72,10 @@ impl Sphere {
             bsdf: Arc::new(config.bsdf.into()),
             emitter: None,
             world_to_object,
+            object_to_world,
             area,
             inv_area: 1.0 / area,
         }
-    }
-
-    /// Computes the uv coordinate for a sphere. (assuming a unit sphere centered at the origin)
-    /// u and v are calculated from theta and phi in spherical coordinates
-    fn get_uv(&self, pos: Point3f) -> Point2f {
-        let phi = pos.x.atan2(pos.z) + PI;
-        let theta = (na::clamp(pos.y / self.radius, -1.0, 1.0)).acos();
-        Point2f::new(phi * INV_2PI, 1.0 - theta * INV_PI)
     }
 }
 
@@ -110,52 +107,104 @@ impl ShapePlugin for Sphere {
 
             // the possible intersection on one side of the sphere
             let t = (-half_b - root) / a;
+
+            let mut pos = None;
             if t < ray.max_t && t > ray.min_t {
                 // an intersection occured
-                let p = ray.at(t);
-                let n = (p - self.center).normalize();
-                let local_p = self.world_to_object * (p - self.center);
-
-                // Both the shading and geometric frame are equivalent for spheres
-                let sh_frame = Frame::from_vector(n);
-                let geo_frame = sh_frame.clone();
-
-                return Some(ItsRecord::new(
-                    sh_frame.to_local(&-ray.dir),
-                    t,
-                    p,
-                    geo_frame,
-                    sh_frame,
-                    self.get_uv(Point3f::from(local_p)),
-                    &self.bsdf,
-                    ShapeRef::Sphere(&self),
-                ));
+                pos = Some(ray.at(t));
+            } else {
+                // or the other side of the sphere
+                let t = (-half_b + root) / a;
+                if t < ray.max_t && t > ray.min_t {
+                    pos = Some(ray.at(t));
+                }
             }
 
-            // or the other side of the sphere
-            let t = (-half_b + root) / a;
-            if t < ray.max_t && t > ray.min_t {
-                let p = ray.at(t);
-                let n = (p - self.center).normalize();
-                let local_p = self.world_to_object * (p - self.center);
+            if let Some(pos) = pos {
+                let n = (pos - self.center).normalize();
+                let local_pos = self.world_to_object * (pos - self.center);
+
+                let theta = (na::clamp(local_pos.z / self.radius, -1.0, 1.0)).acos();
+                let mut phi = local_pos.y.atan2(local_pos.x);
+                if phi < 0.0 {
+                    phi += 2.0 * PI;
+                }
+                let uv = Point2f::new(phi * 0.5 * INV_2PI, theta * INV_PI);
+
+                // Compute partial derivatives with respect to the intersected position
+                let dpdu = self.object_to_world
+                    * Vector3f::new(2.0 * PI * local_pos.y, -2.0 * PI * local_pos.x, 0.0);
+
+                let rad_z = (local_pos.x * local_pos.x + local_pos.y * local_pos.y).sqrt();
+
+                let (sh_frame, dpdv) = if rad_z > 0.0 {
+                    let inv_rad_z = 1.0 / rad_z;
+                    let (cos_phi, sin_phi) = (local_pos.x * inv_rad_z, local_pos.y * inv_rad_z);
+                    let dpdv = self.object_to_world
+                        * Vector3f::new(
+                            local_pos.z * cos_phi * PI,
+                            local_pos.z * sin_phi * PI,
+                            -theta.sin() * self.radius * PI,
+                        );
+
+                    use rand::prelude::*;
+                    let mut rng = rand::thread_rng();
+                    let y: f64 = rng.gen();
+                    if y > 0.98 {
+                        let mut debugger = OBJ_DEBUGGER.write();
+                        debugger.add_line(pos, pos + dpdu.normalize() * 0.2);
+                        debugger.add_line(pos, pos + dpdv.normalize() * 0.5);
+                        debugger.add_line(pos, pos + n * 3.0);
+                        debugger
+                            .add_line(pos, pos + dpdu.normalize().cross(&dpdv.normalize()) * 2.0);
+                    }
+                    // use approx::abs_diff_eq;
+                    // if !abs_diff_eq!(dpdu.normalize().cross(&dpdv.normalize()), n, epsilon = 1e-4) {
+                    //     error!(
+                    //         "got dpdu {:?},dpdv {:?},n {:?}, cross = {:?}",
+                    //         dpdu.normalize().as_slice(),
+                    //         dpdv.normalize().as_slice(),
+                    //         n.as_slice(),
+                    //         dpdu.normalize().cross(&dpdv.normalize())
+                    //     );
+                    // }
+
+                    (
+                        Frame {
+                            s: dpdu.normalize(),
+                            t: dpdv.normalize(),
+                            n,
+                        },
+                        dpdv,
+                    )
+                } else {
+                    // cos(phi) = 0, sin(phi) = 1
+                    let dpdv = self.object_to_world
+                        * Vector3f::new(0.0, local_pos.z * PI, -theta.sin() * self.radius * PI);
+                    (Frame::from_vector(n), dpdv)
+                };
 
                 // Both the shading and geometric frame are equivalent for spheres
-                let sh_frame = Frame::from_vector(n);
                 let geo_frame = sh_frame.clone();
 
-                return Some(ItsRecord::new(
+                Some(ItsRecord::new(
                     sh_frame.to_local(&-ray.dir),
                     t,
-                    p,
+                    pos,
                     geo_frame,
                     sh_frame,
-                    self.get_uv(Point3f::from(local_p)),
+                    uv,
+                    dpdu,
+                    dpdv,
                     &self.bsdf,
                     ShapeRef::Sphere(&self),
-                ));
+                ))
+            } else {
+                None
             }
+        } else {
+            None
         }
-        None
     }
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> bool {

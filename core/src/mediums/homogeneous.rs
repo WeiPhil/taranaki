@@ -96,6 +96,8 @@ impl ShapePlugin for Homogeneous {
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
                     Point2f::origin(),
+                    Vector3f::zeros(),
+                    Vector3f::zeros(),
                     &self.phase,
                     ShapeRef::Medium(MediumRef::Homogeneous(self)),
                 ));

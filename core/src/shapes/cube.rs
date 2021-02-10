@@ -11,7 +11,6 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     shapes::instance::InstanceConfig,
-    textures::TextureConfig,
 };
 use std::{
     fmt::Debug,
@@ -41,7 +40,7 @@ impl DerefMut for Cube {
 }
 
 gen_struct_config!(CubeConfig for Cube, {
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),

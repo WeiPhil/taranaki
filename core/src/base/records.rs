@@ -89,6 +89,12 @@ pub struct ItsRecord<'its> {
     /// The shading frame of the intersection with interpolated vertex normals
     pub sh_frame: Frame,
 
+    /// Partial derivative of the intersection point with respect to the u-parameterization of the surface
+    pub dpdu: Vector3f,
+
+    /// Partial derivative of the intersection point with respect to the v-parameterization of the surface
+    pub dpdv: Vector3f,
+
     /// The uv coordinate at the intersection
     pub uv: Point2f,
 
@@ -108,6 +114,8 @@ impl<'its> ItsRecord<'its> {
         geo_frame: Frame,
         sh_frame: Frame,
         uv: Point2f,
+        dpdu: Vector3f,
+        dpdv: Vector3f,
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
     ) -> ItsRecord<'its> {
@@ -118,6 +126,8 @@ impl<'its> ItsRecord<'its> {
             geo_frame,
             sh_frame,
             uv,
+            dpdu,
+            dpdv,
             bsdf,
             shape,
         }

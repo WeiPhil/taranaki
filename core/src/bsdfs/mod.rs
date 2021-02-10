@@ -1,6 +1,8 @@
+pub mod bumpmap;
 pub mod conductor;
 pub mod dielectric;
 pub mod diffuse;
+pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
 pub mod roughplastic;

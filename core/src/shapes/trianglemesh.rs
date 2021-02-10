@@ -15,7 +15,6 @@ use crate::{
     emitters::EmitterConfig,
     gen_struct_config,
     shapes::instance::InstanceConfig,
-    textures::TextureConfig,
 };
 use core::panic;
 use std::io::BufReader;
@@ -74,7 +73,7 @@ pub struct TriangleMesh {
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
@@ -195,7 +194,7 @@ impl TriangleMesh {
                 Some(vertex_text_coords)
             },
             None,
-            bsdf.clone(),
+            bsdf,
         )
     }
 
@@ -569,18 +568,16 @@ impl Triangle {
         if v >= 0.0 && u + v <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
             let t = f * edge2.dot(&q);
-            // println!("min_t: {} max_t : {} t : {}", min_t, max_t, t);
 
             if t > ray.min_t && t < ray.max_t {
                 let mut geo_n = edge1.cross(&edge2).normalize();
-                // println!("min_t: {} max_t : {} t : {}", min_t, max_t, t);
 
                 // An intersection was found and we can fill the intersection record
                 // Get the barycentric coordinates
                 let bary = Vector3f::new(1.0 - (u + v), u, v);
 
                 // For better precision calculate p using barycentric coordinates
-                let p = Point3f::from(
+                let pos = Point3f::from(
                     (bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords,
                 );
 
@@ -603,30 +600,49 @@ impl Triangle {
                 let geo_frame = Frame::from_vector(geo_n);
 
                 // Handle any potential uv texture coordinates stored in the mesh
-                let uv_coords = if let Some(texcoords) = trimesh.vertex_text_coords() {
+                let (uv_coords, dpdu, dpdv) = if let Some(texcoords) = trimesh.vertex_text_coords()
+                {
                     let uv0 = texcoords[self.indexes[0]];
                     let uv1 = texcoords[self.indexes[1]];
                     let uv2 = texcoords[self.indexes[2]];
-                    Point2f::from(
-                        (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
+
+                    // Compute partial derivatives with respect to the intersected position
+                    let dpdu = Vector3f::zeros();
+                    let dpdv = Vector3f::zeros();
+
+                    (
+                        Point2f::from(
+                            (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
+                        ),
+                        dpdu,
+                        dpdv,
                     )
                 } else {
-                    Point2f::from(bary.yz())
+                    // Compute partial derivatives with respect to the intersected position
+                    let dpdu = Vector3f::zeros();
+                    let dpdv = Vector3f::zeros();
+
+                    (Point2f::from(bary.yz()), dpdu, dpdv)
                 };
 
-                return Some(ItsRecord::new(
+                Some(ItsRecord::new(
                     sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
                     t,
-                    p,
+                    pos,
                     geo_frame,
                     sh_frame,
                     uv_coords,
+                    dpdu,
+                    dpdv,
                     trimesh.bsdf(),
                     ShapeRef::TriangleMesh(trimesh),
-                ));
+                ))
+            } else {
+                None
             }
+        } else {
+            None
         }
-        None
     }
 
     #[allow(clippy::many_single_char_names)]

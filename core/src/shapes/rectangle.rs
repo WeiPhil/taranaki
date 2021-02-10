@@ -14,7 +14,6 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     shapes::instance::InstanceConfig,
-    textures::TextureConfig,
 };
 use std::{fmt::Debug, sync::Arc};
 
@@ -38,7 +37,7 @@ pub struct Rectangle {
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::new(TextureConfig::from(Color3f::new(1.0,1.0,1.0)))),
+    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
@@ -108,6 +107,10 @@ impl ShapePlugin for Rectangle {
         let sh_frame = self.frame.clone();
         let geo_frame = self.frame.clone();
 
+        // Compute partial derivatives with respect to the intersected position
+        let dpdu = Vector3f::zeros();
+        let dpdv = Vector3f::zeros();
+
         Some(ItsRecord::new(
             sh_frame.to_local(&-ray.dir),
             t,
@@ -115,6 +118,8 @@ impl ShapePlugin for Rectangle {
             geo_frame,
             sh_frame,
             uv,
+            dpdu,
+            dpdv,
             &self.bsdf,
             ShapeRef::Rectangle(&self),
         ))
