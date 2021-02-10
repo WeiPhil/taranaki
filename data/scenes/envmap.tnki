@@ -64,7 +64,7 @@ to_world = [
   type = "diffuse"
   albedo = [0.1, 0.1, 0.1]
 
-  # [shape.bsdf]                                                                                                                                                                                                                                                                                                                                        
+  # [shape.bsdf]                                                                                                                                                                                                                                                                                                                                              
 # type = "conductor"
 
 [[emitter]]

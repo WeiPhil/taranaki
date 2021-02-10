@@ -33,8 +33,8 @@ gen_struct_config!(ThinlensConfig for Thinlens, {
     film: FilmConfig where "default_film" = FilmConfig::default(),
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     fov : Float where "default_fov" = 30.0,
-    aperture: Float where "default_aperture" = 0.0,
-    focus_dist: Float where "default_focus_dist" = 0.0,
+    aperture: Float where "default_aperture" = 0.01,
+    focus_dist: Float where "default_focus_dist" = 1.0,
     shutter_start: Float where "default_shutter_start" = 0.0,
     shutter_end: Float where "default_shutter_end" = 1.0,
 });
@@ -53,8 +53,8 @@ impl Thinlens {
 
         // After projecting into clip space we rescale the image space between 0 and 1 and make sure
         // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
-        let to_ndc = Transform3::scale(Vector3f::new(0.5, -0.5, 1.0))
-            * Transform3::translation(Vector3f::new(1.0, -1.0, 0.0));
+        let to_ndc = Transform3::scale(Vector3f::new(-0.5, -0.5, 1.0))
+            * Transform3::translation(Vector3f::new(-1.0, -1.0, 0.0));
 
         /* Applies a perspective projection followed by a translation and
         scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
@@ -99,8 +99,8 @@ impl SensorPlugin for Thinlens {
         let point_lens = Point3f::new(point_lens.x, point_lens.y, 0.0);
 
         // Get the intersection point on the focus plane using fact 1.
-        // (i.e. ray_at( t = self.focus_dist / -near_p.z) = o + dir * t = Point(0,0,0) + near_p * t)
-        let point_focus: Point3f = near_p * (self.focus_dist / -near_p.z);
+        // (i.e. ray_at( t = self.focus_dist / near_p.z) = o + dir * t = Point(0,0,0) + near_p * t)
+        let point_focus: Point3f = near_p * (self.focus_dist / near_p.z);
 
         // Get the direction of the ray using fact 2.
         let dir = (point_focus - point_lens).normalize();
