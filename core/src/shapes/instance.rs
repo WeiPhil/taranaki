@@ -74,10 +74,13 @@ impl ShapePlugin for Instance {
             rec.shape = ShapeRef::Instance(self);
             rec.pos = self.object_to_world * rec.pos;
 
-            rec.sh_frame =
-                Frame::from_vector(self.object_to_world.transform_normal(&rec.sh_frame.n));
-            rec.geo_frame =
-                Frame::from_vector(self.object_to_world.transform_normal(&rec.geo_frame.n));
+            rec.dpdu = self.object_to_world * rec.dpdu;
+            rec.dpdv = self.object_to_world * rec.dpdv;
+            let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
+            rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
+
+            let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
+            rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
 
             rec.wi = self.object_to_world * rec.wi;
 
@@ -95,12 +98,15 @@ impl ShapePlugin for Instance {
         if let Some(rec) = &mut hit {
             rec.pos = self.object_to_world * rec.pos;
 
-            rec.sh_frame =
-                Frame::from_vector(self.object_to_world.transform_normal(&rec.sh_frame.n));
-            rec.geo_frame =
-                Frame::from_vector(self.object_to_world.transform_normal(&rec.geo_frame.n));
-
             rec.wi = self.object_to_world * rec.wi;
+
+            rec.dpdu = self.object_to_world * rec.dpdu;
+            rec.dpdv = self.object_to_world * rec.dpdv;
+            let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
+            rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
+
+            let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
+            rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
 
             if let Some(bsdf) = self.opt_bsdf.as_ref() {
                 rec.bsdf = &bsdf;

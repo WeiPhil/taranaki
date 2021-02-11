@@ -1,6 +1,6 @@
 /target
-/*.exr
-/*.png
+*.exr
+*.png
 /data/ajax.obj
 Cargo.lock
 .taplo.toml

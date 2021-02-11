@@ -93,8 +93,16 @@ impl ShapePlugin for Homogeneous {
                     rec1.sh_frame.to_local(&-ray.dir), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
                     t,
                     ray.at(t),
-                    Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
-                    Frame::new(Vector3f::zeros(), Vector3f::zeros(), Vector3f::zeros()),
+                    Frame {
+                        s: Vector3f::zeros(),
+                        t: Vector3f::zeros(),
+                        n: Vector3f::zeros(),
+                    },
+                    Frame {
+                        s: Vector3f::zeros(),
+                        t: Vector3f::zeros(),
+                        n: Vector3f::zeros(),
+                    },
                     Point2f::origin(),
                     Vector3f::zeros(),
                     Vector3f::zeros(),

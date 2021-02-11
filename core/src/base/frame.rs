@@ -15,11 +15,6 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// Creates a new frame from a normal and two orthogonal tangent vectors
-    pub fn new(s: Vector3f, t: Vector3f, n: Normal3f) -> Frame {
-        Frame { s, t, n }
-    }
-
     /// Creates a new right handed orthonormal basis from a single vector
     pub fn from_vector(n: Normal3f) -> Frame {
         // The conditional ensures s,t,n form an onb such that s.cross(t) = n
@@ -33,6 +28,17 @@ impl Frame {
         }
         let t = n.cross(&s);
         Frame { s, t, n }
+    }
+
+    /// Constructs a shading frame from a normal and a dpdu vector
+    pub fn from_n_dpdu(n: Normal3f, dpdu: Vector3f) -> Frame {
+        // We make sure that the normal and dpdu are perpendicular
+        let s = (dpdu - n * n.dot(&dpdu)).normalize();
+        Frame {
+            n,
+            s,
+            t: n.cross(&s),
+        }
     }
 
     /// Converts a vector from world coordinates to local coordinates (synthesis operator)

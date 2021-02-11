@@ -1,5 +1,3 @@
-use debug::objdebugger::OBJ_DEBUGGER;
-
 use crate::emitters::EmitterConfig;
 use crate::gen_struct_config;
 use crate::{
@@ -121,53 +119,35 @@ impl ShapePlugin for Sphere {
             }
 
             if let Some(pos) = pos {
+                // We use x = r *sin_theta * cos_phi
+                //        y = r *cos_theta
+                //        z = r *sin_theta * sin_phi
                 let n = (pos - self.center).normalize();
                 let local_pos = self.world_to_object * (pos - self.center);
 
-                let theta = (na::clamp(local_pos.z / self.radius, -1.0, 1.0)).acos();
-                let mut phi = local_pos.y.atan2(local_pos.x);
+                let theta = (na::clamp(local_pos.y / self.radius, -1.0, 1.0)).acos();
+                let mut phi = local_pos.x.atan2(local_pos.z);
                 if phi < 0.0 {
                     phi += 2.0 * PI;
                 }
-                let uv = Point2f::new(phi * 0.5 * INV_2PI, theta * INV_PI);
+                let uv = Point2f::new(phi * INV_2PI, 1.0 - theta * INV_PI);
 
                 // Compute partial derivatives with respect to the intersected position
                 let dpdu = self.object_to_world
-                    * Vector3f::new(2.0 * PI * local_pos.y, -2.0 * PI * local_pos.x, 0.0);
+                    * Vector3f::new(2.0 * PI * local_pos.z, 0.0, -2.0 * PI * local_pos.x);
 
-                let rad_z = (local_pos.x * local_pos.x + local_pos.y * local_pos.y).sqrt();
+                let r_sin_theta = (local_pos.x * local_pos.x + local_pos.z * local_pos.z).sqrt();
 
-                let (sh_frame, dpdv) = if rad_z > 0.0 {
-                    let inv_rad_z = 1.0 / rad_z;
-                    let (cos_phi, sin_phi) = (local_pos.x * inv_rad_z, local_pos.y * inv_rad_z);
+                let (sh_frame, dpdv) = if r_sin_theta > 0.0 {
+                    let inv_r_sin_theta = 1.0 / r_sin_theta;
+                    let (sin_phi, cos_phi) =
+                        (local_pos.x * inv_r_sin_theta, local_pos.z * inv_r_sin_theta);
                     let dpdv = self.object_to_world
                         * Vector3f::new(
-                            local_pos.z * cos_phi * PI,
-                            local_pos.z * sin_phi * PI,
-                            -theta.sin() * self.radius * PI,
+                            -local_pos.y * sin_phi * PI,
+                            theta.sin() * self.radius * PI,
+                            -local_pos.y * cos_phi * PI,
                         );
-
-                    use rand::prelude::*;
-                    let mut rng = rand::thread_rng();
-                    let y: f64 = rng.gen();
-                    if y > 0.98 {
-                        let mut debugger = OBJ_DEBUGGER.write();
-                        debugger.add_line(pos, pos + dpdu.normalize() * 0.2);
-                        debugger.add_line(pos, pos + dpdv.normalize() * 0.5);
-                        debugger.add_line(pos, pos + n * 3.0);
-                        debugger
-                            .add_line(pos, pos + dpdu.normalize().cross(&dpdv.normalize()) * 2.0);
-                    }
-                    // use approx::abs_diff_eq;
-                    // if !abs_diff_eq!(dpdu.normalize().cross(&dpdv.normalize()), n, epsilon = 1e-4) {
-                    //     error!(
-                    //         "got dpdu {:?},dpdv {:?},n {:?}, cross = {:?}",
-                    //         dpdu.normalize().as_slice(),
-                    //         dpdv.normalize().as_slice(),
-                    //         n.as_slice(),
-                    //         dpdu.normalize().cross(&dpdv.normalize())
-                    //     );
-                    // }
 
                     (
                         Frame {
@@ -178,9 +158,9 @@ impl ShapePlugin for Sphere {
                         dpdv,
                     )
                 } else {
-                    // cos(phi) = 0, sin(phi) = 1
+                    // sin(phi) = 1 , cos(phi) = 0
                     let dpdv = self.object_to_world
-                        * Vector3f::new(0.0, local_pos.z * PI, -theta.sin() * self.radius * PI);
+                        * Vector3f::new(-local_pos.y * PI, theta.sin() * self.radius * PI, 0.0);
                     (Frame::from_vector(n), dpdv)
                 };
 

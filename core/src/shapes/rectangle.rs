@@ -34,6 +34,10 @@ pub struct Rectangle {
     inv_area: Float,
     /// The frame for the rectangle
     frame: Frame,
+    /// Partial derivative of the intersection point with respect to the u-parameterization of the surface
+    dpdu: Vector3f,
+    /// Partial derivative of the intersection point with respect to the v-parameterization of the surface
+    dpdv: Vector3f,
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
@@ -48,15 +52,19 @@ impl Rectangle {
         let object_to_world: Transform3 = config.to_world.into();
         let world_to_object: Transform3 = object_to_world.inverse();
 
-        let side_x = object_to_world * Vector3f::new(2.0, 0.0, 0.0);
-        let side_y = object_to_world * Vector3f::new(0.0, 2.0, 0.0);
+        let dpdu = object_to_world * Vector3f::new(2.0, 0.0, 0.0);
+        let dpdv = object_to_world * Vector3f::new(0.0, 2.0, 0.0);
 
-        let area = side_x.norm() * side_y.norm();
+        let area = dpdu.norm() * dpdv.norm();
         let inv_area = 1.0 / area;
 
         // We precalculate the frame as it never changes and store it
         let n: Normal3f = object_to_world.transform_normal(&Normal3f::new(0.0, 0.0, 1.0));
-        let frame = Frame::from_vector(n);
+        let frame = Frame {
+            s: dpdu.normalize(),
+            t: dpdv.normalize(),
+            n: n.normalize(),
+        };
 
         Rectangle {
             shape_id: Shape::gen_shape_id(),
@@ -67,6 +75,8 @@ impl Rectangle {
             area,
             inv_area,
             frame,
+            dpdu,
+            dpdv,
         }
     }
 }
@@ -107,10 +117,6 @@ impl ShapePlugin for Rectangle {
         let sh_frame = self.frame.clone();
         let geo_frame = self.frame.clone();
 
-        // Compute partial derivatives with respect to the intersected position
-        let dpdu = Vector3f::zeros();
-        let dpdv = Vector3f::zeros();
-
         Some(ItsRecord::new(
             sh_frame.to_local(&-ray.dir),
             t,
@@ -118,8 +124,8 @@ impl ShapePlugin for Rectangle {
             geo_frame,
             sh_frame,
             uv,
-            dpdu,
-            dpdv,
+            self.dpdu,
+            self.dpdv,
             &self.bsdf,
             ShapeRef::Rectangle(&self),
         ))

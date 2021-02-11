@@ -546,11 +546,11 @@ impl Triangle {
         let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
         let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
 
-        let edge1: Vector3f = p1 - p0;
-        let edge2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir.cross(&edge2);
+        let dp1: Vector3f = p1 - p0;
+        let dp2: Vector3f = p2 - p0;
+        let h: Vector3f = ray.dir.cross(&dp2);
 
-        let det = edge1.dot(&h);
+        let det = dp1.dot(&h);
         if det > -1.0e-8 && det < 1.0e-8 {
             return None; // If This ray is parallel to this triangle.
         }
@@ -562,15 +562,15 @@ impl Triangle {
         if u < 0.0 || u > 1.0 {
             return None;
         }
-        let q = s.cross(&edge1);
+        let q = s.cross(&dp1);
         let v = f * ray.dir.dot(&q);
 
         if v >= 0.0 && u + v <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
-            let t = f * edge2.dot(&q);
+            let t = f * dp2.dot(&q);
 
             if t > ray.min_t && t < ray.max_t {
-                let mut geo_n = edge1.cross(&edge2).normalize();
+                let mut geo_n = dp1.cross(&dp2).normalize();
 
                 // An intersection was found and we can fill the intersection record
                 // Get the barycentric coordinates
@@ -581,48 +581,72 @@ impl Triangle {
                     (bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords,
                 );
 
-                // If vertex normals are available compute correct shading frame else fallback to geo_frame
-                let sh_frame = if let Some(vertex_normals) = trimesh.vertex_normals() {
+                // If vertex normals are available compute correct shading normal else fallback to geometric normal
+                let sh_n = if let Some(vertex_normals) = trimesh.vertex_normals() {
                     let sh_n = (bary.x * vertex_normals[self.indexes[0]]
                         + bary.y * vertex_normals[self.indexes[1]]
                         + bary.z * vertex_normals[self.indexes[2]])
                         .normalize();
 
                     // Ensures that the geometric and shading normals face the same direction
-                    // (The geometric normal take precedence over the geometric normal if conflicting)
+                    // (The shading normal take precedence over the geometric normal if conflicting)
                     if sh_n.dot(&geo_n) < 0.0 {
                         geo_n = -geo_n;
                     }
-                    Frame::from_vector(sh_n)
+                    sh_n
                 } else {
-                    Frame::from_vector(geo_n)
+                    geo_n
                 };
-                let geo_frame = Frame::from_vector(geo_n);
 
-                // Handle any potential uv texture coordinates stored in the mesh
-                let (uv_coords, dpdu, dpdv) = if let Some(texcoords) = trimesh.vertex_text_coords()
-                {
+                let sh_frame;
+                let geo_frame;
+                let dpdu;
+                let dpdv;
+                let uv;
+                // Handle any potential uv texture coordinates stored in the mesh and returns appropriate
+                // shading and geometric frame aswell as the partial derivative of the point with respect to the uv-parameterization
+                if let Some(texcoords) = trimesh.vertex_text_coords() {
                     let uv0 = texcoords[self.indexes[0]];
                     let uv1 = texcoords[self.indexes[1]];
                     let uv2 = texcoords[self.indexes[2]];
 
                     // Compute partial derivatives with respect to the intersected position
-                    let dpdu = Vector3f::zeros();
-                    let dpdv = Vector3f::zeros();
+                    // First we compute the finite differences needed to compute the determinant
+                    let (du1, dv1) = (uv1.x - uv0.x, uv1.y - uv0.y);
+                    let (du2, dv2) = (uv2.x - uv0.x, uv2.y - uv0.y);
 
-                    (
-                        Point2f::from(
-                            (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
-                        ),
-                        dpdu,
-                        dpdv,
-                    )
+                    let det = du1 * dv2 - du2 * dv1;
+
+                    // Compute shading frame, geometric frame, dpdu and dpdv
+                    if det == 0.0 {
+                        sh_frame = Frame::from_vector(sh_n);
+                        geo_frame = Frame::from_vector(geo_n);
+                        // Singularity encountered, fall-back to using the shading frame's tangent vectors
+                        dpdu = sh_frame.s;
+                        dpdv = sh_frame.t;
+                        assert!(false);
+                    } else {
+                        let inv_det = 1.0 / det;
+                        dpdu = inv_det * (dv2 * dp1 - dv1 * dp2);
+                        dpdv = inv_det * (-du2 * dp1 - du1 * dp2);
+
+                        // If dpdu is successfully computed we use it to create a shading frame that is
+                        // "uv-texture aware", e.g. anisotropy of bsdfs will follow the dpdu parameterization
+                        sh_frame = Frame::from_n_dpdu(sh_n, dpdu);
+                        geo_frame = Frame::from_n_dpdu(geo_n, dpdu);
+                    }
+
+                    uv = Point2f::from(
+                        (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
+                    );
                 } else {
-                    // Compute partial derivatives with respect to the intersected position
-                    let dpdu = Vector3f::zeros();
-                    let dpdv = Vector3f::zeros();
+                    sh_frame = Frame::from_vector(sh_n);
+                    geo_frame = Frame::from_vector(geo_n);
+                    // Singularity encountered, fall-back to using the shading frame's tangent vectors
+                    dpdu = sh_frame.s;
+                    dpdv = sh_frame.t;
 
-                    (Point2f::from(bary.yz()), dpdu, dpdv)
+                    uv = Point2f::from(bary.yz());
                 };
 
                 Some(ItsRecord::new(
@@ -631,7 +655,7 @@ impl Triangle {
                     pos,
                     geo_frame,
                     sh_frame,
-                    uv_coords,
+                    uv,
                     dpdu,
                     dpdv,
                     trimesh.bsdf(),
@@ -651,10 +675,10 @@ impl Triangle {
         let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
         let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
 
-        let edge1: Vector3f = p1 - p0;
-        let edge2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir.cross(&edge2);
-        let a = edge1.dot(&h);
+        let dp1: Vector3f = p1 - p0;
+        let dp2: Vector3f = p2 - p0;
+        let h: Vector3f = ray.dir.cross(&dp2);
+        let a = dp1.dot(&h);
         if a > -Float::EPSILON && a < Float::EPSILON {
             return false; // This ray is parallel to this triangle.
         }
@@ -664,11 +688,11 @@ impl Triangle {
         if u < 0.0 || u > 1.0 {
             return false;
         }
-        let q = s.cross(&edge1);
+        let q = s.cross(&dp1);
         let v = f * ray.dir.dot(&q);
         if v >= 0.0 && u + v <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
-            let t = f * edge2.dot(&q);
+            let t = f * dp2.dot(&q);
 
             t > ray.min_t && t < ray.max_t
         } else {
@@ -680,9 +704,9 @@ impl Triangle {
         let p0 = vertex_positions[self.indexes[0]];
         let p1 = vertex_positions[self.indexes[1]];
         let p2 = vertex_positions[self.indexes[2]];
-        let edge1 = p1 - p0;
-        let edge2 = p2 - p0;
-        0.5 * edge1.cross(&edge2).norm()
+        let dp1 = p1 - p0;
+        let dp2 = p2 - p0;
+        0.5 * dp1.cross(&dp2).norm()
     }
 }
 
