@@ -28,7 +28,7 @@ impl Constant {
     /// Create a new constant emitter with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         Constant {
-            intensity: config.intensity.into(),
+            intensity: config.intensity,
             scene_center: None,
             scene_radius: None,
         }
@@ -60,7 +60,7 @@ impl EmitterPlugin for Constant {
         rec.pdf = warp::square_to_uniform_sphere_pdf();
 
         if rec.pdf == 0.0 {
-            return Color3f::zeros();
+            Color3f::zeros()
         } else {
             self.intensity / rec.pdf
         }

@@ -7,16 +7,16 @@ use std::{
     fmt::Debug,
     fs::File,
     io::{BufReader, BufWriter},
-    path::PathBuf,
+    path::Path,
 };
 
 #[derive(Clone, Debug, Copy, PartialEq)]
 pub enum PixelFormat {
-    RGB,
-    RGBA,
-    XYZ,
-    XYZA,
-    LUMINANCE, // 3 channels with the same brightness value
+    Rgb,
+    Rgba,
+    Xyz,
+    Xyza,
+    Luminance, // 3 channels with the same brightness value
 }
 
 #[derive(Clone)]
@@ -32,7 +32,7 @@ impl Bitmap {
         Bitmap {
             data,
             resolution,
-            pixel_format: PixelFormat::RGB,
+            pixel_format: PixelFormat::Rgb,
         }
     }
 
@@ -43,12 +43,12 @@ impl Bitmap {
         Bitmap {
             data,
             resolution,
-            pixel_format: PixelFormat::LUMINANCE,
+            pixel_format: PixelFormat::Luminance,
         }
     }
 
     /// Create a bitmap from an image file
-    pub fn from_file(filename: &PathBuf) -> Bitmap {
+    pub fn from_file(filename: &Path) -> Bitmap {
         let bitmap = if filename
             .extension()
             .map(|ext| ext == "exr")
@@ -101,13 +101,13 @@ impl Bitmap {
     pub fn compute_mean(&self) -> Color3f {
         let mut mean = Color3f::zeros();
         for rgb in &self.data {
-            mean = mean + rgb;
+            mean += rgb;
         }
         (1.0 / self.data.len() as Float) * mean
     }
 
-    pub fn write(&self, filename: &PathBuf) {
-        let mut filename = filename.clone();
+    pub fn write(&self, filename: &Path) {
+        let mut filename = filename.to_path_buf();
         if filename.extension().and_then(OsStr::to_str) == Some("exr") {
             self.write_exr(&filename);
         } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
@@ -126,7 +126,7 @@ impl Bitmap {
     }
 
     /// Loads png, gif, jpg and tiff files from disk and stores them in an internal Bitmap structure
-    fn load_png_gif_jpg_tiff(filename: &PathBuf) -> Bitmap {
+    fn load_png_gif_jpg_tiff(filename: &Path) -> Bitmap {
         let file = File::open(filename).expect("Problem opening the image file");
 
         let extension = filename.extension().and_then(OsStr::to_str);
@@ -165,13 +165,13 @@ impl Bitmap {
         Bitmap {
             data,
             resolution,
-            pixel_format: PixelFormat::RGB,
+            pixel_format: PixelFormat::Rgb,
         }
     }
 
     /// Writes png, gif, jpg and tiff files to the disk
-    fn write_png_gif_jpg_tiff(&self, filename: &PathBuf) {
-        if self.pixel_format != PixelFormat::RGB && self.pixel_format != PixelFormat::LUMINANCE {
+    fn write_png_gif_jpg_tiff(&self, filename: &Path) {
+        if self.pixel_format != PixelFormat::Rgb && self.pixel_format != PixelFormat::Luminance {
             panic!("Unsupported pixel_format {:?}", self.pixel_format);
         }
 
@@ -199,7 +199,7 @@ impl Bitmap {
     }
 
     /// Loads an openexr image from the specified filename on disk
-    fn load_exr(filename: &PathBuf) -> Bitmap {
+    fn load_exr(filename: &Path) -> Bitmap {
         let image = exrs::read_first_rgba_layer_from_file(
             filename,
             |resolution, _channels: &RgbaChannels| {
@@ -221,13 +221,13 @@ impl Bitmap {
         Bitmap {
             data,
             resolution,
-            pixel_format: PixelFormat::RGB,
+            pixel_format: PixelFormat::Rgb,
         }
     }
 
     /// Writes an openexr image to the specified filename on disk
-    fn write_exr(&self, filename: &PathBuf) {
-        if self.pixel_format != PixelFormat::RGB && self.pixel_format != PixelFormat::LUMINANCE {
+    fn write_exr(&self, filename: &Path) {
+        if self.pixel_format != PixelFormat::Rgb && self.pixel_format != PixelFormat::Luminance {
             panic!("Unsupported pixel_format {:?}", self.pixel_format);
         }
 
@@ -253,7 +253,7 @@ impl Bitmap {
     }
 
     /// Loads an hdr image from the specified filename on disk
-    fn load_hdr(filename: &PathBuf) -> Bitmap {
+    fn load_hdr(filename: &Path) -> Bitmap {
         let file = File::open(filename).unwrap();
         let reader = BufReader::new(file);
 
@@ -270,13 +270,13 @@ impl Bitmap {
         Bitmap {
             data,
             resolution,
-            pixel_format: PixelFormat::RGB,
+            pixel_format: PixelFormat::Rgb,
         }
     }
 
     /// Writes an hdr image from the specified filename on disk
-    fn write_hdr(&self, filename: &PathBuf) {
-        if self.pixel_format != PixelFormat::RGB && self.pixel_format != PixelFormat::LUMINANCE {
+    fn write_hdr(&self, filename: &Path) {
+        if self.pixel_format != PixelFormat::Rgb && self.pixel_format != PixelFormat::Luminance {
             panic!("Unsupported pixel_format {:?}", self.pixel_format);
         }
 
@@ -314,7 +314,7 @@ fn linear_to_srgb(linear_color: Color3f) -> Color3f {
         } else {
             1.055 * u.powf(1.0 / 2.4) - 0.055
         };
-        na::clamp(gamma_corrected, 0.0, 1.0)
+        gamma_corrected.clamp(0.0, 1.0)
     };
     linear_color.map(gamma_function)
 }
@@ -348,6 +348,7 @@ fn conversion_srgb_linear() {
 
 #[test]
 fn bitmap_at_pos() {
+    use std::path::PathBuf;
     // relative from root/core/
     let filename = PathBuf::from("../data/tests/color_5x7.exr");
 
@@ -367,6 +368,7 @@ fn bitmap_at_pos() {
 
 #[test]
 fn read_write() {
+    use std::path::PathBuf;
     // Reading a file and writing a file should result in the same image
 
     // let file_ext = "exr";

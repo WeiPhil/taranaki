@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use super::{frame::Frame, mipmap::Mipmap, pmf::PMF, Float, INV_2PI, INV_4PI, INV_PI, PI};
+use super::{frame::Frame, mipmap::Mipmap, pmf::Pmf, Float, INV_2PI, INV_4PI, INV_PI, PI};
 use crate::base::vector::*;
 
 /// Returns the cartesian coordinates corresponding to theta, phi and r in spherical coordinates
@@ -126,7 +126,7 @@ impl HierarchicalWarp {
         if height != width {
             if height == 1 {
                 // 1d distribution along x
-                let mut pmf = PMF::new(width);
+                let mut pmf = Pmf::new(width);
                 for x in 0..width {
                     pmf.add_value(self.mipmap.lookup(x, 0, level));
                 }
@@ -137,7 +137,7 @@ impl HierarchicalWarp {
                 pdf *= pdf_1d;
             } else if width == 1 {
                 // 1d distribution along y
-                let mut pmf = PMF::new(height);
+                let mut pmf = Pmf::new(height);
                 for y in 0..height {
                     pmf.add_value(self.mipmap.lookup(0, y, level));
                 }
@@ -158,7 +158,7 @@ impl HierarchicalWarp {
 
         loop {
             // create a 1d pmf from which to sample
-            let mut pmf = PMF::new(4);
+            let mut pmf = Pmf::new(4);
             // top left
             pmf.add_value(self.mipmap.lookup(sampled_pos.x, sampled_pos.y, level));
             // top right
@@ -208,16 +208,10 @@ impl HierarchicalWarp {
 
     /// Probability of sampling the sampled position in [0,1]x[0,1]
     pub fn pdf(&self, sampled_pos: Vector2f) -> Float {
-        let x = na::clamp(
-            (sampled_pos.x * self.mipmap.width_at(0) as Float).floor() as usize,
-            0,
-            self.mipmap.width_at(0) - 1,
-        );
-        let y = na::clamp(
-            (sampled_pos.y * self.mipmap.height_at(0) as Float).floor() as usize,
-            0,
-            self.mipmap.height_at(0) - 1,
-        );
+        let x = ((sampled_pos.x * self.mipmap.width_at(0) as Float).floor() as usize)
+            .clamp(0, self.mipmap.width_at(0) - 1);
+        let y = ((sampled_pos.y * self.mipmap.height_at(0) as Float).floor() as usize)
+            .clamp(0, self.mipmap.height_at(0) - 1);
         self.mipmap.lookup(x, y, 0) * self.pdf_weighting
     }
 }

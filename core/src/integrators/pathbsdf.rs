@@ -50,7 +50,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                     return incident_rad;
                 }
 
-                if depth >= self.max_depth && !(self.max_depth < 0) {
+                if depth >= self.max_depth && self.max_depth >= 0 {
                     break;
                 }
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
@@ -67,7 +67,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                  *  Use russian roulette to avoid long path that don't contribute significantly to the estimate.
                  *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
                  */
-                if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
+                if depth >= self.rr_start_depth && self.rr_start_depth >= 0 {
                     let q = (throughput.max() * eta * eta).min(0.95);
                     if sampler.next() >= q {
                         break;

@@ -5,7 +5,7 @@ use crate::{
     base::{
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,
-        microfacet::{BeckmannDistribtion, GGXDistribution, MicrofacetDistribution},
+        microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::fresnel_complex_exact,
         parsing::from_array2f_or_float,
         vector::*,
@@ -41,7 +41,7 @@ impl RoughConductor {
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist: MicrofacetDistribution;
         micro_dist = match config.distribution.as_ref() {
-            "ggx" => GGXDistribution::new(alpha.x, alpha.y).into(),
+            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
             "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
             _ => {
                 panic!(

@@ -15,7 +15,7 @@ impl Constant {
     /// Create a new constant texture with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         Constant {
-            color: config.color.into(),
+            color: config.color,
         }
     }
 }

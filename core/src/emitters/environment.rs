@@ -82,7 +82,7 @@ impl EmitterPlugin for Environment {
     fn emitted_radiance(&self, dir: &Vector3f) -> Color3f {
         let dir = self.world_to_env * -dir;
         // Compute theta and phi in spherical coordinates from
-        let theta = (na::clamp(dir.y, -1.0, 1.0)).acos();
+        let theta = dir.y.clamp(-1.0, 1.0).acos();
         let mut phi = dir.x.atan2(-dir.z);
         if phi < 0.0 {
             phi += 2.0 * PI;
@@ -134,7 +134,7 @@ impl EmitterPlugin for Environment {
         assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
         let dir = self.world_to_env * rec.dir.unwrap();
         // Compute theta and phi in spherical coordinates from
-        let theta = (na::clamp(dir.y, -1.0, 1.0)).acos();
+        let theta = dir.y.clamp(-1.0, 1.0).acos();
         let mut phi = dir.x.atan2(-dir.z);
         if phi < 0.0 {
             phi += 2.0 * PI;

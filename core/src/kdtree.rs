@@ -17,18 +17,18 @@ const MAX_DEPTH: Int = -1;
 const MAX_PRIMS: usize = 1;
 
 /// BVH internal unique primitive id
-type KDTreePrimId = usize;
+type KdTreePrimId = usize;
 /// BVH internal shape index
-pub type KDTreeShapeIdx = usize;
+pub type KdTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).
 /// The implementation in Taranaki is a simple port of PBRT's KD Tree.
 #[derive(Debug)]
-pub struct KDTree {
+pub struct KdTree {
     /// List of indices to primitives created during kd-tree construction
-    primitive_indices: Vec<KDTreePrimId>,
+    primitive_indices: Vec<KdTreePrimId>,
     /// List of nodes contained in the kdtree
-    nodes: Vec<KDNode>,
+    nodes: Vec<KdNode>,
     /// Index of the next free node
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
@@ -40,10 +40,10 @@ pub struct KDTree {
 
 #[derive(Clone, Copy)]
 #[repr(C)]
-union KDNodeUnionA {
+union KdNodeUnionA {
     /// In case this is an interior node, we store the split position
     split_pos: Float, // Interior
-    /// In case this is a leaf node and KDNodeUnionB::num_prims is 1
+    /// In case this is a leaf node and KdNodeUnionB::num_prims is 1
     /// Indexes the one primitive in KdTree::primitives
     one_prim: Int, // Leaf
     /// In case there are more than one primitive the primitives indices are
@@ -54,7 +54,7 @@ union KDNodeUnionA {
 
 #[derive(Clone, Copy)]
 #[repr(C)]
-union KDNodeUnionB {
+union KdNodeUnionB {
     /// Used to differentiate between interior nodes or leaf nodes.
     /// The 2 low-order bits represent the splitting plane (x -> 0, y -> 1, z -> 2) if the node is an
     /// interior node or 3 if it is a leaf node.  
@@ -126,28 +126,28 @@ impl Default for BboxEdge {
 // Note : This is more dense using C unions than using an enum as enums in Rust are tagged and
 // would take some additional space to hold the tag.
 #[derive(Clone)]
-pub struct KDNode {
-    union_a: KDNodeUnionA,
-    union_b: KDNodeUnionB,
+pub struct KdNode {
+    union_a: KdNodeUnionA,
+    union_b: KdNodeUnionB,
 }
 
-impl Debug for KDNode {
+impl Debug for KdNode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.is_leaf() {
             if self.num_prims() != 1 {
                 f.write_fmt(format_args!(
-                    "KDNode (Leaf) [ prim_indices_offset : {}, num_prims : {} ]",
+                    "KdNode (Leaf) [ prim_indices_offset : {}, num_prims : {} ]",
                     unsafe { self.union_a.prim_indices_offset },
                     self.num_prims()
                 ))
             } else {
-                f.write_fmt(format_args!("KDNode (Leaf) [ one_prim : {} ]", unsafe {
+                f.write_fmt(format_args!("KdNode (Leaf) [ one_prim : {} ]", unsafe {
                     self.union_a.one_prim
                 }))
             }
         } else {
             f.write_fmt(format_args!(
-                "KDNode (Interior) [ 
+                "KdNode (Interior) [ 
                 split_pos : {},
                 axis : {},
                 above_child : {},
@@ -161,16 +161,16 @@ impl Debug for KDNode {
     }
 }
 
-impl Default for KDNode {
+impl Default for KdNode {
     fn default() -> Self {
-        KDNode {
-            union_a: KDNodeUnionA { one_prim: -1 },
-            union_b: KDNodeUnionB { axis_or_leaf: -1 },
+        KdNode {
+            union_a: KdNodeUnionA { one_prim: -1 },
+            union_b: KdNodeUnionB { axis_or_leaf: -1 },
         }
     }
 }
 
-impl KDNode {
+impl KdNode {
     pub fn init_leaf(
         &mut self,
         prim_nums: &[usize],
@@ -198,7 +198,7 @@ impl KDNode {
 
     pub fn init_interior(&mut self, axis: Int, above_child: Int, split_pos: Float) {
         // axis into 2 lower bits
-        debug_assert!(axis >= 0 && axis < 3);
+        debug_assert!((0..3).contains(&axis));
         self.union_b.axis_or_leaf = axis;
         // assign the above_child index
         unsafe {
@@ -240,16 +240,22 @@ impl KDNode {
 }
 
 struct QueuedNode<'kdtree> {
-    node: &'kdtree KDNode,
+    node: &'kdtree KdNode,
     node_idx: usize,
     min_t: Float,
     max_t: Float,
 }
 
-impl KDTree {
-    /// Create a new uninitialised KDTree
-    pub fn new() -> KDTree {
-        KDTree {
+impl Default for KdTree {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl KdTree {
+    /// Create a new uninitialised KdTree
+    pub fn new() -> KdTree {
+        KdTree {
             nodes: vec![Default::default(); 512],
             next_free_node: 0,
             primitive_indices: Vec::new(),
@@ -278,7 +284,7 @@ impl KDTree {
     pub fn bbox_prim_id(
         shapes: &[Arc<Shape>],
         shape_offsets: &[usize],
-        prim_id: KDTreePrimId,
+        prim_id: KdTreePrimId,
     ) -> Option<Bbox3f> {
         let shape_idx = shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - shape_offsets[shape_idx];
@@ -287,17 +293,17 @@ impl KDTree {
     }
 
     /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
-    pub fn get_shape_idx(&self, prim_id: KDTreePrimId) -> (KDTreeShapeIdx, InternalPrimIdx) {
+    pub fn get_shape_idx(&self, prim_id: KdTreePrimId) -> (KdTreeShapeIdx, InternalPrimIdx) {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         (shape_idx, prim_idx)
     }
 
-    /// Builds the KDTree assuming all the shapes have been added and a list of
+    /// Builds the KdTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated
     pub fn build(&mut self) {
         info!(
-            "Building a KDTree containing {} primitives from {} shapes...",
+            "Building a KdTree containing {} primitives from {} shapes...",
             self.shape_offsets.last().unwrap(),
             self.shapes.len()
         );
@@ -323,7 +329,7 @@ impl KDTree {
 
         // Compute bbox for kd-tree construction
         for &prim_id in prim_nums.iter() {
-            let bbox = KDTree::bbox_prim_id(&self.shapes, &self.shape_offsets, prim_id).unwrap();
+            let bbox = KdTree::bbox_prim_id(&self.shapes, &self.shape_offsets, prim_id).unwrap();
             if let Some(kdtree_bbox) = &mut self.bbox {
                 kdtree_bbox.expand_mut(&bbox);
             } else {
@@ -365,7 +371,7 @@ impl KDTree {
         }
     }
 
-    // A recursive KDTree construction algorithm
+    // A recursive KdTree construction algorithm
     pub fn build_recursive(
         &mut self,
         node_num: usize,
@@ -414,8 +420,7 @@ impl KDTree {
         loop {
             // Initialize edges for the tested axis for all the primitives
             // overlapping this node's bbox
-            for i in 0..num_primitives {
-                let prim_num = prim_nums[i];
+            for (i, &prim_num) in prim_nums.iter().enumerate().take(num_primitives) {
                 let bbox = &prim_bboxes[prim_num];
                 edges[axis][2 * i] = BboxEdge {
                     prim_num,
@@ -575,7 +580,7 @@ impl KDTree {
 
     /* Intersection Methods */
 
-    pub fn ray_intersect<'kdtree>(&self, ray: &Ray) -> Option<ItsRecord> {
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
             let mut ray = ray.clone();
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough
@@ -603,7 +608,8 @@ impl KDTree {
                     let far_child;
                     // Note the special case where the origin of the ray lies on the split plane
                     let below_closer = (ray.origin[axis] < node_split_pos)
-                        || (ray.origin[axis] == node_split_pos && ray.dir[axis] <= 0.0);
+                        || ((ray.origin[axis] - node_split_pos).abs() < Float::EPSILON
+                            && ray.dir[axis] <= 0.0);
 
                     let close_idx;
                     let far_idx;
@@ -629,7 +635,7 @@ impl KDTree {
                             node: far_child,
                             node_idx: far_idx,
                             min_t: split_plane_t,
-                            max_t: max_t,
+                            max_t,
                         });
                         node = close_child;
                         node_pos = close_idx;
@@ -700,7 +706,8 @@ impl KDTree {
                     let far_child;
                     // Note the special case where the origin of the ray lies on the split plane
                     let below_closer = (ray.origin[axis] < node_split_pos)
-                        || (ray.origin[axis] == node_split_pos && ray.dir[axis] <= 0.0);
+                        || ((ray.origin[axis] - node_split_pos).abs() < Float::EPSILON
+                            && ray.dir[axis] <= 0.0);
 
                     let close_idx;
                     let far_idx;
@@ -726,7 +733,7 @@ impl KDTree {
                             node: far_child,
                             node_idx: far_idx,
                             min_t: split_plane_t,
-                            max_t: max_t,
+                            max_t,
                         });
                         node = close_child;
                         node_pos = close_idx;

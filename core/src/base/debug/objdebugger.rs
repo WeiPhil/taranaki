@@ -15,10 +15,10 @@ use lazy_static::lazy_static;
 use spin::RwLock;
 
 lazy_static! {
-    pub static ref OBJ_DEBUGGER: RwLock<OBJDebugger> = RwLock::new(OBJDebugger::new());
+    pub static ref OBJ_DEBUGGER: RwLock<ObjDebugger> = RwLock::new(ObjDebugger::new());
 }
 
-pub struct OBJDebugger {
+pub struct ObjDebugger {
     vertices: Vec<Point3f>,
     lines: Vec<Vector2i>,
     faces: Vec<Vector3i>,
@@ -29,9 +29,9 @@ pub struct OBJDebugger {
     _filename: Option<PathBuf>,
 }
 
-impl OBJDebugger {
-    fn new() -> OBJDebugger {
-        OBJDebugger {
+impl ObjDebugger {
+    fn new() -> ObjDebugger {
+        ObjDebugger {
             vertices: Vec::new(),
             lines: Vec::new(),
             faces: Vec::new(),
@@ -44,7 +44,7 @@ impl OBJDebugger {
     }
 
     // TODO : append to an existing file
-    // pub fn append_from(filename: PathBuf) -> OBJDebugger {
+    // pub fn append_from(filename: PathBuf) -> ObjDebugger {
     //     let file = File::open(filename).expect("Unable to read file");
     //     let reader = BufReader::new(file);
 
@@ -70,7 +70,7 @@ impl OBJDebugger {
     //         }
     //     }
 
-    //     OBJDebugger {
+    //     ObjDebugger {
     //         vertices: Vec::new(),
     //         lines: Vec::new(),
     //         faces: Vec::new(),
@@ -147,7 +147,7 @@ impl OBJDebugger {
         debug!("Writing {:?} to disk", filename);
 
         let file = File::create(filename)
-            .expect(format!("Unable to create file for {:?}", filename).as_ref());
+            .unwrap_or_else(|_| panic!("Unable to create file for {:?}", filename));
         let mut file_writer = BufWriter::new(file);
 
         file_writer.write_all(b"# Debug obj output from Taranaki\n")?;
@@ -183,7 +183,7 @@ impl OBJDebugger {
 
 #[test]
 fn write_simple_obj_non_static() {
-    let mut obj_debugger = OBJDebugger::new();
+    let mut obj_debugger = ObjDebugger::new();
 
     obj_debugger.add_bbox(&Bbox3f::new(
         Point3f::new(-1.0, -1.0, -1.0),

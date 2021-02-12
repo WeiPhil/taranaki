@@ -5,7 +5,7 @@ use crate::{
     base::{
         frame::Frame,
         microfacet::{
-            BeckmannDistribtion, GGXDistribution, MicrofacetDistribution,
+            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
             MicrofacetDistributionPlugin,
         },
         optics::fresnel,
@@ -51,7 +51,7 @@ impl RoughPlastic {
 
         let micro_dist: MicrofacetDistribution;
         micro_dist = match config.distribution.as_ref() {
-            "ggx" => GGXDistribution::new(alpha.x, alpha.y).into(),
+            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
             "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
             _ => {
                 panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
@@ -87,7 +87,7 @@ impl BsdfPlugin for RoughPlastic {
         let cos_theta_wo;
         if sample.x < self.ks {
             // specular case
-            sample.x = sample.x / self.ks;
+            sample.x /= self.ks;
 
             // Sample the distribution of visible microfacet normal
             let m = self.micro_dist.sample(&bsdf_rec.wi, sample);

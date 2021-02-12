@@ -1,6 +1,6 @@
 use super::{Sampler, SamplerPlugin};
 use crate::{
-    base::{random::PCG32, vector::*, Float, UInt},
+    base::{random::Pcg32, vector::*, Float, UInt},
     gen_struct_config,
 };
 use std::fmt::Debug;
@@ -11,7 +11,7 @@ use std::fmt::Debug;
  *  the PCG32 random number generator.
  */
 pub struct Independent {
-    rng: PCG32,
+    rng: Pcg32,
     seed: u64,
     sample_count: UInt,
 }
@@ -25,7 +25,7 @@ impl Independent {
     /// Creates a new independent sampler from a seed value
     pub fn new(config: IndependentConfig) -> Self {
         Independent {
-            rng: PCG32::from(config.seed),
+            rng: Pcg32::from(config.seed),
             seed: config.seed,
             sample_count: config.sample_count,
         }
@@ -51,7 +51,7 @@ impl SamplerPlugin for Independent {
 
     fn clone_with(&self, seed: u64) -> Sampler {
         Independent {
-            rng: PCG32::from(seed),
+            rng: Pcg32::from(seed),
             seed,
             sample_count: self.sample_count(),
         }

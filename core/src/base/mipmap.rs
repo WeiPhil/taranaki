@@ -3,11 +3,11 @@ use std::vec;
 
 use crate::base::Float;
 
-use super::{bitmap::Bitmap, color, math, PI};
+use super::{bitmap::Bitmap, color, PI};
 
 pub enum MipMapFilter {
-    NEAREST,
-    BILINEAR,
+    Nearest,
+    Bilinear,
 }
 
 type MipLevel = Vec<Vec<Float>>;
@@ -19,16 +19,15 @@ pub struct Mipmap {
 impl Mipmap {
     pub fn new(bitmap: &Bitmap, for_envmap: bool /*,filtering: MipMapFilter*/) -> Mipmap {
         // TODO : Support arbitrary data in Mipmap not only Float
-        let mut width = math::upper_pow_2_u32(bitmap.width() as u32) as usize;
-        let mut height = math::upper_pow_2_u32(bitmap.height() as u32) as usize;
+        let mut width = bitmap.width().next_power_of_two();
+        let mut height = bitmap.height().next_power_of_two();
 
         if width != bitmap.width() || height != bitmap.height() {
             info!("Using the closest upper power of 2 for the mipmap resolution");
             panic!("Only power of two are supported for now");
         }
         // Initialize and fill level 0
-        let mut mipmaps = Vec::new();
-        mipmaps.push(vec![vec![0.0; height]; width]);
+        let mut mipmaps: Vec<MipLevel> = vec![vec![vec![0.0; height]; width]];
 
         // We store mipmaps in column major
         for y in 0..bitmap.height() {
@@ -52,8 +51,8 @@ impl Mipmap {
             }
             mip_level += 1;
             // Compute next level size
-            width = width / 2;
-            height = height / 2;
+            width /= 2;
+            height /= 2;
             // Reserve space for next level and compute new mipmap
             let mut mipmap = vec![vec![0.0; height]; width];
             for y in 0..height {

@@ -8,7 +8,8 @@ pub mod roughconductor;
 pub mod roughplastic;
 
 pub use self::{
-    conductor::*, dielectric::*, diffuse::*, null::*, roughconductor::*, roughplastic::*,
+    bumpmap::*, conductor::*, dielectric::*, diffuse::*, normalmap::*, null::*, roughconductor::*,
+    roughplastic::*,
 };
 
 use crate::{
@@ -30,6 +31,8 @@ pub enum Bsdf {
     RoughConductor(RoughConductor),
     PhaseFunction(PhaseFunction),
     Null(Null),
+    BumpMap(BumpMap),
+    NormalMap(NormalMap),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -40,6 +43,8 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     RoughConductor as "roughconductor" : RoughConductorConfig,
     PhaseFunction as "phase" : PhaseFunctionConfig,
     Null as "null" : NullConfig,
+    BumpMap as "bumpmap" : BumpMapConfig,
+    NormalMap as "normalmap" : NormalMapConfig,
 });
 
 #[enum_dispatch]

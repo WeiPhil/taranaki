@@ -33,7 +33,7 @@ pub fn fresnel_schlick(cos_theta: Float, eta: Float) -> Float {
  *  The function will swap the eta with inv_eta if cos_theta_i > 0.
  */
 pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float) {
-    if eta == 1.0 {
+    if (eta - 1.0).abs() < Float::EPSILON {
         return (-cos_theta_i, 0.0);
     }
 

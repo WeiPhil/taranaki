@@ -159,12 +159,10 @@ impl Renderer {
                     {
                         warn!("{}", message)
                     }
-                } else {
-                    if let Err(message) =
-                        ParallelIterator::try_for_each(film_block_generator, render_block)
-                    {
-                        warn!("{}", message)
-                    }
+                } else if let Err(message) =
+                    ParallelIterator::try_for_each(film_block_generator, render_block)
+                {
+                    warn!("{}", message)
                 };
 
                 Bitmap::new(
@@ -208,17 +206,11 @@ impl Renderer {
                     {
                         warn!("{}", message)
                     }
-                } else {
-                    if let Err(message) =
-                        ParallelIterator::try_for_each(film_block_generator, render_block)
-                    {
-                        warn!("{}", message)
-                    }
+                } else if let Err(message) =
+                    ParallelIterator::try_for_each(film_block_generator, render_block)
+                {
+                    warn!("{}", message)
                 };
-
-                use crate::base::debug::objdebugger::OBJ_DEBUGGER;
-                let mut debugger = OBJ_DEBUGGER.write();
-                debugger.write(&PathBuf::from("debug_output.obj")).unwrap();
 
                 Bitmap::new(
                     self.film.get_current_image(),

@@ -13,7 +13,7 @@ use crate::{
 };
 
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf, sync::Arc};
+use std::{fs, path::Path, sync::Arc};
 
 pub struct TnkiParser;
 
@@ -33,8 +33,8 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_scene(filename: &PathBuf) -> (Scene, Arc<Film>) {
-        info!("Loading scene file {:?}..", filename.file_name().unwrap());
+    pub fn load_scene(filename: &Path) -> (Scene, Arc<Film>) {
+        info!("Loading scene file {:?}..", &filename);
 
         let toml_string =
             fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");

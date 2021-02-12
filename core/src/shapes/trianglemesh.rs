@@ -2,7 +2,7 @@ use crate::{
     base::{
         bbox::Bbox3f,
         frame::Frame,
-        pmf::PMF,
+        pmf::Pmf,
         ray::Ray,
         ray::RAY_EPSILON,
         records::{DirectLightRecord, PositionRecord, SamplingMeasure},
@@ -68,7 +68,7 @@ pub struct TriangleMesh {
     inv_area: Float,
 
     /// The discrete probability distribution to sample a triangle proportional to its area on the mesh
-    area_dist: PMF,
+    area_dist: Pmf,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -212,9 +212,9 @@ impl TriangleMesh {
         let bbox = TriangleMesh::compute_bbox(&vertex_positions);
 
         // Construct a pmf to sample a triangle proportional to its area
-        let mut area_dist = PMF::new(face_count);
-        for index in 0..face_count {
-            area_dist.add_value(triangles[index].area(&vertex_positions));
+        let mut area_dist = Pmf::new(face_count);
+        for triangle in triangles.iter().take(face_count) {
+            area_dist.add_value(triangle.area(&vertex_positions));
         }
         area_dist.normalize();
         let area = area_dist.sum();
@@ -491,20 +491,14 @@ impl Debug for TriangleMesh {
         }
 
         if let Some(normals) = &self.vertex_normals {
-            for n in 0..self.vertex_count() {
-                debug!(
-                    "    n[{}] = ({}, {}, {})",
-                    n, normals[n].x, normals[n].y, normals[n].z
-                );
+            for (n, normal) in normals.iter().enumerate().take(self.vertex_count()) {
+                debug!("    n[{}] = ({}, {}, {})", n, normal.x, normal.y, normal.z);
             }
         }
 
         if let Some(texcoords) = &self.vertex_text_coords {
-            for vt in 0..self.vertex_count() {
-                debug!(
-                    "    vt[{}] = ({}, {})",
-                    vt, texcoords[vt].x, texcoords[vt].y,
-                );
+            for (vt, textcoord) in texcoords.iter().enumerate().take(self.vertex_count()) {
+                debug!("    vt[{}] = ({}, {})", vt, textcoord.x, textcoord.y,);
             }
         }
 
@@ -624,7 +618,6 @@ impl Triangle {
                         // Singularity encountered, fall-back to using the shading frame's tangent vectors
                         dpdu = sh_frame.s;
                         dpdv = sh_frame.t;
-                        assert!(false);
                     } else {
                         let inv_det = 1.0 / det;
                         dpdu = inv_det * (dv2 * dp1 - dv1 * dp2);

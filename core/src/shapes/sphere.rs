@@ -125,7 +125,7 @@ impl ShapePlugin for Sphere {
                 let n = (pos - self.center).normalize();
                 let local_pos = self.world_to_object * (pos - self.center);
 
-                let theta = (na::clamp(local_pos.y / self.radius, -1.0, 1.0)).acos();
+                let theta = (local_pos.y / self.radius).clamp(-1.0, 1.0).acos();
                 let mut phi = local_pos.x.atan2(local_pos.z);
                 if phi < 0.0 {
                     phi += 2.0 * PI;

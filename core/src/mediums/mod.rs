@@ -7,7 +7,7 @@ pub use homogeneous::Homogeneous;
 pub enum Medium {
     Homogeneous(Homogeneous),
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum MediumRef<'medium> {
     Homogeneous(&'medium Homogeneous),
 }

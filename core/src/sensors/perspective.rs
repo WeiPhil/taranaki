@@ -62,13 +62,13 @@ impl Perspective {
 impl SensorPlugin for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
     fn sample_ray(&self, sample_pos: Point2f, _sampler: &mut Sampler) -> Ray {
-        let near_p = &self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
+        let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
         // Create a new ray at passing through the near_p point on the plane
         // and transform it to world coordinate
         Ray::new(
-            &self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
-            &self.camera_to_world * near_p.coords.normalize(),
+            self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
+            self.camera_to_world * near_p.coords.normalize(),
             0.0,
         )
     }

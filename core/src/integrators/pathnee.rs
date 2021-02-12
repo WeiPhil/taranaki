@@ -78,7 +78,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             }
 
             // Any contribution of depth less or equal to max_depth has been accounted for, return
-            if depth >= self.max_depth && !(self.max_depth < 0) {
+            if depth >= self.max_depth && self.max_depth >= 0 {
                 break;
             }
 
@@ -138,7 +138,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
              *  Use russian roulette to avoid long path that don't contribute significantly to the estimate.
              *  While russian roulette increases variance, the gain in speed compensates the variance introduced greatly.
              */
-            if depth >= self.rr_start_depth && !(self.rr_start_depth < 0) {
+            if depth >= self.rr_start_depth && self.rr_start_depth >= 0 {
                 let q = (throughput.max() * eta * eta).min(0.95);
                 if sampler.next() >= q {
                     break;

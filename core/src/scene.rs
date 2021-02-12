@@ -3,7 +3,7 @@ use crate::{
     base::{bbox::Bbox3f, records::ItsRecord},
     emitters::Emitter,
     integrators::Integrator,
-    kdtree::KDTree,
+    kdtree::KdTree,
     lighthierarchy::LightHierarchy,
     samplers::Sampler,
     sensors::Sensor,
@@ -17,7 +17,7 @@ use std::{fmt::Debug, sync::Arc};
 **/
 pub struct Scene {
     /// A K-Dimensional Tree (KDTree) acceleration datastructure
-    pub kdtree: KDTree,
+    pub kdtree: KdTree,
 
     /// The sensor used in the rendering process and used to generate rays
     pub sensor: Sensor,
@@ -44,9 +44,7 @@ pub trait ConfigureWithScene
 where
     Self: Sized,
 {
-    fn configure_with_scene(&mut self, _scene: &mut Scene) {
-        ()
-    }
+    fn configure_with_scene(&mut self, _scene: &mut Scene) {}
 }
 
 impl Scene {
@@ -55,7 +53,7 @@ impl Scene {
             sensor,
             integrator,
             sampler,
-            kdtree: KDTree::new(),
+            kdtree: KdTree::new(),
             lighthierarchy: LightHierarchy::default(),
             shapes: Vec::new(),
             emitters: Vec::new(),

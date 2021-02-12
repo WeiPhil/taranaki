@@ -143,15 +143,15 @@ impl ShapePlugin for Rectangle {
 
         let local_p = local_ray.at(t);
 
-        return local_p.x.abs() <= 1.0 && local_p.y.abs() <= 1.0;
+        local_p.x.abs() <= 1.0 && local_p.y.abs() <= 1.0
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        let mut bbox = Bbox3f::new_collapsed(&self.object_to_world * Point3f::new(-1.0, -1.0, 0.0));
-        bbox.expand_with(&(&self.object_to_world * Point3f::new(1.0, 1.0, 0.0)));
-        bbox.expand_with(&(&self.object_to_world * Point3f::new(1.0, -1.0, 0.0)));
-        bbox.expand_with(&(&self.object_to_world * Point3f::new(-1.0, 1.0, 0.0)));
-        return Some(bbox);
+        let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, -1.0, 0.0));
+        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 1.0, 0.0)));
+        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, -1.0, 0.0)));
+        bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 1.0, 0.0)));
+        Some(bbox)
     }
 
     fn is_emitter(&self) -> bool {

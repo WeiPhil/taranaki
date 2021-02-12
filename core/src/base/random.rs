@@ -4,21 +4,21 @@ use rand::{Rng, SeedableRng};
 use rand::distributions::{uniform::SampleUniform, Distribution, Standard};
 
 #[derive(Debug)]
-pub struct PCG32 {
+pub struct Pcg32 {
     rng_gen: rand_pcg::Pcg32,
 }
 
-impl PCG32 {
+impl Pcg32 {
     /// Creates a PCG32 random number generator seeded with 0
-    pub fn new() -> PCG32 {
-        PCG32 {
+    pub fn new() -> Pcg32 {
+        Pcg32 {
             rng_gen: rand_pcg::Pcg32::seed_from_u64(0),
         }
     }
 
     /// Creates a PCG32 random number generator from a specific seed
-    pub fn from(seed: u64) -> PCG32 {
-        PCG32 {
+    pub fn from(seed: u64) -> Pcg32 {
+        Pcg32 {
             rng_gen: rand_pcg::Pcg32::seed_from_u64(seed),
         }
     }
@@ -41,7 +41,7 @@ impl PCG32 {
     }
 }
 
-impl Default for PCG32 {
+impl Default for Pcg32 {
     fn default() -> Self {
         Self::new()
     }
@@ -51,7 +51,7 @@ impl Default for PCG32 {
 fn random() {
     use super::vector::Vector3f;
 
-    let mut pcg32 = PCG32::new();
+    let mut pcg32 = Pcg32::new();
     println!("Random Vector3f: {}", pcg32.gen::<Vector3f>());
 
     // either annotate the type

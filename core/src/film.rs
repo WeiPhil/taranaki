@@ -112,7 +112,7 @@ impl Film {
             bounds,
             sampling_bounds,
             pixels,
-            filter: filter,
+            filter,
             filter_table,
         }
     }
@@ -139,7 +139,7 @@ impl Film {
         )
     }
 
-    /// Consumes a FilmBlock and writes its content to the main film and uploads it to the gpu
+    /// Consumes a FilmBlock and writes its content to the main film
     pub fn merge_film_block(&self, film_block: FilmBlock) {
         let film_block_min_x = film_block.bounds.min.x as usize;
         let film_width = self.resolution.x as usize;

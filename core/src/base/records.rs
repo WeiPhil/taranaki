@@ -73,6 +73,7 @@ impl<'its> BsdfRecord<'its> {
 }
 
 /// An intersection record storing all the relevant information to represent the information at an intersection.
+#[derive(Clone)]
 pub struct ItsRecord<'its> {
     /// The incident ray's direction (in local coordinates)
     pub wi: Vector3f,
@@ -131,6 +132,16 @@ impl<'its> ItsRecord<'its> {
             bsdf,
             shape,
         }
+    }
+
+    /// Converts a vector from world coordinates to local coordinates (synthesis operator)
+    pub fn to_local(&self, v: &Vector3f) -> Vector3f {
+        self.sh_frame.to_local(v)
+    }
+
+    /// Converts a vector from local coordinates to world coordinates (analysis operator)
+    pub fn to_world(&self, v: &Vector3f) -> Vector3f {
+        self.sh_frame.to_world(v)
     }
 }
 
@@ -293,7 +304,7 @@ impl<'its> DirectLightRecord<'its> {
     ) -> Self {
         self.emit_pos_rec = None;
         self.dist = None;
-        self.dir = Some(dir.clone());
+        self.dir = Some(*dir);
         self.emitter = Some(env_emitter);
         self
     }

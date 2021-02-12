@@ -9,7 +9,7 @@ use statrs::function::erf::*;
 #[enum_dispatch(MicrofacetDistributionPlugin)]
 pub enum MicrofacetDistribution {
     Beckmann(BeckmannDistribtion),
-    GGX(GGXDistribution),
+    Ggx(GgxDistribution),
 }
 
 /**
@@ -20,7 +20,7 @@ pub enum MicrofacetDistribution {
 fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
     let inv_sin_theta_sqr = 1.0 / Frame::sin_theta_sqr(&w);
 
-    if alpha_x == alpha_y || inv_sin_theta_sqr <= 0.0 {
+    if (alpha_x - alpha_y).abs() < Float::EPSILON || inv_sin_theta_sqr <= 0.0 {
         return alpha_x;
     }
 
@@ -84,7 +84,7 @@ pub struct BeckmannDistribtion {
     alpha_x: Float,
     alpha_y: Float,
 }
-pub struct GGXDistribution {
+pub struct GgxDistribution {
     alpha_x: Float,
     alpha_y: Float,
 }
@@ -124,14 +124,14 @@ impl BeckmannDistribtion {
         // sample slope X
         if sample.x < c {
             // rescale sample.x for reuse
-            sample.x = sample.x / c;
+            sample.x /= c;
 
             let w_1 = 0.5 * INV_SQRT_PI * sin_theta_i * exp_a2;
             let w_2 = cos_theta_i * (0.5 - 0.5 * erf_a);
             let p = w_1 / (w_1 + w_2);
 
             if sample.x < p {
-                sample.x = sample.x / p;
+                sample.x /= p;
                 slope.x = -(-(sample.x * exp_a2).ln()).sqrt();
             } else {
                 sample.x = (sample.x - p) / (1.0 - p);
@@ -148,7 +148,7 @@ impl BeckmannDistribtion {
                 slope.x = -slope.x;
                 sample.y = (sample.y - p) / (1.0 - p);
             } else {
-                sample.y = sample.y / p;
+                sample.y /= p;
             }
         }
         // sample slope Y
@@ -167,7 +167,7 @@ impl BeckmannDistribtion {
 impl MicrofacetDistributionPlugin for BeckmannDistribtion {
     fn eval(&self, m: &Normal3f) -> Float {
         if Frame::cos_theta(&m) <= 0.0 {
-            0.0;
+            return 0.0;
         }
 
         let cos_theta_sqr = Frame::cos_theta_sqr(&m);
@@ -247,11 +247,11 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
         let cos_theta_m = 1.0 / (1.0 + tan_theta_m_sqr).sqrt();
         let sin_theta_m = (1.0 - cos_theta_m * cos_theta_m).max(0.0).sqrt();
 
-        return Normal3f::new(
+        Normal3f::new(
             sin_theta_m * cos_phi_m,
             sin_theta_m * sin_phi_m,
             cos_theta_m,
-        );
+        )
     }
 
     // Smith's accurate rational approximation from "Walter et al. , EGSR 2007"
@@ -280,11 +280,11 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
     }
 
     fn isotropic(&self) -> bool {
-        self.alpha_x == self.alpha_y
+        (self.alpha_x - self.alpha_y).abs() < Float::EPSILON
     }
 
     fn anisotropic(&self) -> bool {
-        self.alpha_x != self.alpha_y
+        (self.alpha_x - self.alpha_y).abs() > Float::EPSILON
     }
 
     fn roughness(&self) -> Vector2f {
@@ -292,10 +292,10 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
     }
 }
 
-impl GGXDistribution {
+impl GgxDistribution {
     /// Creates a new microfacet model for a GGX distribution with roughness (alpha_x,alpha_y)
     pub fn new(alpha_x: Float, alpha_y: Float) -> Self {
-        GGXDistribution { alpha_x, alpha_y }
+        GgxDistribution { alpha_x, alpha_y }
     }
 }
 
@@ -305,7 +305,7 @@ impl GGXDistribution {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014" and
  *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
 */
-impl MicrofacetDistributionPlugin for GGXDistribution {
+impl MicrofacetDistributionPlugin for GgxDistribution {
     // TODO : test correctness
     fn eval(&self, m: &Normal3f) -> Float {
         let cos_theta_sqr = Frame::cos_theta(&m) * Frame::cos_theta(&m);
@@ -342,11 +342,11 @@ impl MicrofacetDistributionPlugin for GGXDistribution {
         let cos_theta_m = 1.0 / (1.0 + tan_theta_m_sqr).sqrt();
         let sin_theta_m = (1.0 - cos_theta_m * cos_theta_m).max(0.0).sqrt();
 
-        return Normal3f::new(
+        Normal3f::new(
             sin_theta_m * cos_phi_m,
             sin_theta_m * sin_phi_m,
             cos_theta_m,
-        );
+        )
     }
 
     // TODO : test correctness
@@ -396,11 +396,11 @@ impl MicrofacetDistributionPlugin for GGXDistribution {
     }
 
     fn isotropic(&self) -> bool {
-        self.alpha_x == self.alpha_y
+        (self.alpha_x - self.alpha_y).abs() < Float::EPSILON
     }
 
     fn anisotropic(&self) -> bool {
-        self.alpha_x != self.alpha_y
+        (self.alpha_x - self.alpha_y).abs() > Float::EPSILON
     }
 
     fn roughness(&self) -> Vector2f {

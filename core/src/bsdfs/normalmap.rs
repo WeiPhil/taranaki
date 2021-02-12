@@ -1,7 +1,6 @@
 use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 
 use crate::{
-    base::bitmap::Bitmap as BitmapStorage,
     base::records::{BsdfComponent, BsdfRecord},
     base::{
         transform::{Transform2, Transform2Config},
@@ -9,44 +8,38 @@ use crate::{
         Float,
     },
     gen_struct_config,
+    textures::{CheckerboardTextureConfig, Texture, TextureConfig},
 };
-use std::{fmt::Debug, path::PathBuf, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
 /// The bumpmap bsdf does no
-pub struct Normalmap {
-    /// The underlying data representing the bumpmap
-    bitmap: BitmapStorage,
+pub struct NormalMap {
+    /// The underlying texture used for displacement
+    texture: Texture,
     /// An optional transform to apply to the uv coordinates
     transform: Transform2,
     /// The nested bsdf that will be evaluated
     bsdf: Arc<Bsdf>,
 }
 
-gen_struct_config!(NormalmapConfig for Normalmap, {
-    filename: PathBuf where "default_filename" = PathBuf::new(),
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
+gen_struct_config!(NormalMapConfig for NormalMap, {
+    texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
+    bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
 });
 
-impl Normalmap {
+impl NormalMap {
     /// Create a new constant texture with the given color
-    pub fn new(config: NormalmapConfig) -> Normalmap {
-        let bitmap = BitmapStorage::from_file(&config.filename);
-        // let mean = bitmap.compute_mean();
-
-        Normalmap {
-            bitmap,
-            bsdf: Arc::new(config.bsdf.into()),
+    pub fn new(config: NormalMapConfig) -> NormalMap {
+        NormalMap {
+            texture: config.texture.into(),
+            bsdf: Arc::new(Bsdf::from(*config.bsdf)),
             transform: config.transform.into(),
         }
     }
-
-    pub fn storage(&self) -> &BitmapStorage {
-        &self.bitmap
-    }
 }
 
-impl BsdfPlugin for Normalmap {
+impl BsdfPlugin for NormalMap {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
         self.bsdf.sample(bsdf_rec, sample)
     }
@@ -68,16 +61,16 @@ impl BsdfPlugin for Normalmap {
     }
 }
 
-impl Debug for Normalmap {
+impl Debug for NormalMap {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Normalmap [
+            "NormalMap [
             bsdf : {:?},
             transform : {:?}
-            data : {:?}
+            texture : {:?}
         ]",
-            self.bsdf, self.transform, self.bitmap
+            self.bsdf, self.transform, self.texture
         )
     }
 }
