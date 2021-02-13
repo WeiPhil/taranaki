@@ -2,6 +2,7 @@ use crate::base::{vector::*, Float};
 use exr::prelude as exrs;
 use exr::prelude::*;
 use image::codecs::hdr;
+use serde::Serialize;
 use std::{
     ffi::OsStr,
     fmt::Debug,
@@ -10,6 +11,8 @@ use std::{
     path::Path,
 };
 
+use super::color;
+
 #[derive(Clone, Debug, Copy, PartialEq)]
 pub enum PixelFormat {
     Rgb,
@@ -17,6 +20,13 @@ pub enum PixelFormat {
     Xyz,
     Xyza,
     Luminance, // 3 channels with the same brightness value
+}
+
+#[derive(Clone, Debug, Copy, Serialize)]
+pub enum SourceType {
+    Auto,
+    SRgb,
+    Linear, // 3 channels with the same brightness value
 }
 
 #[derive(Clone)]
@@ -48,15 +58,15 @@ impl Bitmap {
     }
 
     /// Create a bitmap from an image file
-    pub fn from_file(filename: &Path) -> Bitmap {
+    pub fn from_file(filename: &Path, source: SourceType) -> Bitmap {
         let bitmap = if filename
             .extension()
             .map(|ext| ext == "exr")
             .unwrap_or(false)
         {
-            Bitmap::load_exr(&filename)
+            Bitmap::load_exr(&filename, source)
         } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
-            Bitmap::load_hdr(&filename)
+            Bitmap::load_hdr(&filename, source)
         } else if filename
             .extension()
             .map(|ext| {
@@ -64,7 +74,7 @@ impl Bitmap {
             })
             .unwrap_or(false)
         {
-            Bitmap::load_png_gif_jpg_tiff(&filename)
+            Bitmap::load_png_gif_jpg_tiff(&filename, source)
         } else {
             panic!("Unsupported image file format {:#?}!", filename.extension());
         };
@@ -126,7 +136,7 @@ impl Bitmap {
     }
 
     /// Loads png, gif, jpg and tiff files from disk and stores them in an internal Bitmap structure
-    fn load_png_gif_jpg_tiff(filename: &Path) -> Bitmap {
+    fn load_png_gif_jpg_tiff(filename: &Path, source: SourceType) -> Bitmap {
         let file = File::open(filename).expect("Problem opening the image file");
 
         let extension = filename.extension().and_then(OsStr::to_str);
@@ -157,9 +167,16 @@ impl Bitmap {
             .map(|rgb| {
                 // we just assume srgb profile images which is a good approximation in most case
                 // the best is still to use exrs or hdrs!
-                srgb_to_linear(
-                    Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float) * normalization,
-                )
+                match source {
+                    SourceType::Linear => {
+                        Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
+                            * normalization
+                    }
+                    _ => color::srgb_to_linear(
+                        Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
+                            * normalization,
+                    ),
+                }
             })
             .collect();
         Bitmap {
@@ -180,7 +197,7 @@ impl Bitmap {
             .data
             .iter()
             .flat_map::<Vec<Float>, _>(|&linear_color| {
-                (linear_to_srgb(linear_color) * 255.0)
+                (color::linear_to_srgb(linear_color) * 255.0)
                     .iter()
                     .cloned()
                     .collect()
@@ -199,18 +216,22 @@ impl Bitmap {
     }
 
     /// Loads an openexr image from the specified filename on disk
-    fn load_exr(filename: &Path) -> Bitmap {
+    fn load_exr(filename: &Path, source: SourceType) -> Bitmap {
         let image = exrs::read_first_rgba_layer_from_file(
             filename,
             |resolution, _channels: &RgbaChannels| {
                 let empty_line = vec![Color3f::zeros(); resolution.width()];
                 vec![empty_line; resolution.height()]
             },
-            |pixel_vector: &mut Vec<Vec<Color3f>>,
-             position,
-             (r, g, b, _a): (f32, f32, f32, f32)| {
-                pixel_vector[position.y()][position.x()] =
-                    Color3f::new(r as Float, g as Float, b as Float)
+            move |pixel_vector: &mut Vec<Vec<Color3f>>,
+                  position,
+                  (r, g, b, _a): (f32, f32, f32, f32)| {
+                pixel_vector[position.y()][position.x()] = match source {
+                    SourceType::SRgb => {
+                        color::srgb_to_linear(Color3f::new(r as Float, g as Float, b as Float))
+                    }
+                    _ => Color3f::new(r, g, b),
+                }
             },
         )
         .unwrap();
@@ -253,7 +274,7 @@ impl Bitmap {
     }
 
     /// Loads an hdr image from the specified filename on disk
-    fn load_hdr(filename: &Path) -> Bitmap {
+    fn load_hdr(filename: &Path, source: SourceType) -> Bitmap {
         let file = File::open(filename).unwrap();
         let reader = BufReader::new(file);
 
@@ -265,7 +286,14 @@ impl Bitmap {
 
         let mut data = Vec::with_capacity(resolution.x * resolution.y);
         for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
-            data.push(Color3f::new(rgb[0], rgb[1], rgb[2]));
+            data.push(match source {
+                SourceType::SRgb => color::srgb_to_linear(Color3f::new(
+                    rgb[0] as Float,
+                    rgb[1] as Float,
+                    rgb[2] as Float,
+                )),
+                _ => Color3f::new(rgb[0], rgb[1], rgb[2]),
+            });
         }
         Bitmap {
             data,
@@ -305,54 +333,13 @@ impl Debug for Bitmap {
     }
 }
 
-/// Converts an RGB color into srgb by applying the correct gamma correction and clamping
-/// to any srgb color. See (https://en.wikipedia.org/wiki/SRGB)
-fn linear_to_srgb(linear_color: Color3f) -> Color3f {
-    let gamma_function = |u: Float| -> Float {
-        let gamma_corrected = if u <= 0.0031308 {
-            12.92 * u
-        } else {
-            1.055 * u.powf(1.0 / 2.4) - 0.055
-        };
-        gamma_corrected.clamp(0.0, 1.0)
-    };
-    linear_color.map(gamma_function)
-}
-
-#[allow(unused)]
-/// Converts an srgb color to linear applying inverse gamma correction.
-/// See (https://en.wikipedia.org/wiki/SRGB)
-fn srgb_to_linear(srbg_color: Color3f) -> Color3f {
-    let inv_gamma_function = |u: Float| -> Float {
-        // Return uncorrected gamma
-        if u <= 0.04045 {
-            u / 12.92
-        } else {
-            ((u + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    srbg_color.map(inv_gamma_function)
-}
-
-#[test]
-fn conversion_srgb_linear() {
-    use approx::abs_diff_eq;
-
-    let srgb_color = Color3f::new(0.2, 0.5, 0.2);
-
-    assert!(abs_diff_eq!(
-        srgb_color,
-        linear_to_srgb(srgb_to_linear(srgb_color))
-    ))
-}
-
 #[test]
 fn bitmap_at_pos() {
     use std::path::PathBuf;
     // relative from root/core/
     let filename = PathBuf::from("../data/tests/color_5x7.exr");
 
-    let bitmap = Bitmap::from_file(&filename);
+    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
 
     assert_eq!(*bitmap.at(0, 0), Color3f::new(1.0, 0.0, 0.0));
     assert_eq!(*bitmap.at(1, 0), Color3f::new(0.0, 0.0, 0.0));
@@ -378,7 +365,7 @@ fn read_write() {
     // relative from root/core/
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename);
+    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
 
     Bitmap::new(bitmap.data, bitmap.resolution).write(&PathBuf::from(format!(
         "../data/tests/tmp/{}_written.{}",
@@ -391,7 +378,7 @@ fn read_write() {
     // relative from root/core/
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename);
+    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
     Bitmap::new(bitmap.data, bitmap.resolution).write(&PathBuf::from(format!(
         "../data/tests/tmp/{}_written.{}",
         file, file_ext

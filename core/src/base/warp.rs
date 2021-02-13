@@ -218,7 +218,7 @@ impl HierarchicalWarp {
 
 #[test]
 fn hierachical_sampling() {
-    use super::bitmap::Bitmap;
+    use super::bitmap::{Bitmap, SourceType};
     use crate::samplers::Sampler;
     use crate::samplers::SamplerPlugin;
     use crate::samplers::{Independent, IndependentConfig};
@@ -234,7 +234,7 @@ fn hierachical_sampling() {
 
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename);
+    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
 
     let mut sampler = Sampler::from(Independent::new(IndependentConfig::default()));
 

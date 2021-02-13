@@ -52,6 +52,12 @@ pub struct TriangleMesh {
      */
     vertex_text_coords: Option<Vec<Point2f>>,
 
+    /**
+     *   Tangents dpdu and dpdv for every triangle
+     *   If not available returns None
+     */
+    vertex_tangents: Option<Vec<(Vector3f, Vector3f)>>,
+
     /// If set the mesh will act as the specified emitter
     emitter: Option<Arc<Emitter>>,
 
@@ -198,6 +204,56 @@ impl TriangleMesh {
         )
     }
 
+    pub fn compute_tangents(
+        triangles: &[Triangle],
+        vertex_positions: &[Point3f],
+        vertex_text_coords: &[Point2f],
+    ) -> Vec<(Vector3f, Vector3f)> {
+        let mut vertex_tangents = Vec::with_capacity(vertex_positions.len());
+
+        for i in 0..triangles.len() {
+            let idx0 = triangles[i].indexes[0];
+            let idx1 = triangles[i].indexes[1];
+            let idx2 = triangles[i].indexes[2];
+
+            let p0 = vertex_positions[idx0];
+            let p1 = vertex_positions[idx1];
+            let p2 = vertex_positions[idx2];
+
+            let dp1: Vector3f = p1 - p0;
+            let dp2: Vector3f = p2 - p0;
+
+            let uv0 = vertex_text_coords[idx0];
+            let uv1 = vertex_text_coords[idx1];
+            let uv2 = vertex_text_coords[idx2];
+
+            // Compute partial derivatives with respect to the intersected position
+            // First we compute the finite differences needed to compute the determinant
+            let (du1, dv1) = (uv1.x - uv0.x, uv1.y - uv0.y);
+            let (du2, dv2) = (uv2.x - uv0.x, uv2.y - uv0.y);
+
+            let det = du1 * dv2 - du2 * dv1;
+
+            // Compute shading frame, geometric frame, dpdu and dpdv
+            let dpdu;
+            let dpdv;
+            if det == 0.0 {
+                let n = dp1.cross(&dp2).normalize();
+                // Singularity encountered, fall-back to using the shading frame's tangent vectors
+                let frame = Frame::from_vector(n);
+                dpdu = frame.s;
+                dpdv = frame.t;
+            } else {
+                let inv_det = 1.0 / det;
+                dpdu = inv_det * (dv2 * dp1 - dv1 * dp2);
+                dpdv = inv_det * (-du2 * dp1 + du1 * dp2);
+            }
+            vertex_tangents.push((dpdu, dpdv));
+        }
+
+        vertex_tangents
+    }
+
     pub fn construct(
         vertex_positions: Vec<Point3f>,
         triangles: Vec<Triangle>,
@@ -220,6 +276,17 @@ impl TriangleMesh {
         let area = area_dist.sum();
         let inv_area = 1.0 / area;
 
+        let vertex_tangents = if let Some(vt) = vertex_text_coords.as_ref() {
+            Some(TriangleMesh::compute_tangents(
+                &triangles,
+                &vertex_positions,
+                &vt,
+            ))
+        } else {
+            warn!("Couldn't compute vertex tangents: missing texture coordinates");
+            None
+        };
+
         TriangleMesh {
             shape_id: Shape::gen_shape_id(),
             triangles,
@@ -228,6 +295,7 @@ impl TriangleMesh {
             vertex_positions,
             vertex_normals,
             vertex_text_coords,
+            vertex_tangents,
             emitter,
             bsdf,
             bbox,
@@ -259,7 +327,7 @@ impl TriangleMesh {
 
     /// Returns a reference to the vertex normals or None if not available
     pub fn vertex_normals(&self) -> Option<&[Normal3f]> {
-        if let Some(vertex_normals) = &self.vertex_normals {
+        if let Some(vertex_normals) = self.vertex_normals.as_ref() {
             Some(&vertex_normals)
         } else {
             None
@@ -268,8 +336,17 @@ impl TriangleMesh {
 
     /// Returns a reference to the vertex texture coordinates or None if not available
     pub fn vertex_text_coords(&self) -> Option<&[Point2f]> {
-        if let Some(vertex_text_coords) = &self.vertex_text_coords {
+        if let Some(vertex_text_coords) = self.vertex_text_coords.as_ref() {
             Some(&vertex_text_coords)
+        } else {
+            None
+        }
+    }
+
+    /// Returns a reference to the vertex tangents or None if not available
+    pub fn vertex_tangents(&self) -> Option<&[(Vector3f, Vector3f)]> {
+        if let Some(vertex_tangents) = self.vertex_tangents.as_ref() {
+            Some(&vertex_tangents)
         } else {
             None
         }
@@ -320,7 +397,7 @@ impl ShapePlugin for TriangleMesh {
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        self.triangles[idx].ray_intersect(&self, &ray)
+        self.triangles[idx].ray_intersect(&self, &ray, idx)
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
@@ -535,16 +612,17 @@ impl Triangle {
         &self,
         trimesh: &'its TriangleMesh,
         ray: &Ray,
+        prim_idx: PrimIdx,
     ) -> Option<ItsRecord<'its>> {
         let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
         let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
         let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
 
-        let dp1: Vector3f = p1 - p0;
-        let dp2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir.cross(&dp2);
+        let edge1: Vector3f = p1 - p0;
+        let edge2: Vector3f = p2 - p0;
+        let h: Vector3f = ray.dir.cross(&edge2);
 
-        let det = dp1.dot(&h);
+        let det = edge1.dot(&h);
         if det > -1.0e-8 && det < 1.0e-8 {
             return None; // If This ray is parallel to this triangle.
         }
@@ -556,15 +634,15 @@ impl Triangle {
         if u < 0.0 || u > 1.0 {
             return None;
         }
-        let q = s.cross(&dp1);
+        let q = s.cross(&edge1);
         let v = f * ray.dir.dot(&q);
 
         if v >= 0.0 && u + v <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
-            let t = f * dp2.dot(&q);
+            let t = f * edge2.dot(&q);
 
             if t > ray.min_t && t < ray.max_t {
-                let mut geo_n = dp1.cross(&dp2).normalize();
+                let mut geo_n = edge1.cross(&edge2).normalize();
 
                 // An intersection was found and we can fill the intersection record
                 // Get the barycentric coordinates
@@ -592,55 +670,35 @@ impl Triangle {
                     geo_n
                 };
 
-                let sh_frame;
-                let geo_frame;
-                let dpdu;
-                let dpdv;
                 let uv;
-                // Handle any potential uv texture coordinates stored in the mesh and returns appropriate
-                // shading and geometric frame aswell as the partial derivative of the point with respect to the uv-parameterization
+                // Handle any potential uv texture coordinates
                 if let Some(texcoords) = trimesh.vertex_text_coords() {
                     let uv0 = texcoords[self.indexes[0]];
                     let uv1 = texcoords[self.indexes[1]];
                     let uv2 = texcoords[self.indexes[2]];
 
-                    // Compute partial derivatives with respect to the intersected position
-                    // First we compute the finite differences needed to compute the determinant
-                    let (du1, dv1) = (uv1.x - uv0.x, uv1.y - uv0.y);
-                    let (du2, dv2) = (uv2.x - uv0.x, uv2.y - uv0.y);
-
-                    let det = du1 * dv2 - du2 * dv1;
-
-                    // Compute shading frame, geometric frame, dpdu and dpdv
-                    if det == 0.0 {
-                        sh_frame = Frame::from_vector(sh_n);
-                        geo_frame = Frame::from_vector(geo_n);
-                        // Singularity encountered, fall-back to using the shading frame's tangent vectors
-                        dpdu = sh_frame.s;
-                        dpdv = sh_frame.t;
-                    } else {
-                        let inv_det = 1.0 / det;
-                        dpdu = inv_det * (dv2 * dp1 - dv1 * dp2);
-                        dpdv = inv_det * (-du2 * dp1 - du1 * dp2);
-
-                        // If dpdu is successfully computed we use it to create a shading frame that is
-                        // "uv-texture aware", e.g. anisotropy of bsdfs will follow the dpdu parameterization
-                        sh_frame = Frame::from_n_dpdu(sh_n, dpdu);
-                        geo_frame = Frame::from_n_dpdu(geo_n, dpdu);
-                    }
-
                     uv = Point2f::from(
                         (bary.x * uv0).coords + (bary.y * uv1).coords + (bary.z * uv2).coords,
                     );
                 } else {
-                    sh_frame = Frame::from_vector(sh_n);
-                    geo_frame = Frame::from_vector(geo_n);
-                    // Singularity encountered, fall-back to using the shading frame's tangent vectors
-                    dpdu = sh_frame.s;
-                    dpdv = sh_frame.t;
-
                     uv = Point2f::from(bary.yz());
                 };
+
+                let dpdu;
+                let dpdv;
+                let sh_frame;
+                let geo_frame;
+                // Handle possible tangents for anisotropic bsdfs and compute appropriate frames
+                if let Some(tangents) = trimesh.vertex_tangents() {
+                    dpdu = tangents[prim_idx].0;
+                    dpdv = tangents[prim_idx].1;
+                } else {
+                    dpdu = edge1;
+                    dpdv = edge2;
+                }
+
+                sh_frame = Frame::from_n_dpdu(sh_n, dpdu);
+                geo_frame = Frame::from_vector(geo_n);
 
                 Some(ItsRecord::new(
                     sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals

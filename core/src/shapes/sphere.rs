@@ -138,7 +138,7 @@ impl ShapePlugin for Sphere {
 
                 let r_sin_theta = (local_pos.x * local_pos.x + local_pos.z * local_pos.z).sqrt();
 
-                let (sh_frame, dpdv) = if r_sin_theta > 0.0 {
+                let (geo_frame, dpdv) = if r_sin_theta > 0.0 {
                     let inv_r_sin_theta = 1.0 / r_sin_theta;
                     let (sin_phi, cos_phi) =
                         (local_pos.x * inv_r_sin_theta, local_pos.z * inv_r_sin_theta);
@@ -165,7 +165,7 @@ impl ShapePlugin for Sphere {
                 };
 
                 // Both the shading and geometric frame are equivalent for spheres
-                let geo_frame = sh_frame.clone();
+                let sh_frame = geo_frame.clone();
 
                 Some(ItsRecord::new(
                     sh_frame.to_local(&-ray.dir),

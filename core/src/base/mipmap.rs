@@ -103,6 +103,7 @@ impl Mipmap {
 
 #[test]
 fn mipmap_construction() {
+    use super::bitmap::SourceType;
     use super::vector::Vector2s;
     use std::path::PathBuf;
 
@@ -116,7 +117,7 @@ fn mipmap_construction() {
     // relative from root/core/
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename);
+    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
 
     let mipmap = Mipmap::new(&bitmap, true);
 
@@ -154,6 +155,7 @@ fn mipmap_construction() {
 
 #[test]
 fn level_normalization() {
+    use super::bitmap::SourceType;
     use super::vector::Vector2s;
     use approx::abs_diff_eq;
     use std::path::PathBuf;
@@ -168,7 +170,7 @@ fn level_normalization() {
     // relative from root/core/
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename);
+    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
 
     let mipmap = Mipmap::new(&bitmap, true);
 

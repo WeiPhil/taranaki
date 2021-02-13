@@ -1,6 +1,8 @@
 use super::TexturePlugin;
 use crate::base::{
     bitmap::Bitmap as BitmapStorage,
+    bitmap::SourceType,
+    parsing::from_image_source_type,
     transform::{Transform2, Transform2Config},
     vector::*,
     Float,
@@ -17,23 +19,29 @@ pub struct Bitmap {
     transform: Transform2,
     /// The mean value of the texture
     mean: Color3f,
+    /// A rescaling factor applied to the output of the texture
+    rescale: Float,
 }
 
 gen_struct_config!(BitmapConfig for Bitmap, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
+    rescale: Float where "default_rescale" = 1.0,
+    #[serde(deserialize_with="from_image_source_type")]
+    source : SourceType where "default_source" = SourceType::Auto,
 });
 
 impl Bitmap {
     /// Create a new constant texture with the given color
     pub fn new(config: BitmapConfig) -> Bitmap {
-        let bitmap = BitmapStorage::from_file(&config.filename);
+        let bitmap = BitmapStorage::from_file(&config.filename, config.source);
         let mean = bitmap.compute_mean();
 
         Bitmap {
             bitmap,
             transform: config.transform.into(),
             mean,
+            rescale: config.rescale,
         }
     }
 
@@ -62,11 +70,11 @@ impl TexturePlugin for Bitmap {
         if pos.y > height - 1 {
             pos.y = height - 1
         }
-        *self.bitmap.at(pos.x, pos.y)
+        *self.bitmap.at(pos.x, pos.y) * self.rescale
     }
 
     fn mean(&self) -> Color3f {
-        self.mean
+        self.mean * self.rescale
     }
 }
 

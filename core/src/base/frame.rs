@@ -30,7 +30,7 @@ impl Frame {
         Frame { s, t, n }
     }
 
-    /// Constructs a shading frame from a normal and a dpdu vector
+    /// Constructs a shading frame from a normal (assumed normalized) and a dpdu vector
     pub fn from_n_dpdu(n: Normal3f, dpdu: Vector3f) -> Frame {
         // We make sure that the normal and dpdu are perpendicular
         let s = (dpdu - n * n.dot(&dpdu)).normalize();
