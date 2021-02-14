@@ -606,10 +606,9 @@ impl KdTree {
                     // Check which node to intersect first
                     let close_child;
                     let far_child;
-                    // Note the special case where the origin of the ray lies on the split plane
+                    // Note the special case where the origin of the ray EXACTLY lies on the split plane
                     let below_closer = (ray.origin[axis] < node_split_pos)
-                        || ((ray.origin[axis] - node_split_pos).abs() < Float::EPSILON
-                            && ray.dir[axis] <= 0.0);
+                        || (ray.origin[axis] == node_split_pos && ray.dir[axis] <= 0.0);
 
                     let close_idx;
                     let far_idx;
@@ -704,10 +703,9 @@ impl KdTree {
                     // Check which node to intersect first
                     let close_child;
                     let far_child;
-                    // Note the special case where the origin of the ray lies on the split plane
+                    // Note the special case where the origin of the ray EXACTLY lies on the split plane
                     let below_closer = (ray.origin[axis] < node_split_pos)
-                        || ((ray.origin[axis] - node_split_pos).abs() < Float::EPSILON
-                            && ray.dir[axis] <= 0.0);
+                        || (ray.origin[axis] == node_split_pos && ray.dir[axis] <= 0.0);
 
                     let close_idx;
                     let far_idx;

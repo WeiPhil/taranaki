@@ -142,7 +142,7 @@ mod transform3 {
             }
         }
 
-        pub fn perspective(aspect: f32, fovy: f32, znear: f32, zfar: f32) -> Transform3 {
+        pub fn perspective(aspect: Float, fovy: Float, znear: Float, zfar: Float) -> Transform3 {
             let tan_half_fov = 1.0 / (fovy * 0.5).tan();
 
             let mut matrix = Matrix4f::zeros();

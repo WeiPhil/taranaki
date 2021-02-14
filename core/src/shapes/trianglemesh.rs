@@ -546,7 +546,7 @@ impl ShapePlugin for TriangleMesh {
 impl Debug for TriangleMesh {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         for f in 0..self.face_count() {
-            debug!(
+            trace!(
                 "    face[{}] = {:?}",
                 f,
                 (
@@ -558,7 +558,7 @@ impl Debug for TriangleMesh {
         }
 
         for v in 0..self.vertex_count() {
-            debug!(
+            trace!(
                 "    v[{}] = ({}, {}, {})",
                 v,
                 self.vertex_positions()[v].x,
@@ -569,13 +569,13 @@ impl Debug for TriangleMesh {
 
         if let Some(normals) = &self.vertex_normals {
             for (n, normal) in normals.iter().enumerate().take(self.vertex_count()) {
-                debug!("    n[{}] = ({}, {}, {})", n, normal.x, normal.y, normal.z);
+                trace!("    n[{}] = ({}, {}, {})", n, normal.x, normal.y, normal.z);
             }
         }
 
         if let Some(texcoords) = &self.vertex_text_coords {
             for (vt, textcoord) in texcoords.iter().enumerate().take(self.vertex_count()) {
-                debug!("    vt[{}] = ({}, {})", vt, textcoord.x, textcoord.y,);
+                trace!("    vt[{}] = ({}, {})", vt, textcoord.x, textcoord.y,);
             }
         }
 

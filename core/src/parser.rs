@@ -52,7 +52,7 @@ impl TnkiParser {
 
         let config: SceneConfig = toml::from_str(&toml_string).unwrap();
 
-        debug!("{:#?}", config);
+        trace!("{:#?}", config);
 
         let sensor: Sensor = config.sensor.into();
 

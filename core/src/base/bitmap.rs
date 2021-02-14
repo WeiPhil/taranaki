@@ -230,7 +230,7 @@ impl Bitmap {
                     SourceType::SRgb => {
                         color::srgb_to_linear(Color3f::new(r as Float, g as Float, b as Float))
                     }
-                    _ => Color3f::new(r, g, b),
+                    _ => Color3f::new(r as Float, g as Float, b as Float),
                 }
             },
         )
@@ -254,7 +254,7 @@ impl Bitmap {
 
         let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
             let pixel = self.at(position.x(), position.y());
-            (pixel[0], pixel[1], pixel[2])
+            (pixel[0] as f32, pixel[1] as f32, pixel[2] as f32)
         };
 
         let mut layer = exrs::Layer::new(
@@ -292,7 +292,7 @@ impl Bitmap {
                     rgb[1] as Float,
                     rgb[2] as Float,
                 )),
-                _ => Color3f::new(rgb[0], rgb[1], rgb[2]),
+                _ => Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float),
             });
         }
         Bitmap {
@@ -314,7 +314,7 @@ impl Bitmap {
 
         for rgb in &self.data {
             data.push(image::Rgb {
-                0: [rgb[0], rgb[1], rgb[2]],
+                0: [rgb[0] as f32, rgb[1] as f32, rgb[2] as f32],
             });
         }
         hdr_encoder
