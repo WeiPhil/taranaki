@@ -68,16 +68,17 @@ impl BumpMap {
         let grad_dv = color::rgb_to_lum(&((eval_dv - eval) * self.inv_epsilon));
 
         // We ignore the dndu and dndv terms for now. TODO: add it
-        let dpdu = (its.dpdu + grad_du * its.sh_frame.n).normalize();
-        let dpdv = (its.dpdv + grad_dv * its.sh_frame.n).normalize();
-        let mut n = dpdu.cross(&dpdv);
+        let dpdu: Vector3f = its.dpdu + (grad_du - its.sh_frame.n.dot(&its.dpdu)) * its.sh_frame.n;
+        let dpdv: Vector3f = its.dpdv + (grad_dv - its.sh_frame.n.dot(&its.dpdv)) * its.sh_frame.n;
+        let n = dpdu.cross(&dpdv).normalize();
+
+        let mut displaced_frame = Frame::from_n_dpdu(n, dpdu);
 
         // Make sure the new shadowing frame still points in the same hemisphere
-        if its.geo_frame.n.dot(&n) < 0.0 {
-            n = -n;
+        if its.geo_frame.n.dot(&displaced_frame.n) < 0.0 {
+            displaced_frame.n = -displaced_frame.n;
         }
-
-        Frame::from_n_dpdu(n, dpdu)
+        displaced_frame
     }
 }
 

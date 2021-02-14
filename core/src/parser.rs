@@ -99,7 +99,7 @@ impl TnkiParser {
                 {
                 match shape_config {
                     $(ShapeConfig::$shapevariant(config) => {
-                        let mut shape = Arc::new(Shape::$shapevariant($shapevariant::new( config.clone() )));
+                        let mut shape = Arc::new(Shape::$shapevariant($shapevariant::new( config.clone() ).into()));
 
                         let mut emitter: Option<Arc<Emitter>> = None;
                         if let Some(emitter_config) = config.emitter {

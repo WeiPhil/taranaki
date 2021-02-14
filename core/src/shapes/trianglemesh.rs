@@ -75,6 +75,9 @@ pub struct TriangleMesh {
 
     /// The discrete probability distribution to sample a triangle proportional to its area on the mesh
     area_dist: Pmf,
+
+    /// Should we use geometric normals instead of shading normals
+    geometric_normals: bool,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -83,6 +86,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    geometric_normals : bool where "default_geometric_normals" = false,
 });
 
 impl Clone for TriangleMesh {
@@ -94,6 +98,7 @@ impl Clone for TriangleMesh {
             self.vertex_text_coords.clone(),
             self.emitter.clone(),
             self.bsdf.clone(),
+            self.geometric_normals,
         )
     }
 }
@@ -201,6 +206,7 @@ impl TriangleMesh {
             },
             None,
             bsdf,
+            config.geometric_normals,
         )
     }
 
@@ -261,6 +267,7 @@ impl TriangleMesh {
         vertex_text_coords: Option<Vec<Point2f>>,
         emitter: Option<Arc<Emitter>>,
         bsdf: Arc<Bsdf>,
+        geometric_normals: bool,
     ) -> TriangleMesh {
         let face_count = triangles.len();
         let vertex_count = vertex_positions.len();
@@ -302,6 +309,7 @@ impl TriangleMesh {
             area,
             inv_area,
             area_dist,
+            geometric_normals,
         }
     }
 
@@ -371,6 +379,11 @@ impl TriangleMesh {
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
     pub fn bsdf(&self) -> &Bsdf {
         self.bsdf.as_ref()
+    }
+
+    /// Returns wether the mesh uses geometric normals instead of shading normals
+    pub fn geometric_normals(&self) -> bool {
+        self.geometric_normals
     }
 }
 
@@ -589,7 +602,7 @@ impl Debug for TriangleMesh {
             area_dist = {:?}]",
             self.vertex_count,
             self.face_count,
-            self.is_emitter(),
+            self.emitter.is_some(),
             self.area,
             self.inv_area,
             self.area_dist
@@ -653,8 +666,12 @@ impl Triangle {
                     (bary.x * p0).coords + (bary.y * p1).coords + (bary.z * p2).coords,
                 );
 
-                // If vertex normals are available compute correct shading normal else fallback to geometric normal
-                let sh_n = if let Some(vertex_normals) = trimesh.vertex_normals() {
+                // If vertex normals are available and we don't request geometric normals
+                // compute correct shading normal else fallback to geometric normal
+                let sh_n = if trimesh.vertex_normals().is_none() || trimesh.geometric_normals() {
+                    geo_n
+                } else {
+                    let vertex_normals = trimesh.vertex_normals().unwrap();
                     let sh_n = (bary.x * vertex_normals[self.indexes[0]]
                         + bary.y * vertex_normals[self.indexes[1]]
                         + bary.z * vertex_normals[self.indexes[2]])
@@ -666,8 +683,6 @@ impl Triangle {
                         geo_n = -geo_n;
                     }
                     sh_n
-                } else {
-                    geo_n
                 };
 
                 let uv;

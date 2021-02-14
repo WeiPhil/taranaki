@@ -93,6 +93,7 @@ impl Cube {
             Some(vertex_text_coords),
             None,
             Arc::new(config.bsdf.into()),
+            false,
         );
 
         Cube(mesh)
@@ -183,6 +184,6 @@ impl ShapePlugin for Cube {
 
 impl Debug for Cube {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Cube [bsdf = {:?}]", self.0.bsdf())
+        write!(fmt, "Cube [\n{:?}\n]", self.0)
     }
 }
