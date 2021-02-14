@@ -44,9 +44,7 @@ impl RoughConductor {
             "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
             "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
             _ => {
-                panic!(
-                    "[RoughConductor] expects \"ggx\" or \"beckmann\" as microfacet distribution!"
-                )
+                panic!("distribution: expects 'ggx' or 'beckmann'")
             }
         };
 

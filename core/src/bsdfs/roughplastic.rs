@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
-    base::parsing::from_texture_or_array,
+    base::parsing::from_texture_or_color,
     base::records::{BsdfComponent, BsdfRecord},
     base::{
         frame::Frame,
@@ -38,7 +38,7 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     ext_ior : Float where "default_ext_ior" = 1.000277 ,
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float where "default_int_ior" = 1.5046 ,
-    #[serde(deserialize_with = "from_texture_or_array")]
+    #[serde(deserialize_with = "from_texture_or_color")]
     albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.5,0.5,0.5)),
     /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")

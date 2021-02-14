@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    base::parsing::from_texture_or_array,
+    base::parsing::from_texture_or_color,
     base::records::DirectLightRecord,
     base::records::PositionRecord,
     base::Float,
@@ -25,7 +25,7 @@ pub struct Area {
 }
 
 gen_struct_config!(AreaConfig for Area, {
-    #[serde(deserialize_with = "from_texture_or_array")]
+    #[serde(deserialize_with = "from_texture_or_color")]
     radiance: TextureConfig where "default_radiance" = TextureConfig::from(Color3f::new(1.0,1.0,1.0)),
     #[serde(skip)]
     shape: Weak<Shape> where "default_shape" = Weak::new(),

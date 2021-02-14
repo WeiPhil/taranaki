@@ -1,5 +1,4 @@
 use super::{
-    bitmap::SourceType,
     transform::Matrix4f,
     vector::{Vector2f, Vector3f},
     Float,
@@ -411,7 +410,7 @@ where
 
 /// This specialized deserializer can both handle generic TextureConfigs as well as
 /// Vector3f which are then interpreted as constant textures
-pub fn from_texture_or_array<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
+pub fn from_texture_or_color<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -494,23 +493,4 @@ pub fn from_array3f_or_float<'de, D: Deserializer<'de>>(
             ))
         }
     })
-}
-
-/// Deserialize the type of image source
-pub fn from_image_source_type<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<SourceType, D::Error> {
-    match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.as_ref() {
-            "linear" => Ok(SourceType::Linear),
-            "srgb" => Ok(SourceType::SRgb),
-            "auto" => Ok(SourceType::Auto),
-            _ => Err(de::Error::custom(
-                "source : expected one of \"linear\", \"srgb\" or \"auto\"",
-            )),
-        },
-        _ => Err(de::Error::custom(
-            "source : expected one of \"linear\", \"srgb\" or \"auto\"",
-        )),
-    }
 }

@@ -5,9 +5,8 @@ use crate::{
     base::records::PositionRecord,
     base::Float,
     base::{
-        bitmap::SourceType,
+        bitmap::{from_image_source_type, ImageSourceType},
         mipmap::Mipmap,
-        parsing::from_image_source_type,
         records::SamplingMeasure,
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
@@ -42,7 +41,7 @@ gen_struct_config!(EnvironmentConfig for Environment, {
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     uv_transform: Transform2Config where "default_uv_transform" = Transform2Config::default(),
     #[serde(deserialize_with="from_image_source_type")]
-    source : SourceType where "default_source" = SourceType::Auto,
+    source : ImageSourceType where "default_source" = ImageSourceType::Auto,
     rescale : Float where "default_rescale" = 1.0,
 });
 

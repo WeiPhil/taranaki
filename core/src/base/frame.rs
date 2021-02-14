@@ -7,7 +7,7 @@ use super::{
  *  and methods to convert from local to world space coordinates and vice-versa.
  *  The convention in Taranaki is to use a right-handed system with s.cross(t) = n
 */
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     pub s: Vector3f,
     pub t: Vector3f,

@@ -34,7 +34,6 @@ gen_struct_config!(BumpMapConfig for BumpMap, {
     texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
     bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
-    strength: Float where "default_strength" = 1.0,
     epsilon : Float where "default_epsilon" = 0.001,
 });
 
@@ -107,7 +106,7 @@ impl BsdfPlugin for BumpMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Color3f::new(0.0, 0.0, 0.0)
+                Color3f::zeros()
             } else {
                 sampled
             }
@@ -132,7 +131,7 @@ impl BsdfPlugin for BumpMap {
 
         // Check if in the same hemisphere
         if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-            Color3f::new(0.0, 0.0, 0.0)
+            Color3f::zeros()
         } else {
             self.bsdf.eval(&displaced_bsdf_rec)
         }

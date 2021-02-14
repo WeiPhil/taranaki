@@ -1,8 +1,9 @@
+use super::color;
 use crate::base::{vector::*, Float};
 use exr::prelude as exrs;
 use exr::prelude::*;
 use image::codecs::hdr;
-use serde::Serialize;
+use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{
     ffi::OsStr,
     fmt::Debug,
@@ -10,8 +11,6 @@ use std::{
     io::{BufReader, BufWriter},
     path::Path,
 };
-
-use super::color;
 
 #[derive(Clone, Debug, Copy, PartialEq)]
 pub enum PixelFormat {
@@ -22,11 +21,11 @@ pub enum PixelFormat {
     Luminance, // 3 channels with the same brightness value
 }
 
-#[derive(Clone, Debug, Copy, Serialize)]
-pub enum SourceType {
+#[derive(Clone, Debug, Copy, Serialize, PartialEq)]
+pub enum ImageSourceType {
     Auto,
     SRgb,
-    Linear, // 3 channels with the same brightness value
+    Linear,
 }
 
 #[derive(Clone)]
@@ -58,7 +57,7 @@ impl Bitmap {
     }
 
     /// Create a bitmap from an image file
-    pub fn from_file(filename: &Path, source: SourceType) -> Bitmap {
+    pub fn from_file(filename: &Path, source: ImageSourceType) -> Bitmap {
         let bitmap = if filename
             .extension()
             .map(|ext| ext == "exr")
@@ -136,7 +135,7 @@ impl Bitmap {
     }
 
     /// Loads png, gif, jpg and tiff files from disk and stores them in an internal Bitmap structure
-    fn load_png_gif_jpg_tiff(filename: &Path, source: SourceType) -> Bitmap {
+    fn load_png_gif_jpg_tiff(filename: &Path, source: ImageSourceType) -> Bitmap {
         let file = File::open(filename).expect("Problem opening the image file");
 
         let extension = filename.extension().and_then(OsStr::to_str);
@@ -168,7 +167,7 @@ impl Bitmap {
                 // we just assume srgb profile images which is a good approximation in most case
                 // the best is still to use exrs or hdrs!
                 match source {
-                    SourceType::Linear => {
+                    ImageSourceType::Linear => {
                         Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
                             * normalization
                     }
@@ -216,7 +215,7 @@ impl Bitmap {
     }
 
     /// Loads an openexr image from the specified filename on disk
-    fn load_exr(filename: &Path, source: SourceType) -> Bitmap {
+    fn load_exr(filename: &Path, source: ImageSourceType) -> Bitmap {
         let image = exrs::read_first_rgba_layer_from_file(
             filename,
             |resolution, _channels: &RgbaChannels| {
@@ -227,7 +226,7 @@ impl Bitmap {
                   position,
                   (r, g, b, _a): (f32, f32, f32, f32)| {
                 pixel_vector[position.y()][position.x()] = match source {
-                    SourceType::SRgb => {
+                    ImageSourceType::SRgb => {
                         color::srgb_to_linear(Color3f::new(r as Float, g as Float, b as Float))
                     }
                     _ => Color3f::new(r as Float, g as Float, b as Float),
@@ -274,7 +273,7 @@ impl Bitmap {
     }
 
     /// Loads an hdr image from the specified filename on disk
-    fn load_hdr(filename: &Path, source: SourceType) -> Bitmap {
+    fn load_hdr(filename: &Path, source: ImageSourceType) -> Bitmap {
         let file = File::open(filename).unwrap();
         let reader = BufReader::new(file);
 
@@ -287,7 +286,7 @@ impl Bitmap {
         let mut data = Vec::with_capacity(resolution.x * resolution.y);
         for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
             data.push(match source {
-                SourceType::SRgb => color::srgb_to_linear(Color3f::new(
+                ImageSourceType::SRgb => color::srgb_to_linear(Color3f::new(
                     rgb[0] as Float,
                     rgb[1] as Float,
                     rgb[2] as Float,
@@ -333,13 +332,32 @@ impl Debug for Bitmap {
     }
 }
 
+/// Helper to safely parse the source type of an image
+pub fn from_image_source_type<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<ImageSourceType, D::Error> {
+    match toml::Value::deserialize(deserializer)? {
+        toml::Value::String(value) => match value.as_ref() {
+            "linear" => Ok(ImageSourceType::Linear),
+            "srgb" => Ok(ImageSourceType::SRgb),
+            "auto" => Ok(ImageSourceType::Auto),
+            _ => Err(de::Error::custom(
+                "source : expected one of 'linear', 'srgb' or 'auto'",
+            )),
+        },
+        _ => Err(de::Error::custom(
+            "source : expected one of 'linear', 'srgb' or 'auto'",
+        )),
+    }
+}
+
 #[test]
 fn bitmap_at_pos() {
     use std::path::PathBuf;
     // relative from root/core/
     let filename = PathBuf::from("../data/tests/color_5x7.exr");
 
-    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
+    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
 
     assert_eq!(*bitmap.at(0, 0), Color3f::new(1.0, 0.0, 0.0));
     assert_eq!(*bitmap.at(1, 0), Color3f::new(0.0, 0.0, 0.0));
@@ -365,7 +383,7 @@ fn read_write() {
     // relative from root/core/
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
+    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
 
     Bitmap::new(bitmap.data, bitmap.resolution).write(&PathBuf::from(format!(
         "../data/tests/tmp/{}_written.{}",
@@ -378,7 +396,7 @@ fn read_write() {
     // relative from root/core/
     let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
 
-    let bitmap = Bitmap::from_file(&filename, SourceType::Auto);
+    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
     Bitmap::new(bitmap.data, bitmap.resolution).write(&PathBuf::from(format!(
         "../data/tests/tmp/{}_written.{}",
         file, file_ext

@@ -1,8 +1,6 @@
 use super::TexturePlugin;
 use crate::base::{
-    bitmap::Bitmap as BitmapStorage,
-    bitmap::SourceType,
-    parsing::from_image_source_type,
+    bitmap::{from_image_source_type, Bitmap as BitmapStorage, ImageSourceType},
     transform::{Transform2, Transform2Config},
     vector::*,
     Float,
@@ -28,7 +26,7 @@ gen_struct_config!(BitmapConfig for Bitmap, {
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
     rescale: Float where "default_rescale" = 1.0,
     #[serde(deserialize_with="from_image_source_type")]
-    source : SourceType where "default_source" = SourceType::Auto,
+    source : ImageSourceType where "default_source" = ImageSourceType::Auto,
 });
 
 impl Bitmap {

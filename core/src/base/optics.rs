@@ -9,6 +9,12 @@ pub fn reflect(w: &Vector3f) -> Vector3f {
     Vector3f::new(-w.x, -w.y, w.z)
 }
 
+/// Reflects a vector around an arbitrary normal
+#[inline(always)]
+pub fn reflect_around(w: &Vector3f, n: &Vector3f) -> Vector3f {
+    (2.0 * n.dot(w) * n) - w
+}
+
 /**
  * Refracts a direction w in local coordinates given the transmitted cos(theta)
  * the eta and inv_eta (to avoid an expensive inversion)

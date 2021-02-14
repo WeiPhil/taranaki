@@ -3,13 +3,19 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 use crate::{
     base::records::{BsdfComponent, BsdfRecord},
     base::{
+        bitmap::ImageSourceType,
+        frame::Frame,
+        optics::reflect_around,
+        records::ItsRecord,
         transform::{Transform2, Transform2Config},
         vector::*,
         Float,
     },
     gen_struct_config,
-    textures::{CheckerboardTextureConfig, Texture, TextureConfig},
+    textures::{CheckerboardTextureConfig, Texture, TextureConfig, TexturePlugin},
 };
+use num_traits::Zero;
+use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{fmt::Debug, sync::Arc};
 
 /// The bumpmap bsdf does no
@@ -20,40 +26,147 @@ pub struct NormalMap {
     transform: Transform2,
     /// The nested bsdf that will be evaluated
     bsdf: Arc<Bsdf>,
+    /// Strategy used when handling the normal mapping
+    strategy: NormalMapStrategy,
+}
+
+#[derive(Copy, Clone, Debug, Serialize)]
+pub enum NormalMapStrategy {
+    Naive,
+    Flip,
 }
 
 gen_struct_config!(NormalMapConfig for NormalMap, {
     texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
     bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
+    #[serde(deserialize_with="from_normal_map_strategy")]
+    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::Flip,
 });
 
 impl NormalMap {
     /// Create a new constant texture with the given color
-    pub fn new(config: NormalMapConfig) -> NormalMap {
+    pub fn new(mut config: NormalMapConfig) -> NormalMap {
+        // Normal maps are usually authored in linear space, change the source to be
+        // assumed linear if the user didn't specified a specific source
+        if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {
+            if bitmap_config.source == ImageSourceType::Auto {
+                bitmap_config.source = ImageSourceType::Linear;
+            }
+        }
+
         NormalMap {
             texture: config.texture.into(),
             bsdf: Arc::new(Bsdf::from(*config.bsdf)),
             transform: config.transform.into(),
+            strategy: config.strategy,
         }
+    }
+
+    /// Computes the new displaced frame that will be used for the underlying bsdf
+    /// evaluation.
+    pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {
+        // Evaluate the texture to get the normal (assuming local coordinates) and rescale it to be between -1 and 1
+        let mut n = 2.0 * self.texture.eval(&its.uv) - Vector3f::repeat(1.0);
+
+        if let NormalMapStrategy::Flip = self.strategy {
+            if its.wi.dot(&n) <= 0.0 {
+                n.x = -n.x;
+                n.y = -n.y;
+            }
+
+            let mut reflected = reflect_around(&its.wi, &n);
+            if Frame::cos_theta(&reflected) <= 0.0 {
+                // Pulling up normals (as described at p. 46 of https://arxiv.org/abs/1705.01263)
+                reflected = (reflected - reflected.dot(&its.wi) * 1.01 * its.wi).normalize();
+                n = (its.wi + reflected).normalize();
+            }
+        }
+
+        Frame::from_n_dpdu(its.to_world(&n).normalize(), its.dpdu)
     }
 }
 
 impl BsdfPlugin for NormalMap {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
-        self.bsdf.sample(bsdf_rec, sample)
+        let mut displaced_its = bsdf_rec.its.clone();
+        // Get the perturbed frame
+        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+        // Get wi in the displaced frame coordinate system
+        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+
+        // Create the record to be used by the underlying bsdf
+        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
+        let sampled = self.bsdf.sample(&mut displaced_bsdf_rec, sample);
+
+        // If the contribution is not null handle the transformation back to the original frame
+        if !sampled.is_zero() {
+            let displaced_wo = displaced_bsdf_rec.wo.unwrap();
+            bsdf_rec.wo = Some(
+                bsdf_rec
+                    .its
+                    .to_local(&displaced_its.to_world(&displaced_wo)),
+            );
+            bsdf_rec.eta = displaced_bsdf_rec.eta;
+            bsdf_rec.sampled_component = displaced_bsdf_rec.sampled_component;
+
+            // Check if in the same hemisphere
+            if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+                Color3f::zeros()
+            } else {
+                sampled
+            }
+        } else {
+            Color3f::zeros()
+        }
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
-        self.bsdf.eval(bsdf_rec)
+        let mut displaced_its = bsdf_rec.its.clone();
+        // Set displaced frame
+        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+
+        // Transform local directions
+        let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wo.unwrap()));
+        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+
+        // Create a new displaced query
+        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+        displaced_bsdf_rec.eta = bsdf_rec.eta;
+        displaced_bsdf_rec.sampled_component = bsdf_rec.sampled_component;
+
+        // Check if in the same hemisphere
+        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+            Color3f::zeros()
+        } else {
+            self.bsdf.eval(&displaced_bsdf_rec)
+        }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        self.bsdf.pdf(bsdf_rec)
+        let mut displaced_its = bsdf_rec.its.clone();
+        // Set displaced frame
+        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+
+        // Transform local directions
+        let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wo.unwrap()));
+        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+
+        // Create a new displaced query
+        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+        displaced_bsdf_rec.eta = bsdf_rec.eta;
+        displaced_bsdf_rec.sampled_component = bsdf_rec.sampled_component;
+
+        // Check if in the same hemisphere
+        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+            0.0
+        } else {
+            self.bsdf.pdf(&displaced_bsdf_rec)
+        }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        self.bsdf.sample_and_pdf(bsdf_rec, sample)
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+        todo!()
     }
 
     fn components(&self) -> BsdfComponent {
@@ -72,5 +185,23 @@ impl Debug for NormalMap {
         ]",
             self.bsdf, self.transform, self.texture
         )
+    }
+}
+
+///  Helper to safely parse normal mapping strategies
+fn from_normal_map_strategy<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<NormalMapStrategy, D::Error> {
+    match toml::Value::deserialize(deserializer)? {
+        toml::Value::String(value) => match value.as_ref() {
+            "naive" => Ok(NormalMapStrategy::Naive),
+            "flip" => Ok(NormalMapStrategy::Flip),
+            _ => Err(de::Error::custom(
+                "strategy : expected one of 'naive' or 'flip'",
+            )),
+        },
+        _ => Err(de::Error::custom(
+            "strategy : expected one of 'naive' or 'flip'",
+        )),
     }
 }
