@@ -30,9 +30,11 @@ bitflags! {
         const DIFFUSE = Self::DIFFUSE_REFLECTION.bits | Self::DIFFUSE_TRANSMISSION.bits;
         const GLOSSY = Self::GLOSSY_REFLECTION.bits | Self::GLOSSY_TRANSMISSION.bits;
         const SMOOTH = Self::DIFFUSE.bits | Self::GLOSSY.bits;
+        const TRANSMISSIVE = Self::NULL.bits | Self::GLOSSY_TRANSMISSION.bits | Self::DIFFUSE_TRANSMISSION.bits | Self::DIRAC_TRANSMISSION.bits;
     }
 }
 
+#[derive(Clone)]
 pub struct BsdfRecord<'its> {
     /// Reference to the intersection record
     pub its: &'its ItsRecord<'its>,

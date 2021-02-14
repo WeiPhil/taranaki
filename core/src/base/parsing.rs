@@ -459,11 +459,18 @@ pub fn from_array2f_or_float<'de, D: Deserializer<'de>>(
 ) -> Result<Vector2f, D::Error> {
     Ok(match toml::Value::deserialize(deserializer)? {
         toml::Value::Float(float) => Vector2f::repeat(float as Float),
+        toml::Value::Integer(int) => Vector2f::repeat(int as Float),
         toml::Value::Array(vec) => {
-            if let (Some(val1), Some(val2)) = (vec[0].as_float(), vec[1].as_float()) {
-                return Ok(Vector2f::new(val1 as Float, val2 as Float));
+            if let (Ok(val0), Ok(val1)) = (
+                vec[0].clone().try_into::<Float>(),
+                vec[1].clone().try_into::<Float>(),
+            ) {
+                return Ok(Vector2f::new(val0, val1));
+            } else {
+                return Err(de::Error::custom(
+                    "Expected an array of two float or a single float",
+                ));
             }
-            return Err(de::Error::custom("Expected an array of two float"));
         }
         _ => {
             return Err(de::Error::custom(
@@ -479,17 +486,23 @@ pub fn from_array3f_or_float<'de, D: Deserializer<'de>>(
 ) -> Result<Vector3f, D::Error> {
     Ok(match toml::Value::deserialize(deserializer)? {
         toml::Value::Float(float) => Vector3f::repeat(float as Float),
+        toml::Value::Integer(int) => Vector3f::repeat(int as Float),
         toml::Value::Array(vec) => {
-            if let (Some(val1), Some(val2), Some(val3)) =
-                (vec[0].as_float(), vec[1].as_float(), vec[2].as_float())
-            {
-                return Ok(Vector3f::new(val1 as Float, val2 as Float, val3 as Float));
+            if let (Ok(val0), Ok(val1), Ok(val2)) = (
+                vec[0].clone().try_into::<Float>(),
+                vec[1].clone().try_into::<Float>(),
+                vec[2].clone().try_into::<Float>(),
+            ) {
+                return Ok(Vector3f::new(val0, val1, val2));
+            } else {
+                return Err(de::Error::custom(
+                    "Expected an array of three float or a single float",
+                ));
             }
-            return Err(de::Error::custom("Expected an array of two float"));
         }
         _ => {
             return Err(de::Error::custom(
-                "Expected an array of two float or a single float",
+                "Expected an array of three float or a single float",
             ))
         }
     })

@@ -20,18 +20,15 @@ pub struct RoughConductor {
     eta: Color3f,
     /// Extinction coefficient kappa = k_t / n_i
     kappa: Color3f,
-    /// Microfacet distribution
+    /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
 }
 
 gen_struct_config!(RoughConductorConfig for RoughConductor, {
     #[serde(deserialize_with = "from_array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
-    /// Relative index of refraction
     eta : Color3f where "default_eta" = Color3f::zeros(),
-    /// Extinction coefficient
     kappa : Color3f where "default_kappa" = Color3f::new(1.0,1.0,1.0),
-    /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });
 
@@ -39,8 +36,7 @@ impl RoughConductor {
     pub fn new(config: RoughConductorConfig) -> RoughConductor {
         // We clamp the roughness to 1e-4 to avoid any issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
-        let micro_dist: MicrofacetDistribution;
-        micro_dist = match config.distribution.as_ref() {
+        let micro_dist = match config.distribution.as_ref() {
             "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
             "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
             _ => {

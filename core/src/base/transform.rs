@@ -10,8 +10,11 @@ mod transform3 {
     };
 
     use crate::{
-        base::parsing::from_rows, base::ray::Ray, base::vector::*, base::Float, gen_enum_config,
-        gen_struct_config,
+        base::parsing::{from_array3f_or_float, from_rows},
+        base::ray::Ray,
+        base::vector::*,
+        base::Float,
+        gen_enum_config, gen_struct_config,
     };
 
     use na::{Matrix4, Projective3, Rotation3, Unit};
@@ -291,7 +294,10 @@ mod transform3 {
     // A translation transform from a vector
     gen_struct_config!(TranslationConfig, { translate : Vector3f where "default_translate" = Vector3f::new(0.0,0.0,0.0) });
     // A scaling transform from a vector
-    gen_struct_config!(ScalingConfig, { scale : Vector3f where "default_scale" = Vector3f::new(1.0,1.0,1.0) });
+    gen_struct_config!(ScalingConfig, {
+        #[serde(deserialize_with = "from_array3f_or_float")]
+        scale : Vector3f where "default_scale" = Vector3f::new(1.0,1.0,1.0)
+    });
     // A rotation transform from an angle and an axis
     gen_struct_config!(RotationConfig, {
         axis : Vector3f where "default_axis" = Vector3f::new(0.0,0.0,1.0),

@@ -18,7 +18,8 @@ use num_traits::Zero;
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{fmt::Debug, sync::Arc};
 
-/// The bumpmap bsdf does no
+/// Normal mapping can be applied to bsdfs to increases the details without
+/// the use of more complex geometry.
 pub struct NormalMap {
     /// The underlying texture used for displacement
     texture: Texture,
@@ -32,7 +33,8 @@ pub struct NormalMap {
 
 #[derive(Copy, Clone, Debug, Serialize)]
 pub enum NormalMapStrategy {
-    Naive,
+    Auto,
+    Unaltered,
     Flip,
 }
 
@@ -41,12 +43,13 @@ gen_struct_config!(NormalMapConfig for NormalMap, {
     bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
     #[serde(deserialize_with="from_normal_map_strategy")]
-    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::Flip,
+    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::Auto,
 });
 
 impl NormalMap {
     /// Create a new constant texture with the given color
     pub fn new(mut config: NormalMapConfig) -> NormalMap {
+        let bsdf = Arc::new(Bsdf::from(*config.bsdf));
         // Normal maps are usually authored in linear space, change the source to be
         // assumed linear if the user didn't specified a specific source
         if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {
@@ -54,12 +57,22 @@ impl NormalMap {
                 bitmap_config.source = ImageSourceType::Linear;
             }
         }
+        let mut strategy = config.strategy;
+        // If the user hasn't requested a specific strategy choose
+        // the most adapted for the underlying bsdf
+        if let NormalMapStrategy::Auto = config.strategy {
+            strategy = if !(bsdf.components() & BsdfComponent::TRANSMISSIVE).is_empty() {
+                NormalMapStrategy::Unaltered
+            } else {
+                NormalMapStrategy::Flip
+            }
+        }
 
         NormalMap {
             texture: config.texture.into(),
-            bsdf: Arc::new(Bsdf::from(*config.bsdf)),
+            bsdf,
             transform: config.transform.into(),
-            strategy: config.strategy,
+            strategy,
         }
     }
 
@@ -194,7 +207,8 @@ fn from_normal_map_strategy<'de, D: Deserializer<'de>>(
 ) -> Result<NormalMapStrategy, D::Error> {
     match toml::Value::deserialize(deserializer)? {
         toml::Value::String(value) => match value.as_ref() {
-            "naive" => Ok(NormalMapStrategy::Naive),
+            "auto" => Ok(NormalMapStrategy::Auto),
+            "unaltered" => Ok(NormalMapStrategy::Unaltered),
             "flip" => Ok(NormalMapStrategy::Flip),
             _ => Err(de::Error::custom(
                 "strategy : expected one of 'naive' or 'flip'",

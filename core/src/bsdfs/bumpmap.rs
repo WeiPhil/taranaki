@@ -16,7 +16,8 @@ use crate::{
 use num_traits::Zero;
 use std::{fmt::Debug, sync::Arc};
 
-/// The bumpmap bsdf does no
+/// Bump mapping can be applied to bsdfs to increases the details without
+/// the use of more complex geometry.
 pub struct BumpMap {
     /// The underlying texture used for displacement
     texture: Texture,
