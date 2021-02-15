@@ -1,3 +1,4 @@
+use crate::bsdfs::BsdfPlugin;
 use crate::{
     base::{frame::Frame, vector::*, Float},
     bsdfs::Bsdf,
@@ -5,7 +6,6 @@ use crate::{
     shapes::{ShapePlugin, ShapeRef},
 };
 use std::{fmt::Debug, sync::Arc};
-
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
 pub enum SamplingMeasure {
@@ -16,8 +16,8 @@ pub enum SamplingMeasure {
 }
 
 bitflags! {
-    pub struct BsdfComponent: u32 {
-        /* Types of BSDF components */
+    pub struct BsdfLobe: u32 {
+        /* Types of BSDF lobes */
         const NULL = 0x1;
         const DIRAC_REFLECTION = 0x2;
         const DIRAC_TRANSMISSION = 0x4;
@@ -25,12 +25,17 @@ bitflags! {
         const DIFFUSE_TRANSMISSION = 0x10;
         const GLOSSY_REFLECTION = 0x20;
         const GLOSSY_TRANSMISSION = 0x40;
-        /* Combinations of types */
+        /* Properties of BSDFs (not used as a sampled component) */
+        // Indicates wether the lobes of the bsdf can be sampled on the front or backside of the geometry
+        const FRONT_SIDE = 0x80;
+        const BACK_SIDE = 0x100;
+        const ANISOTROPIC = 0x200;
+        /* Combinations of sampled types */
         const DIRAC = Self::NULL.bits | Self::DIRAC_REFLECTION.bits | Self::DIRAC_TRANSMISSION.bits;
         const DIFFUSE = Self::DIFFUSE_REFLECTION.bits | Self::DIFFUSE_TRANSMISSION.bits;
         const GLOSSY = Self::GLOSSY_REFLECTION.bits | Self::GLOSSY_TRANSMISSION.bits;
         const SMOOTH = Self::DIFFUSE.bits | Self::GLOSSY.bits;
-        const TRANSMISSIVE = Self::NULL.bits | Self::GLOSSY_TRANSMISSION.bits | Self::DIFFUSE_TRANSMISSION.bits | Self::DIRAC_TRANSMISSION.bits;
+        const TRANSMISSION = Self::NULL.bits | Self::GLOSSY_TRANSMISSION.bits | Self::DIFFUSE_TRANSMISSION.bits | Self::DIRAC_TRANSMISSION.bits;
     }
 }
 
@@ -51,8 +56,8 @@ pub struct BsdfRecord<'its> {
      */
     pub eta: Float,
 
-    /// The sambled bsdf component
-    pub sampled_component: BsdfComponent,
+    /// The sambled bsdf lobe
+    pub sampled_lobe: BsdfLobe,
 }
 
 impl<'its> BsdfRecord<'its> {
@@ -63,7 +68,7 @@ impl<'its> BsdfRecord<'its> {
             wi: its.wi,
             wo: None,
             eta: 1.0,
-            sampled_component: BsdfComponent::empty(),
+            sampled_lobe: BsdfLobe::empty(),
         }
     }
 
@@ -244,7 +249,7 @@ pub struct DirectLightRecord<'its> {
     pub ref_pos: Point3f,
 
     /// An optional reference normal (in world coordinates)
-    pub ref_n: Normal3f,
+    pub ref_n: Option<Normal3f>,
 
     /// Sampled position on the emitter in world coordinates
     pub emit_pos_rec: Option<PositionRecord>,
@@ -271,10 +276,19 @@ impl<'its> DirectLightRecord<'its> {
      *  The measure is, by default, set to `SamplingMeasure::Unknown` and probability 0
      */
     pub fn from(ref_its: &'its ItsRecord) -> Self {
+        // If the bsdf can be evaluated on the backside or is transmissive the normal
+        // is not relevant
+        let opt_n = if !(ref_its.bsdf.lobes() & (BsdfLobe::BACK_SIDE | BsdfLobe::TRANSMISSION))
+            .is_empty()
+        {
+            None
+        } else {
+            Some(ref_its.sh_frame.n)
+        };
         DirectLightRecord {
             measure: SamplingMeasure::Unknown,
             ref_pos: ref_its.pos,
-            ref_n: ref_its.sh_frame.n,
+            ref_n: opt_n,
             emit_pos_rec: None,
             dir: None,
             dist: None,
@@ -322,25 +336,25 @@ impl<'its> DirectLightRecord<'its> {
 
 #[test]
 fn bsdf_types_flags() {
-    let a = BsdfComponent::DIRAC_REFLECTION;
-    let b = BsdfComponent::DIRAC_TRANSMISSION;
-    let c = BsdfComponent::DIFFUSE_REFLECTION;
+    let a = BsdfLobe::DIRAC_REFLECTION;
+    let b = BsdfLobe::DIRAC_TRANSMISSION;
+    let c = BsdfLobe::DIFFUSE_REFLECTION;
 
-    assert!(!BsdfComponent::DIFFUSE.contains(a));
-    assert!(!BsdfComponent::DIFFUSE.contains(b));
-    assert!(BsdfComponent::DIFFUSE.contains(c));
+    assert!(!BsdfLobe::DIFFUSE.contains(a));
+    assert!(!BsdfLobe::DIFFUSE.contains(b));
+    assert!(BsdfLobe::DIFFUSE.contains(c));
 
-    assert!(BsdfComponent::DIRAC.contains(a));
-    assert!(BsdfComponent::DIRAC.contains(b));
-    assert!(!BsdfComponent::DIRAC.contains(c));
+    assert!(BsdfLobe::DIRAC.contains(a));
+    assert!(BsdfLobe::DIRAC.contains(b));
+    assert!(!BsdfLobe::DIRAC.contains(c));
 
-    assert!(!BsdfComponent::DIFFUSE.contains(BsdfComponent::NULL));
+    assert!(!BsdfLobe::DIFFUSE.contains(BsdfLobe::NULL));
 
-    assert!((BsdfComponent::DIFFUSE & a).is_empty());
-    assert!((BsdfComponent::DIFFUSE & b).is_empty());
-    assert!(!(BsdfComponent::DIFFUSE & c).is_empty());
+    assert!((BsdfLobe::DIFFUSE & a).is_empty());
+    assert!((BsdfLobe::DIFFUSE & b).is_empty());
+    assert!(!(BsdfLobe::DIFFUSE & c).is_empty());
 
-    assert!(!(BsdfComponent::DIRAC & BsdfComponent::DIRAC_REFLECTION).is_empty());
-    assert!(!BsdfComponent::DIRAC_REFLECTION.contains(BsdfComponent::DIRAC));
-    assert!(BsdfComponent::DIRAC.contains(BsdfComponent::DIRAC_REFLECTION));
+    assert!(!(BsdfLobe::DIRAC & BsdfLobe::DIRAC_REFLECTION).is_empty());
+    assert!(!BsdfLobe::DIRAC_REFLECTION.contains(BsdfLobe::DIRAC));
+    assert!(BsdfLobe::DIRAC.contains(BsdfLobe::DIRAC_REFLECTION));
 }

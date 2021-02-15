@@ -1,6 +1,6 @@
 use crate::{
     base::ray::Ray,
-    base::records::{BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord},
+    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord},
     base::{vector::*, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
@@ -11,6 +11,7 @@ use crate::{
     scene::Scene,
     shapes::ShapePlugin,
 };
+use num_traits::Zero;
 
 pub struct PathNeeIntegrator {
     /// Maximum number of bounces before terminating a path (-1 = infinity)
@@ -85,7 +86,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             /**** Emitter Sampling ****/
 
             // Ignore emitter sampling for non-smooth BSDFs
-            if !(its.bsdf.components() & BsdfComponent::SMOOTH).is_empty() {
+            if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
                 // Create a new direct sampling record
                 let mut direct_light_rec = DirectLightRecord::from(&its);
 
@@ -94,19 +95,21 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                         .lighthierarchy
                         .sample_direct(scene, &mut direct_light_rec, true, sampler);
 
-                // set the outgoing direction to point to the emitter
-                let bsdf_rec = BsdfRecord::from_its(&its)
-                    .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
+                if !emitted_rad.is_zero() {
+                    // set the outgoing direction to point to the emitter
+                    let bsdf_rec = BsdfRecord::from_its(&its)
+                        .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
 
-                // The eval function takes into account the cosine factor for the geometric term
-                // (the other cosine term is handled in the light hierarchy)
-                let bsdf_eval = its.bsdf.eval(&bsdf_rec);
+                    // The eval function takes into account the cosine factor for the geometric term
+                    // (the other cosine term is handled in the light hierarchy)
+                    let bsdf_eval = its.bsdf.eval(&bsdf_rec);
 
-                // Todo: add is_zero function from zero trait
-                if bsdf_eval != Color3f::zeros() {
-                    // add the light contribution to the final estimate
-                    incident_rad +=
-                        throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                    // Todo: add is_zero function from zero trait
+                    if !bsdf_eval.is_zero() {
+                        // add the light contribution to the final estimate
+                        incident_rad +=
+                            throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                    }
                 }
             }
 
@@ -131,8 +134,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             // Get the next possible intersection
             its_opt = scene.ray_intersect(&ray);
             // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call
-            query_emitted_radiance =
-                !(bsdf_rec.sampled_component & (BsdfComponent::DIRAC)).is_empty();
+            query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();
 
             /*
              *  Use russian roulette to avoid long path that don't contribute significantly to the estimate.

@@ -1,7 +1,7 @@
 use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{frame::Frame, vector::*, Float},
     gen_struct_config,
 };
@@ -31,6 +31,13 @@ impl DoubleSided {
         } else {
             bsdf.clone()
         };
+
+        if !(bsdf.lobes() & BsdfLobe::TRANSMISSION).is_empty()
+            || !(bsdf_back.lobes() & BsdfLobe::TRANSMISSION).is_empty()
+        {
+            panic!("Double-sided bsdfs can't contain any transmission lobe!");
+        }
+
         DoubleSided { bsdf, bsdf_back }
     }
 }
@@ -46,9 +53,9 @@ impl BsdfPlugin for DoubleSided {
 
             // Revert the directions sampled
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            bsdf_rec.wo = bsdf_rec
-                .wo
-                .and_then(|wo| Some(Vector3f::new(wo.x, wo.y, -wo.z)));
+            if let Some(wo) = bsdf_rec.wo.as_mut() {
+                wo.z = -wo.z;
+            }
             sampled
         }
     }
@@ -57,15 +64,15 @@ impl BsdfPlugin for DoubleSided {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.eval(bsdf_rec)
         } else {
-            let mut bsdf_rec = bsdf_rec.clone();
+            let mut flipped_rec = bsdf_rec.clone();
 
             // Revert the directions sampled
-            bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            bsdf_rec.wo = bsdf_rec
-                .wo
-                .and_then(|wo| Some(Vector3f::new(wo.x, wo.y, -wo.z)));
+            flipped_rec.wi.z = -bsdf_rec.wi.z;
+            if let Some(wo) = flipped_rec.wo.as_mut() {
+                wo.z = -wo.z;
+            }
 
-            self.bsdf_back.eval(&bsdf_rec)
+            self.bsdf_back.eval(&flipped_rec)
         }
     }
 
@@ -73,15 +80,15 @@ impl BsdfPlugin for DoubleSided {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.pdf(bsdf_rec)
         } else {
-            let mut bsdf_rec = bsdf_rec.clone();
+            let mut flipped_rec = bsdf_rec.clone();
 
             // Revert the directions sampled
-            bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            bsdf_rec.wo = bsdf_rec
-                .wo
-                .and_then(|wo| Some(Vector3f::new(wo.x, wo.y, -wo.z)));
+            flipped_rec.wi.z = -bsdf_rec.wi.z;
+            if let Some(wo) = flipped_rec.wo.as_mut() {
+                wo.z = -wo.z;
+            }
 
-            self.bsdf_back.pdf(&bsdf_rec)
+            self.bsdf_back.pdf(&flipped_rec)
         }
     }
 
@@ -89,8 +96,8 @@ impl BsdfPlugin for DoubleSided {
         todo!()
     }
 
-    fn components(&self) -> BsdfComponent {
-        self.bsdf.components() & self.bsdf_back.components()
+    fn lobes(&self) -> BsdfLobe {
+        self.bsdf.lobes() | self.bsdf_back.lobes() | BsdfLobe::BACK_SIDE | BsdfLobe::FRONT_SIDE
     }
 }
 

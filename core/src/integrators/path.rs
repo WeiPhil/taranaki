@@ -1,8 +1,6 @@
 use crate::{
     base::ray::Ray,
-    base::records::{
-        BsdfComponent, BsdfRecord, DirectLightRecord, PositionRecord, SamplingMeasure,
-    },
+    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord, SamplingMeasure},
     base::{vector::*, Float, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
@@ -115,7 +113,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             /**** Emitter Sampling ****/
 
             // Ignore emitter sampling for non-smooth BSDFs
-            if !(its.bsdf.components() & BsdfComponent::SMOOTH).is_empty() {
+            if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
                 // Create a new direct sampling record
 
                 // Sample a light
@@ -198,19 +196,26 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                         .with_measure(SamplingMeasure::SolidAngle);
                 }
             }
+
+            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call
+            query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();
+
             // Add an MIS weighted contribution if there is any contribution
             if !emitter_value.is_zero() {
                 // Get the probability of sampling that direction using bsdf sampling
                 let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
 
-                let emitter_pdf = scene.lighthierarchy.pdf_direct(&direct_light_rec);
+                // In the rare case where we sampled a dirac bsdf (e.g. the bsdf contained both smooth lobes and a dirac)
+                // the probability of sampling the dirac lobe using light sampling is 0
+                let emitter_pdf = if !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty() {
+                    query_emitted_radiance = false;
+                    0.0
+                } else {
+                    scene.lighthierarchy.pdf_direct(&direct_light_rec)
+                };
                 let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
                 incident_rad += mis_weight * throughput.component_mul(&emitter_value);
             }
-
-            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call
-            query_emitted_radiance =
-                !(bsdf_rec.sampled_component & (BsdfComponent::DIRAC)).is_empty();
 
             /*
              *  Use russian roulette to avoid long path that don't contribute significantly to the estimate.

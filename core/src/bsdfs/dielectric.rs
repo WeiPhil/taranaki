@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{frame::Frame, optics::*, vector::*, Float},
     gen_struct_config,
 };
@@ -41,14 +41,14 @@ impl BsdfPlugin for Dielectric {
             // sampling a reflection
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
-            bsdf_rec.sampled_component = BsdfComponent::DIRAC_REFLECTION;
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
             Color3f::new(1.0, 1.0, 1.0)
         } else {
             // sampling a refraction
 
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
-            bsdf_rec.sampled_component = BsdfComponent::DIRAC_TRANSMISSION;
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
 
             /*
              *  When a transmission occurs we need to rescale the radiance to take into
@@ -83,8 +83,8 @@ impl BsdfPlugin for Dielectric {
         (self.sample(bsdf_rec, sample), 1.0)
     }
 
-    fn components(&self) -> BsdfComponent {
-        BsdfComponent::DIRAC
+    fn lobes(&self) -> BsdfLobe {
+        BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 }
 

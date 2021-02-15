@@ -1,7 +1,7 @@
 use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{
         color,
         frame::Frame,
@@ -102,13 +102,14 @@ impl BsdfPlugin for BumpMap {
                     .its
                     .to_local(&displaced_its.to_world(&displaced_wo)),
             );
-            bsdf_rec.eta = displaced_bsdf_rec.eta;
-            bsdf_rec.sampled_component = displaced_bsdf_rec.sampled_component;
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
                 Color3f::zeros()
             } else {
+                bsdf_rec.eta = displaced_bsdf_rec.eta;
+                bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
+
                 sampled
             }
         } else {
@@ -127,13 +128,14 @@ impl BsdfPlugin for BumpMap {
 
         // Create a new displaced query
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
-        displaced_bsdf_rec.eta = bsdf_rec.eta;
-        displaced_bsdf_rec.sampled_component = bsdf_rec.sampled_component;
 
         // Check if in the same hemisphere
         if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
             Color3f::zeros()
         } else {
+            displaced_bsdf_rec.eta = bsdf_rec.eta;
+            displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
+
             self.bsdf.eval(&displaced_bsdf_rec)
         }
     }
@@ -149,13 +151,13 @@ impl BsdfPlugin for BumpMap {
 
         // Create a new displaced query
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
-        displaced_bsdf_rec.eta = bsdf_rec.eta;
-        displaced_bsdf_rec.sampled_component = bsdf_rec.sampled_component;
 
         // Check if in the same hemisphere
         if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
             0.0
         } else {
+            displaced_bsdf_rec.eta = bsdf_rec.eta;
+            displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
             self.bsdf.pdf(&displaced_bsdf_rec)
         }
     }
@@ -164,8 +166,8 @@ impl BsdfPlugin for BumpMap {
         todo!()
     }
 
-    fn components(&self) -> BsdfComponent {
-        self.bsdf.components()
+    fn lobes(&self) -> BsdfLobe {
+        self.bsdf.lobes()
     }
 }
 

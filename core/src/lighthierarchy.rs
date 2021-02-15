@@ -90,7 +90,8 @@ impl LightHierarchy {
             rec.measure == SamplingMeasure::SolidAngle || rec.measure == SamplingMeasure::Discrete
         );
 
-        if check_visibility {
+        // Only cast a shadow ray if there is a possible contribution and we asked for it
+        if !value.is_zero() && rec.pdf != 0.0 && check_visibility {
             let shadow_ray = Ray::new_shadow(rec.ref_pos, rec.dir.unwrap(), rec.dist.unwrap());
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return Color3f::zeros();

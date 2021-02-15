@@ -1,7 +1,7 @@
 pub mod isotropic;
 
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{
         vector::{Color3f, Vector2f},
         Float,

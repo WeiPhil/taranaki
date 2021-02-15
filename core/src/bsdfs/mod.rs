@@ -14,7 +14,7 @@ pub use self::{
 };
 
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{vector::*, Float},
     gen_enum_config,
     phases::{PhaseFunction, PhaseFunctionConfig},
@@ -80,5 +80,5 @@ pub trait BsdfPlugin {
      *  light hierarchy for dirac distributions or particular queries that only work on
      *  certain types of BSDFs
      */
-    fn components(&self) -> BsdfComponent;
+    fn lobes(&self) -> BsdfLobe;
 }

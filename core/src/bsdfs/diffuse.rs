@@ -2,7 +2,7 @@ use super::BsdfPlugin;
 use crate::base::parsing::from_texture_or_color;
 use crate::{base::frame::Frame, textures::TextureConfig};
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{vector::*, warp, Float, INV_PI},
     gen_struct_config,
     textures::{Texture, TexturePlugin},
@@ -36,7 +36,7 @@ impl BsdfPlugin for Diffuse {
             return Color3f::zeros();
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
-        bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
+        bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         bsdf_rec.eta = 1.0;
         self.albedo.eval(&bsdf_rec.its.uv)
     }
@@ -72,15 +72,15 @@ impl BsdfPlugin for Diffuse {
             return (Color3f::zeros(), 0.0);
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
-        bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
+        bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         (
             self.albedo.eval(&bsdf_rec.its.uv),
             warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
         )
     }
 
-    fn components(&self) -> BsdfComponent {
-        BsdfComponent::DIFFUSE_REFLECTION
+    fn lobes(&self) -> BsdfLobe {
+        BsdfLobe::DIFFUSE_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 }
 

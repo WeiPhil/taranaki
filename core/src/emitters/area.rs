@@ -5,10 +5,9 @@ use std::{
 
 use crate::{
     base::parsing::from_texture_or_color,
-    base::records::DirectLightRecord,
-    base::records::PositionRecord,
+    base::records::{DirectLightRecord, PositionRecord, SamplingMeasure},
+    base::vector::*,
     base::Float,
-    base::{records::SamplingMeasure, vector::*},
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::ConfigureWithScene,
@@ -74,7 +73,10 @@ impl EmitterPlugin for Area {
         assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
 
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
-        if rec.pdf != 0.0 && dir.dot(&rec.ref_n) >= 0.0 && dir.dot(&emit_n) <= 0.0 {
+        if rec.pdf != 0.0
+            && dir.dot(&emit_n) < 0.0
+            && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0)
+        {
             self.radiance.eval(&Point2f::origin()) / rec.pdf
         } else {
             rec.pdf = 0.0;
@@ -83,7 +85,14 @@ impl EmitterPlugin for Area {
     }
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
-        self.shape.pdf_direct(rec)
+        let dir = rec.dir.unwrap();
+        let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
+        // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
+        if dir.dot(&emit_n) < 0.0 && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0) {
+            self.shape.pdf_direct(rec)
+        } else {
+            0.0
+        }
     }
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {

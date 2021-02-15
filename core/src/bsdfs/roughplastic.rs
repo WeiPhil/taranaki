@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 use crate::{
     base::parsing::from_texture_or_color,
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{
         frame::Frame,
         microfacet::{
@@ -99,7 +99,7 @@ impl BsdfPlugin for RoughPlastic {
 
             // Reflected incident direction about m
             bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
-            bsdf_rec.sampled_component = BsdfComponent::GLOSSY_REFLECTION;
+            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
             if cos_theta_wo <= 0.0 {
@@ -110,7 +110,7 @@ impl BsdfPlugin for RoughPlastic {
             sample.x = (sample.x - self.ks) / (1.0 - self.ks);
 
             bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
-            bsdf_rec.sampled_component = BsdfComponent::DIFFUSE_REFLECTION;
+            bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         }
 
         let pdf = self.pdf(&bsdf_rec);
@@ -177,8 +177,9 @@ impl BsdfPlugin for RoughPlastic {
         (self.sample(bsdf_rec, sample), self.pdf(bsdf_rec))
     }
 
-    fn components(&self) -> BsdfComponent {
-        BsdfComponent::GLOSSY_REFLECTION
+    fn lobes(&self) -> BsdfLobe {
+        // TODO : add anysotropy based on roughness
+        BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 }
 

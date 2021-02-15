@@ -3,10 +3,11 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 128
+sample_count = 256
 
 [integrator]
-type = "path"
+type = "path_bsdf"
+max_depth = -1
 
 [sensor]
 type = "perspective"
@@ -19,33 +20,34 @@ fov = 27.7856
   [sensor.film]
   width = 400
   height = 300
-  # [sensor.film.crop_region]                                                                                                                                                                                  
-# min = [150, 340]                                                                                                                                                                                  
-# max = [360, 560]                                                                                                                                                                  
-#  middle of the scene                                                                                                                                                      
-# [sensor.film.crop_region]                                                                                                                                                  
-# min = [300, 190]                                                                                                                                                  
+  # [sensor.film.crop_region]                                                                                                                                                                                                                                                                                                                                                
+# min = [150, 340]                                                                                                                                                                                                                                                                                                                                                
+# max = [360, 560]                                                                                                                                                                                                                                                                                                                                
+#  middle of the scene                                                                                                                                                                                                                                                                                                                    
+# [sensor.film.crop_region]                                                                                                                                                                                                                                                                                                                
+# min = [300, 190]                                                                                                                                                                                                                                                                                                                
 # max = [400, 290]
 
 [[shape]]
 type = "obj"
 filename = "meshes/walls.obj"
   [shape.bsdf]
-  type = "doublesided"
+  type = "diffuse"
 
 
 [[shape]]
 type = "rectangle"
 to_world = [
-  { type = "rotation", axis = [0, 1, 0], angle = 90 },
-  { type = "rotation", axis = [0, 0, 1], angle = 20 },
-  { type = "rotation", axis = [0, 0, 1], angle = 10 },
-  { type = "translation", translate = [0.8, 1.5, 0] },
+  { type = "rotation", axis = [1, 0, 0], angle = 90 },
+  # { type = "rotation", axis = [0, 0, 1], angle = 20 },
+  # { type = "rotation", axis = [0, 1, 0], angle = 10 },
+  { type = "translation", translate = [0.8, 2.5, 0] },
   { type = "scaling", scale = 0.5 },
 ]
   [shape.bsdf]
   type = "doublesided"
-  bsdf = { type = "diffuse", albedo = [0.1, 0.2, 0.3] }
+  bsdf_back = { type = "conductor", albedo = [0.1, 0.2, 0.3] }
+  bsdf = { type = "conductor", albedo = [0.1, 0.2, 0.3] }
 
 
 [[shape]]

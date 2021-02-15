@@ -1,5 +1,5 @@
 use crate::{
-    base::records::{BsdfComponent, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord},
     base::{vector::*, warp, Float},
     bsdfs::BsdfPlugin,
     gen_struct_config,
@@ -48,7 +48,7 @@ impl BsdfPlugin for Isotropic {
         todo!()
     }
 
-    fn components(&self) -> BsdfComponent {
+    fn lobes(&self) -> BsdfLobe {
         todo!()
     }
 }
