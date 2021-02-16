@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,
@@ -70,13 +70,13 @@ impl BsdfPlugin for RoughConductor {
         }
 
         // Reflected incident direction about m
-        bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
-        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
-
-        let cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
-        if cos_theta_wo <= 0.0 {
+        let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
+        if Frame::cos_theta(&wo) <= 0.0 {
             return Color3f::new(0.0, 0.0, 0.0);
         }
+
+        bsdf_rec.wo = Some(wo);
+        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
         let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
@@ -87,10 +87,11 @@ impl BsdfPlugin for RoughConductor {
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
         if let Some(wo) = &bsdf_rec.wo {
-            let cos_theta_i = Frame::cos_theta(&bsdf_rec.wi);
-
             // Check that we are on the correct side of the hemisphere
-            if cos_theta_i <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if bsdf_rec.measure != Measure::SolidAngle
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+            {
                 return Color3f::zeros();
             }
 
@@ -107,7 +108,7 @@ impl BsdfPlugin for RoughConductor {
 
             // The cos_theta(wo) factor in the denominator cancels out because
             // we evalute eval * cos_theta(wo)
-            f * g * d / (4.0 * cos_theta_i)
+            f * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -115,7 +116,10 @@ impl BsdfPlugin for RoughConductor {
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         if let Some(wo) = &bsdf_rec.wo {
-            if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if bsdf_rec.measure != Measure::SolidAngle
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+            {
                 return 0.0;
             }
             let m = (bsdf_rec.wi + wo).normalize();
@@ -135,7 +139,42 @@ impl BsdfPlugin for RoughConductor {
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        (self.sample(bsdf_rec, sample), self.pdf(bsdf_rec))
+        // If the incident direction is not in the right hemisphere
+        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
+            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+        }
+
+        bsdf_rec.eta = 1.0;
+
+        // Sample the distribution of visible microfacet normal
+        let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
+
+        // Avoids a rare case where the normal constructed had infinite slope
+        if !m.x.is_finite() || !m.y.is_finite() {
+            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+        }
+
+        // Reflected incident direction about m
+        let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
+        if Frame::cos_theta(&wo) <= 0.0 {
+            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+        }
+        
+        bsdf_rec.wo = Some(wo);
+        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
+
+        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+        let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
+        let d = self.micro_dist.eval(&m);
+
+        if d == 0.0 {
+            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+        }
+
+        // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
+        let pdf = d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi));
+
+        (f * g1, pdf)
     }
 
     fn lobes(&self) -> BsdfLobe {

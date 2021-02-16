@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 use crate::{
     base::parsing::from_texture_or_color,
-    base::records::{BsdfLobe, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         frame::Frame,
         microfacet::{
@@ -116,18 +116,19 @@ impl BsdfPlugin for RoughPlastic {
         let pdf = self.pdf(&bsdf_rec);
 
         if pdf == 0.0 {
-            return Color3f::zeros();
+            Color3f::zeros()
+        } else {
+            self.eval(&bsdf_rec) / pdf
         }
-
-        self.eval(&bsdf_rec) / pdf
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
         if let Some(wo) = &bsdf_rec.wo {
-            let cos_theta_i = Frame::cos_theta(&bsdf_rec.wi);
-
             // Check that we are on the correct side of the hemisphere
-            if cos_theta_i <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if bsdf_rec.measure != Measure::SolidAngle
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+            {
                 return Color3f::zeros();
             }
 
@@ -145,7 +146,7 @@ impl BsdfPlugin for RoughPlastic {
 
             // Note that the cos_theta(wo) factor cancels out for the microfacet component
             self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo)
-                + Color3f::repeat(self.ks * (f * g * d) / (4.0 * cos_theta_i))
+                + Color3f::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -153,7 +154,10 @@ impl BsdfPlugin for RoughPlastic {
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         if let Some(wo) = &bsdf_rec.wo {
-            if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if bsdf_rec.measure != Measure::SolidAngle
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+            {
                 return 0.0;
             }
             let m = (bsdf_rec.wi + wo).normalize();
@@ -174,7 +178,52 @@ impl BsdfPlugin for RoughPlastic {
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        (self.sample(bsdf_rec, sample), self.pdf(bsdf_rec))
+        // If the incident direction is not in the right hemisphere
+        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
+            return (Color3f::zeros(), 0.0);
+        }
+
+        // Relative index of refraction
+        bsdf_rec.eta = 1.0;
+
+        let mut sample = sample;
+
+        let cos_theta_wo;
+        if sample.x < self.ks {
+            // specular case
+            sample.x /= self.ks;
+
+            // Sample the distribution of visible microfacet normal
+            let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
+
+            // Avoids a rare case where the normal constructed had infinite slope
+            if !m.x.is_finite() || !m.y.is_finite() {
+                return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+            }
+
+            // Reflected incident direction about m
+            bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
+            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
+
+            cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
+            if cos_theta_wo <= 0.0 {
+                return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+            }
+        } else {
+            // diffuse case
+            sample.x = (sample.x - self.ks) / (1.0 - self.ks);
+
+            bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
+        }
+
+        let pdf = self.pdf(&bsdf_rec);
+
+        if pdf == 0.0 {
+            (Color3f::zeros(), 0.0)
+        } else {
+            (self.eval(&bsdf_rec) / pdf, pdf)
+        }
     }
 
     fn lobes(&self) -> BsdfLobe {

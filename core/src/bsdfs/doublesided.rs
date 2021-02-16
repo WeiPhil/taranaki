@@ -92,8 +92,21 @@ impl BsdfPlugin for DoubleSided {
         }
     }
 
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
-        todo!()
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+        if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
+            self.bsdf.sample_and_pdf(bsdf_rec, sample)
+        } else {
+            // flip the ingoing direction to simulate a front-like material
+            bsdf_rec.wi.z = -bsdf_rec.wi.z;
+            let (sampled,pdf) = self.bsdf_back.sample_and_pdf(bsdf_rec, sample);
+
+            // Revert the directions sampled
+            bsdf_rec.wi.z = -bsdf_rec.wi.z;
+            if let Some(wo) = bsdf_rec.wo.as_mut() {
+                wo.z = -wo.z;
+            }
+            (sampled,pdf)
+        }
     }
 
     fn lobes(&self) -> BsdfLobe {

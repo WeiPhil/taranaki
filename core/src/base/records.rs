@@ -8,7 +8,7 @@ use crate::{
 use std::{fmt::Debug, sync::Arc};
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
-pub enum SamplingMeasure {
+pub enum Measure {
     Unknown,
     Discrete,
     Area,
@@ -58,6 +58,9 @@ pub struct BsdfRecord<'its> {
 
     /// The sambled bsdf lobe
     pub sampled_lobe: BsdfLobe,
+
+    /// The associated measure with the record. If not specified defaults to SolidAngle
+    pub measure: Measure,
 }
 
 impl<'its> BsdfRecord<'its> {
@@ -69,12 +72,19 @@ impl<'its> BsdfRecord<'its> {
             wo: None,
             eta: 1.0,
             sampled_lobe: BsdfLobe::empty(),
+            measure : Measure::SolidAngle,
         }
     }
 
     /// Fills the record with the specified outgoing direction
     pub fn with_wo(mut self, wo: Vector3f) -> Self {
         self.wo = Some(wo);
+        self
+    }
+
+    // Sets a measure for sampling
+    pub fn with_measure(mut self, measure: Measure) -> Self {
+        self.measure = measure;
         self
     }
 }
@@ -186,10 +196,10 @@ pub struct PositionRecord {
     pub pos: Point3f,
     /// Normal on the shape in world coordinates
     pub n: Normal3f,
-    /// Probability of sampling the returned position (invalid if measure = SamplingMeasure::Unknown)
+    /// Probability of sampling the returned position (invalid if measure = Measure::Unknown)
     pub pdf: Float,
     /// The associated pdf measure
-    pub measure: SamplingMeasure,
+    pub measure: Measure,
 }
 
 impl PositionRecord {
@@ -200,7 +210,7 @@ impl PositionRecord {
         PositionRecord {
             pos,
             n,
-            measure: SamplingMeasure::Unknown,
+            measure: Measure::Unknown,
             pdf: 0.0,
         }
     }
@@ -213,7 +223,7 @@ impl PositionRecord {
         PositionRecord {
             pos: its.pos,
             n: its.sh_frame.n,
-            measure: SamplingMeasure::Unknown,
+            measure: Measure::Unknown,
             pdf: 0.0,
         }
     }
@@ -221,7 +231,7 @@ impl PositionRecord {
     /**
      *  Sets a measure for sampling
      */
-    pub fn with_measure(mut self, measure: SamplingMeasure) -> Self {
+    pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self
     }
@@ -243,7 +253,7 @@ impl PositionRecord {
  */
 pub struct DirectLightRecord<'its> {
     /// In which measure the pdf has to be returned
-    pub measure: SamplingMeasure,
+    pub measure: Measure,
 
     /// The reference position (in world coordinates)
     pub ref_pos: Point3f,
@@ -273,7 +283,7 @@ impl<'its> DirectLightRecord<'its> {
     /**
      *  Creates a new emitter record to sample direct illumination at a reference point
      *  given a reference intersection record.
-     *  The measure is, by default, set to `SamplingMeasure::Unknown` and probability 0
+     *  The measure is, by default, set to `Measure::Unknown` and probability 0
      */
     pub fn from(ref_its: &'its ItsRecord) -> Self {
         // If the bsdf can be evaluated on the backside or is transmissive the normal
@@ -286,7 +296,7 @@ impl<'its> DirectLightRecord<'its> {
             Some(ref_its.sh_frame.n)
         };
         DirectLightRecord {
-            measure: SamplingMeasure::Unknown,
+            measure: Measure::Unknown,
             ref_pos: ref_its.pos,
             ref_n: opt_n,
             emit_pos_rec: None,
@@ -328,7 +338,7 @@ impl<'its> DirectLightRecord<'its> {
     /**
      *  Sets a measure for sampling
      */
-    pub fn with_measure(mut self, measure: SamplingMeasure) -> Self {
+    pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self
     }

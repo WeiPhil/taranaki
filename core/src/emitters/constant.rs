@@ -2,7 +2,7 @@ use crate::base::warp;
 use crate::{
     base::records::DirectLightRecord,
     base::Float,
-    base::{records::SamplingMeasure, vector::*},
+    base::{records::Measure, vector::*},
     emitters::EmitterPlugin,
     gen_struct_config,
 };
@@ -56,7 +56,7 @@ impl EmitterPlugin for Constant {
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
         rec.dir = Some(warp::square_to_uniform_sphere(sample));
         rec.dist = self.scene_radius;
-        rec.measure = SamplingMeasure::SolidAngle;
+        rec.measure = Measure::SolidAngle;
         rec.pdf = warp::square_to_uniform_sphere_pdf();
 
         if rec.pdf == 0.0 {
@@ -77,13 +77,13 @@ impl EmitterPlugin for Constant {
             pos: self.scene_center.unwrap() + dir * self.scene_radius.unwrap(),
             n: -dir,
             pdf: warp::square_to_uniform_sphere_pdf(),
-            measure: SamplingMeasure::SolidAngle,
+            measure: Measure::SolidAngle,
         }
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
-        pos_sample.measure = SamplingMeasure::SolidAngle;
+        pos_sample.measure = Measure::SolidAngle;
         pos_sample.pdf
     }
     fn is_environment(&self) -> bool {

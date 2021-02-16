@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{vector::*, Float},
     gen_struct_config,
 };
@@ -18,15 +18,24 @@ impl BsdfPlugin for Null {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         bsdf_rec.eta = 1.0;
-        Color3f::new(1.0, 1.0, 1.0)
+        Color3f::repeat(1.0)
     }
 
-    fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
-        Color3f::new(1.0, 1.0, 1.0)
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+        if bsdf_rec.measure != Measure::Discrete{
+            Color3f::zeros()
+        }else{
+            Color3f::repeat(1.0)  
+        }
+        
     }
 
-    fn pdf(&self, _bsdf_rec: &BsdfRecord) -> Float {
-        1.0
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+        if bsdf_rec.measure != Measure::Discrete{
+            0.0
+        }else{
+            1.0
+        }
     }
 
     fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {

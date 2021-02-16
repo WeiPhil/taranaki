@@ -43,7 +43,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
         let mut depth = 1;
 
         // First intersection with the scene stored in an option
-        let mut its_opt = scene.ray_intersect(&ray);
+        let mut next_its = scene.ray_intersect(&ray);
         let mut its;
         // If we directly hit an emitter should we account for the emitted radiance?
         let mut query_emitted_radiance = true;
@@ -52,7 +52,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
         loop {
             // If no intersection was found we might still hit an environment map
-            if its_opt.is_none() {
+            if next_its.is_none() {
                 if query_emitted_radiance {
                     if let Some((emitter_value, _)) =
                         scene.lighthierarchy.eval_environment(&ray.dir)
@@ -63,7 +63,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                 break;
             }
             // We can safely unwrap the intersection
-            its = its_opt.unwrap();
+            its = next_its.unwrap();
 
             /*
              * Special case that should theoretically not be handled by next-event estimation.
@@ -85,7 +85,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
             /**** Emitter Sampling ****/
 
-            // Ignore emitter sampling for non-smooth BSDFs
+            // Ignore emitter sampling for BSDFs that have no smooth lobes
             if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
                 // Create a new direct sampling record
                 let mut direct_light_rec = DirectLightRecord::from(&its);
@@ -132,8 +132,9 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             }
 
             // Get the next possible intersection
-            its_opt = scene.ray_intersect(&ray);
-            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call
+            next_its = scene.ray_intersect(&ray);
+            
+            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in the recursive call
             query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();
 
             /*

@@ -5,7 +5,7 @@ use crate::{
         bbox::Bbox3f,
         frame::Frame,
         ray::Ray,
-        records::{DirectLightRecord, ItsRecord, PositionRecord, SamplingMeasure},
+        records::{DirectLightRecord, ItsRecord, PositionRecord, Measure},
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
@@ -179,13 +179,13 @@ impl ShapePlugin for Rectangle {
         let pos =
             self.object_to_world * Point3f::new(2.0 * sample.x - 1.0, 2.0 * sample.y - 1.0, 0.0);
         PositionRecord::new(pos, self.frame.n)
-            .with_measure(SamplingMeasure::Area)
+            .with_measure(Measure::Area)
             .with_pdf(self.inv_area)
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
-        pos_sample.measure = SamplingMeasure::Area;
+        pos_sample.measure = Measure::Area;
         self.inv_area
     }
 
@@ -202,7 +202,7 @@ impl ShapePlugin for Rectangle {
         // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
         // of the geometric term, the other cosine factor is always embeded in the bsdf
         // sampling (which returns eval/pdf * cos_theta_i)
-        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+        assert_eq!(emit_pos_rec.measure, Measure::Area);
 
         let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
         let measure_factor = if abs_cos_theta != 0.0 {
@@ -214,7 +214,7 @@ impl ShapePlugin for Rectangle {
 
         rec.pdf = emit_pos_rec.pdf;
         rec.emit_pos_rec = Some(emit_pos_rec);
-        rec.measure = SamplingMeasure::SolidAngle;
+        rec.measure = Measure::SolidAngle;
     }
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
@@ -227,7 +227,7 @@ impl ShapePlugin for Rectangle {
         // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
         // of the geometric term, the other cosine factor is always embeded in the bsdf
         // sampling (which returns eval/pdf * cos_theta_i)
-        if rec.measure == SamplingMeasure::SolidAngle {
+        if rec.measure == Measure::SolidAngle {
             let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
             let measure_factor = if abs_cos_theta != 0.0 {
                 (dist * dist) / abs_cos_theta
@@ -235,7 +235,7 @@ impl ShapePlugin for Rectangle {
                 0.0
             };
             pdf * measure_factor
-        } else if rec.measure == SamplingMeasure::Area {
+        } else if rec.measure == Measure::Area {
             pdf
         } else {
             panic!("Can't convert the pdf to {:?}", rec.measure);

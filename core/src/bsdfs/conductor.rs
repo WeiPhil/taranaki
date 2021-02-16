@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
@@ -48,30 +48,52 @@ impl BsdfPlugin for Conductor {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
-        // In some very rare cases we might exactly evaluate the reflected ray.
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-            || Frame::cos_theta(&bsdf_rec.wo.unwrap()) <= 0.0
-            || (reflect(&bsdf_rec.wi).dot(&bsdf_rec.wo.unwrap()) - 1.0).abs() > 1e-3
-        {
-            Color3f::zeros()
+        if let Some(wo) = &bsdf_rec.wo {
+            // The evaluation can only be non-zero if we explicitely requested for the discrete measure
+            if bsdf_rec.measure != Measure::Discrete
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+                || (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3
+            {
+                Color3f::zeros()
+            } else {
+                fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa)
+            }
         } else {
-            fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa)
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-            || Frame::cos_theta(&bsdf_rec.wo.unwrap()) <= 0.0
-            || (reflect(&bsdf_rec.wi).dot(&bsdf_rec.wo.unwrap()) - 1.0).abs() > 1e-3
-        {
-            0.0
+        if let Some(wo) = &bsdf_rec.wo {
+            // The pdf can only be non-zero if we explicitely requested for the discrete measure
+            if bsdf_rec.measure != Measure::Discrete
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+                || (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3
+            {
+                0.0
+            } else {
+                1.0
+            }
         } else {
-            1.0
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
-        (self.sample(bsdf_rec, sample), 1.0)
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+        // Check that we are on the correct side of the hemisphere
+        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
+            (Color3f::zeros(), 0.0)
+        } else {
+            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
+            bsdf_rec.eta = 1.0;
+            (
+                fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa),
+                1.0,
+            )
+        }
     }
 
     fn lobes(&self) -> BsdfLobe {

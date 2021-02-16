@@ -2,7 +2,7 @@ use super::BsdfPlugin;
 use crate::base::parsing::from_texture_or_color;
 use crate::{base::frame::Frame, textures::TextureConfig};
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
+    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{vector::*, warp, Float, INV_PI},
     gen_struct_config,
     textures::{Texture, TexturePlugin},
@@ -44,7 +44,10 @@ impl BsdfPlugin for Diffuse {
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
         if let Some(wo) = &bsdf_rec.wo {
             // Check that we are on the correct side of the hemisphere
-            if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if bsdf_rec.measure != Measure::SolidAngle
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+            {
                 return Color3f::zeros();
             }
             self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(wo)
@@ -57,7 +60,10 @@ impl BsdfPlugin for Diffuse {
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         // We importance sample the lambertian bsdf with a cosine weighted hemisphere pdf
         if let Some(wo) = &bsdf_rec.wo {
-            if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 || Frame::cos_theta(&wo) <= 0.0 {
+            if bsdf_rec.measure != Measure::SolidAngle
+                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+                || Frame::cos_theta(&wo) <= 0.0
+            {
                 return 0.0;
             }
             warp::square_to_cosine_hemisphere_pdf(wo)

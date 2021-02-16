@@ -7,7 +7,7 @@ use crate::{
     base::{
         bitmap::{from_image_source_type, ImageSourceType},
         mipmap::Mipmap,
-        records::SamplingMeasure,
+        records::Measure,
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
         warp, INV_2PI, INV_PI, PI,
@@ -105,7 +105,7 @@ impl EmitterPlugin for Environment {
     }
 
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
-        rec.measure = SamplingMeasure::SolidAngle;
+        rec.measure = Measure::SolidAngle;
 
         let (sampled_pos, pdf) = self.hierarchical.sample(sample);
         let eval_emit = self
@@ -137,7 +137,7 @@ impl EmitterPlugin for Environment {
     }
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
-        assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
+        assert_eq!(rec.measure, Measure::SolidAngle);
         let dir = self.world_to_env * rec.dir.unwrap();
         // Compute theta and phi in spherical coordinates from
         let theta = dir.y.clamp(-1.0, 1.0).acos();
@@ -165,13 +165,13 @@ impl EmitterPlugin for Environment {
             pos: self.scene_center.unwrap() + dir * self.scene_radius.unwrap(),
             n: -dir,
             pdf: warp::square_to_uniform_sphere_pdf(),
-            measure: SamplingMeasure::SolidAngle,
+            measure: Measure::SolidAngle,
         }
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
-        pos_sample.measure = SamplingMeasure::SolidAngle;
+        pos_sample.measure = Measure::SolidAngle;
         pos_sample.pdf
     }
 

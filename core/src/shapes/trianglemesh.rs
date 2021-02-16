@@ -5,7 +5,7 @@ use crate::{
         pmf::Pmf,
         ray::Ray,
         ray::RAY_EPSILON,
-        records::{DirectLightRecord, PositionRecord, SamplingMeasure},
+        records::{DirectLightRecord, PositionRecord, Measure},
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
@@ -495,12 +495,12 @@ impl ShapePlugin for TriangleMesh {
 
         PositionRecord::new(pos, n)
             .with_pdf(self.inv_area)
-            .with_measure(SamplingMeasure::Area)
+            .with_measure(Measure::Area)
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
-        pos_sample.measure = SamplingMeasure::Area;
+        pos_sample.measure = Measure::Area;
         self.inv_area
     }
 
@@ -516,7 +516,7 @@ impl ShapePlugin for TriangleMesh {
         // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
         // of the geometric term, the other cosine factor is always embeded in the bsdf
         // sampling (which returns eval/pdf * cos_theta_i)
-        assert_eq!(emit_pos_rec.measure, SamplingMeasure::Area);
+        assert_eq!(emit_pos_rec.measure, Measure::Area);
 
         let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
         let measure_factor = if abs_cos_theta != 0.0 {
@@ -528,7 +528,7 @@ impl ShapePlugin for TriangleMesh {
 
         rec.pdf = emit_pos_rec.pdf;
         rec.emit_pos_rec = Some(emit_pos_rec);
-        rec.measure = SamplingMeasure::SolidAngle;
+        rec.measure = Measure::SolidAngle;
     }
 
     fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
@@ -540,7 +540,7 @@ impl ShapePlugin for TriangleMesh {
         // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
         // of the geometric term, the other cosine factor is always embeded in the bsdf
         // sampling (which returns eval/pdf * cos_theta_i)
-        if rec.measure == SamplingMeasure::SolidAngle {
+        if rec.measure == Measure::SolidAngle {
             let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
             let measure_factor = if abs_cos_theta != 0.0 {
                 (dist * dist) / abs_cos_theta
@@ -548,7 +548,7 @@ impl ShapePlugin for TriangleMesh {
                 0.0
             };
             pdf * measure_factor
-        } else if rec.measure == SamplingMeasure::Area {
+        } else if rec.measure == Measure::Area {
             pdf
         } else {
             panic!("Can't convert the pdf to {:?}", rec.measure);

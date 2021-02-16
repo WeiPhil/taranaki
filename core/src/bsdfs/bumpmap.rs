@@ -118,52 +118,90 @@ impl BsdfPlugin for BumpMap {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
-        let mut displaced_its = bsdf_rec.its.clone();
-        // Set displaced frame
-        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+        if let Some(wo) = &bsdf_rec.wo {
+            let mut displaced_its = bsdf_rec.its.clone();
+            // Set displaced frame
+            displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
 
-        // Transform local directions
-        let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wo.unwrap()));
-        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+            // Transform local directions
+            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&wo));
+            displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
 
-        // Create a new displaced query
-        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+            // Create a new displaced query
+            let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
 
-        // Check if in the same hemisphere
-        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-            Color3f::zeros()
+            // Check if in the same hemisphere
+            if Frame::cos_theta(&wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+                Color3f::zeros()
+            } else {
+                displaced_bsdf_rec.eta = bsdf_rec.eta;
+                displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
+
+                self.bsdf.eval(&displaced_bsdf_rec)
+            }
         } else {
-            displaced_bsdf_rec.eta = bsdf_rec.eta;
-            displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
-
-            self.bsdf.eval(&displaced_bsdf_rec)
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        let mut displaced_its = bsdf_rec.its.clone();
-        // Set displaced frame
-        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+        if let Some(wo) = &bsdf_rec.wo {
+            let mut displaced_its = bsdf_rec.its.clone();
+            // Set displaced frame
+            displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
 
-        // Transform local directions
-        let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wo.unwrap()));
-        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+            // Transform local directions
+            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&wo));
+            displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
 
-        // Create a new displaced query
-        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+            // Create a new displaced query
+            let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
 
-        // Check if in the same hemisphere
-        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-            0.0
+            // Check if in the same hemisphere
+            if Frame::cos_theta(&wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+                0.0
+            } else {
+                displaced_bsdf_rec.eta = bsdf_rec.eta;
+                displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
+                self.bsdf.pdf(&displaced_bsdf_rec)
+            }
         } else {
-            displaced_bsdf_rec.eta = bsdf_rec.eta;
-            displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
-            self.bsdf.pdf(&displaced_bsdf_rec)
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
     }
 
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
-        todo!()
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+        let mut displaced_its = bsdf_rec.its.clone();
+        // Get the perturbed frame
+        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+        // Get wi in the displaced frame coordinate system
+        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+
+        // Create the record to be used by the underlying bsdf
+        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
+        let (sampled,pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sample);
+
+        // If the contribution is not null handle the transformation back to the original frame
+        if pdf != 0.0 {
+            let displaced_wo = displaced_bsdf_rec.wo.unwrap();
+            bsdf_rec.wo = Some(
+                bsdf_rec
+                    .its
+                    .to_local(&displaced_its.to_world(&displaced_wo)),
+            );
+
+            // Check if in the same hemisphere
+            if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+                (Color3f::zeros(),0.0)
+            } else {
+                bsdf_rec.eta = displaced_bsdf_rec.eta;
+                bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
+
+                (sampled,pdf)
+            }
+        } else {
+            (Color3f::zeros(), 0.0)
+        }
     }
 
     fn lobes(&self) -> BsdfLobe {

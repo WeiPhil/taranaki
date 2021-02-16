@@ -1,6 +1,6 @@
 use crate::{
     base::ray::Ray,
-    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord, SamplingMeasure},
+    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord, Measure},
     base::{vector::*, Float, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
@@ -67,17 +67,15 @@ impl SamplingIntegratorPlugin for PathIntegrator {
         let mut depth = 1;
 
         // First intersection with the scene stored in an option
-        let mut its_opt = scene.ray_intersect(&ray);
+        let mut next_its = scene.ray_intersect(&ray);
         let mut its;
-        // If we directly hit an emitter should we account for the emitted radiance?
-        let mut query_emitted_radiance = true;
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
 
         loop {
-            // If no intersection was found we might still hit an environment map
-            if its_opt.is_none() {
-                if query_emitted_radiance {
+            // If no intersection was found we might still hit an environment map at depth 1
+            if next_its.is_none() {
+                if depth == 1 {
                     if let Some((emitter_value, _)) =
                         scene.lighthierarchy.eval_environment(&ray.dir)
                     {
@@ -87,13 +85,10 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 break;
             }
             // We can safely unwrap the intersection
-            its = its_opt.unwrap();
+            its = next_its.unwrap();
 
-            /*
-             * Special case that should theoretically not be handled by next-event estimation.
-             * We add the contributiont of the intersected emitter if queried
-             */
-            if query_emitted_radiance {
+            // Handle the special case for the first bounce when we need to add the intersected emitter's contribution
+            if depth == 1 {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter() {
                     let emit_pos_rec = PositionRecord::from_its(&its);
@@ -112,7 +107,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
 
             /**** Emitter Sampling ****/
 
-            // Ignore emitter sampling for non-smooth BSDFs
+            // Ignore emitter sampling for BSDFs that have no smooth lobes
             if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
                 // Create a new direct sampling record
 
@@ -133,7 +128,11 @@ impl SamplingIntegratorPlugin for PathIntegrator {
 
                     if !bsdf_eval.is_zero() {
                         // Compute the probability of hypothetically sampling this direction with bsdf sampling
-                        let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
+                        let bsdf_pdf = if direct_light_rec.measure == Measure::SolidAngle {
+                            its.bsdf.pdf(&bsdf_rec)}
+                        else{
+                            0.0
+                        };
 
                         // Get the probability that this direction was sampled
                         let emitter_pdf = direct_light_rec.pdf;
@@ -149,7 +148,8 @@ impl SamplingIntegratorPlugin for PathIntegrator {
 
             // Sample a new direction from the bsdf and update the throughput accordingly */
             let mut bsdf_rec = BsdfRecord::from_its(&its);
-            let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+            // Get the probability of sampling the direction as a byproduct of the sampling
+            let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler.next_2d());
 
             if bsdf_value.is_zero() {
                 break;
@@ -170,16 +170,16 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             }
 
             // Get the next possible intersection
-            its_opt = scene.ray_intersect(&ray);
+            next_its = scene.ray_intersect(&ray);
 
             let mut emitter_value = Color3f::zeros();
             // Fill the direct light record and the value associated to it
-            if let Some(emit_its) = its_opt.as_ref() {
+            if let Some(emit_its) = next_its.as_ref() {
                 if let Some(emitter) = emit_its.shape.emitter() {
                     // Fill in the direct light record to later get the pdf from the light hierarchy
                     direct_light_rec = direct_light_rec
                         .fill_with_emit_its(&emit_its)
-                        .with_measure(SamplingMeasure::SolidAngle);
+                        .with_measure(Measure::SolidAngle);
 
                     emitter_value =
                         emitter.eval(&direct_light_rec.emit_pos_rec.as_ref().unwrap(), &ray.dir);
@@ -193,22 +193,14 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                     // Fill in the direct light record to later get the pdf from the light hierarchy
                     direct_light_rec = direct_light_rec
                         .fill_with_env_emitter(env_emitter, &ray.dir)
-                        .with_measure(SamplingMeasure::SolidAngle);
+                        .with_measure(Measure::SolidAngle);
                 }
             }
 
-            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in te recursive call
-            query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();
-
             // Add an MIS weighted contribution if there is any contribution
             if !emitter_value.is_zero() {
-                // Get the probability of sampling that direction using bsdf sampling
-                let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
-
-                // In the rare case where we sampled a dirac bsdf (e.g. the bsdf contained both smooth lobes and a dirac)
-                // the probability of sampling the dirac lobe using light sampling is 0
+                // The probability of sampling a dirac distribution using light sampling is 0
                 let emitter_pdf = if !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty() {
-                    query_emitted_radiance = false;
                     0.0
                 } else {
                     scene.lighthierarchy.pdf_direct(&direct_light_rec)

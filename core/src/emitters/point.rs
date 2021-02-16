@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use crate::{
-    base::records::{DirectLightRecord, PositionRecord, SamplingMeasure},
+    base::records::{DirectLightRecord, PositionRecord, Measure},
     base::Float,
     base::{vector::*, INV_4PI, PI},
     emitters::EmitterPlugin,
@@ -73,11 +73,11 @@ impl EmitterPlugin for Point {
         rec.dir = Some(dir.normalize());
         rec.emit_pos_rec = Some(
             PositionRecord::new(self.position, Normal3f::zeros())
-                .with_measure(SamplingMeasure::Discrete)
+                .with_measure(Measure::Discrete)
                 .with_pdf(1.0),
         );
         rec.pdf = 1.0;
-        rec.measure = SamplingMeasure::Discrete;
+        rec.measure = Measure::Discrete;
         self.intensity * inv_dist * inv_dist
     }
 
@@ -87,13 +87,13 @@ impl EmitterPlugin for Point {
 
     fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
         PositionRecord::new(self.position, Normal3f::zeros())
-            .with_measure(SamplingMeasure::Discrete)
+            .with_measure(Measure::Discrete)
             .with_pdf(1.0)
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = 1.0;
-        pos_sample.measure = SamplingMeasure::Discrete;
+        pos_sample.measure = Measure::Discrete;
         1.0
     }
 }

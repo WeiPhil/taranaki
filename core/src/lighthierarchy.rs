@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::{
     base::ray::Ray,
-    base::records::{DirectLightRecord, SamplingMeasure},
+    base::records::{DirectLightRecord, Measure},
     base::vector::{Color3f, Vector3f},
     base::Float,
     emitters::{Emitter, EmitterPlugin},
@@ -87,7 +87,7 @@ impl LightHierarchy {
         let value = emitter.sample_direct(rec, sampler.next_2d());
 
         assert!(
-            rec.measure == SamplingMeasure::SolidAngle || rec.measure == SamplingMeasure::Discrete
+            rec.measure == Measure::SolidAngle || rec.measure == Measure::Discrete
         );
 
         // Only cast a shadow ray if there is a possible contribution and we asked for it
@@ -136,7 +136,7 @@ impl LightHierarchy {
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
 
         // We expect to return a SolidAngle measure
-        assert!(direct_light_rec.measure == SamplingMeasure::SolidAngle);
+        assert!(direct_light_rec.measure == Measure::SolidAngle);
 
         sampled_emitter_pdf * uniform_emitter_pdf
     }

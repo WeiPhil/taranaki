@@ -5,7 +5,7 @@ use std::{
 
 use crate::{
     base::parsing::from_texture_or_color,
-    base::records::{DirectLightRecord, PositionRecord, SamplingMeasure},
+    base::records::{DirectLightRecord, PositionRecord, Measure},
     base::vector::*,
     base::Float,
     emitters::EmitterPlugin,
@@ -70,7 +70,7 @@ impl EmitterPlugin for Area {
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
 
-        assert_eq!(rec.measure, SamplingMeasure::SolidAngle);
+        assert_eq!(rec.measure, Measure::SolidAngle);
 
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
         if rec.pdf != 0.0
