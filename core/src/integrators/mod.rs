@@ -13,6 +13,7 @@ use self::path::*;
 use self::pathbsdf::*;
 use self::pathnee::*;
 
+#[derive(Debug)]
 pub enum Integrator {
     Sampling(SamplingIntegrator),
 }
@@ -22,6 +23,7 @@ gen_enum_config!(IntegratorConfig for Integrator, {
 });
 
 #[enum_dispatch(SamplingIntegratorPlugin)]
+#[derive(Debug)]
 pub enum SamplingIntegrator {
     Normal(NormalIntegrator),
     AmbientOcclusion(AmbientOcclusionIntegrator),
@@ -34,8 +36,8 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     Normal as "normal" : NormalIntegratorConfig,
     AmbientOcclusion as "ao" : AmbientOcclusionIntegratorConfig,
     Path as "path" : PathIntegratorConfig,
-    PathBsdf as "path_bsdf" : PathBsdfIntegratorConfig,
-    PathNee as "path_nee" : PathNeeIntegratorConfig,
+    PathBsdf as "pathbsdf" : PathBsdfIntegratorConfig,
+    PathNee as "pathnee" : PathNeeIntegratorConfig,
 });
 
 #[enum_dispatch]

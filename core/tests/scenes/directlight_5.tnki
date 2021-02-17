@@ -1,0 +1,74 @@
+# path integrator, reference value = 0.26174
+[[scene]]
+name = "Direct light test 5 for path integrator"
+sampler = { type = "independent" }
+integrator = { type = "path" }
+
+  [scene.sensor]
+  type = "perspective"
+  to_world = [
+    { type = "lookat", origin = [0, 0.01, 0.0], target = [0, 0, 0], up = [0.0, 0.0, 1.0] },
+  ]
+  fov = 0.000001
+  film = { width = 1, height = 1 }
+
+  [[scene.shape]]
+  type = "obj"
+  filename = "../data/floor.obj"
+  bsdf = { type = "diffuse", albedo = [0.5, 0.5, 0.5] }
+
+  [[scene.shape]]
+  type = "obj"
+  filename = "../data/polylum5.obj"
+  bsdf = { type = "diffuse", albedo = [0.0, 0.0, 0.0] }
+  emitter = { type = "area", radiance = [1, 1, 1] }
+
+# pathnee integrator, reference value = 0.26174
+[[scene]]
+name = "Direct light test 5 for pathnee integrator"
+sampler = { type = "independent" }
+integrator = { type = "pathnee" }
+
+  [scene.sensor]
+  type = "perspective"
+  to_world = [
+    { type = "lookat", origin = [0, 0.01, 0.0], target = [0, 0, 0], up = [0.0, 0.0, 1.0] },
+  ]
+  fov = 0.000001
+  film = { width = 1, height = 1 }
+
+  [[scene.shape]]
+  type = "obj"
+  filename = "../data/floor.obj"
+  bsdf = { type = "diffuse", albedo = [0.5, 0.5, 0.5] }
+
+  [[scene.shape]]
+  type = "obj"
+  filename = "../data/polylum5.obj"
+  bsdf = { type = "diffuse", albedo = [0.0, 0.0, 0.0] }
+  emitter = { type = "area", radiance = [1, 1, 1] }
+
+# pathbsdf integrator, reference value = 0.26174
+[[scene]]
+name = "Direct light test 5 for pathbsdf integrator"
+sampler = { type = "independent" }
+integrator = { type = "pathbsdf" }
+
+  [scene.sensor]
+  type = "perspective"
+  to_world = [
+    { type = "lookat", origin = [0, 0.01, 0.0], target = [0, 0, 0], up = [0.0, 0.0, 1.0] },
+  ]
+  fov = 0.000001
+  film = { width = 1, height = 1 }
+
+  [[scene.shape]]
+  type = "obj"
+  filename = "../data/floor.obj"
+  bsdf = { type = "diffuse", albedo = [0.5, 0.5, 0.5] }
+
+  [[scene.shape]]
+  type = "obj"
+  filename = "../data/polylum5.obj"
+  bsdf = { type = "diffuse", albedo = [0.0, 0.0, 0.0] }
+  emitter = { type = "area", radiance = [1, 1, 1] }

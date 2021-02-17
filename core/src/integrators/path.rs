@@ -1,6 +1,6 @@
 use crate::{
     base::ray::Ray,
-    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord, Measure},
+    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
     base::{vector::*, Float, Int},
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
@@ -13,6 +13,7 @@ use crate::{
 };
 use num_traits::Zero;
 
+#[derive(Debug)]
 pub struct PathIntegrator {
     /// Maximum number of bounces before terminating a path (-1 = infinity)
     max_depth: Int,
@@ -60,7 +61,7 @@ fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
 
 impl SamplingIntegratorPlugin for PathIntegrator {
     fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
-        let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
+        let mut throughput = Vector3f::repeat(1.0);
 
         // Total incident radiance at the camera
         let mut incident_rad = Vector3f::zeros();
@@ -129,8 +130,8 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                     if !bsdf_eval.is_zero() {
                         // Compute the probability of hypothetically sampling this direction with bsdf sampling
                         let bsdf_pdf = if direct_light_rec.measure == Measure::SolidAngle {
-                            its.bsdf.pdf(&bsdf_rec)}
-                        else{
+                            its.bsdf.pdf(&bsdf_rec)
+                        } else {
                             0.0
                         };
 

@@ -1,0 +1,24 @@
+name = "Furnace test for pathbsdf integrator"
+
+[sampler]
+type = "independent"
+
+[integrator]
+type = "pathbsdf"
+
+[sensor]
+type = "perspective"
+fov = 10
+
+  [sensor.film]
+  width = 1
+  height = 1
+
+[[shape]]
+type = "obj"
+filename = "../data/furnace.obj"
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.5, 0.5, 0.5]
+  [shape.emitter]
+  type = "area"

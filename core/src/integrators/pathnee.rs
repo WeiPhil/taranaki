@@ -13,6 +13,7 @@ use crate::{
 };
 use num_traits::Zero;
 
+#[derive(Debug)]
 pub struct PathNeeIntegrator {
     /// Maximum number of bounces before terminating a path (-1 = infinity)
     max_depth: Int,
@@ -36,7 +37,7 @@ impl PathNeeIntegrator {
 
 impl SamplingIntegratorPlugin for PathNeeIntegrator {
     fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
-        let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
+        let mut throughput = Vector3f::repeat(1.0);
 
         // Total incident radiance at the camera
         let mut incident_rad = Vector3f::zeros();
@@ -133,7 +134,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
             // Get the next possible intersection
             next_its = scene.ray_intersect(&ray);
-            
+
             // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in the recursive call
             query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();
 

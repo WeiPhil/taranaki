@@ -6,7 +6,7 @@ type = "independent"
 sample_count = 2048
 
 [integrator]
-type = "path_bsdf"
+type = "pathbsdf"
 max_depth = 3
 
 [sensor]

@@ -3,7 +3,7 @@ use rand::{Rng, SeedableRng};
 
 use rand::distributions::{uniform::SampleUniform, Distribution, Standard};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Pcg32 {
     rng_gen: rand_pcg::Pcg32,
 }

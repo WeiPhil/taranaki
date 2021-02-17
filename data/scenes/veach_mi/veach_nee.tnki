@@ -6,7 +6,7 @@ type = "independent"
 sample_count = 256
 
 [integrator]
-type = "path_nee"
+type = "pathnee"
 max_depth = 10
 
 [sensor]

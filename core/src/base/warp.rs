@@ -217,6 +217,7 @@ impl HierarchicalWarp {
 }
 
 #[test]
+#[ignore]
 fn hierachical_sampling() {
     use super::bitmap::{Bitmap, ImageSourceType};
     use crate::samplers::Sampler;
@@ -224,15 +225,9 @@ fn hierachical_sampling() {
     use crate::samplers::{Independent, IndependentConfig};
     use std::path::PathBuf;
 
-    // let file = "color_4x1";
-    // let file = "color_5x7";
-    // let file = "lilienstein_1k";
-    let file = "white_ibl";
-    let file_ext = "hdr";
-    // let file = "neurathen_rock_castle_2k";
-    // let file_ext = "exr";
+    let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
-    let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
+    filename.push("tests/data/color_5x7.exr");
 
     let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
 
@@ -257,8 +252,8 @@ fn hierachical_sampling() {
         }
     }
 
-    Bitmap::new_grayscale(sampling_frequencies, res).write(&PathBuf::from(format!(
-        "../data/tests/tmp/{}_frequencies.exr",
-        file
-    )));
+    // Bitmap::new_grayscale(sampling_frequencies, res).write(&PathBuf::from(format!(
+    //     "../data/tests/tmp/{}_frequencies.exr",
+    //     file
+    // )));
 }

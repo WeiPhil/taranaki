@@ -10,6 +10,7 @@ use std::fmt::Debug;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(SamplerPlugin)]
+#[derive(Clone, Debug)]
 pub enum Sampler {
     Independent(Independent),
 }

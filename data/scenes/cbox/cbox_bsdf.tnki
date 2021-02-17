@@ -6,7 +6,7 @@ type = "independent"
 sample_count = 512
 
 [integrator]
-type = "path_nee"
+type = "pathnee"
 max_depth = 5
 
 [sensor]
@@ -20,12 +20,12 @@ fov = 27.7856
   [sensor.film]
   width = 400
   height = 300
-  # [sensor.film.crop_region]                                                                                    
-# min = [150, 340]                                                                                    
-# max = [360, 560]                                                                    
-#  middle of the scene                                                        
-# [sensor.film.crop_region]                                                    
-# min = [300, 190]                                                    
+  # [sensor.film.crop_region]                                                                                      
+# min = [150, 340]                                                                                      
+# max = [360, 560]                                                                      
+#  middle of the scene                                                          
+# [sensor.film.crop_region]                                                      
+# min = [300, 190]                                                      
 # max = [400, 290]
 
 [[shape]]

@@ -354,8 +354,9 @@ pub fn from_image_source_type<'de, D: Deserializer<'de>>(
 #[test]
 fn bitmap_at_pos() {
     use std::path::PathBuf;
-    // relative from root/core/
-    let filename = PathBuf::from("../data/tests/color_5x7.exr");
+    // Reading a file and writing a file should result in the same image
+    let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    filename.push("tests/data/color_5x7.exr");
 
     let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
 
@@ -375,30 +376,21 @@ fn bitmap_at_pos() {
 fn read_write() {
     use std::path::PathBuf;
     // Reading a file and writing a file should result in the same image
+    let root_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
-    // let file_ext = "exr";
-    let file = "lilienstein_1k";
-    let file_ext = "hdr";
+    let mut input_filename = root_path.clone();
+    input_filename.push("tests/data/color_5x7.exr");
 
-    // relative from root/core/
-    let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
+    let bitmap = Bitmap::from_file(&input_filename, ImageSourceType::Auto);
+    let input_data = bitmap.data.clone();
 
-    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
+    let mut output_filename = root_path.clone();
+    output_filename.push("tests/data/color_5x7_out.exr");
 
-    Bitmap::new(bitmap.data, bitmap.resolution).write(&PathBuf::from(format!(
-        "../data/tests/tmp/{}_written.{}",
-        file, file_ext
-    )));
+    Bitmap::new(bitmap.data, bitmap.resolution).write(&output_filename);
 
-    let file = "neurathen_rock_castle_2k";
-    let file_ext = "exr";
-
-    // relative from root/core/
-    let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
-
-    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
-    Bitmap::new(bitmap.data, bitmap.resolution).write(&PathBuf::from(format!(
-        "../data/tests/tmp/{}_written.{}",
-        file, file_ext
-    )));
+    let bitmap = Bitmap::from_file(&output_filename, ImageSourceType::Auto);
+    let output_data = bitmap.data.clone();
+    std::fs::remove_file(output_filename).expect("Couldn't delete test output file");
+    assert_eq!(input_data, output_data);
 }

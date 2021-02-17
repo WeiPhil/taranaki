@@ -10,7 +10,9 @@ use crate::{
     scene::Scene,
     shapes::ShapePlugin,
 };
+use num_traits::Zero;
 
+#[derive(Debug)]
 pub struct PathBsdfIntegrator {
     /// Maximum number of bounces before terminating a path
     max_depth: Int,
@@ -34,7 +36,7 @@ impl PathBsdfIntegrator {
 
 impl SamplingIntegratorPlugin for PathBsdfIntegrator {
     fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
-        let mut throughput = Vector3f::new(1.0, 1.0, 1.0);
+        let mut throughput = Vector3f::repeat(1.0);
         let mut depth = 1;
         let mut incident_rad = Vector3f::zeros();
         // We keep track of the relative index of refraction of the path
@@ -43,11 +45,10 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
         loop {
             if let Some(its) = scene.ray_intersect(&ray) {
                 if let Some(emitter) = its.shape.emitter() {
-                    // we hit a light, add it's contribution and return
+                    // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
                     incident_rad +=
                         throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
-                    return incident_rad;
                 }
 
                 if depth >= self.max_depth && self.max_depth >= 0 {
@@ -55,6 +56,9 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 }
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+                if bsdf_value.is_zero() {
+                    break;
+                }
                 // if an outgoing direction was successfully sampled
                 if let Some(wo) = bsdf_rec.wo {
                     ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
@@ -79,9 +83,9 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
             {
                 // If no intersection was found we might still hit an environment map
                 incident_rad += throughput.component_mul(&emitter_value);
-                return incident_rad;
+                break;
             } else {
-                return incident_rad;
+                break;
             }
         }
 

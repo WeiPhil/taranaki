@@ -10,6 +10,7 @@ use std::fmt::Debug;
  *  All samples are i.i.d (independent and idemtically distributied). The sampler uses
  *  the PCG32 random number generator.
  */
+#[derive(Clone, Debug)]
 pub struct Independent {
     rng: Pcg32,
     seed: u64,
@@ -56,11 +57,5 @@ impl SamplerPlugin for Independent {
             sample_count: self.sample_count(),
         }
         .into()
-    }
-}
-
-impl Debug for Independent {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Sampler::Independent [ seed = {} ]", self.seed)
     }
 }

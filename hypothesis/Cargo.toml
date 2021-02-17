@@ -1,0 +1,9 @@
+[package]
+name = "hypothesis"
+version = "0.1.0"
+authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
+edition = "2018"
+
+[dependencies]
+taranaki-core = { path = "../core" }
+statrs = "*"

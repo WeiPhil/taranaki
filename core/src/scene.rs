@@ -15,7 +15,11 @@ use std::{fmt::Debug, sync::Arc};
     A datastructure containing both the geometry of the scene (with all its attached shaders)
     and a sensor type independent of the geometry involved in the scene.
 **/
+#[derive(Debug)]
 pub struct Scene {
+    /// An indicative name for a scene
+    pub name: String,
+
     /// A K-Dimensional Tree (KDTree) acceleration datastructure
     pub kdtree: KdTree,
 
@@ -38,7 +42,7 @@ pub struct Scene {
 
 /// A trait that can be implemented by members of the scene.
 /// This is usefull when a plugin needs additional information about the scene
-/// after the acceleration datastructure and has been set.
+/// after the acceleration datastructure has been set.
 #[enum_dispatch]
 pub trait ConfigureWithScene
 where
@@ -48,8 +52,14 @@ where
 }
 
 impl Scene {
-    pub fn empty(sensor: Sensor, integrator: Integrator, sampler: Sampler) -> Scene {
+    pub fn new_empty(
+        name: String,
+        sensor: Sensor,
+        integrator: Integrator,
+        sampler: Sampler,
+    ) -> Scene {
         Scene {
+            name,
             sensor,
             integrator,
             sampler,
@@ -92,17 +102,5 @@ impl Scene {
 
     pub fn bbox(&self) -> Option<Bbox3f> {
         self.kdtree.bbox()
-    }
-}
-
-impl Debug for Scene {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "\nScene [ {:?},
-                {:?},
-            ]",
-            self.kdtree, self.sensor
-        )
     }
 }

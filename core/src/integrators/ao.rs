@@ -3,7 +3,8 @@ use crate::{base::ray::Ray, base::warp, samplers::SamplerPlugin, scene::Scene};
 use crate::{base::vector::*, samplers::Sampler};
 use crate::{base::INF, gen_struct_config};
 
-pub struct AmbientOcclusionIntegrator {}
+#[derive(Debug)]
+pub struct AmbientOcclusionIntegrator;
 
 gen_struct_config!(AmbientOcclusionIntegratorConfig for AmbientOcclusionIntegrator);
 

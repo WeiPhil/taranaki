@@ -106,16 +106,11 @@ fn mipmap_construction() {
     use super::bitmap::ImageSourceType;
     use super::vector::Vector2s;
     use std::path::PathBuf;
+    // Reading a file and writing a file should result in the same image
+    let root_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
-    // let file = "color_4x1";
-    // let file = "color_5x7";
-    // let file = "lilienstein_1k";
-    // let file_ext = "hdr";
-    let file = "neurathen_rock_castle_2k";
-    let file_ext = "exr";
-
-    // relative from root/core/
-    let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
+    let mut filename = root_path.clone();
+    filename.push("tests/data/test_ibl.hdr");
 
     let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
 
@@ -132,10 +127,10 @@ fn mipmap_construction() {
             }
         }
 
-        Bitmap::new_grayscale(row_major_mip.clone(), res).write(&PathBuf::from(format!(
-            "../data/tests/tmp/{}_level_{}.exr",
-            file, level
-        )));
+        // Bitmap::new_grayscale(row_major_mip.clone(), res).write(&PathBuf::from(format!(
+        //     "../data/tests/tmp/{}_level_{}.exr",
+        //     file, level
+        // )));
 
         // We also write a normalized version of level 0 to disk
         if level == 0 {
@@ -145,10 +140,10 @@ fn mipmap_construction() {
                 .iter_mut()
                 .for_each(|val| *val *= normalization);
 
-            Bitmap::new_grayscale(row_major_mip, res).write(&PathBuf::from(format!(
-                "../data/tests/tmp/{}_normalized_lum.exr",
-                file,
-            )));
+            // Bitmap::new_grayscale(row_major_mip, res).write(&PathBuf::from(format!(
+            //     "../data/tests/tmp/{}_normalized_lum.exr",
+            //     file,
+            // )));
         }
     }
 }
@@ -159,16 +154,11 @@ fn level_normalization() {
     use super::vector::Vector2s;
     use approx::abs_diff_eq;
     use std::path::PathBuf;
+    // Reading a file and writing a file should result in the same image
+    let root_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
-    // let file = "color_5x3";
-    // let file = "color_5x7";
-    let file = "lilienstein_1k";
-    let file_ext = "hdr";
-    // let file = "neurathen_rock_castle_2k";
-    // let file_ext = "exr";
-
-    // relative from root/core/
-    let filename = PathBuf::from(format!("../data/tests/{}.{}", file, file_ext));
+    let mut filename = root_path.clone();
+    filename.push("tests/data/test_ibl.hdr");
 
     let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
 

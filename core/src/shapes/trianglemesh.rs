@@ -5,7 +5,7 @@ use crate::{
         pmf::Pmf,
         ray::Ray,
         ray::RAY_EPSILON,
-        records::{DirectLightRecord, PositionRecord, Measure},
+        records::{DirectLightRecord, Measure, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
@@ -109,7 +109,7 @@ impl TriangleMesh {
 
         // We ignore any materials defined in the file for now
         let models = match tobj::load_obj_buf(
-            &mut BufReader::new(File::open(config.filename.clone()).expect("Scene file not found")),
+            &mut BufReader::new(File::open(config.filename.clone()).expect("Obj file not found")),
             true,
             |_| Ok((Vec::new(), HashMap::new())),
         ) {

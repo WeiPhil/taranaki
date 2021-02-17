@@ -7,7 +7,7 @@ sample_count = 128
 seed = 0
 
 [integrator]
-type = "path_bsdf"
+type = "pathbsdf"
 max_depth = 5
 
 [sensor]

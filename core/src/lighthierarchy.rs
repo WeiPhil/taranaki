@@ -20,6 +20,7 @@ use num_traits::Zero;
  *  in a scene, for example uniformly at random in the scene or based
  *  on the light's overall contribution to the scene.
  */
+#[derive(Debug)]
 pub struct LightHierarchy {
     /// A list of references to the emitters (environment included if any)
     emitters: Vec<Arc<Emitter>>,
@@ -86,9 +87,7 @@ impl LightHierarchy {
         // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
         let value = emitter.sample_direct(rec, sampler.next_2d());
 
-        assert!(
-            rec.measure == Measure::SolidAngle || rec.measure == Measure::Discrete
-        );
+        assert!(rec.measure == Measure::SolidAngle || rec.measure == Measure::Discrete);
 
         // Only cast a shadow ray if there is a possible contribution and we asked for it
         if !value.is_zero() && rec.pdf != 0.0 && check_visibility {

@@ -17,8 +17,9 @@ use std::{fs, path::Path, sync::Arc};
 
 pub struct TnkiParser;
 
+/// Structure used to parse a single scene
 #[derive(Deserialize, Serialize, Debug)]
-struct SceneConfig {
+pub struct SceneConfig {
     name: String,
     sampler: SamplerConfig,
     integrator: SamplingIntegratorConfig,
@@ -27,33 +28,15 @@ struct SceneConfig {
     emitter: Option<Vec<EmitterConfig>>,
 }
 
+/// Structure used to parse multiples scenes in a single file
+#[derive(Deserialize, Serialize, Debug)]
+pub struct MultiSceneConfig {
+    scene: Vec<SceneConfig>,
+}
+
 impl TnkiParser {
-    /**
-     *  Loads a .tnki scene file and builds a new scene and associated film.
-     *  During the parsing the working directory is temporarily set to the scene file
-     *  for intuitive scene description.
-     */
-    pub fn load_scene(filename: &Path) -> (Scene, Arc<Film>) {
-        info!("Loading scene file {:?}..", &filename);
-
-        let toml_string =
-            fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
-
-        // Save the current working directory
-        let current_working_dir = std::env::current_dir().unwrap();
-
-        // Set the working directory to the scene filename
-        std::env::set_current_dir(
-            filename
-                .parent()
-                .expect("Scene filepath has no parent directory!"),
-        )
-        .expect("Could not set new working directory");
-
-        let config: SceneConfig = toml::from_str(&toml_string).unwrap();
-
-        trace!("{:#?}", config);
-
+    /// Loads a scene from a scene configuration files
+    pub fn load_scene_from_config(config: SceneConfig) -> (Scene, Arc<Film>) {
         let sensor: Sensor = config.sensor.into();
 
         let integrator = Integrator::Sampling(config.integrator.into());
@@ -62,7 +45,7 @@ impl TnkiParser {
 
         let film = sensor.film();
 
-        let mut scene = Scene::empty(sensor, integrator, sampler);
+        let mut scene = Scene::new_empty(config.name, sensor, integrator, sampler);
 
         // Parse all shapes and associated instances
         for shape_config in config.shape {
@@ -83,14 +66,80 @@ impl TnkiParser {
             }
         }
 
-        info!("Scene Loaded!");
-
-        std::env::set_current_dir(current_working_dir)
-            .expect("Could not set saved working directory");
-
         scene.init();
 
         (scene, film)
+    }
+
+    /**
+     *  Loads a .tnki scene file and builds a new scene and associated film.
+     *  During the parsing the working directory is temporarily set to the scene file
+     *  for intuitive scene description.
+     */
+    pub fn load_scene(filename: &Path) -> (Scene, Arc<Film>) {
+        info!("Loading scene from {:?}..", &filename);
+
+        let toml_string =
+            fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
+
+        // Set the working directory to the scene filename
+        std::env::set_current_dir(
+            filename
+                .parent()
+                .expect("Scene filepath has no parent directory!"),
+        )
+        .expect("Could not set new working directory");
+
+        let config: SceneConfig = toml::from_str(&toml_string).unwrap();
+        let scene_name = config.name.clone();
+
+        let scene_film = TnkiParser::load_scene_from_config(config);
+
+        match scene_name.as_ref() {
+            "" => info!("Scene loaded!"),
+            name => info!("Scene loaded! ({})", name),
+        }
+
+        scene_film
+    }
+
+    /**
+     *  Loads a .tnki test suite file and builds a new scene and associated film.
+     *  During the parsing the working directory is temporarily set to the scene file
+     *  for intuitive scene description.
+     */
+    pub fn load_multi_scene(filename: &Path) -> Vec<(Scene, Arc<Film>)> {
+        info!("Loading multiple scenes from {:?}..", &filename);
+
+        let toml_string =
+            fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
+
+        // Set the working directory to the scene filename
+        std::env::set_current_dir(
+            filename
+                .parent()
+                .expect("Scene filepath has no parent directory!"),
+        )
+        .expect("Could not set new working directory");
+
+        let mut scenes = Vec::new();
+
+        let multi_scene_config: MultiSceneConfig =
+            toml::from_str(&toml_string).expect("Couldn't load multiples scenes. The file must describe an array of [[scene]] at the top level.");
+
+        for config in multi_scene_config.scene {
+            let scene_name = config.name.clone();
+            let scene_film = TnkiParser::load_scene_from_config(config);
+
+            match scene_name.as_ref() {
+                "" => info!("Scene loaded!"),
+                name => info!("Scene loaded! ({})", name),
+            }
+
+            scenes.push(scene_film);
+        }
+
+        scenes
     }
 
     fn parse_shape_config(shape_config: ShapeConfig) -> Vec<(Arc<Shape>, Option<Arc<Emitter>>)> {

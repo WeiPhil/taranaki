@@ -2,6 +2,7 @@ use super::SamplingIntegratorPlugin;
 use crate::{base::ray::Ray, gen_struct_config, scene::Scene};
 use crate::{base::vector::*, samplers::Sampler};
 
+#[derive(Debug)]
 pub struct NormalIntegrator;
 
 gen_struct_config!(NormalIntegratorConfig for NormalIntegrator);
