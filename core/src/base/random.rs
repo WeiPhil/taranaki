@@ -1,7 +1,6 @@
 /// Some utility functions including random number generation
+use rand::distributions::{Distribution, Standard};
 use rand::{Rng, SeedableRng};
-
-use rand::distributions::{uniform::SampleUniform, Distribution, Standard};
 
 #[derive(Debug, Clone)]
 pub struct Pcg32 {
@@ -31,14 +30,14 @@ impl Pcg32 {
         self.rng_gen.gen::<T>()
     }
 
-    /// Returns a random number in the given range [start,end)
-    pub fn in_range<T>(&mut self, start: T, end: T) -> T
-    where
-        Standard: Distribution<T>,
-        T: SampleUniform,
-    {
-        self.rng_gen.gen_range::<T, T, T>(start, end)
-    }
+    // /// Returns a random number in the given range [start,end)
+    // pub fn in_range<T>(&mut self, start: T, end: T) -> T
+    // where
+    //     Standard: Distribution<T>,
+    //     T: SampleUniform,
+    // {
+    //     self.rng_gen.gen_range::<T, T>(start..end)
+    // }
 }
 
 impl Default for Pcg32 {

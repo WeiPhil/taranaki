@@ -1,114 +1,119 @@
-use hypothesis::TTest;
-use std::path::PathBuf;
-use taranaki_core::integrators::{Integrator, SamplingIntegratorPlugin};
-use taranaki_core::parser::TnkiParser;
-use taranaki_core::samplers::SamplerPlugin;
-use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
+extern crate hypothesis;
 
-/// This test performs a statistical furnace test. The camera is enclosed in a box where
-/// every face both has an emitted radiance of 1 and an albedo of 0.5.
-/// The irradiance at the camera is the same in every direction and corresponds
-/// to a geometric series with coefficient 1 and ratio = albedo
-/// implying the irradiance at the camera simply should equal 1/(1-albedo)
-#[test]
-fn furnace_pathbsdf() {
-    let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    filename.push("tests/scenes/furnace_pathbsdf.tnki");
+#[cfg(test)]
+mod furnace {
+    use hypothesis::TTest;
+    use std::path::PathBuf;
+    use taranaki_core::integrators::{Integrator, SamplingIntegratorPlugin};
+    use taranaki_core::parser::TnkiParser;
+    use taranaki_core::samplers::SamplerPlugin;
+    use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
 
-    let (scene, _) = TnkiParser::load_scene(&filename);
+    /// This test performs a statistical furnace test. The camera is enclosed in a box where
+    /// every face both has an emitted radiance of 1 and an albedo of 0.5.
+    /// The irradiance at the camera is the same in every direction and corresponds
+    /// to a geometric series with coefficient 1 and ratio = albedo
+    /// implying the irradiance at the camera simply should equal 1/(1-albedo)
+    #[test]
+    fn furnace_pathbsdf() {
+        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        filename.push("tests/scenes/furnace_pathbsdf.tnki");
 
-    let sample_count = 10000;
-    let mut sampler = scene.sampler.clone();
+        let (scene, _) = TnkiParser::load_scene(&filename);
 
-    let Integrator::Sampling(integrator) = &scene.integrator;
+        let sample_count = 10000;
+        let mut sampler = scene.sampler.clone();
 
-    let mut ttest = TTest::new(0.05);
-    for _ in 0..sample_count {
-        let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
+        let Integrator::Sampling(integrator) = &scene.integrator;
 
-        let ray = scene
-            .sensor
-            .sample_ray(Point2f::from(pixel_pos), &mut sampler);
+        let mut ttest = TTest::new(0.05);
+        for _ in 0..sample_count {
+            let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-        let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
-        ttest.add_value(radiance_estimate.x as f64);
-        ttest.add_value(radiance_estimate.y as f64);
-        ttest.add_value(radiance_estimate.z as f64);
+            let ray = scene
+                .sensor
+                .sample_ray(Point2f::from(pixel_pos), &mut sampler);
+
+            let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+            ttest.add_value(radiance_estimate.x as f64);
+            ttest.add_value(radiance_estimate.y as f64);
+            ttest.add_value(radiance_estimate.z as f64);
+        }
+        let result = ttest.one_sample_ttest(2.0);
+
+        println!("{}", result.clone().unwrap());
+        assert!(result.is_ok());
     }
-    let result = ttest.one_sample_ttest(2.0);
 
-    println!("{}", result.clone().unwrap());
-    assert!(result.is_ok());
-}
+    /// This test performs a statistical furnace test. The camera is enclosed in a box where
+    /// every face both has an emitted radiance of 1 and an albedo of 0.5.
+    /// The irradiance at the camera is the same in every direction and corresponds
+    /// to a geometric series with coefficient 1 and ratio = albedo
+    /// implying the irradiance at the camera simply should equal 1/(1-albedo)
+    #[test]
+    fn furnace_pathnee() {
+        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        filename.push("tests/scenes/furnace_pathnee.tnki");
 
-/// This test performs a statistical furnace test. The camera is enclosed in a box where
-/// every face both has an emitted radiance of 1 and an albedo of 0.5.
-/// The irradiance at the camera is the same in every direction and corresponds
-/// to a geometric series with coefficient 1 and ratio = albedo
-/// implying the irradiance at the camera simply should equal 1/(1-albedo)
-#[test]
-fn furnace_pathnee() {
-    let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    filename.push("tests/scenes/furnace_pathnee.tnki");
+        let (scene, _) = TnkiParser::load_scene(&filename);
 
-    let (scene, _) = TnkiParser::load_scene(&filename);
+        let sample_count = 10000;
+        let mut sampler = scene.sampler.clone();
 
-    let sample_count = 10000;
-    let mut sampler = scene.sampler.clone();
+        let Integrator::Sampling(integrator) = &scene.integrator;
 
-    let Integrator::Sampling(integrator) = &scene.integrator;
+        let mut ttest = TTest::new(0.05);
+        for _ in 0..sample_count {
+            let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-    let mut ttest = TTest::new(0.05);
-    for _ in 0..sample_count {
-        let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
+            let ray = scene
+                .sensor
+                .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-        let ray = scene
-            .sensor
-            .sample_ray(Point2f::from(pixel_pos), &mut sampler);
+            let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+            ttest.add_value(radiance_estimate.x as f64);
+            ttest.add_value(radiance_estimate.y as f64);
+            ttest.add_value(radiance_estimate.z as f64);
+        }
+        let result = ttest.one_sample_ttest(2.0);
 
-        let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
-        ttest.add_value(radiance_estimate.x as f64);
-        ttest.add_value(radiance_estimate.y as f64);
-        ttest.add_value(radiance_estimate.z as f64);
+        println!("{}", result.clone().unwrap());
+        assert!(result.is_ok());
     }
-    let result = ttest.one_sample_ttest(2.0);
 
-    println!("{}", result.clone().unwrap());
-    assert!(result.is_ok());
-}
+    /// This test performs a statistical furnace test. The camera is enclosed in a box where
+    /// every face both has an emitted radiance of 1 and an albedo of 0.5.
+    /// The irradiance at the camera is the same in every direction and corresponds
+    /// to a geometric series with coefficient 1 and ratio = albedo
+    /// implying the irradiance at the camera simply should equal 1/(1-albedo)
+    #[test]
+    fn furnace_path() {
+        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        filename.push("tests/scenes/furnace_path.tnki");
 
-/// This test performs a statistical furnace test. The camera is enclosed in a box where
-/// every face both has an emitted radiance of 1 and an albedo of 0.5.
-/// The irradiance at the camera is the same in every direction and corresponds
-/// to a geometric series with coefficient 1 and ratio = albedo
-/// implying the irradiance at the camera simply should equal 1/(1-albedo)
-#[test]
-fn furnace_path() {
-    let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    filename.push("tests/scenes/furnace_path.tnki");
+        let (scene, _) = TnkiParser::load_scene(&filename);
 
-    let (scene, _) = TnkiParser::load_scene(&filename);
+        let sample_count = 10000;
+        let mut sampler = scene.sampler.clone();
 
-    let sample_count = 10000;
-    let mut sampler = scene.sampler.clone();
+        let Integrator::Sampling(integrator) = &scene.integrator;
 
-    let Integrator::Sampling(integrator) = &scene.integrator;
+        let mut ttest = TTest::new(0.05);
+        for _ in 0..sample_count {
+            let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-    let mut ttest = TTest::new(0.05);
-    for _ in 0..sample_count {
-        let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
+            let ray = scene
+                .sensor
+                .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-        let ray = scene
-            .sensor
-            .sample_ray(Point2f::from(pixel_pos), &mut sampler);
+            let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+            ttest.add_value(radiance_estimate.x as f64);
+            ttest.add_value(radiance_estimate.y as f64);
+            ttest.add_value(radiance_estimate.z as f64);
+        }
+        let result = ttest.one_sample_ttest(2.0);
 
-        let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
-        ttest.add_value(radiance_estimate.x as f64);
-        ttest.add_value(radiance_estimate.y as f64);
-        ttest.add_value(radiance_estimate.z as f64);
+        println!("{}", result.clone().unwrap());
+        assert!(result.is_ok());
     }
-    let result = ttest.one_sample_ttest(2.0);
-
-    println!("{}", result.clone().unwrap());
-    assert!(result.is_ok());
 }

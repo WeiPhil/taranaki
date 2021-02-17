@@ -67,7 +67,7 @@ impl LightHierarchy {
      *  associated pdf of sampling that emitter
      */
     fn uniform_emitter_pdf(&self, sampler: &mut Sampler) -> (&Emitter, Float) {
-        let idx = sampler.in_range(0, self.emitters.len());
+        let idx = (sampler.next() * self.emitters.len() as Float).floor() as usize;
         (&self.emitters[idx], 1.0 / self.emitters.len() as Float)
     }
 

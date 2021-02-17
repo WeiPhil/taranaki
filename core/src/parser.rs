@@ -82,6 +82,9 @@ impl TnkiParser {
         let toml_string =
             fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
 
+        // Save the current working directory
+        let current_working_dir = std::env::current_dir().unwrap();
+
         // Set the working directory to the scene filename
         std::env::set_current_dir(
             filename
@@ -95,6 +98,9 @@ impl TnkiParser {
 
         let scene_film = TnkiParser::load_scene_from_config(config);
 
+        std::env::set_current_dir(current_working_dir)
+            .expect("Could not set saved working directory");
+
         match scene_name.as_ref() {
             "" => info!("Scene loaded!"),
             name => info!("Scene loaded! ({})", name),
@@ -104,7 +110,7 @@ impl TnkiParser {
     }
 
     /**
-     *  Loads a .tnki test suite file and builds a new scene and associated film.
+     *  Loads a .tnki file describing multiple scenes.
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
@@ -113,6 +119,9 @@ impl TnkiParser {
 
         let toml_string =
             fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
+
+        // Save the current working directory
+        let current_working_dir = std::env::current_dir().unwrap();
 
         // Set the working directory to the scene filename
         std::env::set_current_dir(
@@ -138,6 +147,9 @@ impl TnkiParser {
 
             scenes.push(scene_film);
         }
+
+        std::env::set_current_dir(current_working_dir)
+            .expect("Could not set saved working directory");
 
         scenes
     }

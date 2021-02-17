@@ -191,7 +191,7 @@ fn write_simple_obj_non_static() {
     ));
 
     assert!(obj_debugger.write(Path::new("test.obj")).is_ok());
-    std::fs::remove_file("test.obj");
+    std::fs::remove_file("test.obj").unwrap();
 }
 
 #[test]

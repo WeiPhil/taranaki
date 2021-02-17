@@ -27,9 +27,6 @@ pub trait SamplerPlugin {
     /// Samples a vector of two uniform random number in [0,1) from the underlying sampler
     fn next_2d(&mut self) -> Vector2f;
 
-    /// Sample an integer in the range [min,max)
-    fn in_range(&mut self, min: usize, max: usize) -> usize;
-
     /// Returns the configured number of samples
     fn sample_count(&self) -> UInt;
 

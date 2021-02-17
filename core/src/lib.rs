@@ -1,7 +1,5 @@
 #![feature(get_mut_unchecked)]
 
-#[macro_use]
-extern crate smallvec;
 extern crate exr;
 extern crate image;
 #[macro_use]

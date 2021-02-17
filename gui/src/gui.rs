@@ -194,17 +194,12 @@ fn copy_texture(film: Arc<Film>, tex_sender: Sender<RawImage2d<f32>>) {
 fn prepare_render_frame(
     display: &glium::Display,
 ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
-    // Vertex shader used by the program (input are vertex positions which are then transformed and processed by the pipeline)
-    let vertex_shader_src = std::fs::read_to_string("gui/shaders/preview.vert").unwrap();
-
-    // For every position and the interpolated pixels inbetween this outputs a color after some computations
-    let fragment_shader_src = std::fs::read_to_string("gui/shaders/preview.frag").unwrap();
-
+    // TODO: make this relative path work on windows
     // The program that creates
     let program = glium::Program::from_source(
         display,
-        vertex_shader_src.as_ref(),
-        fragment_shader_src.as_ref(),
+        include_str!("../shaders/preview.vert"),
+        include_str!("../shaders/preview.frag"),
         None,
     )
     .unwrap();
