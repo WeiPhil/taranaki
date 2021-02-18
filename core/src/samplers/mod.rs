@@ -6,7 +6,7 @@ use crate::{
     base::{vector::*, Float, UInt},
     gen_enum_config,
 };
-use std::fmt::Debug;
+use std::{fmt::Debug, ops::Range};
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(SamplerPlugin)]
@@ -26,6 +26,9 @@ pub trait SamplerPlugin {
 
     /// Samples a vector of two uniform random number in [0,1) from the underlying sampler
     fn next_2d(&mut self) -> Vector2f;
+
+    /// Samples a random index in the specified range
+    fn in_range(&mut self, range: Range<usize>) -> usize;
 
     /// Returns the configured number of samples
     fn sample_count(&self) -> UInt;

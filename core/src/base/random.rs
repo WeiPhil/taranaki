@@ -1,5 +1,8 @@
 /// Some utility functions including random number generation
-use rand::distributions::{Distribution, Standard};
+use rand::distributions::{
+    uniform::{SampleRange, SampleUniform},
+    Distribution, Standard,
+};
 use rand::{Rng, SeedableRng};
 
 #[derive(Debug, Clone)]
@@ -30,32 +33,18 @@ impl Pcg32 {
         self.rng_gen.gen::<T>()
     }
 
-    // /// Returns a random number in the given range [start,end)
-    // pub fn in_range<T>(&mut self, start: T, end: T) -> T
-    // where
-    //     Standard: Distribution<T>,
-    //     T: SampleUniform,
-    // {
-    //     self.rng_gen.gen_range::<T, T>(start..end)
-    // }
+    /// Returns a random number in the given range [start,end)
+    pub fn in_range<T, R>(&mut self, range: R) -> T
+    where
+        T: SampleUniform,
+        R: SampleRange<T>,
+    {
+        self.rng_gen.gen_range::<T, R>(range)
+    }
 }
 
 impl Default for Pcg32 {
     fn default() -> Self {
         Self::new()
     }
-}
-
-#[test]
-fn random() {
-    use super::vector::Vector3f;
-
-    let mut pcg32 = Pcg32::new();
-    println!("Random Vector3f: {}", pcg32.gen::<Vector3f>());
-
-    // either annotate the type
-    let vec: Vector3f = pcg32.gen();
-    println!("Random Vector3f: {}", vec);
-    // or explicitely add it to the next function
-    println!("Random Vector3f: {}", pcg32.gen::<Vector3f>());
 }

@@ -3,7 +3,7 @@ use crate::{
     base::{random::Pcg32, vector::*, Float, UInt},
     gen_struct_config,
 };
-use std::fmt::Debug;
+use std::{fmt::Debug, ops::Range};
 
 /**
  *  An independent sampler that returns uniformly distributed random numbers in [0,1)
@@ -44,6 +44,10 @@ impl SamplerPlugin for Independent {
 
     fn sample_count(&self) -> UInt {
         self.sample_count
+    }
+
+    fn in_range(&mut self, range: Range<usize>) -> usize {
+        self.rng.in_range(range)
     }
 
     fn clone_with(&self, seed: u64) -> Sampler {
