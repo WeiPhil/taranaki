@@ -14,7 +14,13 @@ pub const SHADOW_RAY_EPSILON: Float = 1e-3;
 #[cfg(feature = "double_precision")]
 pub const SHADOW_RAY_EPSILON: Float = 1e-5;
 
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::Wavelengths;
+
 #[derive(Clone)]
+/// A Ray structure that is used for ray-tracing the scene.
+/// The ray also stores time (e.g. for motion blur) and
+/// the wavelengths associated with the ray in spectral mode.
 pub struct Ray {
     /// Ray origin
     pub origin: Point3f,
@@ -28,10 +34,30 @@ pub struct Ray {
     pub max_t: Float,
     /// Ray time
     pub time: Float,
+    /// Wavelengths associated to the sampled ray
+    #[cfg(feature = "spectral")]
+    pub wavelengths: Wavelengths,
+}
+
+#[derive(Clone)]
+/// Shadow rays are only used to check occlusion in the scene and
+/// do not carry any additional information such as time or wavelength
+pub struct ShadowRay {
+    /// Ray origin
+    pub origin: Point3f,
+    /// Ray direction
+    pub dir: Vector3f,
+    /// Ray reciprocal direction
+    pub inv_dir: Vector3f,
+    /// Minimum position along the ray
+    pub min_t: Float,
+    /// Maximum position along the ray
+    pub max_t: Float,
 }
 
 impl Ray {
     /// Creates a new ray with default minimum and maximum t
+    #[cfg(not(feature = "spectral"))]
     pub fn new(origin: Point3f, dir: Vector3f, time: Float) -> Ray {
         // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
@@ -44,17 +70,50 @@ impl Ray {
         }
     }
 
-    /**
-     *  Creates a new shadow ray given the desired unocluded distance.
-     *  The ray also accounts for the scene's size setting appropriate minimum and maximum t.
-     */
-    pub fn new_shadow(origin: Point3f, dir: Vector3f, dist: Float) -> Ray {
-        // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
+    /// Creates a new ray with default minimum and maximum t as well as the sampled wavelengths
+    #[cfg(feature = "spectral")]
+    pub fn new(origin: Point3f, dir: Vector3f, time: Float, wavelengths: Wavelengths) -> Ray {
+        // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
             origin,
             dir,
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
-            time: 0.0,
+            time,
+            min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
+            max_t: INF,
+            wavelengths,
+        }
+    }
+
+    /// Evalute the ray's position at t
+    pub fn at(&self, t: Float) -> Point3f {
+        self.origin + t * self.dir
+    }
+
+    /// Update the position, the direction and the reciprocal of the direction
+    pub fn update_with(&mut self, origin: Point3f, dir: Vector3f, rescale_min_t: bool) {
+        self.origin = origin;
+        // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
+        self.dir = dir;
+        self.inv_dir = Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z);
+        // We only rescale the minimum t if it is smaller
+        if rescale_min_t {
+            self.min_t = RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm))
+        }
+    }
+}
+
+impl ShadowRay {
+    /**
+     *  Creates a new shadow ray given the desired unocluded distance.
+     *  The ray also accounts for the scene's size setting appropriate minimum and maximum t.
+     */
+    pub fn new(origin: Point3f, dir: Vector3f, dist: Float) -> ShadowRay {
+        // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
+        ShadowRay {
+            origin,
+            dir,
+            inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
             max_t: dist * (1.0 - SHADOW_RAY_EPSILON),
         }
@@ -91,6 +150,7 @@ impl Debug for Ray {
 }
 
 #[test]
+#[cfg(not(feature = "spectral"))]
 fn at_test() {
     use approx::abs_diff_eq;
 

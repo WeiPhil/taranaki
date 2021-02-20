@@ -12,8 +12,8 @@ mod transform3 {
     use crate::{
         base::parsing::{from_array3f_or_float, from_rows},
         base::ray::Ray,
-        base::vector::*,
         base::Float,
+        base::{ray::ShadowRay, vector::*},
         gen_enum_config, gen_struct_config,
     };
 
@@ -251,6 +251,12 @@ mod transform3 {
     });
 
     impl_transform_mul_variant!(self, ray; Ray => {
+        let mut transformed_ray = ray.clone();
+        transformed_ray.update_with(self * ray.origin, self * ray.dir, false);
+        transformed_ray
+    });
+
+    impl_transform_mul_variant!(self, ray; ShadowRay => {
         let mut transformed_ray = ray.clone();
         transformed_ray.update_with(self * ray.origin, self * ray.dir, false);
         transformed_ray

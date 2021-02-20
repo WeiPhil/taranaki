@@ -2,7 +2,7 @@ use core::panic;
 use std::sync::Arc;
 
 use crate::{
-    base::ray::Ray,
+    base::ray::ShadowRay,
     base::records::{DirectLightRecord, Measure},
     base::spectrum::{Spectrum, Zero},
     base::vector::Vector3f,
@@ -87,11 +87,11 @@ impl LightHierarchy {
         // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
         let value = emitter.sample_direct(rec, sampler.next_2d());
 
-        assert!(rec.measure == Measure::SolidAngle || rec.measure == Measure::Discrete);
+        assert!(rec.measure == Measure::SolidAngle || rec.measure == Measure::Dirac);
 
         // Only cast a shadow ray if there is a possible contribution and we asked for it
         if !value.is_zero() && rec.pdf != 0.0 && check_visibility {
-            let shadow_ray = Ray::new_shadow(rec.ref_pos, rec.dir.unwrap(), rec.dist.unwrap());
+            let shadow_ray = ShadowRay::new(rec.ref_pos, rec.dir.unwrap(), rec.dist.unwrap());
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return Spectrum::zero();
             }

@@ -1,11 +1,11 @@
-use crate::bsdfs::DiffuseConfig;
 use crate::emitters::EmitterConfig;
+use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
     base::{
         bbox::Bbox3f,
         frame::Frame,
         ray::Ray,
-        records::{DirectLightRecord, ItsRecord, PositionRecord, Measure},
+        records::{DirectLightRecord, ItsRecord, Measure, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
@@ -131,7 +131,7 @@ impl ShapePlugin for Rectangle {
         ))
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay) -> bool {
         // Transform ray from world to object coordinates
         let local_ray = self.world_to_object * ray;
 

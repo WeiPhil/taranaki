@@ -3,7 +3,7 @@ use crate::{
     base::frame::Frame,
     base::ray::Ray,
     base::records::{ItsRecord, PositionRecord},
-    base::{records::DirectLightRecord, vector::*, Float},
+    base::{ray::ShadowRay, records::DirectLightRecord, vector::*, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
     shapes::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef},
@@ -114,8 +114,8 @@ impl ShapePlugin for Homogeneous {
         None
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &Ray) -> bool {
-        todo!()
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
+        self.boundary.shadow_ray_intersect(idx, ray)
     }
 
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {

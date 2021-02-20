@@ -1,11 +1,12 @@
 use crate::{
     base::{
+        bbox::Bbox3f,
         frame::Frame,
+        ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::Vector2f,
         Float,
-        {bbox::Bbox3f, ray::Ray},
     },
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
@@ -115,7 +116,7 @@ impl ShapePlugin for Instance {
         hit
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
         let transformed_ray = self.object_to_world.inverse() * ray;
         self.shape.shadow_ray_intersect(idx, &transformed_ray)
     }

@@ -10,6 +10,9 @@ use crate::{
 };
 use std::{fmt::Debug, sync::Arc};
 
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::{Wavelengths, Zero};
+
 pub struct Thinlens {
     /// The film on which the image will be displayed
     film: Arc<Film>,
@@ -107,11 +110,25 @@ impl SensorPlugin for Thinlens {
 
         // Construct the ray after converting the origin and direction from camera to world space
         // Additionally sample a point in time in the given shutter open/close time
-        Ray::new(
-            self.camera_to_world * point_lens,
-            self.camera_to_world * dir,
-            warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
-        )
+        #[cfg(not(feature = "spectral"))]
+        {
+            Ray::new(
+                self.camera_to_world * point_lens,
+                self.camera_to_world * dir,
+                warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
+            )
+        }
+        #[cfg(feature = "spectral")]
+        {
+            // Additionally sample a wavelength if using the spectral mode
+            let sampled_wavelength = Wavelengths::zero();
+            Ray::new(
+                self.camera_to_world * point_lens,
+                self.camera_to_world * dir,
+                warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
+                sampled_wavelength,
+            )
+        }
     }
 
     fn film(&self) -> Arc<Film> {

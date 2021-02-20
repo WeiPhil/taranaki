@@ -23,7 +23,7 @@ impl BsdfPlugin for Null {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if bsdf_rec.measure != Measure::Discrete {
+        if bsdf_rec.measure != Measure::Dirac {
             Spectrum::zero()
         } else {
             Spectrum::repeat(1.0)
@@ -31,7 +31,7 @@ impl BsdfPlugin for Null {
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if bsdf_rec.measure != Measure::Discrete {
+        if bsdf_rec.measure != Measure::Dirac {
             0.0
         } else {
             1.0

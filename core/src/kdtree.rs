@@ -2,7 +2,7 @@ use rayon::slice::ParallelSliceMut;
 
 use crate::{
     base::bbox::Bbox3f,
-    base::{Float, Int},
+    base::{ray::ShadowRay, Float, Int},
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapePlugin},
 };
@@ -682,8 +682,9 @@ impl KdTree {
         }
     }
 
-    pub fn shadow_ray_intersect(&self, ray: &Ray) -> bool {
-        if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
+    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
+        if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().shadow_ray_intersect(ray)
+        {
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough
             let mut queued_nodes = Vec::with_capacity(64);
 

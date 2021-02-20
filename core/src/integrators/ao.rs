@@ -1,7 +1,7 @@
 use super::SamplingIntegratorPlugin;
 use crate::samplers::Sampler;
 use crate::{
-    base::ray::Ray,
+    base::ray::{Ray, ShadowRay},
     base::{
         spectrum::{Spectrum, Zero},
         warp,
@@ -31,7 +31,7 @@ impl Default for AmbientOcclusionIntegrator {
 impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
     fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         if let Some(its) = scene.ray_intersect(&ray) {
-            let shadow_ray = Ray::new_shadow(
+            let shadow_ray = ShadowRay::new(
                 its.pos,
                 its.sh_frame
                     .to_world(&warp::square_to_cosine_hemisphere(sampler.next_2d())),

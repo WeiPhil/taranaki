@@ -8,7 +8,7 @@ pub use self::{cube::*, instance::Instance, rectangle::*, sphere::*, trianglemes
 
 use crate::{
     base::bbox::Bbox3f,
-    base::ray::Ray,
+    base::ray::{Ray, ShadowRay},
     base::records::{DirectLightRecord, ItsRecord, PositionRecord},
     base::{vector::Vector2f, Float, UInt},
     emitters::Emitter,
@@ -75,7 +75,7 @@ pub trait ShapePlugin {
 
     /// A shadow ray intersection returning just if there was any intersection
     /// without further information about where and on what
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool;
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool;
 
     /// Returns the enclosing bbox of the hittable between time_start and time_end
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f>;
@@ -182,7 +182,7 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     #[inline]
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray),

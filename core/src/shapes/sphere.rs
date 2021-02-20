@@ -1,11 +1,11 @@
-use crate::emitters::EmitterConfig;
 use crate::gen_struct_config;
+use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
 use crate::{
     base::{
         bbox::Bbox3f,
         frame::Frame,
         ray::Ray,
-        records::{DirectLightRecord, ItsRecord, PositionRecord, Measure},
+        records::{DirectLightRecord, ItsRecord, Measure, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
         Float, *,
@@ -187,7 +187,7 @@ impl ShapePlugin for Sphere {
         }
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay) -> bool {
         let oc = ray.origin - self.center;
         let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization

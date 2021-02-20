@@ -77,11 +77,11 @@ impl EmitterPlugin for Point {
         rec.dir = Some(dir.normalize());
         rec.emit_pos_rec = Some(
             PositionRecord::new(self.position, Normal3f::zeros())
-                .with_measure(Measure::Discrete)
+                .with_measure(Measure::Dirac)
                 .with_pdf(1.0),
         );
         rec.pdf = 1.0;
-        rec.measure = Measure::Discrete;
+        rec.measure = Measure::Dirac;
         self.intensity * inv_dist * inv_dist
     }
 
@@ -91,13 +91,13 @@ impl EmitterPlugin for Point {
 
     fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
         PositionRecord::new(self.position, Normal3f::zeros())
-            .with_measure(Measure::Discrete)
+            .with_measure(Measure::Dirac)
             .with_pdf(1.0)
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = 1.0;
-        pos_sample.measure = Measure::Discrete;
+        pos_sample.measure = Measure::Dirac;
         1.0
     }
 }

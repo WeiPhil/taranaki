@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        ray::Ray,
+        ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
@@ -127,7 +127,7 @@ impl ShapePlugin for Cube {
     }
 
     #[inline(always)]
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
         self.0.shadow_ray_intersect(idx, ray)
     }
 

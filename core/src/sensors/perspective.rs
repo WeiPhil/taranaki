@@ -10,6 +10,10 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
 };
+
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::{Wavelengths, Zero};
+
 use std::{fmt::Debug, sync::Arc};
 
 pub struct Perspective {
@@ -66,11 +70,25 @@ impl SensorPlugin for Perspective {
 
         // Create a new ray at passing through the near_p point on the plane
         // and transform it to world coordinate
-        Ray::new(
-            self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
-            self.camera_to_world * near_p.coords.normalize(),
-            0.0,
-        )
+        #[cfg(not(feature = "spectral"))]
+        {
+            Ray::new(
+                self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
+                self.camera_to_world * near_p.coords.normalize(),
+                0.0,
+            )
+        }
+        #[cfg(feature = "spectral")]
+        {
+            // Additionally sample a wavelength if using the spectral mode
+            let sampled_wavelength = Wavelengths::zero();
+            Ray::new(
+                self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
+                self.camera_to_world * near_p.coords.normalize(),
+                0.0,
+                sampled_wavelength,
+            )
+        }
     }
 
     fn film(&self) -> Arc<Film> {

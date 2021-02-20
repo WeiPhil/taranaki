@@ -3,8 +3,8 @@ use crate::{
         bbox::Bbox3f,
         frame::Frame,
         pmf::Pmf,
-        ray::Ray,
         ray::RAY_EPSILON,
+        ray::{Ray, ShadowRay},
         records::{DirectLightRecord, Measure, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
@@ -413,7 +413,7 @@ impl ShapePlugin for TriangleMesh {
         self.triangles[idx].ray_intersect(&self, &ray, idx)
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
         self.triangles[idx].shadow_ray_intersect(&self, &ray)
     }
 
@@ -736,7 +736,7 @@ impl Triangle {
     }
 
     #[allow(clippy::many_single_char_names)]
-    pub fn shadow_ray_intersect<'a>(&self, trimesh: &'a TriangleMesh, ray: &Ray) -> bool {
+    pub fn shadow_ray_intersect<'a>(&self, trimesh: &'a TriangleMesh, ray: &ShadowRay) -> bool {
         let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
         let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
         let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];

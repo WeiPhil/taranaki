@@ -1,5 +1,5 @@
 use crate::{
-    base::ray::Ray,
+    base::ray::{Ray, ShadowRay},
     base::{vector::*, Float, Int, UInt},
     gen_struct_config_with_attributes,
 };
@@ -156,6 +156,28 @@ where
 impl Bbox3f {
     /// Intersect a ray with a bounding box and returns the max and min t if an intersection was found
     pub fn ray_intersect(&self, ray: &Ray) -> Option<(Float, Float)> {
+        let mut min_t = ray.min_t;
+        let mut max_t = ray.max_t;
+
+        for axis in 0..3 {
+            let mut t0 = (self.min[axis] - ray.origin[axis]) * ray.inv_dir[axis];
+            let mut t1 = (self.max[axis] - ray.origin[axis]) * ray.inv_dir[axis];
+            if ray.inv_dir[axis] < 0.0 {
+                std::mem::swap(&mut t0, &mut t1);
+            }
+
+            min_t = if t0 > min_t { t0 } else { min_t };
+            max_t = if t1 < max_t { t1 } else { max_t };
+
+            if max_t <= min_t {
+                return None;
+            }
+        }
+        Some((min_t, max_t))
+    }
+
+    /// Intersect a shadow ray with a bounding box and returns the max and min t if an intersection was found
+    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> Option<(Float, Float)> {
         let mut min_t = ray.min_t;
         let mut max_t = ray.max_t;
 

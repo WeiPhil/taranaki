@@ -10,7 +10,7 @@ use std::{fmt::Debug, sync::Arc};
 #[derive(Copy, Debug, Clone, PartialEq)]
 pub enum Measure {
     Unknown,
-    Discrete,
+    Dirac,
     Area,
     SolidAngle,
 }
@@ -72,7 +72,7 @@ impl<'its> BsdfRecord<'its> {
             wo: None,
             eta: 1.0,
             sampled_lobe: BsdfLobe::empty(),
-            measure : Measure::SolidAngle,
+            measure: Measure::SolidAngle,
         }
     }
 

@@ -1,6 +1,6 @@
 use crate::{
     base::ray::Ray,
-    base::{bbox::Bbox3f, records::ItsRecord},
+    base::{bbox::Bbox3f, ray::ShadowRay, records::ItsRecord},
     emitters::Emitter,
     integrators::Integrator,
     kdtree::KdTree,
@@ -96,7 +96,7 @@ impl Scene {
         self.kdtree.ray_intersect(ray)
     }
 
-    pub fn shadow_ray_intersect(&self, ray: &Ray) -> bool {
+    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
         self.kdtree.shadow_ray_intersect(ray)
     }
 

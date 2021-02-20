@@ -76,7 +76,7 @@ impl BsdfPlugin for Dielectric {
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             // The evaluation can only be non-zero if we explicitely requested for the discrete measure
-            if bsdf_rec.measure != Measure::Discrete {
+            if bsdf_rec.measure != Measure::Dirac {
                 return Spectrum::zero();
             }
             // Compute the fresnel
@@ -120,7 +120,7 @@ impl BsdfPlugin for Dielectric {
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         if let Some(wo) = &bsdf_rec.wo {
             // The pdf can only be non-zero if we explicitely requested for the discrete measure
-            if bsdf_rec.measure != Measure::Discrete {
+            if bsdf_rec.measure != Measure::Dirac {
                 return 0.0;
             }
             // Compute the fresnel
