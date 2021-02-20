@@ -2,6 +2,7 @@ use super::BsdfPlugin;
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
+    base::spectrum::{Spectrum, Zero},
     base::{vector::*, Float},
     gen_struct_config,
 };
@@ -14,34 +15,33 @@ pub struct Null;
 gen_struct_config!(NullConfig for Null);
 
 impl BsdfPlugin for Null {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Spectrum {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         bsdf_rec.eta = 1.0;
-        Color3f::repeat(1.0)
+        Spectrum::repeat(1.0)
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
-        if bsdf_rec.measure != Measure::Discrete{
-            Color3f::zeros()
-        }else{
-            Color3f::repeat(1.0)  
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
+        if bsdf_rec.measure != Measure::Discrete {
+            Spectrum::zero()
+        } else {
+            Spectrum::repeat(1.0)
         }
-        
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if bsdf_rec.measure != Measure::Discrete{
+        if bsdf_rec.measure != Measure::Discrete {
             0.0
-        }else{
+        } else {
             1.0
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Spectrum, Float) {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
-        (Color3f::new(1.0, 1.0, 1.0), 1.0)
+        (Spectrum::repeat(1.0), 1.0)
     }
 
     fn lobes(&self) -> BsdfLobe {

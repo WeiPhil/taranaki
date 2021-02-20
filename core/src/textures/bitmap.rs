@@ -1,6 +1,7 @@
 use super::TexturePlugin;
 use crate::base::{
     bitmap::{from_image_source_type, Bitmap as BitmapStorage, ImageSourceType},
+    spectrum::{FromRGB, Spectrum},
     transform::{Transform2, Transform2Config},
     vector::*,
     Float,
@@ -16,7 +17,7 @@ pub struct Bitmap {
     /// An optional transform to apply to the uv coordinates
     transform: Transform2,
     /// The mean value of the texture
-    mean: Color3f,
+    mean: Spectrum,
     /// A rescaling factor applied to the output of the texture
     rescale: Float,
 }
@@ -33,7 +34,7 @@ impl Bitmap {
     /// Create a new constant texture with the given color
     pub fn new(config: BitmapConfig) -> Bitmap {
         let bitmap = BitmapStorage::from_file(&config.filename, config.source);
-        let mean = bitmap.compute_mean();
+        let mean = Spectrum::from_rgb(&bitmap.compute_mean());
 
         Bitmap {
             bitmap,
@@ -49,7 +50,7 @@ impl Bitmap {
 }
 
 impl TexturePlugin for Bitmap {
-    fn eval(&self, uv: &Point2f) -> Color3f {
+    fn eval(&self, uv: &Point2f) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
@@ -68,10 +69,32 @@ impl TexturePlugin for Bitmap {
         if pos.y > height - 1 {
             pos.y = height - 1
         }
-        *self.bitmap.at(pos.x, pos.y) * self.rescale
+        Spectrum::from_rgb(self.bitmap.at(pos.x, pos.y)) * self.rescale
     }
 
-    fn mean(&self) -> Color3f {
+    fn eval_vector3f(&self, uv: &Point2f) -> Vector3f {
+        let mut uv = self.transform * uv;
+        // Repeat textures
+        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
+        let width = self.bitmap.width();
+        let height = self.bitmap.height();
+        // Image-space and uv-space are not the same
+        // We can simply use v'= 1-v to get the correct pixel
+        let mut pos = Vector2s::new(
+            (uv.x * width as Float) as usize,
+            ((1.0 - uv.y) * height as Float) as usize,
+        );
+        // Clamping to storage space
+        if pos.x > width - 1 {
+            pos.x = width - 1
+        }
+        if pos.y > height - 1 {
+            pos.y = height - 1
+        }
+        self.bitmap.at(pos.x, pos.y) * self.rescale
+    }
+
+    fn mean(&self) -> Spectrum {
         self.mean * self.rescale
     }
 }

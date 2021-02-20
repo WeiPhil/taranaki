@@ -11,7 +11,7 @@ env_logger = "0.7.1"
 exr = "1.1.0"
 image = "0.23.12"
 log = "0.4"
-nalgebra = { version = "0.24.0", features = ["serde-serialize"] }
+nalgebra = { version = "0.24.1", features = ["serde-serialize"] }
 num-traits = "*" # nalgebra dependency for some tests and initializer
 rand = "0.8.3"
 rand_pcg = "0.3.0"
@@ -29,8 +29,10 @@ lazy_static = "1.4.0"
 approx = "0.4.0"
 
 [dev-dependencies]
-approx = "0.4.0" # nalgebra dependency for epsilon closeness testing of floats
 hypothesis = { path = "../hypothesis" }
 
 [features]
+default = ["rgb"]
 double_precision = []
+spectral = []
+rgb = []

@@ -8,6 +8,7 @@ use crate::{
         bitmap::{from_image_source_type, ImageSourceType},
         mipmap::Mipmap,
         records::Measure,
+        spectrum::{Spectrum, Zero},
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
         warp, INV_2PI, INV_PI, PI,
@@ -26,6 +27,7 @@ use warp::HierarchicalWarp;
  *  The IBL simulates the emitted radiance from an infinite distance for all
  *  incoming direction.
 */
+#[derive(Debug)]
 pub struct Environment {
     /// A texture representing the environment map
     env_map: BitmapTexture,
@@ -85,7 +87,7 @@ impl ConfigureWithScene for Environment {
 }
 
 impl EmitterPlugin for Environment {
-    fn emitted_radiance(&self, dir: &Vector3f) -> Color3f {
+    fn emitted_radiance(&self, dir: &Vector3f) -> Spectrum {
         let dir = self.world_to_env * -dir;
         // Compute theta and phi in spherical coordinates from
         let theta = dir.y.clamp(-1.0, 1.0).acos();
@@ -97,14 +99,14 @@ impl EmitterPlugin for Environment {
         self.env_map.eval(&uv)
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Color3f {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Spectrum {
         // No position can be created on an environment emitter as it is not tied to a mesh
         // `emitted_radiance` is used instead to evaluate the radiance incoming from a certain
         // direction
-        Color3f::zeros()
+        Spectrum::zero()
     }
 
-    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
         rec.measure = Measure::SolidAngle;
 
         let (sampled_pos, pdf) = self.hierarchical.sample(sample);
@@ -132,7 +134,7 @@ impl EmitterPlugin for Environment {
             eval_emit / rec.pdf
         } else {
             rec.pdf = 0.0;
-            Color3f::zeros()
+            Spectrum::zero()
         }
     }
 
@@ -177,11 +179,5 @@ impl EmitterPlugin for Environment {
 
     fn is_environment(&self) -> bool {
         true
-    }
-}
-
-impl Debug for Environment {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "EnvironmentEmitter [ env_map = {:?} ]", self.env_map,)
     }
 }

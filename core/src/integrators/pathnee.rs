@@ -1,7 +1,8 @@
 use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord},
-    base::{vector::*, Int},
+    base::spectrum::{Spectrum, Zero},
+    base::Int,
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
@@ -11,7 +12,6 @@ use crate::{
     scene::Scene,
     shapes::ShapePlugin,
 };
-use num_traits::Zero;
 
 #[derive(Debug)]
 pub struct PathNeeIntegrator {
@@ -36,11 +36,11 @@ impl PathNeeIntegrator {
 }
 
 impl SamplingIntegratorPlugin for PathNeeIntegrator {
-    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
-        let mut throughput = Vector3f::repeat(1.0);
+    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+        let mut throughput = Spectrum::repeat(1.0);
 
         // Total incident radiance at the camera
-        let mut incident_rad = Vector3f::zeros();
+        let mut incident_rad = Spectrum::zero();
         let mut depth = 1;
 
         // First intersection with the scene stored in an option
@@ -58,7 +58,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                     if let Some((emitter_value, _)) =
                         scene.lighthierarchy.eval_environment(&ray.dir)
                     {
-                        incident_rad += throughput.component_mul(&emitter_value);
+                        incident_rad += throughput * emitter_value;
                     }
                 }
                 break;
@@ -74,8 +74,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter() {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad +=
-                        throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray.dir);
                 }
             }
 
@@ -108,8 +107,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                     // Todo: add is_zero function from zero trait
                     if !bsdf_eval.is_zero() {
                         // add the light contribution to the final estimate
-                        incident_rad +=
-                            throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                        incident_rad += throughput * emitted_rad * bsdf_eval;
                     }
                 }
             }
@@ -119,7 +117,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             // Sample a new direction from the bsdf and update the throughput accordingly */
             let mut bsdf_rec = BsdfRecord::from_its(&its);
             let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
-            throughput.component_mul_assign(&bsdf_value);
+            throughput *= bsdf_value;
 
             // keep track of the relative index of refraction
             eta *= bsdf_rec.eta;

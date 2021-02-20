@@ -1,9 +1,10 @@
 pub mod isotropic;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
     base::{
-        vector::{Color3f, Vector2f},
+        records::{BsdfLobe, BsdfRecord},
+        spectrum::Spectrum,
+        vector::Vector2f,
         Float,
     },
     bsdfs::BsdfPlugin,

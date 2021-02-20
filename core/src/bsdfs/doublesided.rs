@@ -2,7 +2,7 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
-    base::{frame::Frame, vector::*, Float},
+    base::{frame::Frame, spectrum::Spectrum, vector::*, Float},
     gen_struct_config,
 };
 use std::{fmt::Debug, sync::Arc};
@@ -43,7 +43,7 @@ impl DoubleSided {
 }
 
 impl BsdfPlugin for DoubleSided {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.sample(bsdf_rec, sample)
         } else {
@@ -60,7 +60,7 @@ impl BsdfPlugin for DoubleSided {
         }
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.eval(bsdf_rec)
         } else {
@@ -92,20 +92,20 @@ impl BsdfPlugin for DoubleSided {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.sample_and_pdf(bsdf_rec, sample)
         } else {
             // flip the ingoing direction to simulate a front-like material
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            let (sampled,pdf) = self.bsdf_back.sample_and_pdf(bsdf_rec, sample);
+            let (sampled, pdf) = self.bsdf_back.sample_and_pdf(bsdf_rec, sample);
 
             // Revert the directions sampled
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
             if let Some(wo) = bsdf_rec.wo.as_mut() {
                 wo.z = -wo.z;
             }
-            (sampled,pdf)
+            (sampled, pdf)
         }
     }
 

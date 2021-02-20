@@ -1,13 +1,12 @@
-use crate::base::warp;
-use crate::{
-    base::records::DirectLightRecord,
-    base::Float,
-    base::{records::Measure, vector::*},
-    emitters::EmitterPlugin,
-    gen_struct_config,
+use crate::base::{
+    records::{DirectLightRecord, Measure, PositionRecord},
+    spectrum::{FromRGB, Spectrum, Zero},
+    vector::*,
+    warp, Float,
 };
 use crate::{
-    base::records::PositionRecord,
+    emitters::EmitterPlugin,
+    gen_struct_config,
     scene::{ConfigureWithScene, Scene},
 };
 use std::fmt::Debug;
@@ -15,7 +14,7 @@ use std::fmt::Debug;
 /// A constant emitter
 #[derive(Clone)]
 pub struct Constant {
-    intensity: Color3f,
+    intensity: Spectrum,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
 }
@@ -28,7 +27,7 @@ impl Constant {
     /// Create a new constant emitter with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         Constant {
-            intensity: config.intensity,
+            intensity: Spectrum::from_rgb(&config.intensity),
             scene_center: None,
             scene_radius: None,
         }
@@ -45,22 +44,22 @@ impl ConfigureWithScene for Constant {
 }
 
 impl EmitterPlugin for Constant {
-    fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
+    fn emitted_radiance(&self, _dir: &Vector3f) -> Spectrum {
         self.intensity
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Color3f {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Spectrum {
         self.intensity
     }
 
-    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
         rec.dir = Some(warp::square_to_uniform_sphere(sample));
         rec.dist = self.scene_radius;
         rec.measure = Measure::SolidAngle;
         rec.pdf = warp::square_to_uniform_sphere_pdf();
 
         if rec.pdf == 0.0 {
-            Color3f::zeros()
+            Spectrum::zero()
         } else {
             self.intensity / rec.pdf
         }

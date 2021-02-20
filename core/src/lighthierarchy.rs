@@ -4,14 +4,14 @@ use std::sync::Arc;
 use crate::{
     base::ray::Ray,
     base::records::{DirectLightRecord, Measure},
-    base::vector::{Color3f, Vector3f},
+    base::spectrum::{Spectrum, Zero},
+    base::vector::Vector3f,
     base::Float,
     emitters::{Emitter, EmitterPlugin},
     samplers::Sampler,
     samplers::SamplerPlugin,
     scene::Scene,
 };
-use num_traits::Zero;
 
 /**
  *  A simplistic light hierarchy to sample lights efficiently.
@@ -82,7 +82,7 @@ impl LightHierarchy {
         rec: &mut DirectLightRecord,
         check_visibility: bool,
         sampler: &mut Sampler,
-    ) -> Color3f {
+    ) -> Spectrum {
         let (emitter, emitter_pdf) = self.uniform_emitter_pdf(sampler);
         // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
         let value = emitter.sample_direct(rec, sampler.next_2d());
@@ -93,14 +93,14 @@ impl LightHierarchy {
         if !value.is_zero() && rec.pdf != 0.0 && check_visibility {
             let shadow_ray = Ray::new_shadow(rec.ref_pos, rec.dir.unwrap(), rec.dist.unwrap());
             if scene.shadow_ray_intersect(&shadow_ray) {
-                return Color3f::zeros();
+                return Spectrum::zero();
             }
         }
         if rec.pdf != 0.0 {
             rec.pdf *= emitter_pdf;
             value / emitter_pdf
         } else {
-            Color3f::zeros()
+            Spectrum::zero()
         }
     }
 
@@ -108,7 +108,7 @@ impl LightHierarchy {
      *  This method evaluates any possible environment for a given direction pointing
      *  away from the reference point.
      */
-    pub fn eval_environment(&self, dir: &Vector3f) -> Option<(Color3f, &Arc<Emitter>)> {
+    pub fn eval_environment(&self, dir: &Vector3f) -> Option<(Spectrum, &Arc<Emitter>)> {
         if let Some(env_emitter) = &self.env_emitter {
             let emitter_value = env_emitter.emitted_radiance(&-dir);
             if !emitter_value.is_zero() {

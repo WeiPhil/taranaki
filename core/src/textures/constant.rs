@@ -1,5 +1,8 @@
 use super::TexturePlugin;
-use crate::base::vector::*;
+use crate::base::{
+    spectrum::{FromRGB, Spectrum},
+    vector::*,
+};
 use crate::gen_struct_config;
 use std::fmt::Debug;
 
@@ -21,12 +24,16 @@ impl Constant {
 }
 
 impl TexturePlugin for Constant {
-    fn eval(&self, _uv: &Point2f) -> Color3f {
+    fn eval(&self, _uv: &Point2f) -> Spectrum {
+        Spectrum::from_rgb(&self.color)
+    }
+
+    fn eval_vector3f(&self, _uv: &Point2f) -> Vector3f {
         self.color
     }
 
-    fn mean(&self) -> Color3f {
-        self.color
+    fn mean(&self) -> Spectrum {
+        Spectrum::from_rgb(&self.color)
     }
 }
 

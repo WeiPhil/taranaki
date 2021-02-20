@@ -5,9 +5,12 @@ use std::{
 
 use crate::{
     base::parsing::from_texture_or_color,
-    base::records::{DirectLightRecord, PositionRecord, Measure},
-    base::vector::*,
+    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
+    base::{
+        spectrum::{Spectrum, Zero},
+        vector::*,
+    },
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::ConfigureWithScene,
@@ -47,16 +50,16 @@ impl Area {
 impl ConfigureWithScene for Area {}
 
 impl EmitterPlugin for Area {
-    fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
+    fn emitted_radiance(&self, _dir: &Vector3f) -> Spectrum {
         self.radiance.eval(&Point2f::origin())
     }
 
-    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f {
+    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Spectrum {
         // Check that we are not on the backside of the light assuming dir to point to the light
         if dir.dot(&emit_pos_rec.n) < 0.0 {
             self.radiance.eval(&Point2f::origin())
         } else {
-            Color3f::zeros()
+            Spectrum::zero()
         }
     }
 
@@ -64,7 +67,7 @@ impl EmitterPlugin for Area {
      *  When sampling an area light we sample a position on the shape and
      *  converts from Area Measure to Solid Angle measure when neeeded.
      */
-    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
         self.shape.sample_direct(rec, sample);
 
         let dir = rec.dir.unwrap();
@@ -80,7 +83,7 @@ impl EmitterPlugin for Area {
             self.radiance.eval(&Point2f::origin()) / rec.pdf
         } else {
             rec.pdf = 0.0;
-            Color3f::zeros()
+            Spectrum::zero()
         }
     }
 

@@ -1,6 +1,7 @@
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use crate::{
+    base::spectrum::ToRGB,
     base::{bitmap::Bitmap, vector::*, Float, UInt},
     film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
@@ -8,6 +9,7 @@ use crate::{
     scene::Scene,
     sensors::SensorPlugin,
 };
+
 use log::info;
 use rayon::prelude::*;
 
@@ -116,6 +118,15 @@ impl Renderer {
                     );
 
                     let radiance_estimate = integrator.sample(ray, &self.scene, &mut sampler);
+
+                    let radiance_estimate = if cfg!(feature = "rgb") {
+                        radiance_estimate.to_rgb()
+                    } else if cfg!(feature = "spectral") {
+                        radiance_estimate.to_rgb()
+                    } else {
+                        panic!("At least one of spectral or rgb needs to be specified")
+                    };
+
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
             }

@@ -3,9 +3,9 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        color,
         frame::Frame,
         records::ItsRecord,
+        spectrum::{Spectrum, ToLuminance, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
         Float,
@@ -13,7 +13,6 @@ use crate::{
     gen_struct_config,
     textures::{CheckerboardTextureConfig, Texture, TextureConfig, TexturePlugin},
 };
-use num_traits::Zero;
 use std::{fmt::Debug, sync::Arc};
 
 /// Bump mapping can be applied to bsdfs to increases the details without
@@ -64,8 +63,8 @@ impl BumpMap {
 
         // Using an epsilon to compute the derivative is very unacurate and we thus add
         // the parameter to the user to allow better fine-tuning
-        let grad_du = color::rgb_to_lum(&((eval_du - eval) * self.inv_epsilon));
-        let grad_dv = color::rgb_to_lum(&((eval_dv - eval) * self.inv_epsilon));
+        let grad_du = ((eval_du - eval) * self.inv_epsilon).to_luminance();
+        let grad_dv = ((eval_dv - eval) * self.inv_epsilon).to_luminance();
 
         // We ignore the dndu and dndv terms for now. TODO: add it
         let dpdu: Vector3f = its.dpdu + (grad_du - its.sh_frame.n.dot(&its.dpdu)) * its.sh_frame.n;
@@ -83,7 +82,7 @@ impl BumpMap {
 }
 
 impl BsdfPlugin for BumpMap {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -105,7 +104,7 @@ impl BsdfPlugin for BumpMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Color3f::zeros()
+                Spectrum::zero()
             } else {
                 bsdf_rec.eta = displaced_bsdf_rec.eta;
                 bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
@@ -113,11 +112,11 @@ impl BsdfPlugin for BumpMap {
                 sampled
             }
         } else {
-            Color3f::zeros()
+            Spectrum::zero()
         }
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             let mut displaced_its = bsdf_rec.its.clone();
             // Set displaced frame
@@ -132,7 +131,7 @@ impl BsdfPlugin for BumpMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Color3f::zeros()
+                Spectrum::zero()
             } else {
                 displaced_bsdf_rec.eta = bsdf_rec.eta;
                 displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
@@ -170,7 +169,7 @@ impl BsdfPlugin for BumpMap {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -179,7 +178,7 @@ impl BsdfPlugin for BumpMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let (sampled,pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sample);
+        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sample);
 
         // If the contribution is not null handle the transformation back to the original frame
         if pdf != 0.0 {
@@ -192,15 +191,15 @@ impl BsdfPlugin for BumpMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                (Color3f::zeros(),0.0)
+                (Spectrum::zero(), 0.0)
             } else {
                 bsdf_rec.eta = displaced_bsdf_rec.eta;
                 bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
 
-                (sampled,pdf)
+                (sampled, pdf)
             }
         } else {
-            (Color3f::zeros(), 0.0)
+            (Spectrum::zero(), 0.0)
         }
     }
 

@@ -5,6 +5,7 @@ use crate::{
     base::{
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
+        spectrum::{FromRGB, Spectrum, Zero},
         vector::*,
         Float,
     },
@@ -13,9 +14,9 @@ use crate::{
 use std::fmt::Debug;
 pub struct Conductor {
     /// Relative index of refraction eta = n_t / n_i
-    eta: Color3f,
+    eta: Spectrum,
     /// Extinction coefficient kappa = k_t / n_i
-    kappa: Color3f,
+    kappa: Spectrum,
 }
 
 gen_struct_config!(ConductorConfig for Conductor, {
@@ -28,17 +29,17 @@ gen_struct_config!(ConductorConfig for Conductor, {
 impl Conductor {
     pub fn new(config: ConductorConfig) -> Conductor {
         Conductor {
-            eta: config.eta,
-            kappa: config.kappa,
+            eta: Spectrum::from_rgb(&config.eta),
+            kappa: Spectrum::from_rgb(&config.kappa),
         }
     }
 }
 
 impl BsdfPlugin for Conductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            Color3f::zeros()
+            Spectrum::zero()
         } else {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
@@ -47,7 +48,7 @@ impl BsdfPlugin for Conductor {
         }
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             // The evaluation can only be non-zero if we explicitely requested for the discrete measure
             if bsdf_rec.measure != Measure::Discrete
@@ -55,7 +56,7 @@ impl BsdfPlugin for Conductor {
                 || Frame::cos_theta(&wo) <= 0.0
                 || (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3
             {
-                Color3f::zeros()
+                Spectrum::zero()
             } else {
                 fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa)
             }
@@ -81,10 +82,10 @@ impl BsdfPlugin for Conductor {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Spectrum, Float) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            (Color3f::zeros(), 0.0)
+            (Spectrum::zero(), 0.0)
         } else {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
@@ -105,7 +106,7 @@ impl Debug for Conductor {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "Conductor [ eta : {} , kappa : {}]",
+            "Conductor [ eta : {:?} , kappa : {:?}]",
             self.eta, self.kappa
         )
     }

@@ -1,7 +1,10 @@
 use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
-    base::{vector::*, Float, Int},
+    base::{
+        spectrum::{Spectrum, Zero},
+        Float, Int,
+    },
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
@@ -11,7 +14,6 @@ use crate::{
     scene::Scene,
     shapes::ShapePlugin,
 };
-use num_traits::Zero;
 
 #[derive(Debug)]
 pub struct PathIntegrator {
@@ -60,11 +62,11 @@ fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
 }
 
 impl SamplingIntegratorPlugin for PathIntegrator {
-    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
-        let mut throughput = Vector3f::repeat(1.0);
+    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+        let mut throughput = Spectrum::repeat(1.0);
 
         // Total incident radiance at the camera
-        let mut incident_rad = Vector3f::zeros();
+        let mut incident_rad = Spectrum::zero();
         let mut depth = 1;
 
         // First intersection with the scene stored in an option
@@ -80,7 +82,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                     if let Some((emitter_value, _)) =
                         scene.lighthierarchy.eval_environment(&ray.dir)
                     {
-                        incident_rad += throughput.component_mul(&emitter_value);
+                        incident_rad += throughput * emitter_value;
                     }
                 }
                 break;
@@ -93,8 +95,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter() {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad +=
-                        throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray.dir);
                 }
             }
 
@@ -140,7 +141,9 @@ impl SamplingIntegratorPlugin for PathIntegrator {
 
                         // add the MIS weightted light contribution to the final estimate
                         incident_rad += mis_weight(emitter_pdf, bsdf_pdf)
-                            * throughput.component_mul(&emitted_rad.component_mul(&bsdf_eval));
+                            * throughput
+                            * emitted_rad
+                            * bsdf_eval;
                     }
                 }
             }
@@ -157,7 +160,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             }
 
             // Update the throughput of the ray
-            throughput.component_mul_assign(&bsdf_value);
+            throughput *= bsdf_value;
 
             // keep track of the relative index of refraction
             eta *= bsdf_rec.eta;
@@ -173,7 +176,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // Get the next possible intersection
             next_its = scene.ray_intersect(&ray);
 
-            let mut emitter_value = Color3f::zeros();
+            let mut emitter_value = Spectrum::zero();
             // Fill the direct light record and the value associated to it
             if let Some(emit_its) = next_its.as_ref() {
                 if let Some(emitter) = emit_its.shape.emitter() {
@@ -207,7 +210,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                     scene.lighthierarchy.pdf_direct(&direct_light_rec)
                 };
                 let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
-                incident_rad += mis_weight * throughput.component_mul(&emitter_value);
+                incident_rad += mis_weight * throughput * emitter_value;
             }
 
             /*

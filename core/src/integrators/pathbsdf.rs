@@ -1,7 +1,8 @@
 use crate::{
     base::ray::Ray,
     base::records::{BsdfRecord, PositionRecord},
-    base::{vector::*, Int},
+    base::spectrum::{Spectrum, Zero},
+    base::Int,
     bsdfs::BsdfPlugin,
     emitters::EmitterPlugin,
     gen_struct_config,
@@ -10,7 +11,6 @@ use crate::{
     scene::Scene,
     shapes::ShapePlugin,
 };
-use num_traits::Zero;
 
 #[derive(Debug)]
 pub struct PathBsdfIntegrator {
@@ -35,10 +35,10 @@ impl PathBsdfIntegrator {
 }
 
 impl SamplingIntegratorPlugin for PathBsdfIntegrator {
-    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
-        let mut throughput = Vector3f::repeat(1.0);
+    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+        let mut throughput = Spectrum::repeat(1.0);
         let mut depth = 1;
-        let mut incident_rad = Vector3f::zeros();
+        let mut incident_rad = Spectrum::zero();
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
 
@@ -47,8 +47,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 if let Some(emitter) = its.shape.emitter() {
                     // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad +=
-                        throughput.component_mul(&emitter.eval(&emit_pos_rec, &ray.dir));
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray.dir);
                 }
 
                 if depth >= self.max_depth && self.max_depth >= 0 {
@@ -63,7 +62,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 if let Some(wo) = bsdf_rec.wo {
                     ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
                 }
-                throughput.component_mul_assign(&bsdf_value);
+                throughput *= bsdf_value;
                 // keep track of the relative index of refraction
                 eta *= bsdf_rec.eta;
 
@@ -82,7 +81,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
             } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(&ray.dir)
             {
                 // If no intersection was found we might still hit an environment map
-                incident_rad += throughput.component_mul(&emitter_value);
+                incident_rad += throughput * emitter_value;
                 break;
             } else {
                 break;

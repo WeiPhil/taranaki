@@ -4,8 +4,12 @@ pub mod path;
 pub mod pathbsdf;
 pub mod pathnee;
 
-use crate::{base::ray::Ray, gen_enum_config, scene::Scene};
-use crate::{base::vector::Color3f, samplers::Sampler};
+use crate::{
+    base::{ray::Ray, spectrum::Spectrum},
+    gen_enum_config,
+    samplers::Sampler,
+    scene::Scene,
+};
 
 use self::ao::*;
 use self::normal::*;
@@ -42,5 +46,5 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
 
 #[enum_dispatch]
 pub trait SamplingIntegratorPlugin {
-    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f;
+    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum;
 }

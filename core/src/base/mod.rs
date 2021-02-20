@@ -13,6 +13,7 @@ pub mod pmf;
 pub mod random;
 pub mod ray;
 pub mod records;
+pub mod spectrum;
 pub mod transform;
 pub mod vector;
 pub mod warp;

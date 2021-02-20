@@ -5,7 +5,7 @@ pub mod point;
 
 use crate::{
     base::records::{DirectLightRecord, PositionRecord},
-    base::{vector::*, Float},
+    base::{spectrum::Spectrum, vector::*, Float},
     gen_enum_config,
     shapes::Shape,
 };
@@ -41,13 +41,13 @@ pub trait EmitterPlugin {
     /**
      *  Returns the radiance emitted in the given direction.
      */
-    fn emitted_radiance(&self, dir: &Vector3f) -> Color3f;
+    fn emitted_radiance(&self, dir: &Vector3f) -> Spectrum;
 
     /**
      *  Evaluates the incident radiance arriving at a reference point given a filled
      *  emitter position record and an incoming direction (i.e. emit_pos - ref_pos)
      */
-    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Color3f;
+    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Spectrum;
 
     /**
      *  Samples the incident radiance arriving at a reference point and fills the emitter
@@ -57,7 +57,8 @@ pub trait EmitterPlugin {
      *
      *  The function returns eval/pdf
      */
-    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) -> Color3f;
+    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f)
+        -> Spectrum;
 
     /**
      *  Returns the probability of sampling the filled in direction using the current

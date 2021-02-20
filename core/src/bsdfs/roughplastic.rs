@@ -10,6 +10,7 @@ use crate::{
         },
         optics::fresnel,
         parsing::from_array2f_or_float,
+        spectrum::{Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
     },
@@ -59,7 +60,7 @@ impl RoughPlastic {
         };
 
         let albedo = Texture::from(config.albedo);
-        let mean: Color3f = albedo.mean();
+        let mean: Spectrum = albedo.mean();
 
         RoughPlastic {
             eta,
@@ -73,10 +74,10 @@ impl RoughPlastic {
 
 // TODO : Add naive sampling strategies
 impl BsdfPlugin for RoughPlastic {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Color3f::zeros();
+            return Spectrum::zero();
         }
 
         // Relative index of refraction
@@ -94,7 +95,7 @@ impl BsdfPlugin for RoughPlastic {
 
             // Avoids a rare case where the normal constructed had infinite slope
             if !m.x.is_finite() || !m.y.is_finite() {
-                return Color3f::new(0.0, 0.0, 0.0);
+                return Spectrum::zero();
             }
 
             // Reflected incident direction about m
@@ -103,7 +104,7 @@ impl BsdfPlugin for RoughPlastic {
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
             if cos_theta_wo <= 0.0 {
-                return Color3f::new(0.0, 0.0, 0.0);
+                return Spectrum::zero();
             }
         } else {
             // diffuse case
@@ -116,20 +117,20 @@ impl BsdfPlugin for RoughPlastic {
         let pdf = self.pdf(&bsdf_rec);
 
         if pdf == 0.0 {
-            Color3f::zeros()
+            Spectrum::zero()
         } else {
             self.eval(&bsdf_rec) / pdf
         }
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             // Check that we are on the correct side of the hemisphere
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
                 || Frame::cos_theta(&wo) <= 0.0
             {
-                return Color3f::zeros();
+                return Spectrum::zero();
             }
 
             // Compute half-vector
@@ -146,7 +147,7 @@ impl BsdfPlugin for RoughPlastic {
 
             // Note that the cos_theta(wo) factor cancels out for the microfacet component
             self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo)
-                + Color3f::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
+                + Spectrum::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -177,10 +178,10 @@ impl BsdfPlugin for RoughPlastic {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Color3f::zeros(), 0.0);
+            return (Spectrum::zero(), 0.0);
         }
 
         // Relative index of refraction
@@ -198,7 +199,7 @@ impl BsdfPlugin for RoughPlastic {
 
             // Avoids a rare case where the normal constructed had infinite slope
             if !m.x.is_finite() || !m.y.is_finite() {
-                return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+                return (Spectrum::zero(), 0.0);
             }
 
             // Reflected incident direction about m
@@ -207,7 +208,7 @@ impl BsdfPlugin for RoughPlastic {
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
             if cos_theta_wo <= 0.0 {
-                return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+                return (Spectrum::zero(), 0.0);
             }
         } else {
             // diffuse case
@@ -220,7 +221,7 @@ impl BsdfPlugin for RoughPlastic {
         let pdf = self.pdf(&bsdf_rec);
 
         if pdf == 0.0 {
-            (Color3f::zeros(), 0.0)
+            (Spectrum::zero(), 0.0)
         } else {
             (self.eval(&bsdf_rec) / pdf, pdf)
         }

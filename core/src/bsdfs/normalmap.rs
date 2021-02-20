@@ -7,6 +7,7 @@ use crate::{
         frame::Frame,
         optics::reflect_around,
         records::ItsRecord,
+        spectrum::{Spectrum, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
         Float,
@@ -14,7 +15,6 @@ use crate::{
     gen_struct_config,
     textures::{CheckerboardTextureConfig, Texture, TextureConfig, TexturePlugin},
 };
-use num_traits::Zero;
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{fmt::Debug, sync::Arc};
 
@@ -80,7 +80,7 @@ impl NormalMap {
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {
         // Evaluate the texture to get the normal (assuming local coordinates) and rescale it to be between -1 and 1
-        let mut n = 2.0 * self.texture.eval(&its.uv) - Vector3f::repeat(1.0);
+        let mut n = 2.0 * self.texture.eval_vector3f(&its.uv) - Vector3f::repeat(1.0);
 
         if let NormalMapStrategy::Flip = self.strategy {
             if its.wi.dot(&n) <= 0.0 {
@@ -101,7 +101,7 @@ impl NormalMap {
 }
 
 impl BsdfPlugin for NormalMap {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -123,18 +123,18 @@ impl BsdfPlugin for NormalMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Color3f::zeros()
+                Spectrum::zero()
             } else {
                 bsdf_rec.eta = displaced_bsdf_rec.eta;
                 bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
                 sampled
             }
         } else {
-            Color3f::zeros()
+            Spectrum::zero()
         }
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             let mut displaced_its = bsdf_rec.its.clone();
             // Set displaced frame
@@ -149,7 +149,7 @@ impl BsdfPlugin for NormalMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Color3f::zeros()
+                Spectrum::zero()
             } else {
                 displaced_bsdf_rec.eta = bsdf_rec.eta;
                 displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
@@ -186,7 +186,7 @@ impl BsdfPlugin for NormalMap {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -195,7 +195,7 @@ impl BsdfPlugin for NormalMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let (sampled,pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sample);
+        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sample);
 
         // If the contribution is not null handle the transformation back to the original frame
         if pdf != 0.0 {
@@ -208,14 +208,14 @@ impl BsdfPlugin for NormalMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                (Color3f::zeros(),0.0)
+                (Spectrum::zero(), 0.0)
             } else {
                 bsdf_rec.eta = displaced_bsdf_rec.eta;
                 bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
-                (sampled,pdf)
+                (sampled, pdf)
             }
         } else {
-            (Color3f::zeros(),0.0)
+            (Spectrum::zero(), 0.0)
         }
     }
 

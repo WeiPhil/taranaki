@@ -1,19 +1,23 @@
 use std::fmt::Debug;
 
 use crate::{
-    base::records::{DirectLightRecord, PositionRecord, Measure},
+    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
-    base::{vector::*, INV_4PI, PI},
+    base::{
+        spectrum::{FromRGB, Spectrum},
+        vector::*,
+        INV_4PI, PI,
+    },
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::ConfigureWithScene,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Point {
     /// The intensity of the point light or equivalently its power / 4Pi
-    power: Color3f,
-    intensity: Color3f,
+    power: Spectrum,
+    intensity: Spectrum,
     position: Point3f,
 }
 
@@ -32,15 +36,15 @@ impl Point {
             if config.intensity.is_some() {
                 panic!("Only intensity OR power can be specified for a point light source");
             } else {
-                power = inner_power;
-                intensity = inner_power * INV_4PI;
+                power = Spectrum::from_rgb(&inner_power);
+                intensity = power * INV_4PI;
             }
         } else if let Some(inner_intensity) = config.intensity {
             if config.power.is_some() {
                 panic!("Only intensity OR power can be specified for a point light source");
             } else {
-                intensity = inner_intensity;
-                power = inner_intensity * 4.0 * PI;
+                intensity = Spectrum::from_rgb(&inner_intensity);
+                power = intensity * 4.0 * PI;
             }
         } else {
             panic!("An intensity OR power must be specified for a point light source");
@@ -57,15 +61,15 @@ impl Point {
 impl ConfigureWithScene for Point {}
 
 impl EmitterPlugin for Point {
-    fn emitted_radiance(&self, _dir: &Vector3f) -> Color3f {
+    fn emitted_radiance(&self, _dir: &Vector3f) -> Spectrum {
         self.intensity
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Color3f {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Spectrum {
         self.intensity
     }
 
-    fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Color3f {
+    fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Spectrum {
         let dir = self.position - rec.ref_pos;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
@@ -95,16 +99,5 @@ impl EmitterPlugin for Point {
         pos_sample.pdf = 1.0;
         pos_sample.measure = Measure::Discrete;
         1.0
-    }
-}
-
-impl Debug for Point {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "PointEmitter [ radiance = {}
-        position = {} ]",
-            self.intensity, self.position
-        )
     }
 }

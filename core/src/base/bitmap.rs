@@ -172,8 +172,8 @@ impl Bitmap {
                             * normalization
                     }
                     _ => color::srgb_to_linear(
-                        Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
-                            * normalization,
+                        &(Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
+                            * normalization),
                     ),
                 }
             })
@@ -196,7 +196,7 @@ impl Bitmap {
             .data
             .iter()
             .flat_map::<Vec<Float>, _>(|&linear_color| {
-                (color::linear_to_srgb(linear_color) * 255.0)
+                (color::linear_to_srgb(&linear_color) * 255.0)
                     .iter()
                     .cloned()
                     .collect()
@@ -227,7 +227,7 @@ impl Bitmap {
                   (r, g, b, _a): (f32, f32, f32, f32)| {
                 pixel_vector[position.y()][position.x()] = match source {
                     ImageSourceType::SRgb => {
-                        color::srgb_to_linear(Color3f::new(r as Float, g as Float, b as Float))
+                        color::srgb_to_linear(&Color3f::new(r as Float, g as Float, b as Float))
                     }
                     _ => Color3f::new(r as Float, g as Float, b as Float),
                 }
@@ -286,7 +286,7 @@ impl Bitmap {
         let mut data = Vec::with_capacity(resolution.x * resolution.y);
         for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
             data.push(match source {
-                ImageSourceType::SRgb => color::srgb_to_linear(Color3f::new(
+                ImageSourceType::SRgb => color::srgb_to_linear(&Color3f::new(
                     rgb[0] as Float,
                     rgb[1] as Float,
                     rgb[2] as Float,

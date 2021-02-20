@@ -1,7 +1,4 @@
-use crate::base::{
-    vector::{Color3f, Vector3f},
-    Float,
-};
+use crate::base::{spectrum::Spectrum, vector::Vector3f, Float};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
 #[inline(always)]
@@ -85,27 +82,26 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
  *  of the conductor is n_complex = n_t + i * k_t.
  *  More info in https://seblagarde.wordpress.com/2013/04/29/memo-on-fresnel-equations/
  */
-pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Color3f, kappa: &Color3f) -> Color3f {
+pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Spectrum, kappa: &Spectrum) -> Spectrum {
     let cos_theta_i_sqr = cos_theta_i * cos_theta_i;
     let sin_theta_i_sqr = 1.0 - cos_theta_i_sqr;
-    let eta_sqr = eta.component_mul(&eta);
-    let kappa_sqr = kappa.component_mul(&kappa);
+    let eta_sqr = eta * eta;
+    let kappa_sqr = kappa * kappa;
 
-    let t0: Color3f = eta_sqr - kappa_sqr - Color3f::repeat(sin_theta_i_sqr);
-    let a_sqr_plus_b_sqr: Color3f =
-        (t0.component_mul(&t0) + 4.0 * eta_sqr.component_mul(&kappa_sqr)).map(Float::sqrt);
+    let t0: Spectrum = &eta_sqr - &kappa_sqr - Spectrum::repeat(sin_theta_i_sqr);
+    let a_sqr_plus_b_sqr: Spectrum = (t0 * t0 + 4.0 * eta_sqr * kappa_sqr).sqrt();
 
-    let t1: Color3f = a_sqr_plus_b_sqr + Color3f::repeat(cos_theta_i_sqr);
-    let a: Color3f = (0.5 * (a_sqr_plus_b_sqr + t0)).map(Float::sqrt);
-    let t2: Color3f = 2.0 * a * cos_theta_i;
+    let t1: Spectrum = a_sqr_plus_b_sqr + Spectrum::repeat(cos_theta_i_sqr);
+    let a: Spectrum = (0.5 * (a_sqr_plus_b_sqr + t0)).sqrt();
+    let t2: Spectrum = 2.0 * a * cos_theta_i;
     // The reflectance for s-polarized (German - senkrecht) light
-    let rs = (t1 - t2).component_div(&(t1 + t2));
+    let rs: Spectrum = (t1 - t2) / (t1 + t2);
 
-    let t3: Color3f =
-        cos_theta_i_sqr * a_sqr_plus_b_sqr + Color3f::repeat(sin_theta_i_sqr * sin_theta_i_sqr);
-    let t4: Color3f = t2 * sin_theta_i_sqr;
+    let t3: Spectrum =
+        cos_theta_i_sqr * a_sqr_plus_b_sqr + Spectrum::repeat(sin_theta_i_sqr * sin_theta_i_sqr);
+    let t4: Spectrum = t2 * sin_theta_i_sqr;
     // The reflectance for p-polarized (parallel) light
-    let rp = rs.component_mul(&(t3 - t4)).component_div(&(t3 + t4));
+    let rp: Spectrum = (rs * (t3 - t4)) / (t3 + t4);
 
     0.5 * (rp + rs)
 }

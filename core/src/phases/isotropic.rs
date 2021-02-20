@@ -1,5 +1,6 @@
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
+    base::spectrum::Spectrum,
     base::{vector::*, warp, Float},
     bsdfs::BsdfPlugin,
     gen_struct_config,
@@ -31,12 +32,12 @@ impl Isotropic {
 }
 
 impl BsdfPlugin for Isotropic {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         bsdf_rec.wo = Some(warp::square_to_uniform_sphere(sample));
         self.albedo.eval(&bsdf_rec.its.uv)
     }
 
-    fn eval(&self, _bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, _bsdf_rec: &BsdfRecord) -> Spectrum {
         todo!()
     }
 
@@ -44,7 +45,7 @@ impl BsdfPlugin for Isotropic {
         todo!()
     }
 
-    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, _bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Spectrum, Float) {
         todo!()
     }
 

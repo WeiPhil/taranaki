@@ -2,7 +2,7 @@ pub mod bitmap;
 pub mod checkerboard;
 pub mod constant;
 
-use crate::base::vector::*;
+use crate::base::{spectrum::Spectrum, vector::*};
 use crate::gen_enum_config;
 pub use bitmap::Bitmap as BitmapTexture;
 pub use bitmap::BitmapConfig as BitmapTextureConfig;
@@ -34,8 +34,11 @@ impl From<Color3f> for TextureConfig {
 
 #[enum_dispatch]
 pub trait TexturePlugin {
-    // Evaluates the underlying texture at a the given texture coordinate
-    fn eval(&self, uv: &Point2f) -> Color3f;
+    /// Evaluates the underlying texture at a the given texture coordinate
+    fn eval(&self, uv: &Point2f) -> Spectrum;
+    /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
+    /// ( This is usefull when using normal maps or bump maps for example)
+    fn eval_vector3f(&self, uv: &Point2f) -> Vector3f;
     // Returns the mean value of the texture
-    fn mean(&self) -> Color3f;
+    fn mean(&self) -> Spectrum;
 }

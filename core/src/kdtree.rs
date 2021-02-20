@@ -371,7 +371,7 @@ impl KdTree {
         }
     }
 
-    // A recursive KdTree construction algorithm
+    /// A recursive KdTree construction algorithm
     pub fn build_recursive(
         &mut self,
         node_num: usize,

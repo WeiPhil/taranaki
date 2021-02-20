@@ -39,3 +39,7 @@ pub mod scene;
 pub mod sensors;
 pub mod shapes;
 pub mod textures;
+
+// Make sure incompatible features have not been activated
+#[cfg(all(feature = "rgb", feature = "spectral"))]
+compile_error!("Only one of the `rgb` or `spectral` feature can be used at a tiem");

@@ -8,6 +8,7 @@ use crate::{
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::fresnel_complex_exact,
         parsing::from_array2f_or_float,
+        spectrum::{FromRGB, Spectrum, Zero},
         vector::*,
         Float,
     },
@@ -17,9 +18,9 @@ use crate::{
 use std::fmt::Debug;
 pub struct RoughConductor {
     /// Relative index of refraction eta = n_t / n_i
-    eta: Color3f,
+    eta: Spectrum,
     /// Extinction coefficient kappa = k_t / n_i
-    kappa: Color3f,
+    kappa: Spectrum,
     /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
 }
@@ -46,17 +47,17 @@ impl RoughConductor {
 
         RoughConductor {
             micro_dist,
-            eta: config.eta,
-            kappa: config.kappa,
+            eta: Spectrum::from_rgb(&config.eta),
+            kappa: Spectrum::from_rgb(&config.kappa),
         }
     }
 }
 
 impl BsdfPlugin for RoughConductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Color3f::zeros();
+            return Spectrum::zero();
         }
 
         bsdf_rec.eta = 1.0;
@@ -66,33 +67,33 @@ impl BsdfPlugin for RoughConductor {
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return Color3f::new(0.0, 0.0, 0.0);
+            return Spectrum::zero();
         }
 
         // Reflected incident direction about m
         let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
         if Frame::cos_theta(&wo) <= 0.0 {
-            return Color3f::new(0.0, 0.0, 0.0);
+            return Spectrum::zero();
         }
 
         bsdf_rec.wo = Some(wo);
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-        let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
+        let f: Spectrum = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
 
         // eval / pdf
         f * g1
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             // Check that we are on the correct side of the hemisphere
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
                 || Frame::cos_theta(&wo) <= 0.0
             {
-                return Color3f::zeros();
+                return Spectrum::zero();
             }
 
             // Compute half-vector
@@ -101,10 +102,10 @@ impl BsdfPlugin for RoughConductor {
             let d = self.micro_dist.eval(&wh);
 
             if d == 0.0 {
-                return Color3f::zeros();
+                return Spectrum::zero();
             }
             let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
-            let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&wh), &self.eta, &self.kappa);
+            let f: Spectrum = fresnel_complex_exact(bsdf_rec.wi.dot(&wh), &self.eta, &self.kappa);
 
             // The cos_theta(wo) factor in the denominator cancels out because
             // we evalute eval * cos_theta(wo)
@@ -138,10 +139,10 @@ impl BsdfPlugin for RoughConductor {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+            return (Spectrum::zero(), 0.0);
         }
 
         bsdf_rec.eta = 1.0;
@@ -151,24 +152,24 @@ impl BsdfPlugin for RoughConductor {
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+            return (Spectrum::zero(), 0.0);
         }
 
         // Reflected incident direction about m
         let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
         if Frame::cos_theta(&wo) <= 0.0 {
-            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+            return (Spectrum::zero(), 0.0);
         }
-        
+
         bsdf_rec.wo = Some(wo);
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-        let f: Color3f = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
+        let f: Spectrum = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
         let d = self.micro_dist.eval(&m);
 
         if d == 0.0 {
-            return (Color3f::new(0.0, 0.0, 0.0), 0.0);
+            return (Spectrum::zero(), 0.0);
         }
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
@@ -187,7 +188,7 @@ impl Debug for RoughConductor {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(
             fmt,
-            "RoughConductor [ eta : {} , kappa : {}]",
+            "RoughConductor [ eta : {:?} , kappa : {:?}]",
             self.eta, self.kappa
         )
     }

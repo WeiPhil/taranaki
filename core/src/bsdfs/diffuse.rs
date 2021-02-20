@@ -1,10 +1,15 @@
 use super::BsdfPlugin;
-use crate::base::parsing::from_texture_or_color;
-use crate::{base::frame::Frame, textures::TextureConfig};
+use crate::base::{
+    frame::Frame,
+    parsing::from_texture_or_color,
+    records::{BsdfLobe, BsdfRecord, Measure},
+    spectrum::{Spectrum, Zero},
+    vector::*,
+    warp, Float, INV_PI,
+};
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
-    base::{vector::*, warp, Float, INV_PI},
     gen_struct_config,
+    textures::TextureConfig,
     textures::{Texture, TexturePlugin},
 };
 use core::fmt::Debug;
@@ -17,7 +22,7 @@ pub struct Diffuse {
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
     #[serde(deserialize_with = "from_texture_or_color")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.5,0.5,0.5))
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::repeat(0.5))
 });
 
 impl Diffuse {
@@ -30,10 +35,10 @@ impl Diffuse {
 }
 
 impl BsdfPlugin for Diffuse {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Color3f::zeros();
+            return Spectrum::zero();
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
@@ -41,14 +46,14 @@ impl BsdfPlugin for Diffuse {
         self.albedo.eval(&bsdf_rec.its.uv)
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             // Check that we are on the correct side of the hemisphere
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
                 || Frame::cos_theta(&wo) <= 0.0
             {
-                return Color3f::zeros();
+                return Spectrum::zero();
             }
             self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(wo)
         } else {
@@ -72,10 +77,10 @@ impl BsdfPlugin for Diffuse {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Color3f::zeros(), 0.0);
+            return (Spectrum::zero(), 0.0);
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
@@ -140,7 +145,7 @@ fn sample_equal_eval_over_pdf() {
         if pdf != 0.0 {
             assert!(abs_diff_eq!(sampled, eval / pdf))
         } else {
-            assert_eq!(sampled, Color3f::zeros())
+            assert_eq!(sampled, Spectrum::zero())
         }
 
         // println!("sampled : {}", sampled);

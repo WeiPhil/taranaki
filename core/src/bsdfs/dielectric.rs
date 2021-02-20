@@ -1,10 +1,15 @@
 use super::BsdfPlugin;
-use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
-    base::{frame::Frame, optics::*, vector::*, Float},
-    gen_struct_config,
+use crate::base::{
+    frame::Frame,
+    optics::*,
+    records::{BsdfLobe, BsdfRecord, Measure},
+    spectrum::{Spectrum, Zero},
+    vector::*,
+    Float,
 };
+use crate::gen_struct_config;
 use std::fmt::Debug;
+
 pub struct Dielectric {
     /// The relative index of refraction
     eta: Float,
@@ -31,7 +36,7 @@ impl Dielectric {
 }
 
 impl BsdfPlugin for Dielectric {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Color3f {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
@@ -42,7 +47,7 @@ impl BsdfPlugin for Dielectric {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
-            Color3f::repeat(1.0)
+            Spectrum::repeat(1.0)
         } else {
             // sampling a refraction
 
@@ -64,15 +69,15 @@ impl BsdfPlugin for Dielectric {
                 compression = self.eta;
             };
 
-            Color3f::repeat(compression * compression)
+            Spectrum::repeat(compression * compression)
         }
     }
 
-    fn eval(&self, bsdf_rec: &BsdfRecord) -> Color3f {
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if let Some(wo) = &bsdf_rec.wo {
             // The evaluation can only be non-zero if we explicitely requested for the discrete measure
             if bsdf_rec.measure != Measure::Discrete {
-                return Color3f::zeros();
+                return Spectrum::zero();
             }
             // Compute the fresnel
             let (cos_theta_t, fresnel) =
@@ -81,9 +86,9 @@ impl BsdfPlugin for Dielectric {
             // We evaluate the reflection/refraction based on which hemisphere both directions are
             if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
                 if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
-                    Color3f::repeat(fresnel)
+                    Spectrum::repeat(fresnel)
                 } else {
-                    Color3f::zeros()
+                    Spectrum::zero()
                 }
             } else {
                 if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(&wo) - 1.0).abs()
@@ -102,9 +107,9 @@ impl BsdfPlugin for Dielectric {
                         compression = self.eta;
                     };
 
-                    Color3f::repeat((1.0 - fresnel) * compression * compression)
+                    Spectrum::repeat((1.0 - fresnel) * compression * compression)
                 } else {
-                    Color3f::zeros()
+                    Spectrum::zero()
                 }
             }
         } else {
@@ -143,9 +148,10 @@ impl BsdfPlugin for Dielectric {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Color3f, Float) {
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
         // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
+        let (cos_theta_t, fresnel) =
+            fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         if sample.x <= fresnel {
             // sampling a reflection
@@ -153,7 +159,7 @@ impl BsdfPlugin for Dielectric {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
-            (Color3f::new(1.0, 1.0, 1.0), fresnel)
+            (Spectrum::repeat(1.0), fresnel)
         } else {
             // sampling a refraction
 
@@ -174,10 +180,7 @@ impl BsdfPlugin for Dielectric {
                 compression = self.eta;
             };
 
-            (
-                Color3f::new(1.0, 1.0, 1.0) * compression * compression,
-                1.0 - fresnel,
-            )
+            (Spectrum::repeat(compression * compression), 1.0 - fresnel)
         }
     }
 

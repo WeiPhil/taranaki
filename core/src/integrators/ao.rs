@@ -1,6 +1,14 @@
 use super::SamplingIntegratorPlugin;
-use crate::{base::ray::Ray, base::warp, samplers::SamplerPlugin, scene::Scene};
-use crate::{base::vector::*, samplers::Sampler};
+use crate::samplers::Sampler;
+use crate::{
+    base::ray::Ray,
+    base::{
+        spectrum::{Spectrum, Zero},
+        warp,
+    },
+    samplers::SamplerPlugin,
+    scene::Scene,
+};
 use crate::{base::INF, gen_struct_config};
 
 #[derive(Debug)]
@@ -21,7 +29,7 @@ impl Default for AmbientOcclusionIntegrator {
 }
 
 impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
-    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Color3f {
+    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         if let Some(its) = scene.ray_intersect(&ray) {
             let shadow_ray = Ray::new_shadow(
                 its.pos,
@@ -30,9 +38,9 @@ impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
                 INF,
             );
             if !scene.shadow_ray_intersect(&shadow_ray) {
-                return Color3f::new(1.0, 1.0, 1.0);
+                return Spectrum::repeat(1.0);
             }
         }
-        Color3f::zeros()
+        Spectrum::zero()
     }
 }

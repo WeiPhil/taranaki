@@ -81,6 +81,7 @@ pub fn lerp_1d(frac: Float, start: Float, end: Float) -> Float {
 }
 
 /// A hierarchical warping strategy given a mipmap
+#[derive(Debug)]
 pub struct HierarchicalWarp {
     /// The mipmap used for the hierarchical sampling
     mipmap: Mipmap,
