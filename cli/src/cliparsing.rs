@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{App, Arg};
 
-use taranaki_core::{renderer::RenderConfiguration, base::UInt};
+use taranaki_core::renderer::RenderConfiguration;
 
 pub fn parse_command_line() -> RenderConfiguration {
     let matches = App::new("Taranaki")
@@ -16,21 +16,7 @@ pub fn parse_command_line() -> RenderConfiguration {
                 .value_name("FILE")
                 .about("Output filename, supported formats are (png/exr/jpg/tiff/gif/ppm) [default: *.exr]")
                 .takes_value(true),
-        ).arg(
-            Arg::new("debugx")
-                .short('x')
-                .long("debugx")
-                .about("Debug pixel x value")
-                .default_value("-1")
-                .takes_value(true),
-        ).arg(
-            Arg::new("debugy")
-                .short('y')
-                .long("debugY")
-                .about("Debug pixel y value")
-                .default_value("-1")
-                .takes_value(true),
-        ) 
+        )
         .arg(
             Arg::new("batch")
                 .short('b')
@@ -57,33 +43,6 @@ pub fn parse_command_line() -> RenderConfiguration {
 
     let singlethreaded: bool = matches.occurrences_of("singlethreaded") > 0;
     let batched: bool = matches.occurrences_of("batch") > 0;
-
-    // Both x and y debug pixels need to be specified to be a valid position
-    let debug_pixel: Option<(UInt, UInt)> = if matches.occurrences_of("debugx") > 0
-        && matches.occurrences_of("debugy") > 0
-    {
-        let debugx_string = matches.value_of("debugx").unwrap();
-        match debugx_string.parse::<UInt>() {
-            Ok(x) => {
-                let debugy_string = matches.value_of("debugy").unwrap();
-                match debugy_string.parse::<UInt>() {
-                Ok(y) => {
-                    // Out of bounds exceptions are handled in renderer.rs
-                    Some((x,y))
-                },
-                Err(_) => panic!("debugy : \"{}\" is not a valid unsigned integer (make sure you specified both x and y)", debugy_string)
-            }
-            }
-            Err(_) => panic!(
-                "debugx : \"{}\" is not a valid unsigned integer",
-                debugx_string
-            ),
-        }
-    } else if matches.occurrences_of("debugx") > 1 || matches.occurrences_of("debugy") > 1 {
-        panic!("You must specify both debugx and debugy for pixel debugging")
-    } else {
-        None
-    };
 
     let output_filename: PathBuf = match matches.value_of("output") {
         Some(output_filename) => {
@@ -116,11 +75,5 @@ pub fn parse_command_line() -> RenderConfiguration {
     std::env::set_var("TARANAKI_LOG_LEVEL", log_level);
 
     // RenderConfiguration::new(384, 216, 1024, 50, String::from("image.png"), false, true);
-    RenderConfiguration::new(
-        scene_filename,
-        output_filename,
-        singlethreaded || debug_pixel != None,
-        !batched && debug_pixel == None,
-        debug_pixel,
-    )
+    RenderConfiguration::new(scene_filename, output_filename, singlethreaded, !batched)
 }

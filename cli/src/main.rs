@@ -14,7 +14,7 @@ fn main() {
 
     info!("Running in CLI mode");
 
-    let (scene, film) = TnkiParser::load_scene(&config.scene_filename);
+    let (scene, film) = TnkiParser::load_scene(&config);
 
     let should_stop = Arc::new(AtomicBool::new(false));
     let ctrlhandler_should_stop = should_stop.clone();

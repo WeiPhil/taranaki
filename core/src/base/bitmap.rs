@@ -23,9 +23,9 @@ pub enum DataFormat {
     /// and thus not apply any gamma-compression/decompression when reading from disk.
     /// Plugins can use the same logic
     Auto,
-    /// Gamma-compressed sRGB values
+    /// Gamma-compressed sRGB values in [0,1]^3
     SRgb,
-    /// Gamma-compressed sRGB values with alpha channel
+    /// Gamma-compressed sRGB values with alpha channel in [0,1]^4
     SRgba,
     /// Non-compressed (linear) sRgb
     Rgb,
@@ -89,6 +89,7 @@ impl BitmapStorage {
     /// of consecutive values given by the pixel format and is expected in row-major order.
     /// For exemple a 2 by 3 image in DataFormat::Rgb would be given as the vector
     /// [r11,g11,b11,r12,g12,b12,r13,g13,b13,r21,g21,b21,...]
+    /// No guarantee is made on the passed data correctness (e.g. gamma-compressed values between 0 and 1 or negative values)
     pub fn new(data: Vec<Float>, resolution: Vector2s, data_format: DataFormat) -> BitmapStorage {
         if data_format == DataFormat::Auto {
             panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
@@ -115,6 +116,7 @@ impl BitmapStorage {
     }
 
     /// Create a new bitmap from a vector of three packed floats with the given resolution and pixel format
+    /// No guarantee is made on the passed data correctness (e.g. gamma-compressed values between 0 and 1 or negative values)
     pub fn new_float3(
         data: Vec<Vector3f>,
         resolution: Vector2s,
@@ -143,6 +145,7 @@ impl BitmapStorage {
     }
 
     /// Create a new bitmap from a vector of four packed floats with the given resolution and pixel format
+    /// No guarantee is made on the passed data correctness (e.g. gamma-compressed values between 0 and 1 or negative values)
     pub fn new_float4(
         data: Vec<Vector4f>,
         resolution: Vector2s,
@@ -171,6 +174,7 @@ impl BitmapStorage {
     }
 
     /// Create a new luminance bitmap with the given resolution
+    /// No guarantee is made on the passed data correctness (e.g. negative values)
     pub fn new_luminance(data: Vec<Float>, resolution: Vector2s) -> BitmapStorage {
         BitmapStorage {
             data,
@@ -299,22 +303,111 @@ impl BitmapStorage {
         Spectrum::from_slice(&self.data[offset..(offset + self.element_size)])
     }
 
-    pub fn write(&self, filename: &Path) {
+    /// Converts the current data to the specified format if the source and target format
+    /// have the same element size. For the special case of Spectrum data, the
+    /// conversion will first convert to Xyz tristimulus and then in the desired format if possible.
+    /// The conversion to a Spectrum is only possible in RGB mode, in spectral mode,
+    /// an adequate spectral uplifting method needs to be used in place.   
+    pub fn convert_into(&mut self, data_format: DataFormat) {
+        todo!()
+    }
+
+    /// This conversion function works similarly to `convert_into` but will discard the
+    /// specified channels. The channels index (starting from 0) must be present in the current format.
+    /// E.g. suppose the source format is SRgba and the desired target format is Raw2
+    /// with only the red and blue channel left, channels_idx would be &[1,3].
+    pub fn convert_into_lossy(&mut self, data_format: DataFormat, channels_idx: &[usize]) {
+        todo!()
+    }
+
+    /// This conversion function works similarly to `convert_into` but takes an additional
+    /// argument to specify the missing channel data. The extra data must match the current resolution
+    /// and assumes all the data of the first extra channel in the first index of the 2d slice in row-major
+    /// order : extra_data[0] = [first_new_channel_data],..., extra_data[i] = [ith_new_channel_data]
+    /// The `convert_after` boolean specifies wether the conversion to the new type should be applied before
+    /// or after adding the extra channels.
+    pub fn convert_into_with(
+        &mut self,
+        data_format: DataFormat,
+        extra_channel_data: &[&[Float]],
+        convert_after: bool,
+    ) {
+        todo!()
+    }
+
+    /// Write the data to disk if the format is compliant with the extension of the filename.
+    /// E.g. linear RGB values to exr or hdr format.
+    /// If auto_convert is true it will try to convert to an appropriate type given the extension.
+    /// E.g. linear RGB values written to a low dynamic range fileformat will be gamma-compressed.
+    pub fn write(&mut self, filename: &Path, auto_convert: bool) {
         let mut filename = filename.to_path_buf();
-        if filename.extension().and_then(OsStr::to_str) == Some("exr") {
-            self.write_exr(&filename);
-        } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
-            self.write_hdr(&filename);
-        } else if filename
-            .extension()
-            .map(|ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg")
-            .unwrap_or(false)
-        {
+        let extension_opt = filename.extension().and_then(OsStr::to_str);
+
+        if [Some("png"), Some("tiff"), Some("gif"), Some("jpg")].contains(&extension_opt) {
+            // Convert to LDR format if possible
+            if auto_convert {
+                match self.data_format {
+                    DataFormat::Rgb => self.convert_into(DataFormat::SRgb),
+                    DataFormat::Rgba => self.convert_into(DataFormat::SRgba),
+                    DataFormat::Spectrum => self.convert_into(DataFormat::SRgb),
+                    DataFormat::Luminance => {
+                        let luminance_clone = self.data.clone();
+                        self.convert_into_with(
+                            DataFormat::Raw3,
+                            &[&luminance_clone, &luminance_clone],
+                            false,
+                        )
+                    }
+                    DataFormat::SRgb | DataFormat::SRgba | DataFormat::Raw3 | DataFormat::Raw4 => {
+                        ()
+                    }
+                    format => panic!(
+                        "Can't auto convert format {:?} for {:?} image format!",
+                        format,
+                        extension_opt.unwrap()
+                    ),
+                }
+            }
+            // Write the LDR file
             self.write_png_gif_jpg_tiff(&filename);
-        } else {
-            warn!("Did not found any compatible image format, falling back to .exr");
-            filename.set_extension("exr");
-            self.write_exr(&filename);
+        } else if [Some("exr"), Some("hdr"), None].contains(&extension_opt) {
+            // Convert to HDR format if possible
+            if auto_convert {
+                match self.data_format {
+                    DataFormat::SRgb => self.convert_into(DataFormat::Rgb),
+                    DataFormat::SRgba => self.convert_into(DataFormat::Rgba),
+                    DataFormat::Spectrum => self.convert_into(DataFormat::Rgb),
+                    DataFormat::Luminance => {
+                        let luminance_clone = self.data.clone();
+                        self.convert_into_with(
+                            DataFormat::Raw3,
+                            &[&luminance_clone, &luminance_clone],
+                            false,
+                        )
+                    }
+                    DataFormat::Rgb
+                    | DataFormat::Rgba
+                    | DataFormat::Xyz
+                    | DataFormat::Xyza
+                    | DataFormat::Raw3
+                    | DataFormat::Raw4 => (),
+                    format => panic!(
+                        "Can't auto convert format {:?} for {:?} image format!",
+                        format,
+                        extension_opt.unwrap()
+                    ),
+                }
+            }
+            // Write the HDR file
+            if extension_opt == Some("hdr") {
+                self.write_hdr(&filename);
+            } else {
+                if extension_opt.is_none() {
+                    filename.set_extension("exr");
+                    warn!("Did not found any compatible image format, falling back to .exr");
+                }
+                self.write_exr(&filename);
+            }
         }
     }
 
@@ -407,7 +500,7 @@ impl BitmapStorage {
     /// Writes png, gif, jpg and tiff files to the disk in sRgb
     fn write_png_gif_jpg_tiff(&self, filename: &Path) {
         match self.data_format {
-            DataFormat::Rgb => {
+            DataFormat::Rgb | DataFormat::Raw3 => {
                 let buffer: Vec<u8> = self
                     .data
                     .chunks_exact(3)
@@ -751,7 +844,8 @@ fn read_write() {
     let mut output_filename = root_path.clone();
     output_filename.push("tests/data/color_5x7_out.exr");
 
-    BitmapStorage::new(bitmap.data, bitmap.resolution, DataFormat::Rgb).write(&output_filename);
+    BitmapStorage::new(bitmap.data, bitmap.resolution, DataFormat::Rgb)
+        .write(&output_filename, true);
 
     let bitmap = BitmapStorage::load_from_file(&output_filename, DataFormat::Auto);
     let output_data = bitmap.data.clone();

@@ -55,7 +55,7 @@ pub struct Film {
     pub filter: RecFilter,
     /// A precomputed table of filter values for fast lookup
     filter_table: Vec<Float>,
-    /// The pixel format in which the bitmap film stores the rendered image
+    /// How the stored film should be written to disk
     pub output_format: DataFormat,
 }
 
@@ -65,7 +65,7 @@ gen_struct_config!(FilmConfig for Film, {
     crop_region: Option<Bbox2uConfig> where "default_crop_region" = None,
     filter: RecFilterConfig where "default_filter" = RecFilterConfig::Gaussian(GaussianConfig::default()),
     #[serde(deserialize_with="from_data_format")]
-    output_format: DataFormat where "default_output_format" = DataFormat::Rgb,
+    output_format: DataFormat where "default_output_format" = DataFormat::Auto,
 });
 
 impl Film {
@@ -193,11 +193,25 @@ impl Film {
                 }
             })
             .collect();
-        BitmapStorage::new(
+
+        // The film internally always stores the estimates in XYZ
+        // If auto was specified we convert the bitmap to RGB values
+        let mut bitmap = BitmapStorage::new(
             flattened_data,
             Vector2s::new(self.resolution.x as usize, self.resolution.y as usize),
-            self.output_format,
-        )
+            DataFormat::Xyz,
+        );
+        if self.output_format == DataFormat::Xyz {
+            return bitmap;
+        }
+
+        let output_format = if self.output_format == DataFormat::Auto {
+            DataFormat::Rgb
+        } else {
+            self.output_format
+        };
+        bitmap.convert_into(output_format);
+        bitmap
     }
 }
 

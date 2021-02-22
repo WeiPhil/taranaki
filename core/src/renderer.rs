@@ -1,7 +1,12 @@
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use crate::{
-    base::{bitmap::BitmapStorage, spectrum::Spectrum, vector::*, Float, UInt},
+    base::{
+        bitmap::{BitmapStorage, DataFormat},
+        spectrum::Spectrum,
+        vector::*,
+        Float, UInt,
+    },
     film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
@@ -33,8 +38,6 @@ pub struct RenderConfiguration {
     pub single_threaded: bool,
     /// Use progressive rendering
     pub progressive: bool,
-    /// Output only the specified pixel if not None (debug)
-    pub debug_pixel: Option<(UInt, UInt)>,
 }
 
 impl RenderConfiguration {
@@ -43,14 +46,12 @@ impl RenderConfiguration {
         output_filename: PathBuf,
         single_threaded: bool,
         progressive: bool,
-        debug_pixel: Option<(UInt, UInt)>,
     ) -> RenderConfiguration {
         RenderConfiguration {
             scene_filename,
             output_filename,
             single_threaded,
             progressive,
-            debug_pixel,
         }
     }
 }
@@ -80,7 +81,7 @@ impl Renderer {
         let render_time = Instant::now();
 
         // Render using either progressive or batch rendering
-        let bitmap = if self.use_progressive {
+        let mut bitmap = if self.use_progressive {
             self.progressive_render()
         } else {
             self.batch_render()
@@ -94,7 +95,12 @@ impl Renderer {
         }
 
         info!("Writting {:?} to disk...", self.config.output_filename);
-        bitmap.write(&self.config.output_filename);
+
+        bitmap.write(
+            &self.config.output_filename,
+            DataFormat::Auto == self.film.output_format,
+        );
+
         info!("Done!");
     }
 

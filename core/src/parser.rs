@@ -2,6 +2,7 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     film::Film,
     integrators::{Integrator, SamplingIntegratorConfig},
+    renderer::RenderConfiguration,
     samplers::SamplerConfig,
     scene::Scene,
     sensors::Sensor,
@@ -76,7 +77,8 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_scene(filename: &Path) -> (Scene, Arc<Film>) {
+    pub fn load_scene(render_config: &RenderConfiguration) -> (Scene, Arc<Film>) {
+        let filename = &render_config.scene_filename;
         info!("Loading scene from {:?}..", &filename);
 
         let toml_string =
@@ -97,6 +99,9 @@ impl TnkiParser {
         let scene_name = config.name.clone();
 
         let scene_film = TnkiParser::load_scene_from_config(config);
+
+        // TODO: check that the film has a format that corresponds to the output filename to avoid
+        // rendering when an incorrect combination is specified in advance.
 
         std::env::set_current_dir(current_working_dir)
             .expect("Could not set saved working directory");
