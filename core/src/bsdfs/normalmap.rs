@@ -3,7 +3,7 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        bitmap::ImageSourceType,
+        bitmap::DataFormat,
         frame::Frame,
         optics::reflect_around,
         records::ItsRecord,
@@ -53,8 +53,8 @@ impl NormalMap {
         // Normal maps are usually authored in linear space, change the source to be
         // assumed linear if the user didn't specified a specific source
         if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {
-            if bitmap_config.source == ImageSourceType::Auto {
-                bitmap_config.source = ImageSourceType::Linear;
+            if bitmap_config.format == DataFormat::Auto {
+                bitmap_config.format = DataFormat::Raw3;
             }
         }
         let mut strategy = config.strategy;
@@ -80,7 +80,7 @@ impl NormalMap {
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {
         // Evaluate the texture to get the normal (assuming local coordinates) and rescale it to be between -1 and 1
-        let mut n = 2.0 * self.texture.eval_vector3f(&its.uv) - Vector3f::repeat(1.0);
+        let mut n = 2.0 * self.texture.eval_float3(&its.uv) - Vector3f::repeat(1.0);
 
         if let NormalMapStrategy::Flip = self.strategy {
             if its.wi.dot(&n) <= 0.0 {

@@ -105,6 +105,7 @@ impl TnkiParser {
             "" => info!("Scene loaded!"),
             name => info!("Scene loaded! ({})", name),
         }
+        debug!("\n{:#?}", scene_film.0);
 
         scene_film
     }

@@ -26,5 +26,5 @@ void main() {
   vec4 tex_color = texture(tex, tex_coord);
   // Divide the radiance values by the alpha channel representing the weights
   tex_color.xyz /= tex_color.w;
-  color = vec4(tex_color.xyz, 1.0);
+  color = vec4(linear_to_srgb(tex_color.xyz), 1.0);
 }

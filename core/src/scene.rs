@@ -15,7 +15,6 @@ use std::{fmt::Debug, sync::Arc};
     A datastructure containing both the geometry of the scene (with all its attached shaders)
     and a sensor type independent of the geometry involved in the scene.
 **/
-#[derive(Debug)]
 pub struct Scene {
     /// An indicative name for a scene
     pub name: String,
@@ -102,5 +101,20 @@ impl Scene {
 
     pub fn bbox(&self) -> Option<Bbox3f> {
         self.kdtree.bbox()
+    }
+}
+
+impl Debug for Scene {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Scene")
+            .field("name", &self.name)
+            .field("kdtree", &self.kdtree)
+            .field("sensor", &self.sensor)
+            .field("integrator", &self.integrator)
+            .field("sampler", &self.sampler)
+            .field("lighthierarchy", &self.lighthierarchy)
+            .field("shapes", &String::from("(omitted)"))
+            .field("emitters", &String::from("(omitted)"))
+            .finish()
     }
 }

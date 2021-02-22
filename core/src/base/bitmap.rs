@@ -1,5 +1,9 @@
-use super::color;
+use super::{
+    color,
+    spectrum::{Spectrum, SPECTRUM_SAMPLES},
+};
 use crate::base::{vector::*, Float};
+use core::panic;
 use exr::prelude as exrs;
 use exr::prelude::*;
 use image::codecs::hdr;
@@ -12,60 +16,180 @@ use std::{
     path::Path,
 };
 
-#[derive(Clone, Debug, Copy, PartialEq)]
-pub enum PixelFormat {
+#[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
+pub enum DataFormat {
+    /// The auto format usually converts image read from disk into linear rgb.
+    /// Howevever, normal maps and bump maps will automatically use the Raw3 representation
+    /// and thus not apply any gamma-compression/decompression when reading from disk.
+    /// Plugins can use the same logic
+    Auto,
+    /// Gamma-compressed sRGB values
+    SRgb,
+    /// Gamma-compressed sRGB values with alpha channel
+    SRgba,
+    /// Non-compressed (linear) sRgb
     Rgb,
+    /// Non-compressed (linear) sRgb with alpha channel
     Rgba,
+    /// XYZ tristimulus values (CIE 1931)
     Xyz,
+    /// XYZ tristimulus values (CIE 1931) with alpha channel
     Xyza,
-    Luminance, // 3 channels with the same brightness value
+    /// Percieved brightness (luminance)
+    Luminance,
+    /// Raw data in packets of four with no associated color space
+    Raw4,
+    /// Raw data in packets of three with no associated color space
+    Raw3,
+    /// Raw data in packets of two with no associated color space
+    Raw2,
+    /// Raw data with no associated color space
+    Raw,
+    /// Special format that stores spectrum data.
+    /// If the Rgb mode is used this is equivalent to the RGB format,
+    /// if the Spectral mode is used it will either represent raw spectral data
+    /// or uplifted rgb data.
+    Spectrum,
 }
 
-#[derive(Clone, Debug, Copy, Serialize, PartialEq)]
-pub enum ImageSourceType {
-    Auto,
-    SRgb,
-    Linear,
+impl DataFormat {
+    pub fn element_size(&self) -> usize {
+        match self {
+            DataFormat::Auto => panic!("DataFormat::Auto has no associated size!"),
+            DataFormat::SRgb => 3,
+            DataFormat::SRgba => 4,
+            DataFormat::Rgb => 3,
+            DataFormat::Rgba => 4,
+            DataFormat::Xyz => 3,
+            DataFormat::Xyza => 4,
+            DataFormat::Luminance => 1,
+            DataFormat::Raw4 => 4,
+            DataFormat::Raw3 => 3,
+            DataFormat::Raw2 => 2,
+            DataFormat::Raw => 1,
+            DataFormat::Spectrum => SPECTRUM_SAMPLES,
+        }
+    }
 }
 
 #[derive(Clone)]
-pub struct Bitmap {
-    data: Vec<Color3f>,   // pixel color data
-    resolution: Vector2s, // (x,y)
-    pixel_format: PixelFormat,
+pub struct BitmapStorage {
+    /// Raw floating point data stored in row-major order
+    data: Vec<Float>,
+    /// x and y resolution, respectively width and height of the underlying data
+    resolution: Vector2s,
+    /// The format in which the data is stored
+    data_format: DataFormat,
+    /// The number of floats represented by the underlying data
+    element_size: usize,
 }
 
-impl Bitmap {
-    /// Create a new Bitmap from raw data with given resolution
-    pub fn new(data: Vec<Color3f>, resolution: Vector2s) -> Bitmap {
-        Bitmap {
+impl BitmapStorage {
+    /// Create a new bitmap from floating point data. The data is interpreted as a vector
+    /// of consecutive values given by the pixel format and is expected in row-major order.
+    /// For exemple a 2 by 3 image in DataFormat::Rgb would be given as the vector
+    /// [r11,g11,b11,r12,g12,b12,r13,g13,b13,r21,g21,b21,...]
+    pub fn new(data: Vec<Float>, resolution: Vector2s, data_format: DataFormat) -> BitmapStorage {
+        if data_format == DataFormat::Auto {
+            panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
+        }
+        BitmapStorage {
             data,
             resolution,
-            pixel_format: PixelFormat::Rgb,
+            data_format,
+            element_size: data_format.element_size(),
         }
     }
 
-    /// Create a new grayscale Bitmap from raw data with given resolution
-    pub fn new_grayscale(data: Vec<Float>, resolution: Vector2s) -> Bitmap {
-        let data = data.iter().map(|&value| Color3f::repeat(value)).collect();
-
-        Bitmap {
-            data,
+    /// Create a new bitmap from a vector of spectrum with the given resolution and pixel format
+    pub fn new_spectrum(data: Vec<Spectrum>, resolution: Vector2s) -> BitmapStorage {
+        BitmapStorage {
+            data: data
+                .into_iter()
+                .flat_map(|value| value.data().into_iter())
+                .collect(),
             resolution,
-            pixel_format: PixelFormat::Luminance,
+            data_format: DataFormat::Spectrum,
+            element_size: DataFormat::Spectrum.element_size(),
         }
     }
 
-    /// Create a bitmap from an image file
-    pub fn from_file(filename: &Path, source: ImageSourceType) -> Bitmap {
+    /// Create a new bitmap from a vector of three packed floats with the given resolution and pixel format
+    pub fn new_float3(
+        data: Vec<Vector3f>,
+        resolution: Vector2s,
+        data_format: DataFormat,
+    ) -> BitmapStorage {
+        if data_format == DataFormat::Auto {
+            panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
+        }
+        debug_assert!([
+            DataFormat::SRgb,
+            DataFormat::Rgb,
+            DataFormat::Xyz,
+            DataFormat::Raw3
+        ]
+        .contains(&data_format));
+
+        BitmapStorage {
+            data: data
+                .into_iter()
+                .flat_map(|value| value.data.into_iter())
+                .collect(),
+            resolution,
+            data_format: DataFormat::Rgb,
+            element_size: DataFormat::Rgb.element_size(),
+        }
+    }
+
+    /// Create a new bitmap from a vector of four packed floats with the given resolution and pixel format
+    pub fn new_float4(
+        data: Vec<Vector4f>,
+        resolution: Vector2s,
+        data_format: DataFormat,
+    ) -> BitmapStorage {
+        if data_format == DataFormat::Auto {
+            panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
+        }
+        debug_assert!([
+            DataFormat::SRgba,
+            DataFormat::Rgba,
+            DataFormat::Xyza,
+            DataFormat::Raw4
+        ]
+        .contains(&data_format));
+
+        BitmapStorage {
+            data: data
+                .into_iter()
+                .flat_map(|value| value.data.into_iter())
+                .collect(),
+            resolution,
+            data_format: DataFormat::Rgba,
+            element_size: DataFormat::Rgba.element_size(),
+        }
+    }
+
+    /// Create a new luminance bitmap with the given resolution
+    pub fn new_luminance(data: Vec<Float>, resolution: Vector2s) -> BitmapStorage {
+        BitmapStorage {
+            data,
+            resolution,
+            data_format: DataFormat::Luminance,
+            element_size: DataFormat::Luminance.element_size(),
+        }
+    }
+
+    /// Create a bitmap from an image file and stores it in the given pixel format
+    pub fn load_from_file(filename: &Path, data_format: DataFormat) -> BitmapStorage {
         let bitmap = if filename
             .extension()
             .map(|ext| ext == "exr")
             .unwrap_or(false)
         {
-            Bitmap::load_exr(&filename, source)
+            BitmapStorage::load_exr(&filename, data_format)
         } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
-            Bitmap::load_hdr(&filename, source)
+            BitmapStorage::load_hdr(&filename, data_format)
         } else if filename
             .extension()
             .map(|ext| {
@@ -73,7 +197,7 @@ impl Bitmap {
             })
             .unwrap_or(false)
         {
-            Bitmap::load_png_gif_jpg_tiff(&filename, source)
+            BitmapStorage::load_png_gif_jpg_tiff(&filename, data_format)
         } else {
             panic!("Unsupported image file format {:#?}!", filename.extension());
         };
@@ -83,36 +207,96 @@ impl Bitmap {
         bitmap
     }
 
-    pub fn format(&self) -> PixelFormat {
-        self.pixel_format
+    /// Returns the underlying pixel format in which the data is stored
+    pub fn format(&self) -> DataFormat {
+        self.data_format
     }
 
+    /// Returns the width of the bitmap
     pub fn width(&self) -> usize {
         self.resolution.x
     }
 
+    /// Returns the height of the bitmap
     pub fn height(&self) -> usize {
         self.resolution.y
     }
 
+    /// Returns the resolution of the bitmap
     pub fn resolution(&self) -> &Vector2s {
         &self.resolution
     }
 
-    pub fn data(&self) -> &Vec<Color3f> {
+    /// Returns a reference to the data stored
+    pub fn data(&self) -> &[Float] {
         &self.data
     }
 
-    pub fn at(&self, x: usize, y: usize) -> &Color3f {
-        &self.data[self.resolution.x * y + x]
+    /// Returns a reference to the data stored
+    pub fn num_(&self) -> &[Float] {
+        &self.data
     }
 
-    pub fn compute_mean(&self) -> Color3f {
-        let mut mean = Color3f::zeros();
-        for rgb in &self.data {
-            mean += rgb;
-        }
-        (1.0 / self.data.len() as Float) * mean
+    /// Returns a slice from the underlying data at position (x,y)
+    /// The size of the slice is directly determined by the underlying
+    /// pixel format.
+    pub fn data_at(&self, x: usize, y: usize) -> &[Float] {
+        let offset = (self.resolution.x * y + x) * self.element_size;
+        &self.data[offset..(offset + self.element_size)]
+    }
+
+    /// Returns the float at position (x,y). Note there is no extra check
+    /// on the pixel format to match the output type to avoid extra runtime costs.
+    /// It is the callers responsability to call this function accordingly.
+    pub fn float_at(&self, x: usize, y: usize) -> Float {
+        self.data[(self.resolution.x * y + x) * self.element_size]
+    }
+
+    /// Returns a Vector3f/Color3f at position (x,y). Note there is no extra check
+    /// on the pixel format to match the output type to avoid extra runtime costs.
+    /// It is the callers responsability to call this function accordingly.
+    pub fn float3_at(&self, x: usize, y: usize) -> Vector3f {
+        debug_assert!([
+            DataFormat::SRgb,
+            DataFormat::Rgb,
+            DataFormat::Xyz,
+            DataFormat::Raw3
+        ]
+        .contains(&self.data_format));
+        let offset = (self.resolution.x * y + x) * self.element_size;
+        Vector3f::new(
+            self.data[offset],
+            self.data[offset + 1],
+            self.data[offset + 2],
+        )
+    }
+
+    /// Returns a Vector4f/Color4f at position (x,y). Note there is no extra check
+    /// on the pixel format to match the output type to avoid extra runtime costs.
+    /// It is the callers responsability to call this function accordingly.
+    pub fn float4_at(&self, x: usize, y: usize) -> Vector4f {
+        debug_assert!([
+            DataFormat::SRgba,
+            DataFormat::Rgba,
+            DataFormat::Xyza,
+            DataFormat::Raw4
+        ]
+        .contains(&self.data_format));
+        let offset = (self.resolution.x * y + x) * self.element_size;
+        Vector4f::new(
+            self.data[offset],
+            self.data[offset + 1],
+            self.data[offset + 2],
+            self.data[offset + 3],
+        )
+    }
+
+    /// Returns a Spectrum at position (x,y). Note there is no extra check
+    /// on the pixel format to match the output type to avoid extra runtime costs.
+    /// It is the callers responsability to call this function accordingly.
+    pub fn spectrum_at(&self, x: usize, y: usize) -> Spectrum {
+        let offset = (self.resolution.x * y + x) * self.element_size;
+        Spectrum::from_slice(&self.data[offset..(offset + self.element_size)])
     }
 
     pub fn write(&self, filename: &Path) {
@@ -134,8 +318,14 @@ impl Bitmap {
         }
     }
 
-    /// Loads png, gif, jpg and tiff files from disk and stores them in an internal Bitmap structure
-    fn load_png_gif_jpg_tiff(filename: &Path, source: ImageSourceType) -> Bitmap {
+    /// Loads png, gif, jpg and tiff files from disk. When the data format is set to Auto the read data
+    /// is stored into linear RGB colors by uncompressing the gamma-compressed data (assuming sRGB gamma-compressed image data).
+    /// If an explicit format was specified the gamma-compressed data is not converted but the internal format
+    /// is set to the one specified.
+    /// Only Data formats of size three (or fours if an alpha channel is present) are valid
+    /// data formats. If a conversion is needed, e.g. to luminance, the `convert` function should
+    /// be used instead after the bitmap was created.
+    fn load_png_gif_jpg_tiff(filename: &Path, mut data_format: DataFormat) -> BitmapStorage {
         let file = File::open(filename).expect("Problem opening the image file");
 
         let extension = filename.extension().and_then(OsStr::to_str);
@@ -158,101 +348,243 @@ impl Bitmap {
         let image = image::load(buf, image_format).unwrap();
 
         let normalization = 1.0 / 255.0;
-        let image = image.into_rgb8();
+        let image = image.into_rgba8();
         let resolution = Vector2s::new(image.width() as usize, image.height() as usize);
         let raw_data = image.into_raw();
+
+        let mut uncompress_gamma = false;
+        if let DataFormat::Auto = data_format {
+            data_format = DataFormat::Rgb;
+            uncompress_gamma = true;
+        }
+        let element_size = data_format.element_size();
+
         let data = raw_data
-            .chunks_exact(3)
-            .map(|rgb| {
+            .chunks_exact(4)
+            .flat_map(|rgba| {
                 // we just assume srgb profile images which is a good approximation in most case
                 // the best is still to use exrs or hdrs!
-                match source {
-                    ImageSourceType::Linear => {
-                        Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
-                            * normalization
+                match element_size {
+                    3 => {
+                        if uncompress_gamma {
+                            let linear_rgb = color::srgb_to_linear(
+                                &(Color3f::new(
+                                    rgba[0] as Float,
+                                    rgba[1] as Float,
+                                    rgba[2] as Float,
+                                ) * normalization),
+                            );
+                            vec![linear_rgb[0], linear_rgb[1], linear_rgb[2]].into_iter()
+                        } else {
+                            vec![
+                                rgba[0] as Float * normalization,
+                                rgba[1] as Float * normalization,
+                                rgba[2] as Float * normalization,
+                            ]
+                            .into_iter()
+                        }
                     }
-                    _ => color::srgb_to_linear(
-                        &(Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float)
-                            * normalization),
-                    ),
+                    4 => vec![
+                        rgba[0] as Float * normalization,
+                        rgba[1] as Float * normalization,
+                        rgba[2] as Float * normalization,
+                        rgba[3] as Float * normalization,
+                    ]
+                    .into_iter(),
+                    _ => panic!("Unsupported data_format {:?}", data_format),
                 }
             })
             .collect();
-        Bitmap {
+
+        BitmapStorage {
             data,
             resolution,
-            pixel_format: PixelFormat::Rgb,
+            data_format: DataFormat::Rgb,
+            element_size: DataFormat::Rgb.element_size(),
         }
     }
 
-    /// Writes png, gif, jpg and tiff files to the disk
+    /// Writes png, gif, jpg and tiff files to the disk in sRgb
     fn write_png_gif_jpg_tiff(&self, filename: &Path) {
-        if self.pixel_format != PixelFormat::Rgb && self.pixel_format != PixelFormat::Luminance {
-            panic!("Unsupported pixel_format {:?}", self.pixel_format);
-        }
-
-        // We make sure to invert the y axis to write the image correctly
-        let buffer: Vec<u8> = self
-            .data
-            .iter()
-            .flat_map::<Vec<Float>, _>(|&linear_color| {
-                (color::linear_to_srgb(&linear_color) * 255.0)
+        match self.data_format {
+            DataFormat::Rgb => {
+                let buffer: Vec<u8> = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|rgb| {
+                        (color::linear_to_srgb(&Color3f::new(rgb[0], rgb[1], rgb[2])) * 255.0)
+                            .data
+                            .into_iter()
+                    })
+                    .map(|value| value as u8)
+                    .collect();
+                image::save_buffer(
+                    filename,
+                    &buffer[..],
+                    self.resolution.x as u32,
+                    self.resolution.y as u32,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap()
+            }
+            DataFormat::Xyz => {
+                let buffer: Vec<u8> = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|rgb| {
+                        (color::linear_to_srgb(&color::xyz_to_rgb(&Color3f::new(
+                            rgb[0], rgb[1], rgb[2],
+                        ))) * 255.0)
+                            .data
+                            .into_iter()
+                    })
+                    .map(|value| value as u8)
+                    .collect();
+                image::save_buffer(
+                    filename,
+                    &buffer[..],
+                    self.resolution.x as u32,
+                    self.resolution.y as u32,
+                    image::ColorType::Rgb8,
+                )
+                .unwrap()
+            }
+            DataFormat::Rgba => {
+                let buffer: Vec<u8> = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|rgba| {
+                        let linear =
+                            color::linear_to_srgb(&Color3f::new(rgba[0], rgba[1], rgba[2])) * 255.0;
+                        Color4f::new(linear.x, linear.y, linear.z, rgba[3])
+                            .data
+                            .into_iter()
+                    })
+                    .map(|value| value as u8)
+                    .collect();
+                image::save_buffer(
+                    filename,
+                    &buffer[..],
+                    self.resolution.x as u32,
+                    self.resolution.y as u32,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap()
+            }
+            DataFormat::Xyza => {
+                let buffer: Vec<u8> = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|rgba| {
+                        let linear = color::linear_to_srgb(&color::rgb_to_xyz(&Color3f::new(
+                            rgba[0], rgba[1], rgba[2],
+                        ))) * 255.0;
+                        Color4f::new(linear.x, linear.y, linear.z, rgba[3])
+                            .data
+                            .into_iter()
+                    })
+                    .map(|value| value as u8)
+                    .collect();
+                image::save_buffer(
+                    filename,
+                    &buffer[..],
+                    self.resolution.x as u32,
+                    self.resolution.y as u32,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap()
+            }
+            DataFormat::Luminance => {
+                let buffer: Vec<u8> = self
+                    .data
                     .iter()
-                    .cloned()
-                    .collect()
-            })
-            .map(|value| value as u8)
-            .collect();
+                    .flat_map(|lum| {
+                        (color::linear_to_srgb(&Color3f::new(*lum, *lum, *lum)) * 255.0)
+                            .data
+                            .into_iter()
+                    })
+                    .map(|value| value as u8)
+                    .collect();
 
-        image::save_buffer(
-            filename,
-            &buffer[..],
-            self.resolution.x as u32,
-            self.resolution.y as u32,
-            image::ColorType::Rgb8,
-        )
-        .unwrap()
+                image::save_buffer(
+                    filename,
+                    &buffer[..],
+                    self.resolution.x as u32,
+                    self.resolution.y as u32,
+                    image::ColorType::L8,
+                )
+                .unwrap()
+            }
+            _ => panic!("Unsupported data_format {:?}", self.data_format),
+        }
     }
 
-    /// Loads an openexr image from the specified filename on disk
-    fn load_exr(filename: &Path, source: ImageSourceType) -> Bitmap {
+    /// Loads an exr image from the disk. When the data format is set to Auto the read data
+    /// is stored into linear RGB colors. If an explicit format was specified the data is
+    /// simply read as a linear RGB color but sets the internal format to the one specified.
+    /// Only Data formats of size three (or fours if an alpha channel is present) are valid
+    /// data formats. If a conversion is needed, e.g. to luminance, the `convert` function should
+    /// be used instead after the bitmap was created.
+    fn load_exr(filename: &Path, mut data_format: DataFormat) -> BitmapStorage {
+        if let DataFormat::Auto = data_format {
+            data_format = DataFormat::Rgb;
+        }
+        let element_size = data_format.element_size();
+
         let image = exrs::read_first_rgba_layer_from_file(
             filename,
-            |resolution, _channels: &RgbaChannels| {
-                let empty_line = vec![Color3f::zeros(); resolution.width()];
-                vec![empty_line; resolution.height()]
+            move |resolution, channels: &RgbaChannels| {
+                if element_size == 4 && channels.3.is_none() {
+                    warn!(
+                        "The exr doesn't contain any alpha channel, using a default value of 1.0"
+                    );
+                }
+                (
+                    vec![0.0 as Float; resolution.0 * resolution.1 * element_size],
+                    resolution,
+                )
             },
-            move |pixel_vector: &mut Vec<Vec<Color3f>>,
-                  position,
-                  (r, g, b, _a): (f32, f32, f32, f32)| {
-                pixel_vector[position.y()][position.x()] = match source {
-                    ImageSourceType::SRgb => {
-                        color::srgb_to_linear(&Color3f::new(r as Float, g as Float, b as Float))
+            move |(pixel_vector, resolution): &mut (Vec<Float>, Vec2<usize>),
+                  pos: Vec2<usize>,
+                  (r, g, b, a): (f32, f32, f32, f32)| {
+                let offset = (resolution.0 * pos.1 + pos.0) * element_size;
+                match element_size {
+                    3 => {
+                        pixel_vector[offset] = r as Float;
+                        pixel_vector[offset + 1] = g as Float;
+                        pixel_vector[offset + 2] = b as Float;
                     }
-                    _ => Color3f::new(r as Float, g as Float, b as Float),
+                    4 => {
+                        pixel_vector[offset] = r as Float;
+                        pixel_vector[offset + 1] = g as Float;
+                        pixel_vector[offset + 2] = b as Float;
+                        pixel_vector[offset + 3] = a as Float;
+                    }
+                    _ => panic!("Unsupported data_format {:?}", data_format),
                 }
             },
         )
-        .unwrap();
-        let data_2d = image.layer_data.channel_data.pixels;
-        let resolution = Vector2s::new(data_2d[0].len(), data_2d.len());
+        .expect("At least one rgb/a layer must be present in the file!");
 
-        let data = data_2d.into_iter().flatten().collect::<Vec<Color3f>>();
-        Bitmap {
+        let (data, res) = image.layer_data.channel_data.pixels;
+        let resolution = Vector2s::new(res.0, res.1);
+
+        BitmapStorage {
             data,
             resolution,
-            pixel_format: PixelFormat::Rgb,
+            data_format,
+            element_size: data_format.element_size(),
         }
     }
 
     /// Writes an openexr image to the specified filename on disk
     fn write_exr(&self, filename: &Path) {
-        if self.pixel_format != PixelFormat::Rgb && self.pixel_format != PixelFormat::Luminance {
-            panic!("Unsupported pixel_format {:?}", self.pixel_format);
+        if self.data_format != DataFormat::Rgb && self.data_format != DataFormat::Xyz {
+            panic!("Unsupported data_format {:?}", self.data_format);
         }
 
         let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
-            let pixel = self.at(position.x(), position.y());
+            let pixel = self.float3_at(position.x(), position.y());
             (pixel[0] as f32, pixel[1] as f32, pixel[2] as f32)
         };
 
@@ -272,8 +604,18 @@ impl Bitmap {
             .unwrap();
     }
 
-    /// Loads an hdr image from the specified filename on disk
-    fn load_hdr(filename: &Path, source: ImageSourceType) -> Bitmap {
+    /// Loads an hdr image from the disk. When the data format is set to Auto the read data
+    /// is stored into linear RGB colors. If an explicit format was specified the data is
+    /// simply read as a linear RGB color but sets the internal format to the one specified.
+    /// Only Data formats of size three (or fours if an alpha channel is present) are valid
+    /// data formats, however alpha channels are not supported and simply set to 1.0.
+    /// If a conversion is needed, e.g. to luminance, the `convert` function should
+    /// be used instead after the bitmap was created.
+    fn load_hdr(filename: &Path, mut data_format: DataFormat) -> BitmapStorage {
+        if let DataFormat::Auto = data_format {
+            data_format = DataFormat::Rgb;
+        }
+
         let file = File::open(filename).unwrap();
         let reader = BufReader::new(file);
 
@@ -283,39 +625,49 @@ impl Bitmap {
             hdr_decoder.metadata().height as usize,
         );
 
-        let mut data = Vec::with_capacity(resolution.x * resolution.y);
+        let element_size = data_format.element_size();
+        let mut data = Vec::with_capacity(resolution.x * resolution.y * data_format.element_size());
+
         for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
-            data.push(match source {
-                ImageSourceType::SRgb => color::srgb_to_linear(&Color3f::new(
-                    rgb[0] as Float,
-                    rgb[1] as Float,
-                    rgb[2] as Float,
-                )),
-                _ => Color3f::new(rgb[0] as Float, rgb[1] as Float, rgb[2] as Float),
-            });
+            match element_size {
+                3 => data.extend_from_slice(&[rgb[0] as Float, rgb[1] as Float, rgb[2] as Float]),
+                4 => {
+                    warn!("The hdr loader doesn't support alpha channels, using a default value of 1.0");
+                    data.extend_from_slice(&[
+                        rgb[0] as Float,
+                        rgb[1] as Float,
+                        rgb[2] as Float,
+                        1.0,
+                    ])
+                }
+                _ => panic!("Unsupported data_format {:?}", data_format),
+            }
         }
-        Bitmap {
+
+        BitmapStorage {
             data,
             resolution,
-            pixel_format: PixelFormat::Rgb,
+            data_format,
+            element_size: data_format.element_size(),
         }
     }
 
     /// Writes an hdr image from the specified filename on disk
     fn write_hdr(&self, filename: &Path) {
-        if self.pixel_format != PixelFormat::Rgb && self.pixel_format != PixelFormat::Luminance {
-            panic!("Unsupported pixel_format {:?}", self.pixel_format);
+        if self.data_format != DataFormat::Rgb && self.data_format != DataFormat::Xyz {
+            panic!("Unsupported data_format {:?}", self.data_format);
         }
 
         let buffer = BufWriter::new(File::create(&filename).unwrap());
         let hdr_encoder = hdr::HdrEncoder::new(buffer);
         let mut data = Vec::with_capacity(self.resolution.x * self.resolution.y);
 
-        for rgb in &self.data {
+        self.data.chunks_exact(3).for_each(|rgb| {
             data.push(image::Rgb {
                 0: [rgb[0] as f32, rgb[1] as f32, rgb[2] as f32],
-            });
-        }
+            })
+        });
+
         hdr_encoder
             .encode(
                 &data,
@@ -326,27 +678,39 @@ impl Bitmap {
     }
 }
 
-impl Debug for Bitmap {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(fmt, "Bitmap [ resolution = {:?} ]", self.resolution,)
+impl Debug for BitmapStorage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BitmapStorage")
+            .field("resolution", &self.resolution)
+            .field("data_format", &self.data_format)
+            .field("data", &String::from("(omitted)"))
+            .finish()
     }
 }
 
-/// Helper to safely parse the source type of an image
-pub fn from_image_source_type<'de, D: Deserializer<'de>>(
+/// Helper to safely parse the pixel type of an image
+pub fn from_data_format<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> std::result::Result<ImageSourceType, D::Error> {
+) -> std::result::Result<DataFormat, D::Error> {
     match toml::Value::deserialize(deserializer)? {
         toml::Value::String(value) => match value.as_ref() {
-            "linear" => Ok(ImageSourceType::Linear),
-            "srgb" => Ok(ImageSourceType::SRgb),
-            "auto" => Ok(ImageSourceType::Auto),
+            "auto" => Ok(DataFormat::Auto),
+            "rgb" => Ok(DataFormat::Rgb),
+            "rgba" => Ok(DataFormat::Rgba),
+            "xyz" => Ok(DataFormat::Xyz),
+            "xyza" => Ok(DataFormat::Xyza),
+            "luminance" => Ok(DataFormat::Luminance),
+            "raw4" => Ok(DataFormat::Raw4),
+            "raw3" => Ok(DataFormat::Raw3),
+            "raw2" => Ok(DataFormat::Raw2),
+            "raw" => Ok(DataFormat::Raw),
+            "spectrum" => Ok(DataFormat::Spectrum),
             _ => Err(de::Error::custom(
-                "source : expected one of 'linear', 'srgb' or 'auto'",
+                "DataFormat : expected one of 'rgb', 'rgba', 'xyz', 'xyza', 'luminance', 'raw4', 'raw3', 'raw2', 'raw' or 'spectrum'",
             )),
         },
         _ => Err(de::Error::custom(
-            "source : expected one of 'linear', 'srgb' or 'auto'",
+            "DataFormat : expected one of 'rgb', 'rgba', 'xyz', 'xyza', 'luminance', 'raw4', 'raw3', 'raw2', 'raw' or 'spectrum'",
         )),
     }
 }
@@ -358,18 +722,18 @@ fn bitmap_at_pos() {
     let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     filename.push("tests/data/color_5x7.exr");
 
-    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb);
 
-    assert_eq!(*bitmap.at(0, 0), Color3f::new(1.0, 0.0, 0.0));
-    assert_eq!(*bitmap.at(1, 0), Color3f::new(0.0, 0.0, 0.0));
-    assert_eq!(*bitmap.at(2, 0), Color3f::new(0.0, 1.0, 0.0));
-    assert_eq!(*bitmap.at(3, 0), Color3f::new(0.0, 1.0, 1.0));
-    assert_eq!(*bitmap.at(4, 0), Color3f::new(0.0, 0.0, 0.0));
-    assert_eq!(*bitmap.at(0, 1), Color3f::new(1.0, 1.0, 1.0));
-    assert_eq!(*bitmap.at(1, 1), Color3f::new(1.0, 0.0, 1.0));
-    assert_eq!(*bitmap.at(2, 1), Color3f::new(0.0, 1.0, 1.0));
-    assert_eq!(*bitmap.at(3, 1), Color3f::new(1.0, 1.0, 1.0));
-    assert_eq!(*bitmap.at(4, 1), Color3f::new(1.0, 0.0, 1.0));
+    assert_eq!(bitmap.float3_at(0, 0), Color3f::new(1.0, 0.0, 0.0));
+    assert_eq!(bitmap.float3_at(1, 0), Color3f::new(0.0, 0.0, 0.0));
+    assert_eq!(bitmap.float3_at(2, 0), Color3f::new(0.0, 1.0, 0.0));
+    assert_eq!(bitmap.float3_at(3, 0), Color3f::new(0.0, 1.0, 1.0));
+    assert_eq!(bitmap.float3_at(4, 0), Color3f::new(0.0, 0.0, 0.0));
+    assert_eq!(bitmap.float3_at(0, 1), Color3f::new(1.0, 1.0, 1.0));
+    assert_eq!(bitmap.float3_at(1, 1), Color3f::new(1.0, 0.0, 1.0));
+    assert_eq!(bitmap.float3_at(2, 1), Color3f::new(0.0, 1.0, 1.0));
+    assert_eq!(bitmap.float3_at(3, 1), Color3f::new(1.0, 1.0, 1.0));
+    assert_eq!(bitmap.float3_at(4, 1), Color3f::new(1.0, 0.0, 1.0));
 }
 
 #[test]
@@ -381,15 +745,15 @@ fn read_write() {
     let mut input_filename = root_path.clone();
     input_filename.push("tests/data/color_5x7.exr");
 
-    let bitmap = Bitmap::from_file(&input_filename, ImageSourceType::Auto);
+    let bitmap = BitmapStorage::load_from_file(&input_filename, DataFormat::Rgb);
     let input_data = bitmap.data.clone();
 
     let mut output_filename = root_path.clone();
     output_filename.push("tests/data/color_5x7_out.exr");
 
-    Bitmap::new(bitmap.data, bitmap.resolution).write(&output_filename);
+    BitmapStorage::new(bitmap.data, bitmap.resolution, DataFormat::Rgb).write(&output_filename);
 
-    let bitmap = Bitmap::from_file(&output_filename, ImageSourceType::Auto);
+    let bitmap = BitmapStorage::load_from_file(&output_filename, DataFormat::Auto);
     let output_data = bitmap.data.clone();
     std::fs::remove_file(output_filename).expect("Couldn't delete test output file");
     assert_eq!(input_data, output_data);

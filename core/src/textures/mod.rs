@@ -38,7 +38,7 @@ pub trait TexturePlugin {
     fn eval(&self, uv: &Point2f) -> Spectrum;
     /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
     /// ( This is usefull when using normal maps or bump maps for example)
-    fn eval_vector3f(&self, uv: &Point2f) -> Vector3f;
-    // Returns the mean value of the texture
+    fn eval_float3(&self, uv: &Point2f) -> Vector3f;
+    /// Returns the mean spectrum of the texture
     fn mean(&self) -> Spectrum;
 }

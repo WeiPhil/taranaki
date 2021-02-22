@@ -199,7 +199,8 @@ fn prepare_render_frame(
     let program = glium::Program::from_source(
         display,
         include_str!("../shaders/preview.vert"),
-        include_str!("../shaders/preview.frag"),
+        include_str!("../shaders/preview_xyz.frag"),
+        // include_str!("../shaders/preview.frag"),
         None,
     )
     .unwrap();

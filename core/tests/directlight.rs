@@ -31,11 +31,11 @@ mod directlight {
             for _ in 0..sample_count {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-                let ray = scene
+                let mut ray = scene
                     .sensor
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-                let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+                let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
                 ttest.add_value(radiance_estimate[0] as f64);
                 ttest.add_value(radiance_estimate[1] as f64);
                 ttest.add_value(radiance_estimate[2] as f64);
@@ -69,11 +69,11 @@ mod directlight {
             for _ in 0..sample_count {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-                let ray = scene
+                let mut ray = scene
                     .sensor
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-                let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+                let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
                 ttest.add_value(radiance_estimate[0] as f64);
                 ttest.add_value(radiance_estimate[1] as f64);
                 ttest.add_value(radiance_estimate[2] as f64);
@@ -107,11 +107,11 @@ mod directlight {
             for _ in 0..sample_count {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-                let ray = scene
+                let mut ray = scene
                     .sensor
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-                let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+                let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
                 ttest.add_value(radiance_estimate[0] as f64);
                 ttest.add_value(radiance_estimate[1] as f64);
                 ttest.add_value(radiance_estimate[2] as f64);
@@ -145,11 +145,11 @@ mod directlight {
             for _ in 0..sample_count {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-                let ray = scene
+                let mut ray = scene
                     .sensor
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-                let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+                let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
                 ttest.add_value(radiance_estimate[0] as f64);
                 ttest.add_value(radiance_estimate[1] as f64);
                 ttest.add_value(radiance_estimate[2] as f64);
@@ -183,11 +183,11 @@ mod directlight {
             for _ in 0..sample_count {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-                let ray = scene
+                let mut ray = scene
                     .sensor
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
-                let radiance_estimate = integrator.sample(ray, &scene, &mut sampler);
+                let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
                 ttest.add_value(radiance_estimate[0] as f64);
                 ttest.add_value(radiance_estimate[1] as f64);
                 ttest.add_value(radiance_estimate[2] as f64);

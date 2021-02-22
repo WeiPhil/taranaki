@@ -3,7 +3,7 @@ use std::vec;
 
 use crate::base::Float;
 
-use super::{bitmap::Bitmap, color, PI};
+use super::{bitmap::BitmapStorage, color, spectrum::ToRgb, PI};
 
 pub enum MipMapFilter {
     Nearest,
@@ -18,7 +18,10 @@ pub struct Mipmap {
 }
 
 impl Mipmap {
-    pub fn new(bitmap: &Bitmap, for_envmap: bool /*,filtering: MipMapFilter*/) -> Mipmap {
+    pub fn new(
+        bitmap: &BitmapStorage,
+        for_envmap: bool, /*,filtering: MipMapFilter*/
+    ) -> Mipmap {
         // TODO : Support arbitrary data in Mipmap not only Float
         let mut width = bitmap.width().next_power_of_two();
         let mut height = bitmap.height().next_power_of_two();
@@ -34,12 +37,12 @@ impl Mipmap {
         for y in 0..bitmap.height() {
             for x in 0..bitmap.width() {
                 if for_envmap {
-                    let lum = color::rgb_to_lum(bitmap.at(x, y));
+                    let lum = color::rgb_to_lum(&bitmap.spectrum_at(x, y).to_rgb());
                     let sin_theta = (PI * (y as Float + 0.5) / height as Float).sin();
                     mipmaps[0][x][y] = lum * sin_theta;
                 } else {
                     // TODO : Support arbitrary data in Mipmap not only Float
-                    mipmaps[0][x][y] = color::rgb_to_lum(bitmap.at(x, y));
+                    mipmaps[0][x][y] = color::rgb_to_lum(&bitmap.spectrum_at(x, y).to_rgb());
                 }
             }
         }
@@ -104,7 +107,7 @@ impl Mipmap {
 
 #[test]
 fn mipmap_construction() {
-    use super::bitmap::ImageSourceType;
+    use super::bitmap::{BitmapStorage, DataFormat};
     use super::vector::Vector2s;
     use std::path::PathBuf;
     // Reading a file and writing a file should result in the same image
@@ -113,7 +116,7 @@ fn mipmap_construction() {
     let mut filename = root_path.clone();
     filename.push("tests/data/test_ibl.hdr");
 
-    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb);
 
     let mipmap = Mipmap::new(&bitmap, true);
 
@@ -128,7 +131,7 @@ fn mipmap_construction() {
             }
         }
 
-        // Bitmap::new_grayscale(row_major_mip.clone(), res).write(&PathBuf::from(format!(
+        // Bitmap::new_luminance(row_major_mip.clone(), res).write(&PathBuf::from(format!(
         //     "../data/tests/tmp/{}_level_{}.exr",
         //     file, level
         // )));
@@ -141,7 +144,7 @@ fn mipmap_construction() {
                 .iter_mut()
                 .for_each(|val| *val *= normalization);
 
-            // Bitmap::new_grayscale(row_major_mip, res).write(&PathBuf::from(format!(
+            // Bitmap::new_luminance(row_major_mip, res).write(&PathBuf::from(format!(
             //     "../data/tests/tmp/{}_normalized_lum.exr",
             //     file,
             // )));
@@ -151,7 +154,7 @@ fn mipmap_construction() {
 
 #[test]
 fn level_normalization() {
-    use super::bitmap::ImageSourceType;
+    use super::bitmap::{BitmapStorage, DataFormat};
     use super::vector::Vector2s;
     use approx::abs_diff_eq;
     use std::path::PathBuf;
@@ -161,7 +164,7 @@ fn level_normalization() {
     let mut filename = root_path.clone();
     filename.push("tests/data/test_ibl.hdr");
 
-    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Auto);
 
     let mipmap = Mipmap::new(&bitmap, true);
 

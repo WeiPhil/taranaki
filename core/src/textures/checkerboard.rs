@@ -9,7 +9,7 @@ use std::fmt::Debug;
 
 /// A checkerboard texture given two colors, the uv_scale defines the frequency of the pattern
 /// TODO: Store spectrum representation!
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Checkerboard {
     color0: Color3f,
     color1: Color3f,
@@ -43,7 +43,7 @@ impl TexturePlugin for Checkerboard {
         }
     }
 
-    fn eval_vector3f(&self, uv: &Point2f) -> Vector3f {
+    fn eval_float3(&self, uv: &Point2f) -> Vector3f {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
             self.color0
@@ -54,16 +54,5 @@ impl TexturePlugin for Checkerboard {
 
     fn mean(&self) -> Spectrum {
         0.5 * (Spectrum::from_rgb(&self.color0) + Spectrum::from_rgb(&self.color1))
-    }
-}
-
-impl Debug for Checkerboard {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "CheckerboardTexture [ color0 = {}
-                            color1 = {} ]",
-            self.color0, self.color1
-        )
     }
 }

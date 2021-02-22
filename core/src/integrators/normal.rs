@@ -23,7 +23,7 @@ impl Default for NormalIntegrator {
 }
 
 impl SamplingIntegratorPlugin for NormalIntegrator {
-    fn sample(&self, ray: Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {
+    fn sample(&self, ray: &mut Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {
         if let Some(rec) = scene.ray_intersect(&ray) {
             Spectrum::from_slice(rec.sh_frame.n.abs().as_slice())
         } else {

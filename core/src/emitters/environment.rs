@@ -5,7 +5,7 @@ use crate::{
     base::records::PositionRecord,
     base::Float,
     base::{
-        bitmap::{from_image_source_type, ImageSourceType},
+        bitmap::{from_data_format, DataFormat},
         mipmap::Mipmap,
         records::Measure,
         spectrum::{Spectrum, Zero},
@@ -42,19 +42,21 @@ gen_struct_config!(EnvironmentConfig for Environment, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     uv_transform: Transform2Config where "default_uv_transform" = Transform2Config::default(),
-    #[serde(deserialize_with="from_image_source_type")]
-    source : ImageSourceType where "default_source" = ImageSourceType::Auto,
+    #[serde(deserialize_with="from_data_format")]
+    format : DataFormat where "default_format" = DataFormat::Rgb,
     rescale : Float where "default_rescale" = 1.0,
 });
 
 impl Environment {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(config: EnvironmentConfig) -> Environment {
+        // TODO: Support more!
+        assert!(config.format == DataFormat::Rgb);
         let env_map = BitmapTexture::new(BitmapTextureConfig::new(
             config.filename,
             config.uv_transform,
             config.rescale,
-            config.source,
+            config.format,
         ));
 
         // Create mipmap for hierarchicalwarp

@@ -1,5 +1,11 @@
-use crate::filters::gaussian::GaussianConfig;
-use crate::filters::RecFilterConfig;
+use crate::{
+    base::bitmap::{from_data_format, DataFormat},
+    filters::gaussian::GaussianConfig,
+};
+use crate::{
+    base::{bitmap::BitmapStorage, vector::Vector2s},
+    filters::RecFilterConfig,
+};
 use spin::Mutex;
 use spin::RwLock;
 
@@ -19,8 +25,8 @@ use crate::{
     samplers::SamplerPlugin,
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-
 use std::cmp::Ordering;
+use std::fmt::Debug;
 
 /// Film block size
 const BLOCK_SIZE: UInt = 32;
@@ -34,8 +40,6 @@ pub struct Pixel {
     // Sumed filter weights (sums to number of contributions for a box filter)
     pub filter_weights: Float,
 }
-
-#[derive(Debug)]
 pub struct Film {
     pub aspect_ratio: Float,
     pub resolution: Vector2u,
@@ -51,6 +55,8 @@ pub struct Film {
     pub filter: RecFilter,
     /// A precomputed table of filter values for fast lookup
     filter_table: Vec<Float>,
+    /// The pixel format in which the bitmap film stores the rendered image
+    pub output_format: DataFormat,
 }
 
 gen_struct_config!(FilmConfig for Film, {
@@ -58,6 +64,8 @@ gen_struct_config!(FilmConfig for Film, {
     width: UInt where "default_width" = 512,
     crop_region: Option<Bbox2uConfig> where "default_crop_region" = None,
     filter: RecFilterConfig where "default_filter" = RecFilterConfig::Gaussian(GaussianConfig::default()),
+    #[serde(deserialize_with="from_data_format")]
+    output_format: DataFormat where "default_output_format" = DataFormat::Rgb,
 });
 
 impl Film {
@@ -114,6 +122,7 @@ impl Film {
             pixels,
             filter,
             filter_table,
+            output_format: config.output_format,
         }
     }
 
@@ -169,22 +178,37 @@ impl Film {
     }
 
     /// Returns the image in the film after dividing by the filter weights
-    pub fn get_current_image(&self) -> Vec<Color3f> {
-        self.pixels
+    pub fn create_bitmap_from_film(&self) -> BitmapStorage {
+        let flattened_data: Vec<Float> = self
+            .pixels
             .iter()
-            .map(|p| {
+            .flat_map(|p| {
                 let pixel_read = p.read();
                 if pixel_read.filter_weights != 0.0 {
-                    pixel_read.radiance_estimate / pixel_read.filter_weights
+                    (pixel_read.radiance_estimate / pixel_read.filter_weights)
+                        .data
+                        .into_iter()
                 } else {
-                    Color3f::zeros()
+                    Color3f::zeros().data.into_iter()
                 }
             })
-            .collect::<Vec<Color3f>>()
+            .collect();
+        BitmapStorage::new(
+            flattened_data,
+            Vector2s::new(self.resolution.x as usize, self.resolution.y as usize),
+            self.output_format,
+        )
     }
 }
 
-#[derive(Debug)]
+impl Debug for Film {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Film")
+            .field("resolution", &self.cropped_res)
+            .finish()
+    }
+}
+
 pub struct FilmBlock<'film> {
     film: &'film Film,
     data: Vec<Pixel>,
@@ -197,6 +221,22 @@ pub struct FilmBlock<'film> {
     /// Pre-allocated vector of weights used for pixel filtering
     filter_weights_y: Vec<Float>,
     filter_lookup_rescale: Float,
+}
+
+impl Debug for FilmBlock<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FilmBlock")
+            .field("film", &self.film)
+            .field("data", &String::from("(omitted)"))
+            .field("bounds", &self.bounds)
+            .field("bounds_width", &self.bounds_width)
+            .field("bounds_height", &self.bounds_height)
+            .field("pixel_area", &self.pixel_area)
+            .field("filter_weights_x", &String::from("(omitted)"))
+            .field("filter_weights_y", &String::from("(omitted)"))
+            .field("filter_lookup_rescale", &self.filter_lookup_rescale)
+            .finish()
+    }
 }
 
 impl<'film> FilmBlock<'film> {

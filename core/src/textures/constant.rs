@@ -1,48 +1,51 @@
 use super::TexturePlugin;
 use crate::base::{
+    bitmap::BitmapStorage,
     spectrum::{FromRGB, Spectrum},
     vector::*,
 };
 use crate::gen_struct_config;
 use std::fmt::Debug;
 
-/// A constant texture
+/// A constant spectrum texture
 #[derive(Clone)]
 pub struct Constant {
-    color: Color3f,
+    constant_bitmap: BitmapStorage,
 }
 
-gen_struct_config!(ConstantConfig for Constant, { color: Color3f where "default_color" = Color3f::new(0.5,0.5,0.5) });
+gen_struct_config!(ConstantConfig for Constant, {
+    color: Color3f where "default_color" = Color3f::repeat(0.5),
+});
 
 impl Constant {
     /// Create a new constant texture with the given color
     pub fn new(config: ConstantConfig) -> Constant {
-        Constant {
-            color: config.color,
-        }
+        let constant_bitmap = BitmapStorage::new_spectrum(
+            vec![Spectrum::from_rgb(&config.color)],
+            Vector2s::new(1, 1),
+        );
+        Constant { constant_bitmap }
     }
 }
 
 impl TexturePlugin for Constant {
     fn eval(&self, _uv: &Point2f) -> Spectrum {
-        Spectrum::from_rgb(&self.color)
+        self.constant_bitmap.spectrum_at(0, 0)
     }
 
-    fn eval_vector3f(&self, _uv: &Point2f) -> Vector3f {
-        self.color
+    fn eval_float3(&self, _uv: &Point2f) -> Vector3f {
+        self.constant_bitmap.float3_at(0, 0)
     }
 
     fn mean(&self) -> Spectrum {
-        Spectrum::from_rgb(&self.color)
+        self.constant_bitmap.spectrum_at(0, 0)
     }
 }
 
 impl Debug for Constant {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "ConstantTexture [ color = {:?} ]",
-            self.color.as_slice()
-        )
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConstantTexture")
+            .field("value", &self.constant_bitmap.data())
+            .finish()
     }
 }

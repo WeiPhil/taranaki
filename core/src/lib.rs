@@ -1,26 +1,27 @@
 #![feature(get_mut_unchecked)]
 
-extern crate exr;
-extern crate image;
 #[macro_use]
 extern crate log;
-extern crate nalgebra as na;
 #[macro_use]
 extern crate paste;
 #[macro_use]
 extern crate enum_dispatch;
+#[macro_use]
+extern crate bitflags;
+
+extern crate exr;
+extern crate image;
+extern crate lazy_static;
+extern crate nalgebra as na;
 extern crate rand;
 extern crate rand_pcg;
 extern crate rayon;
 extern crate serde;
 extern crate spin;
+extern crate statrs;
 extern crate superslice;
 extern crate tobj;
 extern crate toml;
-#[macro_use]
-extern crate bitflags;
-extern crate lazy_static;
-extern crate statrs;
 
 pub mod base;
 pub mod bsdfs;

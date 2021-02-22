@@ -3,7 +3,7 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 1
+sample_count = 128
 
 [integrator]
 type = "path"
@@ -76,9 +76,9 @@ type = "obj"
 filename = "meshes/rightwall.obj"
   [shape.bsdf]
   type = "diffuse"
-  # albedo = { type = "bitmap", filename = "../../textures/grid.png", transform = [                            
-#   { type = "translation", translate = [0.1, 0.1] },                            
-#   { type = "scaling", scale = [0.4, 0.4] },                            
-#   { type = "rotation", angle = 45 },                            
+  # albedo = { type = "bitmap", filename = "../../textures/grid.png", transform = [                                  
+#   { type = "translation", translate = [0.1, 0.1] },                                  
+#   { type = "scaling", scale = [0.4, 0.4] },                                  
+#   { type = "rotation", angle = 45 },                                  
 # ] }
   albedo = { type = "bitmap", filename = "../../textures/lilienstein_1k.hdr", transform = [{ type = "rotation", angle = 90 }] }

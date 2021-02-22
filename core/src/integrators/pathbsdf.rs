@@ -35,7 +35,7 @@ impl PathBsdfIntegrator {
 }
 
 impl SamplingIntegratorPlugin for PathBsdfIntegrator {
-    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         let mut throughput = Spectrum::repeat(1.0);
         let mut depth = 1;
         let mut incident_rad = Spectrum::zero();

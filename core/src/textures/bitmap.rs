@@ -1,7 +1,7 @@
 use super::TexturePlugin;
 use crate::base::{
-    bitmap::{from_image_source_type, Bitmap as BitmapStorage, ImageSourceType},
-    spectrum::{FromRGB, Spectrum},
+    bitmap::{from_data_format, BitmapStorage, DataFormat},
+    spectrum::{Spectrum, Zero},
     transform::{Transform2, Transform2Config},
     vector::*,
     Float,
@@ -26,15 +26,26 @@ gen_struct_config!(BitmapConfig for Bitmap, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
     rescale: Float where "default_rescale" = 1.0,
-    #[serde(deserialize_with="from_image_source_type")]
-    source : ImageSourceType where "default_source" = ImageSourceType::Auto,
+    #[serde(deserialize_with="from_data_format")]
+    format : DataFormat where "default_format" = DataFormat::Auto,
 });
 
 impl Bitmap {
     /// Create a new constant texture with the given color
     pub fn new(config: BitmapConfig) -> Bitmap {
-        let bitmap = BitmapStorage::from_file(&config.filename, config.source);
-        let mean = Spectrum::from_rgb(&bitmap.compute_mean());
+        #[cfg(feature = "spectral")]
+        {
+            if config.format == DataFormat::Spectrum {
+                panic!("Spectral uplifting for bitmap textures is not yet implemented")
+            }
+        }
+
+        let bitmap = BitmapStorage::load_from_file(&config.filename, config.format);
+        let mean = bitmap
+            .data()
+            .iter()
+            .fold(Spectrum::zero(), |res, value| res + value)
+            / bitmap.data().len() as Float;
 
         Bitmap {
             bitmap,
@@ -69,10 +80,10 @@ impl TexturePlugin for Bitmap {
         if pos.y > height - 1 {
             pos.y = height - 1
         }
-        Spectrum::from_rgb(self.bitmap.at(pos.x, pos.y)) * self.rescale
+        self.bitmap.spectrum_at(pos.x, pos.y) * self.rescale
     }
 
-    fn eval_vector3f(&self, uv: &Point2f) -> Vector3f {
+    fn eval_float3(&self, uv: &Point2f) -> Vector3f {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
@@ -91,7 +102,7 @@ impl TexturePlugin for Bitmap {
         if pos.y > height - 1 {
             pos.y = height - 1
         }
-        self.bitmap.at(pos.x, pos.y) * self.rescale
+        self.bitmap.float3_at(pos.x, pos.y) * self.rescale
     }
 
     fn mean(&self) -> Spectrum {
@@ -100,7 +111,12 @@ impl TexturePlugin for Bitmap {
 }
 
 impl Debug for Bitmap {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "BitmapTexture [ color = {:?} ]", self.bitmap)
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BitmapTexture")
+            .field("storage", &self.bitmap)
+            .field("transform", &self.transform)
+            .field("mean", &self.mean)
+            .field("rescale", &self.rescale)
+            .finish()
     }
 }

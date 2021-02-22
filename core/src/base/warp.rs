@@ -220,7 +220,7 @@ impl HierarchicalWarp {
 #[test]
 #[ignore]
 fn hierachical_sampling() {
-    use super::bitmap::{Bitmap, ImageSourceType};
+    use super::bitmap::{BitmapStorage, DataFormat};
     use crate::samplers::Sampler;
     use crate::samplers::SamplerPlugin;
     use crate::samplers::{Independent, IndependentConfig};
@@ -230,7 +230,7 @@ fn hierachical_sampling() {
 
     filename.push("tests/data/color_5x7.exr");
 
-    let bitmap = Bitmap::from_file(&filename, ImageSourceType::Auto);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb);
 
     let mut sampler = Sampler::from(Independent::new(IndependentConfig::default()));
 
@@ -253,7 +253,7 @@ fn hierachical_sampling() {
         }
     }
 
-    // Bitmap::new_grayscale(sampling_frequencies, res).write(&PathBuf::from(format!(
+    // Bitmap::new_luminance(sampling_frequencies, res).write(&PathBuf::from(format!(
     //     "../data/tests/tmp/{}_frequencies.exr",
     //     file
     // )));

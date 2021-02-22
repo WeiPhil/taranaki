@@ -62,7 +62,7 @@ fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
 }
 
 impl SamplingIntegratorPlugin for PathIntegrator {
-    fn sample(&self, mut ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         let mut throughput = Spectrum::repeat(1.0);
 
         // Total incident radiance at the camera

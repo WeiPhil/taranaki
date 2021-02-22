@@ -23,7 +23,6 @@ pub type KdTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).
 /// The implementation in Taranaki is a simple port of PBRT's KD Tree.
-#[derive(Debug)]
 pub struct KdTree {
     /// List of indices to primitives created during kd-tree construction
     primitive_indices: Vec<KdTreePrimId>,
@@ -36,6 +35,19 @@ pub struct KdTree {
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
     bbox: Option<Bbox3f>,
+}
+
+impl Debug for KdTree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KdTree")
+            .field("primitive_indices", &String::from("(omitted)"))
+            .field("nodes", &String::from("(omitted)"))
+            .field("next_free_node", &String::from("(omitted)"))
+            .field("shapes", &String::from("(omitted)"))
+            .field("shape_offsets", &String::from("(omitted)"))
+            .field("bbox", &self.bbox)
+            .finish()
+    }
 }
 
 #[derive(Clone, Copy)]

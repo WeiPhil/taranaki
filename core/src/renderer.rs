@@ -1,8 +1,7 @@
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use crate::{
-    base::spectrum::ToRGB,
-    base::{bitmap::Bitmap, vector::*, Float, UInt},
+    base::{bitmap::BitmapStorage, spectrum::Spectrum, vector::*, Float, UInt},
     film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
@@ -10,9 +9,9 @@ use crate::{
     sensors::SensorPlugin,
 };
 
+use crate::base::spectrum::ToXyz;
 use log::info;
 use rayon::prelude::*;
-
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
 pub struct Renderer {
@@ -112,20 +111,18 @@ impl Renderer {
                 for _ in 0..sample_count {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
-                    let ray = self.scene.sensor.sample_ray(
+                    let mut ray = self.scene.sensor.sample_ray(
                         Point2f::from(pixel_pos.coords.component_mul(&inv_res)),
                         &mut sampler,
                     );
 
-                    let radiance_estimate = integrator.sample(ray, &self.scene, &mut sampler);
+                    let radiance_estimate: Spectrum =
+                        integrator.sample(&mut ray, &self.scene, &mut sampler);
 
-                    let radiance_estimate = if cfg!(feature = "rgb") {
-                        radiance_estimate.to_rgb()
-                    } else if cfg!(feature = "spectral") {
-                        radiance_estimate.to_rgb()
-                    } else {
-                        panic!("At least one of spectral or rgb needs to be specified")
-                    };
+                    #[cfg(feature = "spectral")]
+                    let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
+                    #[cfg(not(feature = "spectral"))]
+                    let radiance_estimate = radiance_estimate.to_xyz();
 
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
@@ -134,8 +131,7 @@ impl Renderer {
         film_block
     }
 
-    fn batch_render(&self) -> Bitmap {
-        let film_res = self.film.resolution;
+    fn batch_render(&self) -> BitmapStorage {
         let inv_res = self.film.inv_resolution;
 
         let mut film_block_generator = FilmBlockGenerator::new_batch(
@@ -176,16 +172,12 @@ impl Renderer {
                     warn!("{}", message)
                 };
 
-                Bitmap::new(
-                    self.film.get_current_image(),
-                    Vector2s::new(film_res.x as usize, film_res.y as usize),
-                )
+                self.film.create_bitmap_from_film()
             }
         }
     }
 
-    fn progressive_render(&self) -> Bitmap {
-        let film_res = self.film.resolution;
+    fn progressive_render(&self) -> BitmapStorage {
         let inv_res = self.film.inv_resolution;
 
         let mut film_block_generator = FilmBlockGenerator::new_progressive(
@@ -223,10 +215,7 @@ impl Renderer {
                     warn!("{}", message)
                 };
 
-                Bitmap::new(
-                    self.film.get_current_image(),
-                    Vector2s::new(film_res.x as usize, film_res.y as usize),
-                )
+                self.film.create_bitmap_from_film()
             }
         }
     }

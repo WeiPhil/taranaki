@@ -29,7 +29,7 @@ impl Default for AmbientOcclusionIntegrator {
 }
 
 impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
-    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         if let Some(its) = scene.ray_intersect(&ray) {
             let shadow_ray = ShadowRay::new(
                 its.pos,

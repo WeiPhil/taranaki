@@ -46,5 +46,5 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
 
 #[enum_dispatch]
 pub trait SamplingIntegratorPlugin {
-    fn sample(&self, ray: Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum;
+    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum;
 }
