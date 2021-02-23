@@ -1,6 +1,6 @@
 use super::{
     color,
-    spectrum::{Spectrum, SPECTRUM_SAMPLES},
+    spectrum::{Spectrum, ToRgb, SPECTRUM_SAMPLES},
 };
 use crate::base::{vector::*, Float};
 use core::panic;
@@ -303,20 +303,165 @@ impl BitmapStorage {
         Spectrum::from_slice(&self.data[offset..(offset + self.element_size)])
     }
 
+    fn convert_from_rgb_into(&mut self, data_format: DataFormat) {
+        assert!(self.data_format == DataFormat::Rgb || self.data_format == DataFormat::Rgba);
+
+        match data_format {
+            DataFormat::SRgba => {
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|rgba| {
+                        let mut srgb = color::linear_slice_to_srgb(&rgba[..3]);
+                        srgb.push(rgba[3]);
+                        srgb.into_iter()
+                    })
+                    .collect();
+            }
+            DataFormat::SRgb => {
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|rgb| color::linear_slice_to_srgb(&rgb).into_iter())
+                    .collect();
+            }
+            DataFormat::Xyza => {
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|rgba| {
+                        let mut srgb = color::rgb_slice_to_xyz(&rgba[..3]);
+                        srgb.push(rgba[3]);
+                        srgb.into_iter()
+                    })
+                    .collect();
+            }
+            DataFormat::Xyz => {
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|rgb| color::rgb_slice_to_xyz(&rgb).into_iter())
+                    .collect();
+            }
+            _ => panic!("Converting from Rgb into {:?} is not allowed", data_format),
+        }
+        self.data_format = data_format;
+    }
+
+    fn convert_into_rgb(&mut self) {
+        match self.data_format {
+            DataFormat::SRgba => {
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|srgba| {
+                        let mut srgb = color::srgb_slice_to_linear(&srgba[..3]);
+                        srgb.push(srgba[3]);
+                        srgb.into_iter()
+                    })
+                    .collect();
+                self.data_format = DataFormat::Rgba;
+            }
+            DataFormat::SRgb => {
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|srgb| color::srgb_slice_to_linear(&srgb).into_iter())
+                    .collect();
+                self.data_format = DataFormat::Rgb;
+            }
+            DataFormat::Xyza => {
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|xyza| {
+                        let mut xyz = color::xyz_slice_to_rgb(&xyza[..3]);
+                        xyz.push(xyza[3]);
+                        xyz.into_iter()
+                    })
+                    .collect();
+                self.data_format = DataFormat::Rgba;
+            }
+            DataFormat::Xyz => {
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|xyz| color::xyz_slice_to_rgb(&xyz).into_iter())
+                    .collect();
+                self.data_format = DataFormat::Rgb;
+            }
+            _ => panic!(
+                "Converting into Rgb/a from {:?} is not allowed",
+                self.data_format
+            ),
+        }
+    }
+
     /// Converts the current data to the specified format if the source and target format
-    /// have the same element size. For the special case of Spectrum data, the
-    /// conversion will first convert to Xyz tristimulus and then in the desired format if possible.
-    /// The conversion to a Spectrum is only possible in RGB mode, in spectral mode,
+    /// have the same element size. For Spectrum data, the conversion will first convert to rgb
+    //  values and then in the desired format if possible it has 3 channels as well.
+    /// The conversion into Spectrum data is only possible in RGB mode, in spectral mode,
     /// an adequate spectral uplifting method needs to be used in place.   
     pub fn convert_into(&mut self, data_format: DataFormat) {
-        todo!()
+        if self.data_format != DataFormat::Spectrum {
+            assert_eq!(self.element_size, data_format.element_size());
+        }
+        match self.data_format {
+            DataFormat::Raw | DataFormat::Raw3 | DataFormat::Raw4 => {
+                debug!(
+                    "Implicit bitmap conversion from {:?} into {:?}",
+                    self.data_format, data_format
+                );
+                self.data_format = data_format;
+            }
+            DataFormat::Rgb | DataFormat::Rgba => {
+                debug!(
+                    "Explicit bitmap conversion from {:?} into {:?}",
+                    self.data_format, data_format
+                );
+                self.convert_from_rgb_into(data_format);
+            }
+            DataFormat::Spectrum => {
+                debug!(
+                    "Explicit bitmap conversion from {:?} into Rgb",
+                    self.data_format
+                );
+                self.data = self
+                    .data
+                    .chunks_exact(SPECTRUM_SAMPLES)
+                    .flat_map(|spectrum_slice| {
+                        Spectrum::from_slice(spectrum_slice)
+                            .to_rgb()
+                            .data
+                            .into_iter()
+                    })
+                    .collect();
+                self.data_format = DataFormat::Rgb;
+                self.element_size = 3;
+                self.convert_into(data_format);
+            }
+            _ => {
+                debug!(
+                    "Explicit bitmap conversion from {:?} into {:?}",
+                    self.data_format, data_format
+                );
+                self.convert_into_rgb();
+                if data_format != DataFormat::Rgb && data_format != DataFormat::Rgba {
+                    debug!(
+                        "Explicit bitmap conversion from {:?} into {:?}",
+                        self.data_format, data_format
+                    );
+                    self.convert_from_rgb_into(data_format);
+                }
+            }
+        }
     }
 
     /// This conversion function works similarly to `convert_into` but will discard the
     /// specified channels. The channels index (starting from 0) must be present in the current format.
     /// E.g. suppose the source format is SRgba and the desired target format is Raw2
     /// with only the red and blue channel left, channels_idx would be &[1,3].
-    pub fn convert_into_lossy(&mut self, data_format: DataFormat, channels_idx: &[usize]) {
+    pub fn convert_into_lossy(&mut self, _data_format: DataFormat, _channels_idx: &[usize]) {
         todo!()
     }
 
@@ -328,9 +473,9 @@ impl BitmapStorage {
     /// or after adding the extra channels.
     pub fn convert_into_with(
         &mut self,
-        data_format: DataFormat,
-        extra_channel_data: &[&[Float]],
-        convert_after: bool,
+        _data_format: DataFormat,
+        _extra_channel_data: &[&[Float]],
+        _convert_after: bool,
     ) {
         todo!()
     }
@@ -499,116 +644,32 @@ impl BitmapStorage {
 
     /// Writes png, gif, jpg and tiff files to the disk in sRgb
     fn write_png_gif_jpg_tiff(&self, filename: &Path) {
-        match self.data_format {
-            DataFormat::Rgb | DataFormat::Raw3 => {
-                let buffer: Vec<u8> = self
-                    .data
-                    .chunks_exact(3)
-                    .flat_map(|rgb| {
-                        (color::linear_to_srgb(&Color3f::new(rgb[0], rgb[1], rgb[2])) * 255.0)
-                            .data
-                            .into_iter()
-                    })
-                    .map(|value| value as u8)
-                    .collect();
-                image::save_buffer(
-                    filename,
-                    &buffer[..],
-                    self.resolution.x as u32,
-                    self.resolution.y as u32,
-                    image::ColorType::Rgb8,
-                )
-                .unwrap()
-            }
-            DataFormat::Xyz => {
-                let buffer: Vec<u8> = self
-                    .data
-                    .chunks_exact(3)
-                    .flat_map(|rgb| {
-                        (color::linear_to_srgb(&color::xyz_to_rgb(&Color3f::new(
-                            rgb[0], rgb[1], rgb[2],
-                        ))) * 255.0)
-                            .data
-                            .into_iter()
-                    })
-                    .map(|value| value as u8)
-                    .collect();
-                image::save_buffer(
-                    filename,
-                    &buffer[..],
-                    self.resolution.x as u32,
-                    self.resolution.y as u32,
-                    image::ColorType::Rgb8,
-                )
-                .unwrap()
-            }
-            DataFormat::Rgba => {
-                let buffer: Vec<u8> = self
-                    .data
-                    .chunks_exact(4)
-                    .flat_map(|rgba| {
-                        let linear =
-                            color::linear_to_srgb(&Color3f::new(rgba[0], rgba[1], rgba[2])) * 255.0;
-                        Color4f::new(linear.x, linear.y, linear.z, rgba[3])
-                            .data
-                            .into_iter()
-                    })
-                    .map(|value| value as u8)
-                    .collect();
-                image::save_buffer(
-                    filename,
-                    &buffer[..],
-                    self.resolution.x as u32,
-                    self.resolution.y as u32,
-                    image::ColorType::Rgba8,
-                )
-                .unwrap()
-            }
-            DataFormat::Xyza => {
-                let buffer: Vec<u8> = self
-                    .data
-                    .chunks_exact(4)
-                    .flat_map(|rgba| {
-                        let linear = color::linear_to_srgb(&color::rgb_to_xyz(&Color3f::new(
-                            rgba[0], rgba[1], rgba[2],
-                        ))) * 255.0;
-                        Color4f::new(linear.x, linear.y, linear.z, rgba[3])
-                            .data
-                            .into_iter()
-                    })
-                    .map(|value| value as u8)
-                    .collect();
-                image::save_buffer(
-                    filename,
-                    &buffer[..],
-                    self.resolution.x as u32,
-                    self.resolution.y as u32,
-                    image::ColorType::Rgba8,
-                )
-                .unwrap()
-            }
-            DataFormat::Luminance => {
-                let buffer: Vec<u8> = self
+        match self.data_format.element_size() {
+            3 => image::save_buffer(
+                filename,
+                &self
                     .data
                     .iter()
-                    .flat_map(|lum| {
-                        (color::linear_to_srgb(&Color3f::new(*lum, *lum, *lum)) * 255.0)
-                            .data
-                            .into_iter()
-                    })
-                    .map(|value| value as u8)
-                    .collect();
-
-                image::save_buffer(
-                    filename,
-                    &buffer[..],
-                    self.resolution.x as u32,
-                    self.resolution.y as u32,
-                    image::ColorType::L8,
-                )
-                .unwrap()
-            }
-            _ => panic!("Unsupported data_format {:?}", self.data_format),
+                    .map(|value| *value as u8)
+                    .collect::<Vec<u8>>(),
+                self.resolution.x as u32,
+                self.resolution.y as u32,
+                image::ColorType::Rgb8,
+            )
+            .unwrap(),
+            4 => image::save_buffer(
+                filename,
+                &self
+                    .data
+                    .iter()
+                    .map(|value| *value as u8)
+                    .collect::<Vec<u8>>(),
+                self.resolution.x as u32,
+                self.resolution.y as u32,
+                image::ColorType::Rgba8,
+            )
+            .unwrap(),
+            _ => panic!("Can't write {:?} without conversion", self.data_format),
         }
     }
 
@@ -672,29 +733,56 @@ impl BitmapStorage {
 
     /// Writes an openexr image to the specified filename on disk
     fn write_exr(&self, filename: &Path) {
-        if self.data_format != DataFormat::Rgb && self.data_format != DataFormat::Xyz {
-            panic!("Unsupported data_format {:?}", self.data_format);
+        match self.data_format.element_size() {
+            3 => {
+                let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
+                    let pixel = self.float3_at(position.x(), position.y());
+                    (pixel[0] as f32, pixel[1] as f32, pixel[2] as f32)
+                };
+
+                let mut layer = exrs::Layer::new(
+                    (self.resolution.x, self.resolution.y),
+                    exrs::LayerAttributes::named("final"),
+                    exrs::Encoding::FAST_LOSSLESS,
+                    SpecificChannels::rgb(lookup_pixels),
+                );
+
+                layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
+                layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
+
+                exrs::Image::from_layer(layer)
+                    .write()
+                    .to_file(filename)
+                    .unwrap();
+            }
+            4 => {
+                let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32, f32) {
+                    let pixel = self.float4_at(position.x(), position.y());
+                    (
+                        pixel[0] as f32,
+                        pixel[1] as f32,
+                        pixel[2] as f32,
+                        pixel[3] as f32,
+                    )
+                };
+
+                let mut layer = exrs::Layer::new(
+                    (self.resolution.x, self.resolution.y),
+                    exrs::LayerAttributes::named("final"),
+                    exrs::Encoding::FAST_LOSSLESS,
+                    SpecificChannels::rgba(lookup_pixels),
+                );
+
+                layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
+                layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
+
+                exrs::Image::from_layer(layer)
+                    .write()
+                    .to_file(filename)
+                    .unwrap();
+            }
+            _ => panic!("Can't write {:?} without conversion", self.data_format),
         }
-
-        let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
-            let pixel = self.float3_at(position.x(), position.y());
-            (pixel[0] as f32, pixel[1] as f32, pixel[2] as f32)
-        };
-
-        let mut layer = exrs::Layer::new(
-            (self.resolution.x, self.resolution.y),
-            exrs::LayerAttributes::named("final"),
-            exrs::Encoding::FAST_LOSSLESS,
-            SpecificChannels::rgb(lookup_pixels),
-        );
-
-        layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
-        layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
-
-        exrs::Image::from_layer(layer)
-            .write()
-            .to_file(filename)
-            .unwrap();
     }
 
     /// Loads an hdr image from the disk. When the data format is set to Auto the read data
@@ -747,19 +835,28 @@ impl BitmapStorage {
 
     /// Writes an hdr image from the specified filename on disk
     fn write_hdr(&self, filename: &Path) {
-        if self.data_format != DataFormat::Rgb && self.data_format != DataFormat::Xyz {
-            panic!("Unsupported data_format {:?}", self.data_format);
-        }
-
         let buffer = BufWriter::new(File::create(&filename).unwrap());
         let hdr_encoder = hdr::HdrEncoder::new(buffer);
         let mut data = Vec::with_capacity(self.resolution.x * self.resolution.y);
+        match self.data_format.element_size() {
+            3 => {
+                self.data.chunks_exact(3).for_each(|rgb| {
+                    data.push(image::Rgb {
+                        0: [rgb[0] as f32, rgb[1] as f32, rgb[2] as f32],
+                    })
+                });
+            }
+            4 => {
+                warn!("The fourth channel is ignored when writting hdr format files");
 
-        self.data.chunks_exact(3).for_each(|rgb| {
-            data.push(image::Rgb {
-                0: [rgb[0] as f32, rgb[1] as f32, rgb[2] as f32],
-            })
-        });
+                self.data.chunks_exact(4).for_each(|rgba| {
+                    data.push(image::Rgb {
+                        0: [rgba[0] as f32, rgba[1] as f32, rgba[2] as f32],
+                    })
+                });
+            }
+            _ => panic!("Unsupported data_format {:?}", self.data_format),
+        }
 
         hdr_encoder
             .encode(

@@ -10,7 +10,7 @@ fn main() {
 
     info!("Running in GUI mode");
 
-    let (scene, film) = TnkiParser::load_scene(&config.scene_filename);
+    let (scene, film) = TnkiParser::load_scene(&config);
 
     Gui::run(scene, film, config)
 }
