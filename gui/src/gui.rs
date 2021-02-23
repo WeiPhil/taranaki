@@ -2,7 +2,7 @@ use std::{
     sync::Arc,
     sync::{
         atomic::AtomicBool,
-        atomic::Ordering as AtomicOrdering,
+        atomic::{AtomicUsize, Ordering as AtomicOrdering},
         mpsc::{self, Sender},
     },
     thread,
@@ -11,16 +11,14 @@ use std::{
 
 use glium::{
     glutin::{self, event::VirtualKeyCode},
-    implement_vertex,
-    texture::RawImage2d,
-    uniform,
-    uniforms::Sampler as TextureSampler,
-    IndexBuffer, Program, Surface, VertexBuffer,
+    implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
 use taranaki_core::{
-    film::{Film, Pixel},
+    base::UInt,
+    film::{Film, Pixel, BLOCK_SIZE},
     renderer::{render, RenderConfiguration},
+    samplers::SamplerPlugin,
     scene::Scene,
 };
 
@@ -64,9 +62,23 @@ impl Gui {
 
         let render_should_stop = should_stop.clone();
 
+        let progress = Arc::new(AtomicUsize::new(0));
+        let render_progress = progress.clone();
+
+        // Compute total number of blocks
+        let num_blocks_samples = (film.sampling_bounds.extent().fold(1, |acc, val| {
+            acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
+        }) * scene.sampler.sample_count()) as usize;
+
         // Spawn the main rendering thread
         let mut render_job = Some(std::thread::spawn(move || {
-            render(scene, render_film, render_config, render_should_stop);
+            render(
+                scene,
+                render_film,
+                render_config,
+                render_should_stop,
+                render_progress,
+            );
         }));
 
         let (program, plane_vertex_buffer, plane_indices) = prepare_render_frame(&display);
@@ -99,15 +111,31 @@ impl Gui {
             }
 
             // Check if we received the new texture yet and update if yes
-            if let Ok(texture) = tex_receiver.try_recv() {
+            if let Ok(data) = tex_receiver.try_recv() {
                 rendered_texture = glium::texture::Texture2d::with_format(
                     &display,
-                    texture,
+                    glium::texture::RawImage2d::from_raw_rgba(
+                        data,
+                        (film.resolution.x as u32, film.resolution.y as u32),
+                    ),
                     glium::texture::UncompressedFloatFormat::F32F32F32F32,
                     glium::texture::MipmapsOption::NoMipmap,
                 )
                 .unwrap();
                 update_texture = true;
+                // Update the actual progress
+                let processed = progress.load(AtomicOrdering::Relaxed);
+                if processed < num_blocks_samples {
+                    display.gl_window().window().set_title(
+                        format!(
+                            "Taranaki  {:.2}%",
+                            100.0 * processed as f32 / num_blocks_samples as f32
+                        )
+                        .as_ref(),
+                    )
+                } else {
+                    display.gl_window().window().set_title("Taranaki  ✔")
+                }
             }
 
             // Get the window size to adjust rendered texture format
@@ -125,7 +153,7 @@ impl Gui {
                     &uniform! {
                         win_aspect_ratio: win_width as f32 / win_height as f32,
                         cam_aspect_ratio:  film.aspect_ratio as f32,
-                        tex: TextureSampler::new(&rendered_texture),
+                        tex: rendered_texture.sampled(),
                     }, //&glium::uniforms::EmptyUniforms,
                     &Default::default(),
                 )
@@ -163,7 +191,7 @@ impl Gui {
     }
 }
 
-fn copy_texture(film: Arc<Film>, tex_sender: Sender<RawImage2d<f32>>) {
+fn copy_texture(film: Arc<Film>, tex_sender: Sender<Vec<f32>>) {
     let data = film
         .get_pixel_data()
         .iter()
@@ -181,12 +209,7 @@ fn copy_texture(film: Arc<Film>, tex_sender: Sender<RawImage2d<f32>>) {
         })
         .collect::<Vec<f32>>();
 
-    let texture = glium::texture::RawImage2d::from_raw_rgba(
-        data,
-        (film.resolution.x as u32, film.resolution.y as u32),
-    );
-
-    if let Err(err) = tex_sender.send(texture) {
+    if let Err(err) = tex_sender.send(data) {
         println!("Couldn't send the texture: {}", err);
     }
 }

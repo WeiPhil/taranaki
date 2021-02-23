@@ -17,7 +17,7 @@ use crate::{
 use crate::base::spectrum::ToXyz;
 use log::info;
 use rayon::prelude::*;
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
 
 pub struct Renderer {
     pub use_progressive: bool,
@@ -26,6 +26,8 @@ pub struct Renderer {
     pub film: Arc<Film>,
     /// Indicates if the main thread requested the render to stop
     pub should_stop: Arc<AtomicBool>,
+    /// A simple progress sender (number of blocks completeded * samples count per block)
+    progress: Arc<AtomicUsize>,
 }
 
 #[derive(Clone, Debug)]
@@ -62,6 +64,7 @@ pub fn render(
     film: Arc<Film>,
     config: RenderConfiguration,
     should_stop: Arc<AtomicBool>,
+    progress: Arc<AtomicUsize>,
 ) {
     let renderer = Renderer {
         use_progressive: config.progressive,
@@ -69,6 +72,7 @@ pub fn render(
         scene,
         film,
         should_stop,
+        progress,
     };
 
     renderer.render();
@@ -162,6 +166,8 @@ impl Renderer {
 
                     // Acquires the film and add the block's contributions to the final image
                     self.film.merge_film_block(rendered_block);
+                    self.progress
+                        .fetch_add(sample_count as usize, AtomicOrdering::Relaxed);
 
                     Ok(())
                 };
@@ -205,6 +211,7 @@ impl Renderer {
                         self.render_block(film_block, sampler, integrator, inv_res, 1);
 
                     self.film.merge_film_block(rendered_block);
+                    self.progress.fetch_add(1, AtomicOrdering::Relaxed);
 
                     Ok(())
                 };

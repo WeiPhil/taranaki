@@ -29,7 +29,7 @@ use std::cmp::Ordering;
 use std::fmt::Debug;
 
 /// Film block size
-const BLOCK_SIZE: UInt = 32;
+pub const BLOCK_SIZE: UInt = 32;
 /// Filter resolution used for the pre-calculated table
 const FILTER_RES: usize = 32;
 
@@ -111,6 +111,8 @@ impl Film {
                 }
             })
             .collect();
+
+        // Create a channel to communicate progress and pixel data efficiently
 
         Film {
             aspect_ratio,
@@ -415,7 +417,8 @@ struct FilmBlockGeneratorMutData {
      *  When rendering in progressive mode this will correspond to the number of samples used.
      */
     pub num_rounds_left: UInt,
-    pub current_direction: BlockDirection,
+    // Directions : 0 = left, 1 = down, 2 = right, 3 = up
+    pub current_direction: u8,
     pub left_steps: UInt,
     pub nexmax_t_steps: UInt,
     pub round_blocks_left: UInt,
@@ -448,7 +451,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             mutable_data: Mutex::new(FilmBlockGeneratorMutData {
                 processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
                 num_rounds_left: 1,
-                current_direction: BlockDirection::Left,
+                current_direction: 0,
                 left_steps: 1,
                 nexmax_t_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
@@ -482,7 +485,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             mutable_data: Mutex::new(FilmBlockGeneratorMutData {
                 processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
                 num_rounds_left: sampler.sample_count(),
-                current_direction: BlockDirection::Left,
+                current_direction: 0,
                 left_steps: 1,
                 nexmax_t_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
@@ -547,29 +550,27 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
             if mut_data.round_blocks_left != 0 {
                 loop {
                     match mut_data.current_direction {
-                        BlockDirection::Left => {
+                        0 => {
                             mut_data.processed_block.x -= 1;
                         }
-                        BlockDirection::Down => {
+                        1 => {
                             mut_data.processed_block.y += 1;
                         }
-                        BlockDirection::Right => {
+                        2 => {
                             mut_data.processed_block.x += 1;
                         }
-                        BlockDirection::Up => {
+                        3 => {
                             mut_data.processed_block.y -= 1;
                         }
+                        _ => unreachable!(),
                     }
 
                     mut_data.left_steps -= 1;
 
                     if mut_data.left_steps == 0 {
-                        mut_data.current_direction =
-                            BlockDirection::from((mut_data.current_direction as isize + 1) % 4);
+                        mut_data.current_direction = (mut_data.current_direction + 1) % 4;
 
-                        if mut_data.current_direction == BlockDirection::Left as isize
-                            || mut_data.current_direction == BlockDirection::Right as isize
-                        {
+                        if mut_data.current_direction == 0 || mut_data.current_direction == 2 {
                             mut_data.nexmax_t_steps += 1;
                         }
                         mut_data.left_steps = mut_data.nexmax_t_steps;
@@ -589,7 +590,7 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
                 mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
                 mut_data.processed_block.x = self.num_blocks.x as Int / 2;
                 mut_data.processed_block.y = self.num_blocks.y as Int / 2;
-                mut_data.current_direction = BlockDirection::Left;
+                mut_data.current_direction = 0;
                 mut_data.nexmax_t_steps = 1;
                 mut_data.left_steps = 1;
             }
@@ -635,29 +636,27 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                 if mut_data.round_blocks_left != 0 {
                     loop {
                         match mut_data.current_direction {
-                            BlockDirection::Left => {
+                            0 => {
                                 mut_data.processed_block.x -= 1;
                             }
-                            BlockDirection::Down => {
+                            1 => {
                                 mut_data.processed_block.y += 1;
                             }
-                            BlockDirection::Right => {
+                            2 => {
                                 mut_data.processed_block.x += 1;
                             }
-                            BlockDirection::Up => {
+                            3 => {
                                 mut_data.processed_block.y -= 1;
                             }
+                            _ => unreachable!(),
                         }
 
                         mut_data.left_steps -= 1;
 
                         if mut_data.left_steps == 0 {
-                            mut_data.current_direction =
-                                BlockDirection::from((mut_data.current_direction as isize + 1) % 4);
+                            mut_data.current_direction = (mut_data.current_direction + 1) % 4;
 
-                            if mut_data.current_direction == BlockDirection::Left as isize
-                                || mut_data.current_direction == BlockDirection::Right as isize
-                            {
+                            if mut_data.current_direction == 0 || mut_data.current_direction == 2 {
                                 mut_data.nexmax_t_steps += 1;
                             }
                             mut_data.left_steps = mut_data.nexmax_t_steps;
@@ -677,7 +676,7 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                     mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
                     mut_data.processed_block.x = self.num_blocks.x as Int / 2;
                     mut_data.processed_block.y = self.num_blocks.y as Int / 2;
-                    mut_data.current_direction = BlockDirection::Left;
+                    mut_data.current_direction = 0;
                     mut_data.nexmax_t_steps = 1;
                     mut_data.left_steps = 1;
                 }
