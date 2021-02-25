@@ -19,8 +19,8 @@ fov = 25
   [sensor.film]
   width = 768
   height = 512
-  # [sensor.film.crop_region]                                                
-# min = [490, 200]                                                
+  # [sensor.film.crop_region]                                                  
+# min = [490, 200]                                                  
 # max = [600, 300]
 
   ##### PLATES #####

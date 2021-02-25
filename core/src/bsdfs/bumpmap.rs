@@ -3,9 +3,10 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
+        color,
         frame::Frame,
         records::ItsRecord,
-        spectrum::{Spectrum, ToLuminance, Zero},
+        spectrum::{Spectrum, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
         Float,
@@ -53,18 +54,18 @@ impl BumpMap {
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {
         // Evaluate the texture at the required deltas
-        let eval = self.texture.eval(&its.uv);
+        let eval = self.texture.eval_float3(&its.uv);
         let eval_du = self
             .texture
-            .eval(&Point2f::new(its.uv.x + self.epsilon, its.uv.y));
+            .eval_float3(&Point2f::new(its.uv.x + self.epsilon, its.uv.y));
         let eval_dv = self
             .texture
-            .eval(&Point2f::new(its.uv.x, its.uv.y + self.epsilon));
+            .eval_float3(&Point2f::new(its.uv.x, its.uv.y + self.epsilon));
 
         // Using an epsilon to compute the derivative is very unacurate and we thus add
         // the parameter to the user to allow better fine-tuning
-        let grad_du = ((eval_du - eval) * self.inv_epsilon).to_luminance();
-        let grad_dv = ((eval_dv - eval) * self.inv_epsilon).to_luminance();
+        let grad_du = color::rgb_to_lum(&((eval_du - eval) * self.inv_epsilon));
+        let grad_dv = color::rgb_to_lum(&((eval_dv - eval) * self.inv_epsilon));
 
         // We ignore the dndu and dndv terms for now. TODO: add it
         let dpdu: Vector3f = its.dpdu + (grad_du - its.sh_frame.n.dot(&its.dpdu)) * its.sh_frame.n;

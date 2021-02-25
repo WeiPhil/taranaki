@@ -6,6 +6,9 @@ use crate::{
     shapes::{ShapePlugin, ShapeRef},
 };
 use std::{fmt::Debug, sync::Arc};
+
+#[cfg(feature = "spectral")]
+use super::spectrum::Wavelengths;
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
 pub enum Measure {
@@ -61,18 +64,42 @@ pub struct BsdfRecord<'its> {
 
     /// The associated measure with the record. If not specified defaults to SolidAngle
     pub measure: Measure,
+
+    #[cfg(feature = "spectral")]
+    /// The incident wavelengths at the intersection
+    pub wave_i: Wavelengths,
+
+    #[cfg(feature = "spectral")]
+    /// The outgoing wavelengths at the intersection
+    pub wave_o: Option<Wavelengths>,
 }
 
 impl<'its> BsdfRecord<'its> {
     /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
     pub fn from_its(its: &'its ItsRecord) -> BsdfRecord<'its> {
-        BsdfRecord {
-            its,
-            wi: its.wi,
-            wo: None,
-            eta: 1.0,
-            sampled_lobe: BsdfLobe::empty(),
-            measure: Measure::SolidAngle,
+        #[cfg(feature = "rgb")]
+        {
+            BsdfRecord {
+                its,
+                wi: its.wi,
+                wo: None,
+                eta: 1.0,
+                sampled_lobe: BsdfLobe::empty(),
+                measure: Measure::SolidAngle,
+            }
+        }
+        #[cfg(feature = "spectral")]
+        {
+            BsdfRecord {
+                its,
+                wi: its.wi,
+                wo: None,
+                eta: 1.0,
+                sampled_lobe: BsdfLobe::empty(),
+                measure: Measure::SolidAngle,
+                wave_i: its.wave_i,
+                wave_o: None,
+            }
         }
     }
 
@@ -121,10 +148,15 @@ pub struct ItsRecord<'its> {
 
     /// A reference to the underlying shape if any
     pub shape: ShapeRef<'its>,
+
+    #[cfg(feature = "spectral")]
+    /// The incident wavelengths at the intersection
+    pub wave_i: Wavelengths,
 }
 
 /// An intersection record filled when tracing against the acceleration datastructure
 impl<'its> ItsRecord<'its> {
+    #[cfg(feature = "rgb")]
     pub fn new(
         wi: Vector3f,
         t: Float,
@@ -148,6 +180,35 @@ impl<'its> ItsRecord<'its> {
             dpdv,
             bsdf,
             shape,
+        }
+    }
+
+    #[cfg(feature = "spectral")]
+    pub fn new(
+        wi: Vector3f,
+        t: Float,
+        pos: Point3f,
+        geo_frame: Frame,
+        sh_frame: Frame,
+        uv: Point2f,
+        dpdu: Vector3f,
+        dpdv: Vector3f,
+        bsdf: &'its Bsdf,
+        shape: ShapeRef<'its>,
+        wave_i: Wavelengths,
+    ) -> ItsRecord<'its> {
+        ItsRecord {
+            wi,
+            t,
+            pos,
+            geo_frame,
+            sh_frame,
+            uv,
+            dpdu,
+            dpdv,
+            bsdf,
+            shape,
+            wave_i,
         }
     }
 

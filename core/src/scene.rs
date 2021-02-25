@@ -71,6 +71,11 @@ impl Scene {
 
     /// Initializes the scene components and build the acceleration datastructure
     pub fn init(&mut self) {
+        #[cfg(feature = "spectral")]
+        unsafe {
+            crate::base::spectrum::smits::init_static_smits_spectrums();
+        }
+
         self.kdtree.build();
         // Configure all the plugins that implement ConfigureWithScene
         let mut configured_emitters = self.emitters.clone();

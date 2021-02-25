@@ -3,7 +3,7 @@ use std::vec;
 
 use crate::base::Float;
 
-use super::{bitmap::BitmapStorage, color, spectrum::ToRgb, PI};
+use super::{bitmap::BitmapStorage, color, PI};
 
 pub enum MipMapFilter {
     Nearest,
@@ -37,12 +37,12 @@ impl Mipmap {
         for y in 0..bitmap.height() {
             for x in 0..bitmap.width() {
                 if for_envmap {
-                    let lum = color::rgb_to_lum(&bitmap.spectrum_at(x, y).to_rgb());
+                    let lum = color::rgb_to_lum(&bitmap.float3_at(x, y));
                     let sin_theta = (PI * (y as Float + 0.5) / height as Float).sin();
                     mipmaps[0][x][y] = lum * sin_theta;
                 } else {
                     // TODO : Support arbitrary data in Mipmap not only Float
-                    mipmaps[0][x][y] = color::rgb_to_lum(&bitmap.spectrum_at(x, y).to_rgb());
+                    mipmaps[0][x][y] = color::rgb_to_lum(&bitmap.float3_at(x, y));
                 }
             }
         }

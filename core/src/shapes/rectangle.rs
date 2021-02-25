@@ -117,18 +117,37 @@ impl ShapePlugin for Rectangle {
         let sh_frame = self.frame.clone();
         let geo_frame = self.frame.clone();
 
-        Some(ItsRecord::new(
-            sh_frame.to_local(&-ray.dir),
-            t,
-            ray.at(t),
-            geo_frame,
-            sh_frame,
-            uv,
-            self.dpdu,
-            self.dpdv,
-            &self.bsdf,
-            ShapeRef::Rectangle(&self),
-        ))
+        #[cfg(feature = "rgb")]
+        {
+            Some(ItsRecord::new(
+                sh_frame.to_local(&-ray.dir),
+                t,
+                ray.at(t),
+                geo_frame,
+                sh_frame,
+                uv,
+                self.dpdu,
+                self.dpdv,
+                &self.bsdf,
+                ShapeRef::Rectangle(&self),
+            ))
+        }
+        #[cfg(feature = "spectral")]
+        {
+            Some(ItsRecord::new(
+                sh_frame.to_local(&-ray.dir),
+                t,
+                ray.at(t),
+                geo_frame,
+                sh_frame,
+                uv,
+                self.dpdu,
+                self.dpdv,
+                &self.bsdf,
+                ShapeRef::Rectangle(&self),
+                ray.wavelengths,
+            ))
+        }
     }
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay) -> bool {

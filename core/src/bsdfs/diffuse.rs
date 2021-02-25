@@ -102,6 +102,7 @@ impl Debug for Diffuse {
 }
 
 #[test]
+#[cfg(feature = "rgb")]
 fn sample_equal_eval_over_pdf() {
     use crate::base::records::*;
     use crate::bsdfs::*;

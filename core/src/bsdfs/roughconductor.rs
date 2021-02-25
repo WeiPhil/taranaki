@@ -8,7 +8,7 @@ use crate::{
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::fresnel_complex_exact,
         parsing::from_array2f_or_float,
-        spectrum::{FromRGB, Spectrum, Zero},
+        spectrum::{Spectrum, SpectrumConfig, Zero},
         vector::*,
         Float,
     },
@@ -28,8 +28,8 @@ pub struct RoughConductor {
 gen_struct_config!(RoughConductorConfig for RoughConductor, {
     #[serde(deserialize_with = "from_array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
-    eta : Color3f where "default_eta" = Color3f::zeros(),
-    kappa : Color3f where "default_kappa" = Color3f::new(1.0,1.0,1.0),
+    eta : SpectrumConfig where "default_eta" = SpectrumConfig::Reflectance { rgb : Color3f::zeros() },
+    kappa : SpectrumConfig where "default_kappa" = SpectrumConfig::Reflectance { rgb : Color3f::repeat(1.0) },
     distribution : String where "default_distribution" = String::from("ggx")
 });
 
@@ -47,8 +47,8 @@ impl RoughConductor {
 
         RoughConductor {
             micro_dist,
-            eta: Spectrum::from_rgb(&config.eta),
-            kappa: Spectrum::from_rgb(&config.kappa),
+            eta: config.eta.into(),
+            kappa: config.kappa.into(),
         }
     }
 }

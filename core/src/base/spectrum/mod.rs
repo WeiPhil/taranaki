@@ -3,11 +3,14 @@ mod cie;
 #[cfg(feature = "rgb")]
 mod rgb;
 #[cfg(feature = "spectral")]
+pub mod smits;
+#[cfg(feature = "spectral")]
 mod wavelength;
 
 use super::vector::Color3f;
 use crate::base::Float;
 use approx::{abs_diff_eq, AbsDiffEq};
+use serde::{de, Deserialize, Deserializer, Serialize};
 
 use na::{allocator::Allocator, *};
 use std::ops::*;
@@ -32,6 +35,84 @@ pub use self::wavelength::Wavelengths;
 #[cfg(feature = "spectral")]
 pub const SPECTRUM_SAMPLES: usize = 1;
 
+// #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
+pub enum SpectrumType {
+    Reflectance,
+    Illuminant,
+    Wavelengths,
+    Auto,
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(tag = "type")]
+/// Configuration structure to parse both wavelength based spectrums
+/// and rgb colors. Calling .into() on this type will automatically create
+/// an adequate Spectrum type. In rgb mode spectrums are converted to rgb colors
+/// while in spectral mode rgb values are uplifted using the Smits uplifting
+pub enum SpectrumConfig {
+    #[serde(rename = "reflectance")]
+    Reflectance { rgb: Color3f },
+    #[serde(rename = "illuminant")]
+    Illuminant { rgb: Color3f },
+    #[serde(rename = "wavelengths")]
+    Wavelengths { values: Vec<(Float, Float)> },
+}
+
+impl From<SpectrumConfig> for Spectrum {
+    fn from(config: SpectrumConfig) -> Spectrum {
+        Spectrum::new(config)
+    }
+}
+
+impl Spectrum {
+    pub fn new(config: SpectrumConfig) -> Spectrum {
+        #[cfg(feature = "spectral")]
+        {
+            match config {
+                SpectrumConfig::Reflectance { rgb } => {
+                    Spectrum::from_rgb(&rgb, SpectrumType::Reflectance)
+                }
+                SpectrumConfig::Illuminant { rgb } => {
+                    Spectrum::from_rgb(&rgb, SpectrumType::Illuminant)
+                }
+                SpectrumConfig::Wavelengths { values } => Spectrum::from_wavelengths(values),
+            }
+        }
+        #[cfg(feature = "rgb")]
+        {
+            match config {
+                SpectrumConfig::Reflectance { rgb } => Spectrum::from_rgb(&rgb),
+                SpectrumConfig::Illuminant { rgb } => Spectrum::from_rgb(&rgb),
+                SpectrumConfig::Wavelengths { values } => Spectrum::from_wavelengths(values),
+            }
+        }
+    }
+}
+
+/// Helper to deserialize a SpectrumConfig as a reflectance rgb color or a wavelength-based spectrum
+// pub fn from_reflectance_spectrum<'de, D: Deserializer<'de>>(
+//     deserializer: D,
+// ) -> std::result::Result<SpectrumConfig, D::Error> {
+//     match toml::Value::deserialize(deserializer)? {
+//         toml::Value::Array(vec) => {
+//             if let (Ok(val0), Ok(val1), Ok(val2)) = (
+//                 vec[0].clone().try_into::<Float>(),
+//                 vec[1].clone().try_into::<Float>(),
+//                 vec[2].clone().try_into::<Float>(),
+//             ) {
+//                 return Ok(RgbSpectrumConfig::Auto {
+//                     value: Color3f::new(val0, val1, val2),
+//                 });
+//             } else {
+//                 return Err(de::Error::custom(
+//                     "Expected an array of three float or an RgbSpectrumConfig})",
+//                 ));
+//             }
+//         }
+//         _ => Err(de::Error::custom("expected an rgb color")),
+//     }
+// }
+
 /// Trait representing a conversion to a CIE XYZ color
 pub trait ToXyz {
     #[cfg(not(feature = "spectral"))]
@@ -50,17 +131,32 @@ pub trait ToRgb {
 
 /// Trait representing a conversion to a linear rgb color
 pub trait ToLuminance {
+    #[cfg(not(feature = "spectral"))]
     fn to_luminance(self) -> Float;
+    #[cfg(feature = "spectral")]
+    fn to_luminance(self, wavelengths: &Wavelengths) -> Float;
+}
+
+/// Trait representing the ability to create an instance from a vector of
+/// wavelenght/value pairs.
+pub trait FromWavelengths {
+    fn from_wavelengths(wavelength_values: Vec<(Float, Float)>) -> Self;
 }
 
 /// Trait representing the ability to create an instance from a linear rgb color
 pub trait FromRGB {
+    #[cfg(not(feature = "spectral"))]
     fn from_rgb(rgb: &Color3f) -> Self;
+    #[cfg(feature = "spectral")]
+    fn from_rgb(rgb: &Color3f, spectrum_type: SpectrumType) -> Self;
 }
 
 /// Trait representing the ability to create an instance from a CIE XYZ color
 pub trait FromXYZ {
+    #[cfg(not(feature = "spectral"))]
     fn from_xyz(rgb: &Color3f) -> Self;
+    #[cfg(feature = "spectral")]
+    fn from_xyz(rgb: &Color3f, spectrum_type: SpectrumType) -> Self;
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -415,24 +511,21 @@ impl_generic_spectrum_lhs_float!(Div, div; self, other =>
 fn spectrum_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let a = Spectrum::from_rgb(&Color3f::new(0.0, -0.3, 0.1));
-    let b = Spectrum::from_rgb(&Color3f::new(0.1, 0.2, 0.4));
+    let a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
+    let b = Spectrum::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(
-        a + b,
-        Spectrum::from_rgb(&Color3f::new(0.1, -0.1, 0.5))
-    ));
+    assert!(abs_diff_eq!(a + b, Spectrum::from_slice(&[0.1, -0.1, 0.5])));
     assert!(abs_diff_eq!(
         a - b,
-        Spectrum::from_rgb(&Color3f::new(-0.1, -0.5, -0.3))
+        Spectrum::from_slice(&[-0.1, -0.5, -0.3])
     ));
     assert!(abs_diff_eq!(
         a / b,
-        Spectrum::from_rgb(&Color3f::new(0.0, -1.5, 0.25))
+        Spectrum::from_slice(&[0.0, -1.5, 0.25])
     ));
     assert!(abs_diff_eq!(
         a * b,
-        Spectrum::from_rgb(&Color3f::new(0.0, -0.06, 0.04))
+        Spectrum::from_slice(&[0.0, -0.06, 0.04])
     ));
 }
 
@@ -440,35 +533,23 @@ fn spectrum_add_sub_mul_div() {
 fn spectrum_assign_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = Spectrum::from_rgb(&Color3f::new(0.0, -0.3, 0.1));
-    a += Spectrum::from_rgb(&Color3f::new(0.1, 0.2, 0.4));
+    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
+    a += Spectrum::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(
-        a,
-        Spectrum::from_rgb(&Color3f::new(0.1, -0.1, 0.5))
-    ));
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.1, -0.1, 0.5])));
 
-    let mut a = Spectrum::from_rgb(&Color3f::new(0.0, -0.3, 0.1));
-    a -= Spectrum::from_rgb(&Color3f::new(0.1, 0.2, 0.4));
+    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
+    a -= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(
-        a,
-        Spectrum::from_rgb(&Color3f::new(-0.1, -0.5, -0.3))
-    ));
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[-0.1, -0.5, -0.3])));
 
-    let mut a = Spectrum::from_rgb(&Color3f::new(0.0, -0.3, 0.1));
-    a /= Spectrum::from_rgb(&Color3f::new(0.1, 0.2, 0.4));
+    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
+    a /= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(
-        a,
-        Spectrum::from_rgb(&Color3f::new(0.0, -1.5, 0.25))
-    ));
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.0, -1.5, 0.25])));
 
-    let mut a = Spectrum::from_rgb(&Color3f::new(0.0, -0.3, 0.1));
-    a *= Spectrum::from_rgb(&Color3f::new(0.1, 0.2, 0.4));
+    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
+    a *= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(
-        a,
-        Spectrum::from_rgb(&Color3f::new(0.0, -0.06, 0.04))
-    ));
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.0, -0.06, 0.04])));
 }

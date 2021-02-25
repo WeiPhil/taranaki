@@ -89,29 +89,60 @@ impl ShapePlugin for Homogeneous {
 
                 // Filling dummy values except phase function
                 let t = rec1.t + hit_distance / ray_length;
-                return Some(ItsRecord::new(
-                    rec1.sh_frame.to_local(&-ray.dir), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
-                    t,
-                    ray.at(t),
-                    Frame {
-                        s: Vector3f::zeros(),
-                        t: Vector3f::zeros(),
-                        n: Vector3f::zeros(),
-                    },
-                    Frame {
-                        s: Vector3f::zeros(),
-                        t: Vector3f::zeros(),
-                        n: Vector3f::zeros(),
-                    },
-                    Point2f::origin(),
-                    Vector3f::zeros(),
-                    Vector3f::zeros(),
-                    &self.phase,
-                    ShapeRef::Medium(MediumRef::Homogeneous(self)),
-                ));
+
+                #[cfg(feature = "rgb")]
+                {
+                    Some(ItsRecord::new(
+                        rec1.sh_frame.to_local(&-ray.dir), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
+                        t,
+                        ray.at(t),
+                        Frame {
+                            s: Vector3f::zeros(),
+                            t: Vector3f::zeros(),
+                            n: Vector3f::zeros(),
+                        },
+                        Frame {
+                            s: Vector3f::zeros(),
+                            t: Vector3f::zeros(),
+                            n: Vector3f::zeros(),
+                        },
+                        Point2f::origin(),
+                        Vector3f::zeros(),
+                        Vector3f::zeros(),
+                        &self.phase,
+                        ShapeRef::Medium(MediumRef::Homogeneous(self)),
+                    ))
+                }
+                #[cfg(feature = "spectral")]
+                {
+                    Some(ItsRecord::new(
+                        rec1.sh_frame.to_local(&-ray.dir), // TODO: should check that boundary indeed uses sh_frame too (fun bug incoming if not)
+                        t,
+                        ray.at(t),
+                        Frame {
+                            s: Vector3f::zeros(),
+                            t: Vector3f::zeros(),
+                            n: Vector3f::zeros(),
+                        },
+                        Frame {
+                            s: Vector3f::zeros(),
+                            t: Vector3f::zeros(),
+                            n: Vector3f::zeros(),
+                        },
+                        Point2f::origin(),
+                        Vector3f::zeros(),
+                        Vector3f::zeros(),
+                        &self.phase,
+                        ShapeRef::Medium(MediumRef::Homogeneous(self)),
+                        ray.wavelengths,
+                    ))
+                }
+            } else {
+                None
             }
+        } else {
+            None
         }
-        None
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {

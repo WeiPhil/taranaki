@@ -1,6 +1,6 @@
 use na::U3;
 
-use super::{FromRGB, FromXYZ, GenericSpectrum, ToLuminance, ToRgb, ToXyz};
+use super::{FromRGB, FromWavelengths, FromXYZ, GenericSpectrum, ToLuminance, ToRgb, ToXyz};
 use crate::base::{color, vector::Color3f, Float};
 
 pub type RGBSpectrum = GenericSpectrum<U3>;
@@ -16,6 +16,12 @@ impl FromXYZ for RGBSpectrum {
     #[inline]
     fn from_xyz(xyz: &Color3f) -> Self {
         RGBSpectrum::from_slice(color::xyz_to_rgb(xyz).as_slice())
+    }
+}
+
+impl FromWavelengths for RGBSpectrum {
+    fn from_wavelengths(wavelength_values: Vec<(Float, Float)>) -> Self {
+        todo!()
     }
 }
 

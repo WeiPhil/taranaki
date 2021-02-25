@@ -715,18 +715,37 @@ impl Triangle {
                 sh_frame = Frame::from_n_dpdu(sh_n, dpdu);
                 geo_frame = Frame::from_vector(geo_n);
 
-                Some(ItsRecord::new(
-                    sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
-                    t,
-                    pos,
-                    geo_frame,
-                    sh_frame,
-                    uv,
-                    dpdu,
-                    dpdv,
-                    trimesh.bsdf(),
-                    ShapeRef::TriangleMesh(trimesh),
-                ))
+                #[cfg(feature = "rgb")]
+                {
+                    Some(ItsRecord::new(
+                        sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
+                        t,
+                        pos,
+                        geo_frame,
+                        sh_frame,
+                        uv,
+                        dpdu,
+                        dpdv,
+                        trimesh.bsdf(),
+                        ShapeRef::TriangleMesh(trimesh),
+                    ))
+                }
+                #[cfg(feature = "spectral")]
+                {
+                    Some(ItsRecord::new(
+                        sh_frame.to_local(&-ray.dir), // TODO: Add condition if flat normals
+                        t,
+                        pos,
+                        geo_frame,
+                        sh_frame,
+                        uv,
+                        dpdu,
+                        dpdv,
+                        trimesh.bsdf(),
+                        ShapeRef::TriangleMesh(trimesh),
+                        ray.wavelengths,
+                    ))
+                }
             } else {
                 None
             }

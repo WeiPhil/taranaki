@@ -1,6 +1,6 @@
 use super::{
     color,
-    spectrum::{Spectrum, ToRgb, SPECTRUM_SAMPLES},
+    spectrum::{Spectrum, SPECTRUM_SAMPLES},
 };
 use crate::base::{vector::*, Float};
 use core::panic;
@@ -421,7 +421,9 @@ impl BitmapStorage {
                 );
                 self.convert_from_rgb_into(data_format);
             }
+            #[cfg(feature = "rgb")]
             DataFormat::Spectrum => {
+                use crate::base::spectrum::ToRgb;
                 debug!(
                     "Explicit bitmap conversion from {:?} into Rgb",
                     self.data_format

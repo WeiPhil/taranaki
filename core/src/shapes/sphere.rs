@@ -167,18 +167,37 @@ impl ShapePlugin for Sphere {
                 // Both the shading and geometric frame are equivalent for spheres
                 let sh_frame = geo_frame.clone();
 
-                Some(ItsRecord::new(
-                    sh_frame.to_local(&-ray.dir),
-                    t,
-                    pos,
-                    geo_frame,
-                    sh_frame,
-                    uv,
-                    dpdu,
-                    dpdv,
-                    &self.bsdf,
-                    ShapeRef::Sphere(&self),
-                ))
+                #[cfg(feature = "rgb")]
+                {
+                    Some(ItsRecord::new(
+                        sh_frame.to_local(&-ray.dir),
+                        t,
+                        pos,
+                        geo_frame,
+                        sh_frame,
+                        uv,
+                        dpdu,
+                        dpdv,
+                        &self.bsdf,
+                        ShapeRef::Sphere(&self),
+                    ))
+                }
+                #[cfg(feature = "spectral")]
+                {
+                    Some(ItsRecord::new(
+                        sh_frame.to_local(&-ray.dir),
+                        t,
+                        pos,
+                        geo_frame,
+                        sh_frame,
+                        uv,
+                        dpdu,
+                        dpdv,
+                        &self.bsdf,
+                        ShapeRef::Sphere(&self),
+                        ray.wavelengths,
+                    ))
+                }
             } else {
                 None
             }
