@@ -83,7 +83,7 @@ impl Wavelengths {
     }
 }
 
-impl ToXyz for WavelengthSpectrum {
+impl SpectrumConversions for WavelengthSpectrum {
     fn to_xyz(self, spectrum: &WavelengthSpectrum) -> Color3f {
         // Single wavelength only
         Color3f::new(
@@ -92,23 +92,12 @@ impl ToXyz for WavelengthSpectrum {
             self[0] * cie_lerp(&CIE_Z, spectrum[0] as f64) as Float,
         )
     }
-}
 
-impl FromWavelengths for WavelengthSpectrum {
-    fn from_wavelengths(wavelength_values: Vec<(Float, Float)>) -> Self {
+    fn to_rgb(self, _wavelengths: &Wavelengths) -> Color3f {
         todo!()
     }
-}
 
-impl ToRgb for WavelengthSpectrum {
-    fn to_rgb(self, _wavelengths: &WavelengthSpectrum) -> Color3f {
-        todo!()
-    }
-}
-
-impl FromRGB for WavelengthSpectrum {
-    #[inline]
-    fn from_rgb(rgb: &Color3f, spectrum_type: SpectrumType) -> Self {
+    fn from_rgb(rgb: &Color3f, _wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self {
         // SampledSpectrum r;
         // if (type == SpectrumType::Reflectance) {
         //     // Convert reflectance spectrum to RGB
@@ -183,19 +172,14 @@ impl FromRGB for WavelengthSpectrum {
 
         todo!()
     }
-}
 
-impl FromXYZ for WavelengthSpectrum {
     #[inline]
     fn from_xyz(xyz: &Color3f, spectrum_type: SpectrumType) -> Self {
         WavelengthSpectrum::from_rgb(&color::xyz_to_rgb(&xyz), spectrum_type)
     }
-}
 
-impl ToLuminance for WavelengthSpectrum {
     #[inline]
-    fn to_luminance(self, _wavelengths: &WavelengthSpectrum) -> Float {
-        // Get Y by integrating cor
+    fn to_luminance(self, _wavelengths: &Wavelengths) -> Float {
         todo!()
     }
 }

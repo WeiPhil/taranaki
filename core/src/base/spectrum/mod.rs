@@ -19,11 +19,11 @@ pub use num_traits::Zero;
 
 // Rgb related
 #[cfg(feature = "rgb")]
-use self::rgb::RGBSpectrum;
+use self::rgb::RgbSpectrum;
 #[cfg(feature = "rgb")]
-pub type Spectrum = RGBSpectrum;
-#[cfg(feature = "rgb")]
-pub const SPECTRUM_SAMPLES: usize = 3;
+pub type Spectrum = RgbSpectrum;
+
+pub const WAVELENGTH_SAMPLES: usize = 1;
 
 // Spectral related
 #[cfg(feature = "spectral")]
@@ -32,15 +32,11 @@ use self::wavelength::WavelengthSpectrum;
 pub type Spectrum = WavelengthSpectrum;
 #[cfg(feature = "spectral")]
 pub use self::wavelength::Wavelengths;
-#[cfg(feature = "spectral")]
-pub const SPECTRUM_SAMPLES: usize = 1;
 
-// #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
 pub enum SpectrumType {
     Reflectance,
     Illuminant,
-    Wavelengths,
-    Auto,
+    // Blackbody,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -83,7 +79,7 @@ impl Spectrum {
             match config {
                 SpectrumConfig::Reflectance { rgb } => Spectrum::from_rgb(&rgb),
                 SpectrumConfig::Illuminant { rgb } => Spectrum::from_rgb(&rgb),
-                SpectrumConfig::Wavelengths { values } => Spectrum::from_wavelengths(values),
+                SpectrumConfig::Wavelengths { values } => todo!(),
             }
         }
     }
@@ -113,50 +109,38 @@ impl Spectrum {
 //     }
 // }
 
+pub fn wavelength_spectrum_to_xyz(wavelengts: &[Float], values: &[Float]) -> Color3f {
+    todo!()
+}
+
 /// Trait representing a conversion to a CIE XYZ color
-pub trait ToXyz {
+pub trait SpectrumConversions {
     #[cfg(not(feature = "spectral"))]
     fn to_xyz(self) -> Color3f;
     #[cfg(feature = "spectral")]
-    fn to_xyz(self, spectrum: &WavelengthSpectrum) -> Color3f;
-}
+    fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f;
 
-/// Trait representing a conversion to a linear rgb color
-pub trait ToRgb {
     #[cfg(not(feature = "spectral"))]
     fn to_rgb(self) -> Color3f;
     #[cfg(feature = "spectral")]
     fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f;
-}
 
-/// Trait representing a conversion to a linear rgb color
-pub trait ToLuminance {
+    #[cfg(not(feature = "spectral"))]
+    fn from_rgb(rgb: &Color3f) -> Self;
+    #[cfg(feature = "spectral")]
+    fn from_rgb(rgb: &Color3f, wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self;
+
+    #[cfg(not(feature = "spectral"))]
+    fn from_xyz(xyz: &Color3f) -> Self;
+    #[cfg(feature = "spectral")]
+    fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self;
+
     #[cfg(not(feature = "spectral"))]
     fn to_luminance(self) -> Float;
     #[cfg(feature = "spectral")]
     fn to_luminance(self, wavelengths: &Wavelengths) -> Float;
-}
 
-/// Trait representing the ability to create an instance from a vector of
-/// wavelenght/value pairs.
-pub trait FromWavelengths {
-    fn from_wavelengths(wavelength_values: Vec<(Float, Float)>) -> Self;
-}
-
-/// Trait representing the ability to create an instance from a linear rgb color
-pub trait FromRGB {
-    #[cfg(not(feature = "spectral"))]
-    fn from_rgb(rgb: &Color3f) -> Self;
-    #[cfg(feature = "spectral")]
-    fn from_rgb(rgb: &Color3f, spectrum_type: SpectrumType) -> Self;
-}
-
-/// Trait representing the ability to create an instance from a CIE XYZ color
-pub trait FromXYZ {
-    #[cfg(not(feature = "spectral"))]
-    fn from_xyz(rgb: &Color3f) -> Self;
-    #[cfg(feature = "spectral")]
-    fn from_xyz(rgb: &Color3f, spectrum_type: SpectrumType) -> Self;
+    // fn from_wavelengths(wavelength_values: Vec<(Float, Float)>) -> Self;
 }
 
 #[derive(Debug, Clone, PartialEq)]

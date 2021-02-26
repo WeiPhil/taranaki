@@ -1,6 +1,7 @@
-use super::TexturePlugin;
+use super::{ConstantTexture, ConstantTextureConfig, TexturePlugin};
 use crate::base::{
-    spectrum::{FromRGB, Spectrum},
+    records::ItsRecord,
+    spectrum::{Spectrum, SpectrumConfig},
     transform::{Transform2, Transform2Config},
     vector::*,
 };
@@ -11,14 +12,16 @@ use std::fmt::Debug;
 /// TODO: Store spectrum representation!
 #[derive(Clone, Debug)]
 pub struct Checkerboard {
-    color0: Color3f,
-    color1: Color3f,
+    color0: ConstantTexture,
+    color1: ConstantTexture,
     transform: Transform2,
 }
 
+// TODO : from_reflectance_rgb_or_spectrum_config
+
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
-    color0: Color3f where "default_color0" = Color3f::new(0.0,0.0,0.0),
-    color1: Color3f where "default_color1" = Color3f::new(1.0,1.0,1.0),
+    color0 : SpectrumConfig where "default_color0" = SpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
+    color1 : SpectrumConfig where "default_color1" = SpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
     transform: Transform2Config where "default_transform" = Transform2Config::default()
 });
 
@@ -26,33 +29,62 @@ impl Checkerboard {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(config: CheckerboardConfig) -> Checkerboard {
         Checkerboard {
-            color0: config.color0,
-            color1: config.color1,
+            color0: ConstantTextureConfig {
+                value: config.color0,
+            }
+            .into(),
+            color1: ConstantTextureConfig {
+                value: config.color1,
+            }
+            .into(),
             transform: config.transform.into(),
         }
     }
 }
 
 impl TexturePlugin for Checkerboard {
-    fn eval(&self, uv: &Point2f) -> Spectrum {
+    #[inline]
+    fn eval(&self, its: &ItsRecord) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.eval_uv(&its.uv)
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.eval_uv(&its.uv, &its.wave_i);
+        }
+    }
+
+    #[cfg(feature = "rgb")]
+    fn eval_uv(&self, uv: &Point2f) -> Spectrum {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
-            Spectrum::from_rgb(&self.color0)
+            self.color0.eval_uv(&uv)
         } else {
-            Spectrum::from_rgb(&self.color1)
+            self.color1.eval_uv(&uv)
+        }
+    }
+
+    #[cfg(feature = "spectral")]
+    fn eval_uv(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+        let uv = self.transform * its.uv;
+        if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
+            self.color0.eval_uv(&uv, &wavelengths)
+        } else {
+            self.color1.eval_uv(&uv, &wavelenghts)
         }
     }
 
     fn eval_float3(&self, uv: &Point2f) -> Vector3f {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
-            self.color0
+            self.color0.eval_float3(&uv)
         } else {
-            self.color1
+            self.color1.eval_float3(&uv)
         }
     }
 
     fn mean(&self) -> Spectrum {
-        0.5 * (Spectrum::from_rgb(&self.color0) + Spectrum::from_rgb(&self.color1))
+        0.5 * self.color0.mean() + self.color1.mean()
     }
 }

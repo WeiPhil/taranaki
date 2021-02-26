@@ -1,6 +1,7 @@
 use crate::{
+    base::parsing::from_texture_or_reflectance_spectrum,
     base::records::{BsdfLobe, BsdfRecord},
-    base::spectrum::Spectrum,
+    base::spectrum::{Spectrum, SpectrumConfig},
     base::{vector::*, warp, Float},
     bsdfs::BsdfPlugin,
     gen_struct_config,
@@ -15,7 +16,8 @@ pub struct Isotropic {
 }
 
 gen_struct_config!(IsotropicConfig for Isotropic, {
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.0,0.0,0.0))
+    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)})
 });
 
 impl Isotropic {
@@ -34,7 +36,7 @@ impl Isotropic {
 impl BsdfPlugin for Isotropic {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
         bsdf_rec.wo = Some(warp::square_to_uniform_sphere(sample));
-        self.albedo.eval(&bsdf_rec.its.uv)
+        self.albedo.eval(&bsdf_rec.its)
     }
 
     fn eval(&self, _bsdf_rec: &BsdfRecord) -> Spectrum {

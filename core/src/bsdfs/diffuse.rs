@@ -1,9 +1,10 @@
 use super::BsdfPlugin;
 use crate::base::{
+    bitmap::DataFormat,
     frame::Frame,
-    parsing::from_texture_or_color,
+    parsing::from_texture_or_reflectance_spectrum,
     records::{BsdfLobe, BsdfRecord, Measure},
-    spectrum::{Spectrum, Zero},
+    spectrum::{Spectrum, SpectrumConfig, Zero},
     vector::*,
     warp, Float, INV_PI,
 };
@@ -21,13 +22,19 @@ pub struct Diffuse {
 }
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
-    #[serde(deserialize_with = "from_texture_or_color")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::repeat(0.5))
+    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)})
 });
 
 impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo
-    pub fn new(config: DiffuseConfig) -> Diffuse {
+    pub fn new(mut config: DiffuseConfig) -> Diffuse {
+        if let TextureConfig::Bitmap(config) = &mut config.albedo {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
+
         Diffuse {
             albedo: config.albedo.into(),
         }
@@ -43,7 +50,7 @@ impl BsdfPlugin for Diffuse {
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         bsdf_rec.eta = 1.0;
-        self.albedo.eval(&bsdf_rec.its.uv)
+        self.albedo.eval(&bsdf_rec.its)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -55,7 +62,7 @@ impl BsdfPlugin for Diffuse {
             {
                 return Spectrum::zero();
             }
-            self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(wo)
+            self.albedo.eval(&bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -85,7 +92,7 @@ impl BsdfPlugin for Diffuse {
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         (
-            self.albedo.eval(&bsdf_rec.its.uv),
+            self.albedo.eval(&bsdf_rec.its),
             warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
         )
     }

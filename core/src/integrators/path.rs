@@ -79,9 +79,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // If no intersection was found we might still hit an environment map at depth 1
             if next_its.is_none() {
                 if depth == 1 {
-                    if let Some((emitter_value, _)) =
-                        scene.lighthierarchy.eval_environment(&ray.dir)
-                    {
+                    if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(&ray) {
                         incident_rad += throughput * emitter_value;
                     }
                 }
@@ -95,7 +93,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter() {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray.dir);
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);
                 }
             }
 
@@ -186,12 +184,11 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                         .with_measure(Measure::SolidAngle);
 
                     emitter_value =
-                        emitter.eval(&direct_light_rec.emit_pos_rec.as_ref().unwrap(), &ray.dir);
+                        emitter.eval(&direct_light_rec.emit_pos_rec.as_ref().unwrap(), &ray);
                 }
             } else {
                 // If no intersection was found we might still hit an environment map
-                if let Some((value, env_emitter)) = scene.lighthierarchy.eval_environment(&ray.dir)
-                {
+                if let Some((value, env_emitter)) = scene.lighthierarchy.eval_environment(&ray) {
                     emitter_value = value;
 
                     // Fill in the direct light record to later get the pdf from the light hierarchy

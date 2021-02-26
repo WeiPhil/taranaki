@@ -316,8 +316,8 @@ pub struct DirectLightRecord<'its> {
     /// In which measure the pdf has to be returned
     pub measure: Measure,
 
-    /// The reference position (in world coordinates)
-    pub ref_pos: Point3f,
+    /// The reference intersection
+    pub ref_its: &'its ItsRecord<'its>,
 
     /// An optional reference normal (in world coordinates)
     pub ref_n: Option<Normal3f>,
@@ -358,7 +358,7 @@ impl<'its> DirectLightRecord<'its> {
         };
         DirectLightRecord {
             measure: Measure::Unknown,
-            ref_pos: ref_its.pos,
+            ref_its,
             ref_n: opt_n,
             emit_pos_rec: None,
             dir: None,
@@ -373,7 +373,7 @@ impl<'its> DirectLightRecord<'its> {
      *  on a reference position. The measure is NOT copied from the emitter position record.
      */
     pub fn fill_with_emit_its(mut self, emit_its: &'its ItsRecord<'its>) -> Self {
-        let dir = emit_its.pos - self.ref_pos;
+        let dir = emit_its.pos - self.ref_its.pos;
         self.emit_pos_rec = Some(PositionRecord::from_its(&emit_its));
         self.dist = Some(dir.norm());
         self.dir = Some(dir.normalize());

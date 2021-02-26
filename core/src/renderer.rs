@@ -14,7 +14,7 @@ use crate::{
     sensors::SensorPlugin,
 };
 
-use crate::base::spectrum::ToXyz;
+use crate::base::spectrum::SpectrumConversions;
 use log::info;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};

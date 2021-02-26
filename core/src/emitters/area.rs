@@ -4,11 +4,12 @@ use std::{
 };
 
 use crate::{
-    base::parsing::from_texture_or_color,
+    base::parsing::from_texture_or_illuminant_spectrum,
     base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
-        spectrum::{Spectrum, Zero},
+        ray::Ray,
+        spectrum::{Spectrum, SpectrumConfig, Zero},
         vector::*,
     },
     emitters::EmitterPlugin,
@@ -27,8 +28,8 @@ pub struct Area {
 }
 
 gen_struct_config!(AreaConfig for Area, {
-    #[serde(deserialize_with = "from_texture_or_color")]
-    radiance: TextureConfig where "default_radiance" = TextureConfig::from(Color3f::new(1.0,1.0,1.0)),
+    #[serde(deserialize_with = "from_texture_or_illuminant_spectrum")]
+    radiance: TextureConfig where "default_radiance" = TextureConfig::from(SpectrumConfig::Illuminant{ rgb : Color3f::repeat(0.5)}),
     #[serde(skip)]
     shape: Weak<Shape> where "default_shape" = Weak::new(),
 });
@@ -50,14 +51,29 @@ impl Area {
 impl ConfigureWithScene for Area {}
 
 impl EmitterPlugin for Area {
-    fn emitted_radiance(&self, _dir: &Vector3f) -> Spectrum {
-        self.radiance.eval(&Point2f::origin())
+    #[allow(unused_variables)]
+    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.radiance.eval_uv(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.radiance.eval_uv(&Point2f::origin(), &ray.wavelengths);
+        }
     }
 
-    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Spectrum {
+    fn eval(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
         // Check that we are not on the backside of the light assuming dir to point to the light
-        if dir.dot(&emit_pos_rec.n) < 0.0 {
-            self.radiance.eval(&Point2f::origin())
+        if ray.dir.dot(&emit_pos_rec.n) < 0.0 {
+            #[cfg(feature = "rgb")]
+            {
+                self.radiance.eval_uv(&Point2f::origin())
+            }
+            #[cfg(feature = "spectral")]
+            {
+                self.radiance.eval_uv(&Point2f::origin(), &ray.wavelengths);
+            }
         } else {
             Spectrum::zero()
         }
@@ -80,7 +96,14 @@ impl EmitterPlugin for Area {
             && dir.dot(&emit_n) < 0.0
             && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0)
         {
-            self.radiance.eval(&Point2f::origin()) / rec.pdf
+            #[cfg(feature = "rgb")]
+            {
+                self.radiance.eval_uv(&Point2f::origin()) / rec.pdf
+            }
+            #[cfg(feature = "spectral")]
+            {
+                self.radiance.eval_uv(&Point2f::origin(), &ray.wavelengths) / rec.pdf;
+            }
         } else {
             rec.pdf = 0.0;
             Spectrum::zero()

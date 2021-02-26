@@ -279,14 +279,14 @@ impl ShapePlugin for Sphere {
         let mut emit_pos_rec = self.sample_position(sample);
 
         // In case we sampled a point on the non visible hemisphere flip the sample for efficiency
-        if emit_pos_rec.n.dot(&(rec.ref_pos - self.center)) < 0.0 {
+        if emit_pos_rec.n.dot(&(rec.ref_its.pos - self.center)) < 0.0 {
             emit_pos_rec.n = -emit_pos_rec.n;
             emit_pos_rec.pos = self.center + emit_pos_rec.n * self.radius;
         }
         // Change the pdf accordingly (we only sample a hemisphere)
         emit_pos_rec.pdf *= 2.0;
 
-        let dir: Vector3f = emit_pos_rec.pos - rec.ref_pos;
+        let dir: Vector3f = emit_pos_rec.pos - rec.ref_its.pos;
 
         let norm_squared = dir.norm_squared();
         rec.dist = Some(norm_squared.sqrt());

@@ -7,6 +7,7 @@ use crate::{
     base::{
         bitmap::{from_data_format, DataFormat},
         mipmap::Mipmap,
+        ray::Ray,
         records::Measure,
         spectrum::{Spectrum, Zero},
         transform::{Transform2Config, Transform3, Transform3Config},
@@ -89,8 +90,8 @@ impl ConfigureWithScene for Environment {
 }
 
 impl EmitterPlugin for Environment {
-    fn emitted_radiance(&self, dir: &Vector3f) -> Spectrum {
-        let dir = self.world_to_env * -dir;
+    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
+        let dir = self.world_to_env * ray.dir;
         // Compute theta and phi in spherical coordinates from
         let theta = dir.y.clamp(-1.0, 1.0).acos();
         let mut phi = dir.x.atan2(-dir.z);
@@ -98,10 +99,17 @@ impl EmitterPlugin for Environment {
             phi += 2.0 * PI;
         }
         let uv = Point2f::new(phi * INV_2PI, 1.0 - theta * INV_PI);
-        self.env_map.eval(&uv)
+        #[cfg(feature = "rgb")]
+        {
+            self.env_map.eval_uv(&uv)
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.env_map.eval_uv(&uv, &ray.wavelengths);
+        }
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Spectrum {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
         // No position can be created on an environment emitter as it is not tied to a mesh
         // `emitted_radiance` is used instead to evaluate the radiance incoming from a certain
         // direction
@@ -112,9 +120,21 @@ impl EmitterPlugin for Environment {
         rec.measure = Measure::SolidAngle;
 
         let (sampled_pos, pdf) = self.hierarchical.sample(sample);
-        let eval_emit = self
-            .env_map
-            .eval(&Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y));
+
+        let eval_emit;
+        #[cfg(feature = "rgb")]
+        {
+            eval_emit = self
+                .env_map
+                .eval_uv(&Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y))
+        }
+        #[cfg(feature = "spectral")]
+        {
+            eval_emit = self.env_map.eval_uv(
+                &Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y),
+                &ray.wavelengths,
+            );
+        }
 
         // Compute corresponding spherical coordinates
         let phi = sampled_pos.x * 2.0 * PI;

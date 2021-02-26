@@ -2,10 +2,10 @@ use core::panic;
 use std::sync::Arc;
 
 use crate::{
+    base::ray::Ray,
     base::ray::ShadowRay,
     base::records::{DirectLightRecord, Measure},
     base::spectrum::{Spectrum, Zero},
-    base::vector::Vector3f,
     base::Float,
     emitters::{Emitter, EmitterPlugin},
     samplers::Sampler,
@@ -91,7 +91,7 @@ impl LightHierarchy {
 
         // Only cast a shadow ray if there is a possible contribution and we asked for it
         if !value.is_zero() && rec.pdf != 0.0 && check_visibility {
-            let shadow_ray = ShadowRay::new(rec.ref_pos, rec.dir.unwrap(), rec.dist.unwrap());
+            let shadow_ray = ShadowRay::new(rec.ref_its.pos, rec.dir.unwrap(), rec.dist.unwrap());
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return Spectrum::zero();
             }
@@ -108,9 +108,9 @@ impl LightHierarchy {
      *  This method evaluates any possible environment for a given direction pointing
      *  away from the reference point.
      */
-    pub fn eval_environment(&self, dir: &Vector3f) -> Option<(Spectrum, &Arc<Emitter>)> {
+    pub fn eval_environment(&self, ray: &Ray) -> Option<(Spectrum, &Arc<Emitter>)> {
         if let Some(env_emitter) = &self.env_emitter {
-            let emitter_value = env_emitter.emitted_radiance(&-dir);
+            let emitter_value = env_emitter.emitted_radiance(&ray);
             if !emitter_value.is_zero() {
                 Some((emitter_value, env_emitter))
             } else {

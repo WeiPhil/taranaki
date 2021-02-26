@@ -2,7 +2,11 @@ pub mod bitmap;
 pub mod checkerboard;
 pub mod constant;
 
-use crate::base::{spectrum::Spectrum, vector::*};
+use crate::base::{
+    records::ItsRecord,
+    spectrum::{Spectrum, SpectrumConfig},
+    vector::*,
+};
 use crate::gen_enum_config;
 pub use bitmap::Bitmap as BitmapTexture;
 pub use bitmap::BitmapConfig as BitmapTextureConfig;
@@ -25,17 +29,26 @@ gen_enum_config!(TextureConfig for Texture, {
     Bitmap as "bitmap" : BitmapTextureConfig,
 });
 
-impl From<Color3f> for TextureConfig {
+impl From<SpectrumConfig> for TextureConfig {
     /// Creates a constant texture config when only a color is specified
-    fn from(color: Color3f) -> Self {
-        TextureConfig::Constant(ConstantTextureConfig { color })
+    fn from(config: SpectrumConfig) -> Self {
+        TextureConfig::Constant(ConstantTextureConfig { value: config })
     }
 }
 
 #[enum_dispatch]
 pub trait TexturePlugin {
+    /// Evaluates the underlying texture at a the given intersection
+    fn eval(&self, its: &ItsRecord) -> Spectrum;
+
     /// Evaluates the underlying texture at a the given texture coordinate
-    fn eval(&self, uv: &Point2f) -> Spectrum;
+    #[cfg(feature = "rgb")]
+    fn eval_uv(&self, uv: &Point2f) -> Spectrum;
+
+    /// Evaluates the underlying texture at a the given texture coordinate and wavelengths
+    #[cfg(feature = "spectral")]
+    fn eval_uv(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum;
+
     /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
     /// ( This is usefull when using normal maps or bump maps for example)
     fn eval_float3(&self, uv: &Point2f) -> Vector3f;

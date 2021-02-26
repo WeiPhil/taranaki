@@ -1,4 +1,5 @@
 use super::{
+    spectrum::SpectrumConfig,
     transform::Matrix4f,
     vector::{Vector2f, Vector3f},
     Float,
@@ -409,19 +410,21 @@ where
 }
 
 /// This specialized deserializer can both handle generic TextureConfigs as well as
-/// Vector3f which are then interpreted as constant textures
-pub fn from_texture_or_color<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
+/// a reflectance spectra which are then interpreted as constant textures
+pub fn from_texture_or_reflectance_spectrum<'de, D>(
+    deserializer: D,
+) -> Result<TextureConfig, D::Error>
 where
     D: Deserializer<'de>,
 {
     // We can both parse a texture config or an array using this specialized deserializer
-    struct TextureOrArray;
+    struct TextureOrSpectrumConfig;
 
-    impl<'de> Visitor<'de> for TextureOrArray {
+    impl<'de> Visitor<'de> for TextureOrSpectrumConfig {
         type Value = TextureConfig;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-            formatter.write_str("array or texture struct")
+            formatter.write_str("spectrum or texture struct")
         }
 
         // Visitor for a sequence, implemented by algebra and allowing us to construct
@@ -435,8 +438,8 @@ where
 
             match res {
                 Err(err) => Err(err),
-                Ok(vector) => Ok(TextureConfig::Constant(ConstantTextureConfig {
-                    color: vector,
+                Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig {
+                    value: SpectrumConfig::Reflectance { rgb },
                 })),
             }
         }
@@ -450,7 +453,54 @@ where
         }
     }
 
-    deserializer.deserialize_any(TextureOrArray)
+    deserializer.deserialize_any(TextureOrSpectrumConfig)
+}
+
+/// This specialized deserializer can both handle generic TextureConfigs as well as
+/// a illuminant spectra which are then interpreted as constant textures
+pub fn from_texture_or_illuminant_spectrum<'de, D>(
+    deserializer: D,
+) -> Result<TextureConfig, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    // We can both parse a texture config or an array using this specialized deserializer
+    struct TextureOrSpectrumConfig;
+
+    impl<'de> Visitor<'de> for TextureOrSpectrumConfig {
+        type Value = TextureConfig;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("spectrum or texture struct")
+        }
+
+        // Visitor for a sequence, implemented by algebra and allowing us to construct
+        // the desired ConstantTextureConfig from an array
+        fn visit_seq<A>(self, seq: A) -> Result<TextureConfig, A::Error>
+        where
+            A: SeqAccess<'de>,
+        {
+            let res: Result<Color3f, A::Error> =
+                Deserialize::deserialize(serde::de::value::SeqAccessDeserializer::new(seq));
+
+            match res {
+                Err(err) => Err(err),
+                Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig {
+                    value: SpectrumConfig::Illuminant { rgb },
+                })),
+            }
+        }
+
+        // Visitor for a classic struct
+        fn visit_map<M>(self, map: M) -> Result<TextureConfig, M::Error>
+        where
+            M: MapAccess<'de>,
+        {
+            Deserialize::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+        }
+    }
+
+    deserializer.deserialize_any(TextureOrSpectrumConfig)
 }
 
 /// Deserialize from an array of 2 float or a single float

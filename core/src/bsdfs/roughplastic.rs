@@ -1,8 +1,9 @@
 use super::BsdfPlugin;
 use crate::{
-    base::parsing::from_texture_or_color,
+    base::parsing::from_texture_or_reflectance_spectrum,
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
+        bitmap::DataFormat,
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
@@ -10,7 +11,7 @@ use crate::{
         },
         optics::fresnel,
         parsing::from_array2f_or_float,
-        spectrum::{Spectrum, Zero},
+        spectrum::{Spectrum, SpectrumConfig, Zero},
         vector::*,
         warp, Float, INV_PI,
     },
@@ -39,14 +40,14 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     ext_ior : Float where "default_ext_ior" = 1.000277 ,
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float where "default_int_ior" = 1.5046 ,
-    #[serde(deserialize_with = "from_texture_or_color")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(Color3f::new(0.5,0.5,0.5)),
+    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)}),
     /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });
 
 impl RoughPlastic {
-    pub fn new(config: RoughPlasticConfig) -> RoughPlastic {
+    pub fn new(mut config: RoughPlasticConfig) -> RoughPlastic {
         let eta = config.int_ior / config.ext_ior;
         let alpha = config.alpha;
 
@@ -58,6 +59,12 @@ impl RoughPlastic {
                 panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
             }
         };
+
+        if let TextureConfig::Bitmap(config) = &mut config.albedo {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
 
         let albedo = Texture::from(config.albedo);
         let mean: Spectrum = albedo.mean();
@@ -140,13 +147,13 @@ impl BsdfPlugin for RoughPlastic {
 
             // Only diffuse component
             if d == 0.0 {
-                return self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo);
+                return self.albedo.eval(&bsdf_rec.its) * INV_PI * Frame::cos_theta(&wo);
             }
             let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
             let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
 
             // Note that the cos_theta(wo) factor cancels out for the microfacet component
-            self.albedo.eval(&bsdf_rec.its.uv) * INV_PI * Frame::cos_theta(&wo)
+            self.albedo.eval(&bsdf_rec.its) * INV_PI * Frame::cos_theta(&wo)
                 + Spectrum::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")

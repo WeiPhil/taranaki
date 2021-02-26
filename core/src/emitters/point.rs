@@ -4,7 +4,8 @@ use crate::{
     base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
-        spectrum::{FromRGB, Spectrum},
+        ray::Ray,
+        spectrum::{Spectrum, SpectrumConversions},
         vector::*,
         INV_4PI, PI,
     },
@@ -61,16 +62,16 @@ impl Point {
 impl ConfigureWithScene for Point {}
 
 impl EmitterPlugin for Point {
-    fn emitted_radiance(&self, _dir: &Vector3f) -> Spectrum {
+    fn emitted_radiance(&self, _ray: &Ray) -> Spectrum {
         self.intensity
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Spectrum {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
         self.intensity
     }
 
     fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Spectrum {
-        let dir = self.position - rec.ref_pos;
+        let dir = self.position - rec.ref_its.pos;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
         rec.dist = Some(dir_norm);

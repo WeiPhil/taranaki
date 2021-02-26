@@ -3,24 +3,26 @@ use super::BsdfPlugin;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
+        bitmap::DataFormat,
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::fresnel_complex_exact,
-        parsing::from_array2f_or_float,
+        parsing::{from_array2f_or_float, from_texture_or_reflectance_spectrum},
         spectrum::{Spectrum, SpectrumConfig, Zero},
         vector::*,
         Float,
     },
     gen_struct_config,
+    textures::{Texture, TextureConfig, TexturePlugin},
 };
 
 use std::fmt::Debug;
 pub struct RoughConductor {
     /// Relative index of refraction eta = n_t / n_i
-    eta: Spectrum,
+    eta: Texture,
     /// Extinction coefficient kappa = k_t / n_i
-    kappa: Spectrum,
+    kappa: Texture,
     /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
 }
@@ -28,13 +30,15 @@ pub struct RoughConductor {
 gen_struct_config!(RoughConductorConfig for RoughConductor, {
     #[serde(deserialize_with = "from_array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
-    eta : SpectrumConfig where "default_eta" = SpectrumConfig::Reflectance { rgb : Color3f::zeros() },
-    kappa : SpectrumConfig where "default_kappa" = SpectrumConfig::Reflectance { rgb : Color3f::repeat(1.0) },
+    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
+    eta: TextureConfig where "default_eta" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::zeros()}),
+    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
+    kappa: TextureConfig where "default_kappa" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::repeat(1.0)}),
     distribution : String where "default_distribution" = String::from("ggx")
 });
 
 impl RoughConductor {
-    pub fn new(config: RoughConductorConfig) -> RoughConductor {
+    pub fn new(mut config: RoughConductorConfig) -> RoughConductor {
         // We clamp the roughness to 1e-4 to avoid any issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist = match config.distribution.as_ref() {
@@ -44,6 +48,18 @@ impl RoughConductor {
                 panic!("distribution: expects 'ggx' or 'beckmann'")
             }
         };
+
+        // Set the data format to reflectance data for both kappa and eta if not specified
+        if let TextureConfig::Bitmap(config) = &mut config.eta {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
+        if let TextureConfig::Bitmap(config) = &mut config.kappa {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
 
         RoughConductor {
             micro_dist,
@@ -80,7 +96,11 @@ impl BsdfPlugin for RoughConductor {
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-        let f: Spectrum = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
+        let f: Spectrum = fresnel_complex_exact(
+            bsdf_rec.wi.dot(&m),
+            &self.eta.eval(&bsdf_rec.its),
+            &self.kappa.eval(&bsdf_rec.its),
+        );
 
         // eval / pdf
         f * g1
@@ -105,7 +125,11 @@ impl BsdfPlugin for RoughConductor {
                 return Spectrum::zero();
             }
             let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
-            let f: Spectrum = fresnel_complex_exact(bsdf_rec.wi.dot(&wh), &self.eta, &self.kappa);
+            let f: Spectrum = fresnel_complex_exact(
+                bsdf_rec.wi.dot(&wh),
+                &self.eta.eval(&bsdf_rec.its),
+                &self.kappa.eval(&bsdf_rec.its),
+            );
 
             // The cos_theta(wo) factor in the denominator cancels out because
             // we evalute eval * cos_theta(wo)
@@ -165,7 +189,11 @@ impl BsdfPlugin for RoughConductor {
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-        let f: Spectrum = fresnel_complex_exact(bsdf_rec.wi.dot(&m), &self.eta, &self.kappa);
+        let f: Spectrum = fresnel_complex_exact(
+            bsdf_rec.wi.dot(&m),
+            &self.eta.eval(&bsdf_rec.its),
+            &self.kappa.eval(&bsdf_rec.its),
+        );
         let d = self.micro_dist.eval(&m);
 
         if d == 0.0 {

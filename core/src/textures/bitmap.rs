@@ -1,6 +1,7 @@
 use super::TexturePlugin;
 use crate::base::{
     bitmap::{from_data_format, BitmapStorage, DataFormat},
+    records::ItsRecord,
     spectrum::{Spectrum, Zero},
     transform::{Transform2, Transform2Config},
     vector::*,
@@ -33,13 +34,6 @@ gen_struct_config!(BitmapConfig for Bitmap, {
 impl Bitmap {
     /// Create a new constant texture with the given color
     pub fn new(config: BitmapConfig) -> Bitmap {
-        #[cfg(feature = "spectral")]
-        {
-            if config.format == DataFormat::Spectrum {
-                panic!("Spectral uplifting for bitmap textures is not yet implemented")
-            }
-        }
-
         let bitmap = BitmapStorage::load_from_file(&config.filename, config.format);
         let mean = bitmap
             .data()
@@ -61,7 +55,21 @@ impl Bitmap {
 }
 
 impl TexturePlugin for Bitmap {
-    fn eval(&self, uv: &Point2f) -> Spectrum {
+    #[inline]
+    fn eval(&self, its: &ItsRecord) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.eval_uv(&its.uv)
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.eval_uv(&its.uv, &its.wave_i);
+        }
+    }
+
+    /// Evaluates the underlying texture at a the given texture coordinate
+    #[cfg(feature = "rgb")]
+    fn eval_uv(&self, uv: &Point2f) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
@@ -81,6 +89,30 @@ impl TexturePlugin for Bitmap {
             pos.y = height - 1
         }
         self.bitmap.spectrum_at(pos.x, pos.y) * self.rescale
+    }
+
+    /// Evaluates the underlying texture at a the given texture coordinate and wavelengths
+    #[cfg(feature = "spectral")]
+    fn eval_uv(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+        let mut uv = self.transform * uv;
+        // Repeat textures
+        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
+        let width = self.bitmap.width();
+        let height = self.bitmap.height();
+        // Image-space and uv-space are not the same
+        // We can simply use v'= 1-v to get the correct pixel
+        let mut pos = Vector2s::new(
+            (uv.x * width as Float) as usize,
+            ((1.0 - uv.y) * height as Float) as usize,
+        );
+        // Clamping to storage space
+        if pos.x > width - 1 {
+            pos.x = width - 1
+        }
+        if pos.y > height - 1 {
+            pos.y = height - 1
+        }
+        self.bitmap.spectrum_at(pos.x, pos.y, &wavelengths) * self.rescale
     }
 
     fn eval_float3(&self, uv: &Point2f) -> Vector3f {

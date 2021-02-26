@@ -47,7 +47,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                 if let Some(emitter) = its.shape.emitter() {
                     // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray.dir);
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);
                 }
 
                 if depth >= self.max_depth && self.max_depth >= 0 {
@@ -78,8 +78,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                     throughput /= q;
                 }
                 depth += 1;
-            } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(&ray.dir)
-            {
+            } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(&ray) {
                 // If no intersection was found we might still hit an environment map
                 incident_rad += throughput * emitter_value;
                 break;

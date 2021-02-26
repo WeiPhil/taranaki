@@ -1,6 +1,7 @@
 use crate::base::{
+    ray::Ray,
     records::{DirectLightRecord, Measure, PositionRecord},
-    spectrum::{FromRGB, Spectrum, Zero},
+    spectrum::{Spectrum, SpectrumConversions, Zero},
     vector::*,
     warp, Float,
 };
@@ -44,11 +45,11 @@ impl ConfigureWithScene for Constant {
 }
 
 impl EmitterPlugin for Constant {
-    fn emitted_radiance(&self, _dir: &Vector3f) -> Spectrum {
+    fn emitted_radiance(&self, _ray: &Ray) -> Spectrum {
         self.intensity
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _dir: &Vector3f) -> Spectrum {
+    fn eval(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
         self.intensity
     }
 

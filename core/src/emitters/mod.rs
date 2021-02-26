@@ -5,7 +5,7 @@ pub mod point;
 
 use crate::{
     base::records::{DirectLightRecord, PositionRecord},
-    base::{spectrum::Spectrum, vector::*, Float},
+    base::{ray::Ray, spectrum::Spectrum, vector::*, Float},
     gen_enum_config,
     shapes::Shape,
 };
@@ -39,15 +39,15 @@ gen_enum_config!(EmitterConfig for Emitter, {
 #[enum_dispatch]
 pub trait EmitterPlugin {
     /**
-     *  Returns the radiance emitted in the given direction.
+     *  Returns the radiance emitted for the given incoming ray.
      */
-    fn emitted_radiance(&self, dir: &Vector3f) -> Spectrum;
+    fn emitted_radiance(&self, ray: &Ray) -> Spectrum;
 
     /**
      *  Evaluates the incident radiance arriving at a reference point given a filled
      *  emitter position record and an incoming direction (i.e. emit_pos - ref_pos)
      */
-    fn eval(&self, emit_pos_rec: &PositionRecord, dir: &Vector3f) -> Spectrum;
+    fn eval(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum;
 
     /**
      *  Samples the incident radiance arriving at a reference point and fills the emitter

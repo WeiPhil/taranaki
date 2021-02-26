@@ -5,7 +5,7 @@ use crate::{
     base::{
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
-        spectrum::{FromRGB, Spectrum, Zero},
+        spectrum::{Spectrum, SpectrumConversions, Zero},
         vector::*,
         Float,
     },

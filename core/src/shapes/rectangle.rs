@@ -212,7 +212,7 @@ impl ShapePlugin for Rectangle {
         // This is identical to the trianglemesh sample_direct for now
         let mut emit_pos_rec = self.sample_position(sample);
 
-        let dir: Vector3f = emit_pos_rec.pos - rec.ref_pos;
+        let dir: Vector3f = emit_pos_rec.pos - rec.ref_its.pos;
 
         let norm_squared = dir.norm_squared();
         rec.dist = Some(norm_squared.sqrt());

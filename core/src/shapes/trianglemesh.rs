@@ -507,7 +507,7 @@ impl ShapePlugin for TriangleMesh {
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) {
         let mut emit_pos_rec = self.sample_position(sample);
 
-        let dir: Vector3f = emit_pos_rec.pos - rec.ref_pos;
+        let dir: Vector3f = emit_pos_rec.pos - rec.ref_its.pos;
 
         let norm_squared = dir.norm_squared();
         rec.dist = Some(norm_squared.sqrt());
