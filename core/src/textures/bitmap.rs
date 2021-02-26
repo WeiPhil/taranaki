@@ -59,17 +59,17 @@ impl TexturePlugin for Bitmap {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
-            self.eval_uv(&its.uv)
+            self.eval_at(&its.uv)
         }
         #[cfg(feature = "spectral")]
         {
-            self.eval_uv(&its.uv, &its.wave_i);
+            self.eval_at(&its.uv, &its.wave_i);
         }
     }
 
     /// Evaluates the underlying texture at a the given texture coordinate
     #[cfg(feature = "rgb")]
-    fn eval_uv(&self, uv: &Point2f) -> Spectrum {
+    fn eval_at(&self, uv: &Point2f) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
@@ -93,7 +93,7 @@ impl TexturePlugin for Bitmap {
 
     /// Evaluates the underlying texture at a the given texture coordinate and wavelengths
     #[cfg(feature = "spectral")]
-    fn eval_uv(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+    fn eval_at(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);

@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    base::parsing::from_texture_or_illuminant_spectrum,
+    base::configparsing::variants::from_texture_or_illuminant_spectrum,
     base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
@@ -55,11 +55,11 @@ impl EmitterPlugin for Area {
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
-            self.radiance.eval_uv(&Point2f::origin())
+            self.radiance.eval_at(&Point2f::origin())
         }
         #[cfg(feature = "spectral")]
         {
-            self.radiance.eval_uv(&Point2f::origin(), &ray.wavelengths);
+            self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths);
         }
     }
 
@@ -68,11 +68,11 @@ impl EmitterPlugin for Area {
         if ray.dir.dot(&emit_pos_rec.n) < 0.0 {
             #[cfg(feature = "rgb")]
             {
-                self.radiance.eval_uv(&Point2f::origin())
+                self.radiance.eval_at(&Point2f::origin())
             }
             #[cfg(feature = "spectral")]
             {
-                self.radiance.eval_uv(&Point2f::origin(), &ray.wavelengths);
+                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths);
             }
         } else {
             Spectrum::zero()
@@ -98,11 +98,11 @@ impl EmitterPlugin for Area {
         {
             #[cfg(feature = "rgb")]
             {
-                self.radiance.eval_uv(&Point2f::origin()) / rec.pdf
+                self.radiance.eval_at(&Point2f::origin()) / rec.pdf
             }
             #[cfg(feature = "spectral")]
             {
-                self.radiance.eval_uv(&Point2f::origin(), &ray.wavelengths) / rec.pdf;
+                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths) / rec.pdf;
             }
         } else {
             rec.pdf = 0.0;

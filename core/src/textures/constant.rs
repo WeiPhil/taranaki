@@ -42,21 +42,21 @@ impl TexturePlugin for Constant {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
-            self.eval_uv(&its.uv)
+            self.eval_at(&its.uv)
         }
         #[cfg(feature = "spectral")]
         {
-            self.eval_uv(&its.uv, &its.wave_i);
+            self.eval_at(&its.uv, &its.wave_i);
         }
     }
 
     #[cfg(feature = "rgb")]
-    fn eval_uv(&self, _uv: &Point2f) -> Spectrum {
+    fn eval_at(&self, _uv: &Point2f) -> Spectrum {
         self.constant_bitmap.spectrum_at(0, 0)
     }
 
     #[cfg(feature = "spectral")]
-    fn eval_uv(&self, _uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+    fn eval_at(&self, _uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
         self.constant_bitmap.spectrum_at(0, 0, &wavelengths)
     }
 

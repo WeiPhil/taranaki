@@ -101,11 +101,11 @@ impl EmitterPlugin for Environment {
         let uv = Point2f::new(phi * INV_2PI, 1.0 - theta * INV_PI);
         #[cfg(feature = "rgb")]
         {
-            self.env_map.eval_uv(&uv)
+            self.env_map.eval_at(&uv)
         }
         #[cfg(feature = "spectral")]
         {
-            self.env_map.eval_uv(&uv, &ray.wavelengths);
+            self.env_map.eval_at(&uv, &ray.wavelengths);
         }
     }
 
@@ -126,11 +126,11 @@ impl EmitterPlugin for Environment {
         {
             eval_emit = self
                 .env_map
-                .eval_uv(&Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y))
+                .eval_at(&Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y))
         }
         #[cfg(feature = "spectral")]
         {
-            eval_emit = self.env_map.eval_uv(
+            eval_emit = self.env_map.eval_at(
                 &Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y),
                 &ray.wavelengths,
             );

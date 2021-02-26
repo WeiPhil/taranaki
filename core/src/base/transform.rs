@@ -10,7 +10,7 @@ mod transform3 {
     };
 
     use crate::{
-        base::parsing::{from_array3f_or_float, from_rows},
+        base::configparsing::variants::{from_array3f_or_float, from_rows},
         base::ray::Ray,
         base::Float,
         base::{ray::ShadowRay, vector::*},

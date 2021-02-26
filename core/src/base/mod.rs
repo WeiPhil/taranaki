@@ -3,7 +3,7 @@ pub mod frame;
 pub mod logger;
 pub mod optics;
 #[macro_use]
-pub mod parsing;
+pub mod configparsing;
 pub mod bbox;
 pub mod color;
 pub mod debug;

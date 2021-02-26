@@ -43,11 +43,11 @@ pub trait TexturePlugin {
 
     /// Evaluates the underlying texture at a the given texture coordinate
     #[cfg(feature = "rgb")]
-    fn eval_uv(&self, uv: &Point2f) -> Spectrum;
+    fn eval_at(&self, uv: &Point2f) -> Spectrum;
 
     /// Evaluates the underlying texture at a the given texture coordinate and wavelengths
     #[cfg(feature = "spectral")]
-    fn eval_uv(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum;
+    fn eval_at(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum;
 
     /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
     /// ( This is usefull when using normal maps or bump maps for example)

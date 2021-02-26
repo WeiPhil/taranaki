@@ -10,7 +10,7 @@ mod wavelength;
 use super::vector::Color3f;
 use crate::base::Float;
 use approx::{abs_diff_eq, AbsDiffEq};
-use serde::{de, Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use na::{allocator::Allocator, *};
 use std::ops::*;
@@ -79,37 +79,13 @@ impl Spectrum {
             match config {
                 SpectrumConfig::Reflectance { rgb } => Spectrum::from_rgb(&rgb),
                 SpectrumConfig::Illuminant { rgb } => Spectrum::from_rgb(&rgb),
-                SpectrumConfig::Wavelengths { values } => todo!(),
+                SpectrumConfig::Wavelengths { values: _ } => todo!(),
             }
         }
     }
 }
 
-/// Helper to deserialize a SpectrumConfig as a reflectance rgb color or a wavelength-based spectrum
-// pub fn from_reflectance_spectrum<'de, D: Deserializer<'de>>(
-//     deserializer: D,
-// ) -> std::result::Result<SpectrumConfig, D::Error> {
-//     match toml::Value::deserialize(deserializer)? {
-//         toml::Value::Array(vec) => {
-//             if let (Ok(val0), Ok(val1), Ok(val2)) = (
-//                 vec[0].clone().try_into::<Float>(),
-//                 vec[1].clone().try_into::<Float>(),
-//                 vec[2].clone().try_into::<Float>(),
-//             ) {
-//                 return Ok(RgbSpectrumConfig::Auto {
-//                     value: Color3f::new(val0, val1, val2),
-//                 });
-//             } else {
-//                 return Err(de::Error::custom(
-//                     "Expected an array of three float or an RgbSpectrumConfig})",
-//                 ));
-//             }
-//         }
-//         _ => Err(de::Error::custom("expected an rgb color")),
-//     }
-// }
-
-pub fn wavelength_spectrum_to_xyz(wavelengts: &[Float], values: &[Float]) -> Color3f {
+pub fn wavelength_spectrum_to_xyz(_wavelengts: &[Float], _values: &[Float]) -> Color3f {
     todo!()
 }
 

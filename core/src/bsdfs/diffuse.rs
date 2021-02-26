@@ -1,8 +1,8 @@
 use super::BsdfPlugin;
 use crate::base::{
     bitmap::DataFormat,
+    configparsing::variants::from_texture_or_reflectance_spectrum,
     frame::Frame,
-    parsing::from_texture_or_reflectance_spectrum,
     records::{BsdfLobe, BsdfRecord, Measure},
     spectrum::{Spectrum, SpectrumConfig, Zero},
     vector::*,

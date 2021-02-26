@@ -4,11 +4,11 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
+        configparsing::variants::{from_array2f_or_float, from_texture_or_reflectance_spectrum},
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::fresnel_complex_exact,
-        parsing::{from_array2f_or_float, from_texture_or_reflectance_spectrum},
         spectrum::{Spectrum, SpectrumConfig, Zero},
         vector::*,
         Float,

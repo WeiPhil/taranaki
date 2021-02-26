@@ -9,7 +9,7 @@ extern crate enum_dispatch;
 #[macro_use]
 extern crate bitflags;
 
-extern crate exr; 
+extern crate exr;
 extern crate image;
 extern crate lazy_static;
 extern crate nalgebra as na;

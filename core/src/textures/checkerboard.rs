@@ -1,5 +1,6 @@
 use super::{ConstantTexture, ConstantTextureConfig, TexturePlugin};
 use crate::base::{
+    configparsing::variants::from_reflectance_rgb_or_spectrum_config,
     records::ItsRecord,
     spectrum::{Spectrum, SpectrumConfig},
     transform::{Transform2, Transform2Config},
@@ -20,7 +21,9 @@ pub struct Checkerboard {
 // TODO : from_reflectance_rgb_or_spectrum_config
 
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
+    #[serde(deserialize_with="from_reflectance_rgb_or_spectrum_config")]
     color0 : SpectrumConfig where "default_color0" = SpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
+    #[serde(deserialize_with="from_reflectance_rgb_or_spectrum_config")]
     color1 : SpectrumConfig where "default_color1" = SpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
     transform: Transform2Config where "default_transform" = Transform2Config::default()
 });
@@ -47,31 +50,31 @@ impl TexturePlugin for Checkerboard {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
-            self.eval_uv(&its.uv)
+            self.eval_at(&its.uv)
         }
         #[cfg(feature = "spectral")]
         {
-            self.eval_uv(&its.uv, &its.wave_i);
+            self.eval_at(&its.uv, &its.wave_i);
         }
     }
 
     #[cfg(feature = "rgb")]
-    fn eval_uv(&self, uv: &Point2f) -> Spectrum {
+    fn eval_at(&self, uv: &Point2f) -> Spectrum {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
-            self.color0.eval_uv(&uv)
+            self.color0.eval_at(&uv)
         } else {
-            self.color1.eval_uv(&uv)
+            self.color1.eval_at(&uv)
         }
     }
 
     #[cfg(feature = "spectral")]
-    fn eval_uv(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+    fn eval_at(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
         let uv = self.transform * its.uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
-            self.color0.eval_uv(&uv, &wavelengths)
+            self.color0.eval_at(&uv, &wavelengths)
         } else {
-            self.color1.eval_uv(&uv, &wavelenghts)
+            self.color1.eval_at(&uv, &wavelenghts)
         }
     }
 

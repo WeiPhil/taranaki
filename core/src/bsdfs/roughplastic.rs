@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
-    base::parsing::from_texture_or_reflectance_spectrum,
+    base::configparsing::variants::{from_array2f_or_float, from_texture_or_reflectance_spectrum},
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
@@ -10,7 +10,6 @@ use crate::{
             MicrofacetDistributionPlugin,
         },
         optics::fresnel,
-        parsing::from_array2f_or_float,
         spectrum::{Spectrum, SpectrumConfig, Zero},
         vector::*,
         warp, Float, INV_PI,

@@ -1,5 +1,5 @@
 use crate::{
-    base::parsing::from_texture_or_reflectance_spectrum,
+    base::configparsing::variants::from_texture_or_reflectance_spectrum,
     base::records::{BsdfLobe, BsdfRecord},
     base::spectrum::{Spectrum, SpectrumConfig},
     base::{vector::*, warp, Float},
