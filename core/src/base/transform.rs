@@ -130,7 +130,6 @@ mod transform3 {
             }
         }
 
-        #[inline(always)]
         pub fn uniform_scale(scale: Float) -> Transform3 {
             Transform3::scale(Vector3f::new(scale, scale, scale))
         }
@@ -418,7 +417,6 @@ mod transform2 {
             }
         }
 
-        #[inline(always)]
         pub fn uniform_scale(scale: Float) -> Transform2 {
             Transform2::scale(Vector2f::new(scale, scale))
         }

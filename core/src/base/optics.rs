@@ -1,13 +1,11 @@
 use crate::base::{spectrum::Spectrum, vector::Vector3f, Float};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
-#[inline(always)]
 pub fn reflect(w: &Vector3f) -> Vector3f {
     Vector3f::new(-w.x, -w.y, w.z)
 }
 
 /// Reflects a vector around an arbitrary normal
-#[inline(always)]
 pub fn reflect_around(w: &Vector3f, n: &Vector3f) -> Vector3f {
     (2.0 * n.dot(w) * n) - w
 }
@@ -16,14 +14,12 @@ pub fn reflect_around(w: &Vector3f, n: &Vector3f) -> Vector3f {
  * Refracts a direction w in local coordinates given the transmitted cos(theta)
  * the eta and inv_eta (to avoid an expensive inversion)
 */
-#[inline(always)]
 pub fn refract(w: &Vector3f, cos_theta_t: Float, eta: Float, inv_eta: Float) -> Vector3f {
     let factor = if cos_theta_t < 0.0 { inv_eta } else { eta };
     Vector3f::new(factor * -w.x, factor * -w.y, cos_theta_t)
 }
 
 /// Schlick's approximation of the fresnel for dielectric
-#[inline(always)]
 pub fn fresnel_schlick(cos_theta: Float, eta: Float) -> Float {
     let r0 = (1.0 - eta) / (1.0 + eta);
     let r0 = r0 * r0;

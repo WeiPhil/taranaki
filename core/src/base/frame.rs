@@ -52,19 +52,16 @@ impl Frame {
     }
 
     /// If v is in local coordinates returns the cos(theta)
-    #[inline(always)]
     pub fn cos_theta(v: &Vector3f) -> Float {
         v.z
     }
 
     /// If v is in local coordinates returns the cos(theta)^2
-    #[inline(always)]
     pub fn cos_theta_sqr(v: &Vector3f) -> Float {
         v.z * v.z
     }
 
     /// If v is in local coordinates returns the tan(theta)
-    #[inline(always)]
     pub fn tan_theta(v: &Vector3f) -> Float {
         let sin_theta_sqr = 1.0 - v.z * v.z;
         if sin_theta_sqr <= 0.0 {
@@ -74,14 +71,12 @@ impl Frame {
         }
     }
 
-    /// If v is in local coordinates returns the sin^2(theta)
-    #[inline(always)]
+    /// If v is in local coordinates returns the sin^2(theta)    
     pub fn sin_theta_sqr(v: &Vector3f) -> Float {
         1.0 - v.z * v.z
     }
 
     /// If v is in local coordinates returns the sin(theta)
-    #[inline(always)]
     pub fn sin_theta(v: &Vector3f) -> Float {
         let sin_theta_sqr = 1.0 - v.z * v.z;
         if sin_theta_sqr <= 0.0 {

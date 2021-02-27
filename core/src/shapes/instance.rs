@@ -135,47 +135,38 @@ impl ShapePlugin for Instance {
         None
     }
 
-    #[inline(always)]
     fn is_emitter(&self) -> bool {
         self.shape.is_emitter()
     }
 
-    #[inline(always)]
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         self.shape.emitter()
     }
 
-    #[inline(always)]
     fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
         panic!("`set_emitter` Not implemented for Instances")
     }
 
-    #[inline(always)]
     fn inverse_area(&self) -> Float {
         self.shape.inverse_area()
     }
 
-    #[inline(always)]
     fn area(&self) -> Float {
         self.shape.area()
     }
 
-    #[inline(always)]
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         self.shape.sample_position(sample)
     }
 
-    #[inline(always)]
     fn pdf_position(&self, pos_rec: &mut PositionRecord) -> Float {
         self.shape.pdf_position(pos_rec)
     }
 
-    #[inline(always)]
     fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
         self.shape.sample_direct(direct_light_rec, sample)
     }
 
-    #[inline(always)]
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
         self.shape.pdf_direct(direct_light_rec)
     }
