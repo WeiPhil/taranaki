@@ -67,11 +67,7 @@ pub struct BsdfRecord<'its> {
 
     #[cfg(feature = "spectral")]
     /// The incident wavelengths at the intersection
-    pub wave_i: Wavelengths,
-
-    #[cfg(feature = "spectral")]
-    /// The outgoing wavelengths at the intersection
-    pub wave_o: Option<Wavelengths>,
+    pub wavelengths: Wavelengths,
 }
 
 impl<'its> BsdfRecord<'its> {
@@ -97,8 +93,7 @@ impl<'its> BsdfRecord<'its> {
                 eta: 1.0,
                 sampled_lobe: BsdfLobe::empty(),
                 measure: Measure::SolidAngle,
-                wave_i: its.wave_i,
-                wave_o: None,
+                wavelengths: its.wavelengths.clone(),
             }
         }
     }
@@ -150,8 +145,8 @@ pub struct ItsRecord<'its> {
     pub shape: ShapeRef<'its>,
 
     #[cfg(feature = "spectral")]
-    /// The incident wavelengths at the intersection
-    pub wave_i: Wavelengths,
+    /// The wavelengths at the intersection
+    pub wavelengths: Wavelengths,
 }
 
 /// An intersection record filled when tracing against the acceleration datastructure
@@ -195,7 +190,7 @@ impl<'its> ItsRecord<'its> {
         dpdv: Vector3f,
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
-        wave_i: Wavelengths,
+        wavelengths: Wavelengths,
     ) -> ItsRecord<'its> {
         ItsRecord {
             wi,
@@ -208,7 +203,7 @@ impl<'its> ItsRecord<'its> {
             dpdv,
             bsdf,
             shape,
-            wave_i,
+            wavelengths,
         }
     }
 
@@ -356,6 +351,7 @@ impl<'its> DirectLightRecord<'its> {
         } else {
             Some(ref_its.sh_frame.n)
         };
+
         DirectLightRecord {
             measure: Measure::Unknown,
             ref_its,

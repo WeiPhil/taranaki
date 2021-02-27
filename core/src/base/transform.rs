@@ -10,7 +10,7 @@ mod transform3 {
     };
 
     use crate::{
-        base::configparsing::variants::{from_array3f_or_float, from_rows},
+        base::configparsing::variants::{array3f_or_float, rows},
         base::ray::Ray,
         base::Float,
         base::{ray::ShadowRay, vector::*},
@@ -285,7 +285,7 @@ mod transform3 {
 
     // A raw matrix
     gen_struct_config!(RawMatrixConfig, {
-        #[serde(deserialize_with = "from_rows")]
+        #[serde(deserialize_with = "rows")]
         matrix : Matrix4f where "default_matrix" = Matrix4f::identity()
     });
 
@@ -301,7 +301,7 @@ mod transform3 {
     gen_struct_config!(TranslationConfig, { translate : Vector3f where "default_translate" = Vector3f::new(0.0,0.0,0.0) });
     // A scaling transform from a vector
     gen_struct_config!(ScalingConfig, {
-        #[serde(deserialize_with = "from_array3f_or_float")]
+        #[serde(deserialize_with = "array3f_or_float")]
         scale : Vector3f where "default_scale" = Vector3f::new(1.0,1.0,1.0)
     });
     // A rotation transform from an angle and an axis

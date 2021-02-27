@@ -11,7 +11,7 @@ use crate::{
 use std::{fmt::Debug, sync::Arc};
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::{Wavelengths, Zero};
+use crate::base::spectrum::Wavelengths;
 
 pub struct Thinlens {
     /// The film on which the image will be displayed
@@ -121,7 +121,7 @@ impl SensorPlugin for Thinlens {
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let sampled_wavelength = Wavelengths::zero();
+            let sampled_wavelength = Wavelengths::sample_wavelengths(sampler.next());
             Ray::new(
                 self.camera_to_world * point_lens,
                 self.camera_to_world * dir,

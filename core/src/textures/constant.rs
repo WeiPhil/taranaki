@@ -2,13 +2,14 @@ use super::TexturePlugin;
 use crate::base::{
     bitmap::BitmapStorage,
     records::ItsRecord,
-    spectrum::{Spectrum, SpectrumConfig},
+    spectrum::{rgb::RgbSpectrumConfig, Spectrum},
     vector::*,
-    Float,
 };
 use crate::gen_struct_config;
 use std::fmt::Debug;
 
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::Wavelengths;
 /// A constant spectrum texture
 #[derive(Clone)]
 pub struct Constant {
@@ -16,22 +17,18 @@ pub struct Constant {
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
-    value : SpectrumConfig where "default_value" = SpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
+    value : RgbSpectrumConfig where "default_value" = RgbSpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
 });
 
 impl Constant {
     /// Create a new constant texture with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         let constant_bitmap = match config.value {
-            SpectrumConfig::Reflectance { rgb } => {
+            RgbSpectrumConfig::Reflectance { rgb } => {
                 BitmapStorage::from_reflectance_rgb(vec![rgb], Vector2s::new(1, 1))
             }
-            SpectrumConfig::Illuminant { rgb } => {
+            RgbSpectrumConfig::Illuminant { rgb } => {
                 BitmapStorage::from_illuminant_rgb(vec![rgb], Vector2s::new(1, 1))
-            }
-            SpectrumConfig::Wavelengths { values } => {
-                let (wavelenghts, values): (Vec<Float>, Vec<Float>) = values.into_iter().unzip();
-                BitmapStorage::from_spectrum_wavelenghts(wavelenghts, values, Vector2s::new(1, 1))
             }
         };
         Constant { constant_bitmap }
@@ -46,7 +43,7 @@ impl TexturePlugin for Constant {
         }
         #[cfg(feature = "spectral")]
         {
-            self.eval_at(&its.uv, &its.wave_i);
+            self.eval_at(&its.uv, &its.wavelengths)
         }
     }
 
@@ -65,7 +62,14 @@ impl TexturePlugin for Constant {
     }
 
     fn mean(&self) -> Spectrum {
-        self.constant_bitmap.spectrum_at(0, 0)
+        #[cfg(feature = "rgb")]
+        {
+            self.constant_bitmap.spectrum_at(0, 0)
+        }
+        #[cfg(feature = "spectral")]
+        {
+            todo!()
+        }
     }
 }
 

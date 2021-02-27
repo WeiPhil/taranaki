@@ -145,7 +145,7 @@ impl ShapePlugin for Rectangle {
                 self.dpdv,
                 &self.bsdf,
                 ShapeRef::Rectangle(&self),
-                ray.wavelengths,
+                ray.wavelengths.clone(),
             ))
         }
     }

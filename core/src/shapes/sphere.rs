@@ -195,7 +195,7 @@ impl ShapePlugin for Sphere {
                         dpdv,
                         &self.bsdf,
                         ShapeRef::Sphere(&self),
-                        ray.wavelengths,
+                        ray.wavelengths.clone(),
                     ))
                 }
             } else {

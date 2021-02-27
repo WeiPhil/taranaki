@@ -10,6 +10,9 @@ use crate::base::{
 use crate::gen_struct_config;
 use std::{fmt::Debug, path::PathBuf};
 
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::Wavelengths;
+
 /// A bitmap texture
 #[derive(Clone)]
 pub struct Bitmap {
@@ -63,7 +66,7 @@ impl TexturePlugin for Bitmap {
         }
         #[cfg(feature = "spectral")]
         {
-            self.eval_at(&its.uv, &its.wave_i);
+            self.eval_at(&its.uv, &its.wavelengths)
         }
     }
 

@@ -4,56 +4,38 @@ use crate::{
     base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
+        configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
         ray::Ray,
-        spectrum::{Spectrum, SpectrumConversions},
+        spectrum::{rgb::RgbSpectrumConfig, Spectrum},
         vector::*,
-        INV_4PI, PI,
     },
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::ConfigureWithScene,
+    textures::{ConstantTexture, ConstantTextureConfig, TexturePlugin},
 };
 
 #[derive(Clone, Debug)]
 pub struct Point {
     /// The intensity of the point light or equivalently its power / 4Pi
-    power: Spectrum,
-    intensity: Spectrum,
+    intensity: ConstantTexture,
     position: Point3f,
 }
 
 gen_struct_config!(PointConfig for Point, {
-    power: Option<Color3f> where "default_power" = None,
-    intensity: Option<Color3f> where "default_intensity" = None,
+    #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
+    intensity : RgbSpectrumConfig where "default_intensity" = RgbSpectrumConfig::Illuminant { rgb: Color3f::repeat(1.0) },
     position: Point3f where "default_position" = Point3f::new(0.0,0.0,0.0)
 });
 
 impl Point {
     /// Create a new point light
     pub fn new(config: PointConfig) -> Point {
-        let power;
-        let intensity;
-        if let Some(inner_power) = config.power {
-            if config.intensity.is_some() {
-                panic!("Only intensity OR power can be specified for a point light source");
-            } else {
-                power = Spectrum::from_rgb(&inner_power);
-                intensity = power * INV_4PI;
-            }
-        } else if let Some(inner_intensity) = config.intensity {
-            if config.power.is_some() {
-                panic!("Only intensity OR power can be specified for a point light source");
-            } else {
-                intensity = Spectrum::from_rgb(&inner_intensity);
-                power = intensity * 4.0 * PI;
-            }
-        } else {
-            panic!("An intensity OR power must be specified for a point light source");
-        }
-
         Point {
-            intensity,
-            power,
+            intensity: ConstantTextureConfig {
+                value: config.intensity,
+            }
+            .into(),
             position: config.position,
         }
     }
@@ -62,12 +44,28 @@ impl Point {
 impl ConfigureWithScene for Point {}
 
 impl EmitterPlugin for Point {
-    fn emitted_radiance(&self, _ray: &Ray) -> Spectrum {
-        self.intensity
+    #[allow(unused_variables)]
+    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
+        }
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
-        self.intensity
+    #[allow(unused_variables)]
+    fn eval(&self, _emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
+        }
     }
 
     fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Spectrum {
@@ -83,7 +81,18 @@ impl EmitterPlugin for Point {
         );
         rec.pdf = 1.0;
         rec.measure = Measure::Dirac;
-        self.intensity * inv_dist * inv_dist
+
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin()) * inv_dist * inv_dist
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity
+                .eval_at(&Point2f::origin(), &rec.ref_its.wavelengths)
+                * inv_dist
+                * inv_dist
+        }
     }
 
     fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {

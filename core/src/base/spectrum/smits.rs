@@ -1,5 +1,3 @@
-use super::wavelength::{integrate_spectrum, MAX_WAVELENGTH, MIN_WAVELENGTH, WAVELENGTH_SAMPLES};
-
 /*
  * This file store the lists of SPD's derived by Smits (1999)
  * to allow the representation of RGB colors as spectras.
@@ -224,113 +222,113 @@ pub const CONST_SMITS_ILLUM_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     1.4878477178237029e-01,  1.6624255403475907e-01,  1.6997613960634927e-01,
     1.5769743995852967e-01,  1.9069090525482305e-01];
 
-pub static mut SMITS_REFL_SPECTRA_WHITE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_REFL_SPECTRA_CYAN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_REFL_SPECTRA_MAGENTA: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_REFL_SPECTRA_YELLOW: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_REFL_SPECTRA_RED: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_REFL_SPECTRA_GREEN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_REFL_SPECTRA_BLUE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_WHITE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_CYAN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_MAGENTA: [f64; WAVELENGTH_SAMPLES] =
-    [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_YELLOW: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_RED: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_GREEN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-pub static mut SMITS_ILLUM_SPECTRA_BLUE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_WHITE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_CYAN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_MAGENTA: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_YELLOW: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_RED: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_GREEN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_REFL_SPECTRA_BLUE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_WHITE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_CYAN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_MAGENTA: [f64; WAVELENGTH_SAMPLES] =
+//     [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_YELLOW: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_RED: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_GREEN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+// pub static mut SMITS_ILLUM_SPECTRA_BLUE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
 
-pub unsafe fn init_static_smits_spectrums() {
-    for i in 0..WAVELENGTH_SAMPLES {
-        let t_start = i as f64 / WAVELENGTH_SAMPLES as f64;
-        let wavelenght_start =
-            (1.0 - t_start) * MIN_WAVELENGTH as f64 + t_start * MAX_WAVELENGTH as f64;
-        let t_end = i as f64 / WAVELENGTH_SAMPLES as f64;
-        let wavelenght_end = (1.0 - t_end) * MIN_WAVELENGTH as f64 + t_end * MAX_WAVELENGTH as f64;
+// pub unsafe fn init_static_smits_spectrums() {
+//     for i in 0..WAVELENGTH_SAMPLES {
+//         let t_start = i as f64 / WAVELENGTH_SAMPLES as f64;
+//         let wavelenght_start =
+//             (1.0 - t_start) * MIN_WAVELENGTH as f64 + t_start * MAX_WAVELENGTH as f64;
+//         let t_end = i as f64 / WAVELENGTH_SAMPLES as f64;
+//         let wavelenght_end = (1.0 - t_end) * MIN_WAVELENGTH as f64 + t_end * MAX_WAVELENGTH as f64;
 
-        SMITS_REFL_SPECTRA_WHITE[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_WHITE,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_REFL_SPECTRA_CYAN[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_CYAN,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_REFL_SPECTRA_MAGENTA[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_MAGENTA,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_REFL_SPECTRA_YELLOW[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_YELLOW,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_REFL_SPECTRA_RED[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_RED,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_REFL_SPECTRA_GREEN[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_GREEN,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_REFL_SPECTRA_BLUE[i] = integrate_spectrum(
-            &CONST_SMITS_REFL_SPECTRA_BLUE,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_WHITE[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_WHITE,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_CYAN[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_CYAN,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_MAGENTA[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_MAGENTA,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_YELLOW[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_YELLOW,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_RED[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_RED,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_GREEN[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_GREEN,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-        SMITS_ILLUM_SPECTRA_BLUE[i] = integrate_spectrum(
-            &CONST_SMITS_ILLUM_SPECTRA_BLUE,
-            &SMITS_SAMPLE_WAVELENGHTS,
-            wavelenght_start,
-            wavelenght_end,
-        );
-    }
-}
+//         SMITS_REFL_SPECTRA_WHITE[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_WHITE,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_REFL_SPECTRA_CYAN[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_CYAN,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_REFL_SPECTRA_MAGENTA[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_MAGENTA,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_REFL_SPECTRA_YELLOW[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_YELLOW,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_REFL_SPECTRA_RED[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_RED,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_REFL_SPECTRA_GREEN[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_GREEN,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_REFL_SPECTRA_BLUE[i] = integrate_spectrum(
+//             &CONST_SMITS_REFL_SPECTRA_BLUE,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_WHITE[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_WHITE,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_CYAN[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_CYAN,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_MAGENTA[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_MAGENTA,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_YELLOW[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_YELLOW,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_RED[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_RED,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_GREEN[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_GREEN,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//         SMITS_ILLUM_SPECTRA_BLUE[i] = integrate_spectrum(
+//             &CONST_SMITS_ILLUM_SPECTRA_BLUE,
+//             &SMITS_SAMPLE_WAVELENGHTS,
+//             wavelenght_start,
+//             wavelenght_end,
+//         );
+//     }
+// }

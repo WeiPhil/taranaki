@@ -4,12 +4,13 @@ use std::{
 };
 
 use crate::{
-    base::configparsing::variants::from_texture_or_illuminant_spectrum,
+    base::configparsing::variants::texture_or_illuminant_spectrum,
     base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
+        bitmap::DataFormat,
         ray::Ray,
-        spectrum::{Spectrum, SpectrumConfig, Zero},
+        spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
         vector::*,
     },
     emitters::EmitterPlugin,
@@ -28,15 +29,21 @@ pub struct Area {
 }
 
 gen_struct_config!(AreaConfig for Area, {
-    #[serde(deserialize_with = "from_texture_or_illuminant_spectrum")]
-    radiance: TextureConfig where "default_radiance" = TextureConfig::from(SpectrumConfig::Illuminant{ rgb : Color3f::repeat(0.5)}),
+    #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
+    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrumConfig::Illuminant{ rgb : Color3f::repeat(0.5)}),
     #[serde(skip)]
     shape: Weak<Shape> where "default_shape" = Weak::new(),
 });
 
 impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
-    pub fn new(config: AreaConfig) -> Area {
+    pub fn new(mut config: AreaConfig) -> Area {
+        if let TextureConfig::Bitmap(config) = &mut config.radiance {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::IlluminantRgb;
+            }
+        }
+
         if let Some(shape) = config.shape.upgrade() {
             Area {
                 radiance: config.radiance.into(),
@@ -59,7 +66,7 @@ impl EmitterPlugin for Area {
         }
         #[cfg(feature = "spectral")]
         {
-            self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths);
+            self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
         }
     }
 
@@ -72,7 +79,7 @@ impl EmitterPlugin for Area {
             }
             #[cfg(feature = "spectral")]
             {
-                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths);
+                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
             }
         } else {
             Spectrum::zero()
@@ -102,7 +109,9 @@ impl EmitterPlugin for Area {
             }
             #[cfg(feature = "spectral")]
             {
-                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths) / rec.pdf;
+                self.radiance
+                    .eval_at(&Point2f::origin(), &rec.ref_its.wavelengths)
+                    / rec.pdf
             }
         } else {
             rec.pdf = 0.0;

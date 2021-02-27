@@ -105,7 +105,7 @@ impl EmitterPlugin for Environment {
         }
         #[cfg(feature = "spectral")]
         {
-            self.env_map.eval_at(&uv, &ray.wavelengths);
+            self.env_map.eval_at(&uv, &ray.wavelengths)
         }
     }
 
@@ -132,7 +132,7 @@ impl EmitterPlugin for Environment {
         {
             eval_emit = self.env_map.eval_at(
                 &Point2f::new(sampled_pos.x, 1.0 - sampled_pos.y),
-                &ray.wavelengths,
+                &rec.ref_its.wavelengths,
             );
         }
 

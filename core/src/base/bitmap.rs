@@ -1,7 +1,4 @@
-use super::{
-    color,
-    spectrum::{wavelength_spectrum_to_xyz, Spectrum},
-};
+use super::{color, spectrum::Spectrum};
 use crate::base::{vector::*, Float};
 use core::panic;
 use exr::prelude as exrs;
@@ -15,6 +12,9 @@ use std::{
     io::{BufReader, BufWriter},
     path::Path,
 };
+
+#[cfg(feature = "spectral")]
+use super::spectrum::Wavelengths;
 
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
 pub enum DataFormat {
@@ -490,26 +490,27 @@ impl BitmapStorage {
                 self.convert_from_rgb_into(data_format);
             }
             DataFormat::WavelengthSpectrum => {
-                debug!(
-                    "Explicit bitmap conversion from {:?} into Rgb",
-                    self.data_format
-                );
-                let half_size = self.element_size / 2;
-                self.data = self
-                    .data
-                    .chunks_exact(self.element_size)
-                    .flat_map(|spectrum_slice| {
-                        color::xyz_to_rgb(&wavelength_spectrum_to_xyz(
-                            &spectrum_slice[..half_size],
-                            &spectrum_slice[half_size..],
-                        ))
-                        .data
-                        .into_iter()
-                    })
-                    .collect();
-                self.data_format = DataFormat::Rgb;
-                self.element_size = 3;
-                self.convert_into(data_format);
+                panic!("WavelengthSpectrum data type not supported yet")
+                // debug!(
+                //     "Explicit bitmap conversion from {:?} into Rgb",
+                //     self.data_format
+                // );
+                // let half_size = self.element_size / 2;
+                // self.data = self
+                //     .data
+                //     .chunks_exact(self.element_size)
+                //     .flat_map(|spectrum_slice| {
+                //         color::xyz_to_rgb(&wavelength_spectrum_to_xyz(
+                //             &spectrum_slice[..half_size],
+                //             &spectrum_slice[half_size..],
+                //         ))
+                //         .data
+                //         .into_iter()
+                //     })
+                //     .collect();
+                // self.data_format = DataFormat::Rgb;
+                // self.element_size = 3;
+                // self.convert_into(data_format);
             }
             _ => {
                 debug!(

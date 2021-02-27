@@ -4,7 +4,7 @@ pub mod constant;
 
 use crate::base::{
     records::ItsRecord,
-    spectrum::{Spectrum, SpectrumConfig},
+    spectrum::{rgb::RgbSpectrumConfig, Spectrum},
     vector::*,
 };
 use crate::gen_enum_config;
@@ -14,6 +14,9 @@ pub use checkerboard::Checkerboard as CheckerboardTexture;
 pub use checkerboard::CheckerboardConfig as CheckerboardTextureConfig;
 pub use constant::Constant as ConstantTexture;
 pub use constant::ConstantConfig as ConstantTextureConfig;
+
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::Wavelengths;
 
 #[enum_dispatch(TexturePlugin)]
 #[derive(Debug, Clone)]
@@ -29,9 +32,9 @@ gen_enum_config!(TextureConfig for Texture, {
     Bitmap as "bitmap" : BitmapTextureConfig,
 });
 
-impl From<SpectrumConfig> for TextureConfig {
+impl From<RgbSpectrumConfig> for TextureConfig {
     /// Creates a constant texture config when only a color is specified
-    fn from(config: SpectrumConfig) -> Self {
+    fn from(config: RgbSpectrumConfig) -> Self {
         TextureConfig::Constant(ConstantTextureConfig { value: config })
     }
 }

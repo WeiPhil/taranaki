@@ -743,7 +743,7 @@ impl Triangle {
                         dpdv,
                         trimesh.bsdf(),
                         ShapeRef::TriangleMesh(trimesh),
-                        ray.wavelengths,
+                        ray.wavelengths.clone(),
                     ))
                 }
             } else {

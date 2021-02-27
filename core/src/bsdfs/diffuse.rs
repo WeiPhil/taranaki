@@ -1,10 +1,10 @@
 use super::BsdfPlugin;
 use crate::base::{
     bitmap::DataFormat,
-    configparsing::variants::from_texture_or_reflectance_spectrum,
+    configparsing::variants::texture_or_reflectance_spectrum,
     frame::Frame,
     records::{BsdfLobe, BsdfRecord, Measure},
-    spectrum::{Spectrum, SpectrumConfig, Zero},
+    spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
     vector::*,
     warp, Float, INV_PI,
 };
@@ -22,8 +22,8 @@ pub struct Diffuse {
 }
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
-    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)})
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)})
 });
 
 impl Diffuse {

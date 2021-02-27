@@ -1,16 +1,20 @@
-use crate::base::{color, vector::Color3f, Float};
-
-use super::{cie::*, FromRGB, FromXYZ, GenericSpectrum, SpectrumType, ToLuminance, ToRgb, ToXyz};
-
-use na::U1;
+use crate::base::Float;
 
 pub const MIN_WAVELENGTH: Float = 380.0;
 pub const MAX_WAVELENGTH: Float = 700.0;
-pub const WAVELENGTH_SAMPLES: usize = 1;
 
-pub type WavelengthSamples = U1;
-pub type Wavelengths = GenericSpectrum<WavelengthSamples>;
-pub type WavelengthSpectrum = GenericSpectrum<WavelengthSamples>;
+#[derive(Clone, Debug)]
+pub struct Wavelengths(Vec<Float>);
+
+impl Wavelengths {
+    pub fn sample_wavelengths(sample: Float) -> Wavelengths {
+        let wavelength = (MAX_WAVELENGTH - MIN_WAVELENGTH) * sample + MIN_WAVELENGTH;
+        Wavelengths(vec![wavelength])
+    }
+    pub fn pdf_wavelengths(&self) -> Float {
+        todo!()
+    }
+}
 
 /// Integrate a spectrum (values,wavelenghts) between start_wavelenght and end_wavelength
 /// assuming the samples to describe a piecewise linear function
@@ -73,113 +77,103 @@ pub fn integrate_spectrum(
     integral / (end_wavelength - start_wavelength)
 }
 
-impl Wavelengths {
-    pub fn sample_wavelengths(sample: Float) -> Wavelengths {
-        let wavelength = (MAX_WAVELENGTH - MIN_WAVELENGTH) * sample + MIN_WAVELENGTH;
-        Wavelengths::repeat(wavelength)
-    }
-    pub fn pdf_wavelengths(&self) -> Float {
-        todo!()
-    }
-}
+// impl SpectrumConversions for WavelengthSpectrum {
+//     fn to_xyz(self, spectrum: &WavelengthSpectrum) -> Color3f {
+//         // Single wavelength only
+//         Color3f::new(
+//             self[0] * cie_lerp(&CIE_X, spectrum[0] as f64) as Float,
+//             self[0] * cie_lerp(&CIE_Y, spectrum[0] as f64) as Float,
+//             self[0] * cie_lerp(&CIE_Z, spectrum[0] as f64) as Float,
+//         )
+//     }
 
-impl SpectrumConversions for WavelengthSpectrum {
-    fn to_xyz(self, spectrum: &WavelengthSpectrum) -> Color3f {
-        // Single wavelength only
-        Color3f::new(
-            self[0] * cie_lerp(&CIE_X, spectrum[0] as f64) as Float,
-            self[0] * cie_lerp(&CIE_Y, spectrum[0] as f64) as Float,
-            self[0] * cie_lerp(&CIE_Z, spectrum[0] as f64) as Float,
-        )
-    }
+//     fn to_rgb(self, _wavelengths: &Wavelengths) -> Color3f {
+//         todo!()
+//     }
 
-    fn to_rgb(self, _wavelengths: &Wavelengths) -> Color3f {
-        todo!()
-    }
+//     fn from_rgb(rgb: &Color3f, wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self {
+//         // SampledSpectrum r;
+//         // if (type == SpectrumType::Reflectance) {
+//         //     // Convert reflectance spectrum to RGB
+//         //     if (rgb[0] <= rgb[1] && rgb[0] <= rgb[2]) {
+//         //         // Compute reflectance _SampledSpectrum_ with _rgb[0]_ as minimum
+//         //         r += rgb[0] * rgbRefl2SpectWhite;
+//         //         if (rgb[1] <= rgb[2]) {
+//         //             r += (rgb[1] - rgb[0]) * rgbRefl2SpectCyan;
+//         //             r += (rgb[2] - rgb[1]) * rgbRefl2SpectBlue;
+//         //         } else {
+//         //             r += (rgb[2] - rgb[0]) * rgbRefl2SpectCyan;
+//         //             r += (rgb[1] - rgb[2]) * rgbRefl2SpectGreen;
+//         //         }
+//         //     } else if (rgb[1] <= rgb[0] && rgb[1] <= rgb[2]) {
+//         //         // Compute reflectance _SampledSpectrum_ with _rgb[1]_ as minimum
+//         //         r += rgb[1] * rgbRefl2SpectWhite;
+//         //         if (rgb[0] <= rgb[2]) {
+//         //             r += (rgb[0] - rgb[1]) * rgbRefl2SpectMagenta;
+//         //             r += (rgb[2] - rgb[0]) * rgbRefl2SpectBlue;
+//         //         } else {
+//         //             r += (rgb[2] - rgb[1]) * rgbRefl2SpectMagenta;
+//         //             r += (rgb[0] - rgb[2]) * rgbRefl2SpectRed;
+//         //         }
+//         //     } else {
+//         //         // Compute reflectance _SampledSpectrum_ with _rgb[2]_ as minimum
+//         //         r += rgb[2] * rgbRefl2SpectWhite;
+//         //         if (rgb[0] <= rgb[1]) {
+//         //             r += (rgb[0] - rgb[2]) * rgbRefl2SpectYellow;
+//         //             r += (rgb[1] - rgb[0]) * rgbRefl2SpectGreen;
+//         //         } else {
+//         //             r += (rgb[1] - rgb[2]) * rgbRefl2SpectYellow;
+//         //             r += (rgb[0] - rgb[1]) * rgbRefl2SpectRed;
+//         //         }
+//         //     }
+//         //     r *= .94;
+//         // } else {
+//         //     // Convert illuminant spectrum to RGB
+//         //     if (rgb[0] <= rgb[1] && rgb[0] <= rgb[2]) {
+//         //         // Compute illuminant _SampledSpectrum_ with _rgb[0]_ as minimum
+//         //         r += rgb[0] * rgbIllum2SpectWhite;
+//         //         if (rgb[1] <= rgb[2]) {
+//         //             r += (rgb[1] - rgb[0]) * rgbIllum2SpectCyan;
+//         //             r += (rgb[2] - rgb[1]) * rgbIllum2SpectBlue;
+//         //         } else {
+//         //             r += (rgb[2] - rgb[0]) * rgbIllum2SpectCyan;
+//         //             r += (rgb[1] - rgb[2]) * rgbIllum2SpectGreen;
+//         //         }
+//         //     } else if (rgb[1] <= rgb[0] && rgb[1] <= rgb[2]) {
+//         //         // Compute illuminant _SampledSpectrum_ with _rgb[1]_ as minimum
+//         //         r += rgb[1] * rgbIllum2SpectWhite;
+//         //         if (rgb[0] <= rgb[2]) {
+//         //             r += (rgb[0] - rgb[1]) * rgbIllum2SpectMagenta;
+//         //             r += (rgb[2] - rgb[0]) * rgbIllum2SpectBlue;
+//         //         } else {
+//         //             r += (rgb[2] - rgb[1]) * rgbIllum2SpectMagenta;
+//         //             r += (rgb[0] - rgb[2]) * rgbIllum2SpectRed;
+//         //         }
+//         //     } else {
+//         //         // Compute illuminant _SampledSpectrum_ with _rgb[2]_ as minimum
+//         //         r += rgb[2] * rgbIllum2SpectWhite;
+//         //         if (rgb[0] <= rgb[1]) {
+//         //             r += (rgb[0] - rgb[2]) * rgbIllum2SpectYellow;
+//         //             r += (rgb[1] - rgb[0]) * rgbIllum2SpectGreen;
+//         //         } else {
+//         //             r += (rgb[1] - rgb[2]) * rgbIllum2SpectYellow;
+//         //             r += (rgb[0] - rgb[1]) * rgbIllum2SpectRed;
+//         //         }
+//         //     }
+//         //     r *= .86445f;
+//         // }
+//         // return r.Clamp();
 
-    fn from_rgb(rgb: &Color3f, _wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self {
-        // SampledSpectrum r;
-        // if (type == SpectrumType::Reflectance) {
-        //     // Convert reflectance spectrum to RGB
-        //     if (rgb[0] <= rgb[1] && rgb[0] <= rgb[2]) {
-        //         // Compute reflectance _SampledSpectrum_ with _rgb[0]_ as minimum
-        //         r += rgb[0] * rgbRefl2SpectWhite;
-        //         if (rgb[1] <= rgb[2]) {
-        //             r += (rgb[1] - rgb[0]) * rgbRefl2SpectCyan;
-        //             r += (rgb[2] - rgb[1]) * rgbRefl2SpectBlue;
-        //         } else {
-        //             r += (rgb[2] - rgb[0]) * rgbRefl2SpectCyan;
-        //             r += (rgb[1] - rgb[2]) * rgbRefl2SpectGreen;
-        //         }
-        //     } else if (rgb[1] <= rgb[0] && rgb[1] <= rgb[2]) {
-        //         // Compute reflectance _SampledSpectrum_ with _rgb[1]_ as minimum
-        //         r += rgb[1] * rgbRefl2SpectWhite;
-        //         if (rgb[0] <= rgb[2]) {
-        //             r += (rgb[0] - rgb[1]) * rgbRefl2SpectMagenta;
-        //             r += (rgb[2] - rgb[0]) * rgbRefl2SpectBlue;
-        //         } else {
-        //             r += (rgb[2] - rgb[1]) * rgbRefl2SpectMagenta;
-        //             r += (rgb[0] - rgb[2]) * rgbRefl2SpectRed;
-        //         }
-        //     } else {
-        //         // Compute reflectance _SampledSpectrum_ with _rgb[2]_ as minimum
-        //         r += rgb[2] * rgbRefl2SpectWhite;
-        //         if (rgb[0] <= rgb[1]) {
-        //             r += (rgb[0] - rgb[2]) * rgbRefl2SpectYellow;
-        //             r += (rgb[1] - rgb[0]) * rgbRefl2SpectGreen;
-        //         } else {
-        //             r += (rgb[1] - rgb[2]) * rgbRefl2SpectYellow;
-        //             r += (rgb[0] - rgb[1]) * rgbRefl2SpectRed;
-        //         }
-        //     }
-        //     r *= .94;
-        // } else {
-        //     // Convert illuminant spectrum to RGB
-        //     if (rgb[0] <= rgb[1] && rgb[0] <= rgb[2]) {
-        //         // Compute illuminant _SampledSpectrum_ with _rgb[0]_ as minimum
-        //         r += rgb[0] * rgbIllum2SpectWhite;
-        //         if (rgb[1] <= rgb[2]) {
-        //             r += (rgb[1] - rgb[0]) * rgbIllum2SpectCyan;
-        //             r += (rgb[2] - rgb[1]) * rgbIllum2SpectBlue;
-        //         } else {
-        //             r += (rgb[2] - rgb[0]) * rgbIllum2SpectCyan;
-        //             r += (rgb[1] - rgb[2]) * rgbIllum2SpectGreen;
-        //         }
-        //     } else if (rgb[1] <= rgb[0] && rgb[1] <= rgb[2]) {
-        //         // Compute illuminant _SampledSpectrum_ with _rgb[1]_ as minimum
-        //         r += rgb[1] * rgbIllum2SpectWhite;
-        //         if (rgb[0] <= rgb[2]) {
-        //             r += (rgb[0] - rgb[1]) * rgbIllum2SpectMagenta;
-        //             r += (rgb[2] - rgb[0]) * rgbIllum2SpectBlue;
-        //         } else {
-        //             r += (rgb[2] - rgb[1]) * rgbIllum2SpectMagenta;
-        //             r += (rgb[0] - rgb[2]) * rgbIllum2SpectRed;
-        //         }
-        //     } else {
-        //         // Compute illuminant _SampledSpectrum_ with _rgb[2]_ as minimum
-        //         r += rgb[2] * rgbIllum2SpectWhite;
-        //         if (rgb[0] <= rgb[1]) {
-        //             r += (rgb[0] - rgb[2]) * rgbIllum2SpectYellow;
-        //             r += (rgb[1] - rgb[0]) * rgbIllum2SpectGreen;
-        //         } else {
-        //             r += (rgb[1] - rgb[2]) * rgbIllum2SpectYellow;
-        //             r += (rgb[0] - rgb[1]) * rgbIllum2SpectRed;
-        //         }
-        //     }
-        //     r *= .86445f;
-        // }
-        // return r.Clamp();
+//         todo!()
+//     }
 
-        todo!()
-    }
+//     #[inline]
+//     fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self {
+//         WavelengthSpectrum::from_rgb(&color::xyz_to_rgb(&xyz), wavelengths, spectrum_type)
+//     }
 
-    #[inline]
-    fn from_xyz(xyz: &Color3f, spectrum_type: SpectrumType) -> Self {
-        WavelengthSpectrum::from_rgb(&color::xyz_to_rgb(&xyz), spectrum_type)
-    }
-
-    #[inline]
-    fn to_luminance(self, _wavelengths: &Wavelengths) -> Float {
-        todo!()
-    }
-}
+//     #[inline]
+//     fn to_luminance(self, _wavelengths: &Wavelengths) -> Float {
+//         todo!()
+//     }
+// }

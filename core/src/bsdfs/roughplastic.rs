@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
-    base::configparsing::variants::{from_array2f_or_float, from_texture_or_reflectance_spectrum},
+    base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
@@ -10,7 +10,7 @@ use crate::{
             MicrofacetDistributionPlugin,
         },
         optics::fresnel,
-        spectrum::{Spectrum, SpectrumConfig, Zero},
+        spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
     },
@@ -33,14 +33,14 @@ pub struct RoughPlastic {
 }
 
 gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
-    #[serde(deserialize_with = "from_array2f_or_float")]
+    #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
     /// Interior medium index of refraction, default = air
     ext_ior : Float where "default_ext_ior" = 1.000277 ,
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float where "default_int_ior" = 1.5046 ,
-    #[serde(deserialize_with = "from_texture_or_reflectance_spectrum")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(SpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)}),
     /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });

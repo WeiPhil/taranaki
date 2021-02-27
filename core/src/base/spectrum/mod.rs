@@ -1,122 +1,126 @@
 #[cfg(feature = "spectral")]
 mod cie;
-#[cfg(feature = "rgb")]
-mod rgb;
+
+pub mod rgb;
 #[cfg(feature = "spectral")]
 pub mod smits;
-#[cfg(feature = "spectral")]
-mod wavelength;
+
+pub mod wavelength;
 
 use super::vector::Color3f;
 use crate::base::Float;
 use approx::{abs_diff_eq, AbsDiffEq};
-use serde::{Deserialize, Serialize};
 
 use na::{allocator::Allocator, *};
 use std::ops::*;
 // Re-exporting Zero trait for convenience
 pub use num_traits::Zero;
 
-// Rgb related
-#[cfg(feature = "rgb")]
-use self::rgb::RgbSpectrum;
-#[cfg(feature = "rgb")]
-pub type Spectrum = RgbSpectrum;
-
-pub const WAVELENGTH_SAMPLES: usize = 1;
-
-// Spectral related
-#[cfg(feature = "spectral")]
-use self::wavelength::WavelengthSpectrum;
-#[cfg(feature = "spectral")]
-pub type Spectrum = WavelengthSpectrum;
-#[cfg(feature = "spectral")]
 pub use self::wavelength::Wavelengths;
 
-pub enum SpectrumType {
-    Reflectance,
-    Illuminant,
-    // Blackbody,
-}
+// Rgb related
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
-#[serde(tag = "type")]
-/// Configuration structure to parse both wavelength based spectrums
-/// and rgb colors. Calling .into() on this type will automatically create
-/// an adequate Spectrum type. In rgb mode spectrums are converted to rgb colors
-/// while in spectral mode rgb values are uplifted using the Smits uplifting
-pub enum SpectrumConfig {
-    #[serde(rename = "reflectance")]
-    Reflectance { rgb: Color3f },
-    #[serde(rename = "illuminant")]
-    Illuminant { rgb: Color3f },
-    #[serde(rename = "wavelengths")]
-    Wavelengths { values: Vec<(Float, Float)> },
-}
+pub const WAVELENGTH_SAMPLES: usize = 1;
+pub type WavelengthSamples = U1;
 
-impl From<SpectrumConfig> for Spectrum {
-    fn from(config: SpectrumConfig) -> Spectrum {
-        Spectrum::new(config)
-    }
-}
+#[cfg(feature = "rgb")]
+use crate::base::color;
 
-impl Spectrum {
-    pub fn new(config: SpectrumConfig) -> Spectrum {
-        #[cfg(feature = "spectral")]
-        {
-            match config {
-                SpectrumConfig::Reflectance { rgb } => {
-                    Spectrum::from_rgb(&rgb, SpectrumType::Reflectance)
-                }
-                SpectrumConfig::Illuminant { rgb } => {
-                    Spectrum::from_rgb(&rgb, SpectrumType::Illuminant)
-                }
-                SpectrumConfig::Wavelengths { values } => Spectrum::from_wavelengths(values),
-            }
-        }
-        #[cfg(feature = "rgb")]
-        {
-            match config {
-                SpectrumConfig::Reflectance { rgb } => Spectrum::from_rgb(&rgb),
-                SpectrumConfig::Illuminant { rgb } => Spectrum::from_rgb(&rgb),
-                SpectrumConfig::Wavelengths { values: _ } => todo!(),
-            }
-        }
-    }
-}
+#[cfg(feature = "rgb")]
+pub type Spectrum = GenericSpectrum<U3>;
+#[cfg(feature = "spectral")]
+pub type Spectrum = GenericSpectrum<WavelengthSamples>;
 
-pub fn wavelength_spectrum_to_xyz(_wavelengts: &[Float], _values: &[Float]) -> Color3f {
-    todo!()
-}
-
-/// Trait representing a conversion to a CIE XYZ color
+/// Trait representing different conversion from a spectrum
 pub trait SpectrumConversions {
-    #[cfg(not(feature = "spectral"))]
+    #[cfg(feature = "rgb")]
     fn to_xyz(self) -> Color3f;
     #[cfg(feature = "spectral")]
     fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f;
 
-    #[cfg(not(feature = "spectral"))]
+    #[cfg(feature = "rgb")]
     fn to_rgb(self) -> Color3f;
     #[cfg(feature = "spectral")]
     fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f;
 
-    #[cfg(not(feature = "spectral"))]
+    #[cfg(feature = "rgb")]
     fn from_rgb(rgb: &Color3f) -> Self;
     #[cfg(feature = "spectral")]
-    fn from_rgb(rgb: &Color3f, wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self;
+    fn from_rgb(rgb: &Color3f, wavelengths: &Wavelengths, spectrum_type: RgbSpectrumType) -> Self;
 
-    #[cfg(not(feature = "spectral"))]
+    #[cfg(feature = "rgb")]
     fn from_xyz(xyz: &Color3f) -> Self;
     #[cfg(feature = "spectral")]
-    fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: SpectrumType) -> Self;
+    fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: RgbSpectrumType) -> Self;
 
-    #[cfg(not(feature = "spectral"))]
+    #[cfg(feature = "rgb")]
     fn to_luminance(self) -> Float;
     #[cfg(feature = "spectral")]
     fn to_luminance(self, wavelengths: &Wavelengths) -> Float;
+}
 
-    // fn from_wavelengths(wavelength_values: Vec<(Float, Float)>) -> Self;
+impl SpectrumConversions for Spectrum {
+    #[cfg(feature = "rgb")]
+    fn to_xyz(self) -> Color3f {
+        color::rgb_to_xyz(&Color3f::from_data(self.0.data))
+    }
+    #[cfg(feature = "spectral")]
+    fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f {
+        todo!()
+        //     for value in self.0.iter(){
+
+        //         Color3f::new(
+        //         self[0] * cie_lerp(&CIE_X, spectrum[0] as f64) as Float,
+        //         self[0] * cie_lerp(&CIE_Y, spectrum[0] as f64) as Float,
+        //         self[0] * cie_lerp(&CIE_Z, spectrum[0] as f64) as Float,
+        //         )
+        // }
+
+        // color::rgb_to_xyz(&self.0)
+    }
+
+    #[cfg(feature = "rgb")]
+    fn to_rgb(self) -> Color3f {
+        Color3f::from_data(self.0.data)
+    }
+    #[cfg(feature = "spectral")]
+    fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f {
+        todo!()
+    }
+
+    #[cfg(feature = "rgb")]
+    fn from_rgb(_rgb: &Color3f) -> Self {
+        todo!()
+        // Just store as is in Spectrum
+    }
+    #[cfg(feature = "spectral")]
+    fn from_rgb(
+        rgb: &Color3f,
+        _wavelengths: &Wavelengths,
+        _spectrum_type: RgbSpectrumType,
+    ) -> Self {
+        todo!()
+        // !SPECTRAL UPLIFTING HERE!
+    }
+
+    #[cfg(feature = "rgb")]
+    fn from_xyz(_xyz: &Color3f) -> Self {
+        todo!()
+    }
+    #[cfg(feature = "spectral")]
+    fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: RgbSpectrumType) -> Self {
+        todo!()
+        // !SPECTRAL UPLIFTING HERE!
+    }
+
+    #[cfg(feature = "rgb")]
+    fn to_luminance(self) -> Float {
+        self.to_xyz().y
+    }
+    #[cfg(feature = "spectral")]
+    fn to_luminance(self, wavelengths: &Wavelengths) -> Float {
+        self.to_xyz(wavelengths).y
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

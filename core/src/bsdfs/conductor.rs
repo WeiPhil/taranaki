@@ -3,34 +3,37 @@ use super::BsdfPlugin;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
+        configparsing::variants::texture_or_reflectance_spectrum,
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
-        spectrum::{Spectrum, SpectrumConversions, Zero},
+        spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
         vector::*,
         Float,
     },
     gen_struct_config,
+    textures::{Texture, TextureConfig, TexturePlugin},
 };
 use std::fmt::Debug;
 pub struct Conductor {
     /// Relative index of refraction eta = n_t / n_i
-    eta: Spectrum,
+    eta: Texture,
     /// Extinction coefficient kappa = k_t / n_i
-    kappa: Spectrum,
+    kappa: Texture,
 }
 
 gen_struct_config!(ConductorConfig for Conductor, {
-    /// Relative index of refraction
-    eta : Color3f where "default_eta" = Color3f::zeros(),
-    /// Extinction coefficient
-    kappa : Color3f where "default_kappa" = Color3f::new(1.0,1.0,1.0),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    eta: TextureConfig where "default_eta" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::zeros()}),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    kappa: TextureConfig where "default_kappa" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::repeat(1.0)}),
+
 });
 
 impl Conductor {
     pub fn new(config: ConductorConfig) -> Conductor {
         Conductor {
-            eta: Spectrum::from_rgb(&config.eta),
-            kappa: Spectrum::from_rgb(&config.kappa),
+            eta: config.eta.into(),
+            kappa: config.kappa.into(),
         }
     }
 }
@@ -44,7 +47,11 @@ impl BsdfPlugin for Conductor {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
-            fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa)
+            fresnel_complex_exact(
+                Frame::cos_theta(&bsdf_rec.wi),
+                &self.eta.eval(&bsdf_rec.its),
+                &self.kappa.eval(&bsdf_rec.its),
+            )
         }
     }
 
@@ -58,7 +65,11 @@ impl BsdfPlugin for Conductor {
             {
                 Spectrum::zero()
             } else {
-                fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa)
+                fresnel_complex_exact(
+                    Frame::cos_theta(&bsdf_rec.wi),
+                    &self.eta.eval(&bsdf_rec.its),
+                    &self.kappa.eval(&bsdf_rec.its),
+                )
             }
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
@@ -91,7 +102,11 @@ impl BsdfPlugin for Conductor {
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
             (
-                fresnel_complex_exact(Frame::cos_theta(&bsdf_rec.wi), &self.eta, &self.kappa),
+                fresnel_complex_exact(
+                    Frame::cos_theta(&bsdf_rec.wi),
+                    &self.eta.eval(&bsdf_rec.its),
+                    &self.kappa.eval(&bsdf_rec.its),
+                ),
                 1.0,
             )
         }

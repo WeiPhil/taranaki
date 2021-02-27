@@ -1,36 +1,49 @@
-use na::U3;
+use crate::base::vector::Color3f;
 
-use super::{GenericSpectrum, SpectrumConversions};
-use crate::base::{color, vector::Color3f, Float};
+use serde::{Deserialize, Serialize};
 
-pub type RgbSpectrum = GenericSpectrum<U3>;
+pub struct RgbSpectrum {
+    rgb: Color3f,
+    spectrum_type: RgbSpectrumType,
+}
 
-impl SpectrumConversions for RgbSpectrum {
-    fn to_xyz(self) -> Color3f {
-        color::rgb_to_xyz(&self.0)
-    }
+pub enum RgbSpectrumType {
+    Reflectance,
+    Illuminant,
+}
 
-    fn to_rgb(self) -> Color3f {
-        self.0
-    }
+/// Configuration structure to parse both wavelength based spectrums
+/// and rgb colors. Calling .into() on this type will automatically create
+/// an adequate Spectrum type. In rgb mode spectrums are converted to rgb colors
+/// while in spectral mode rgb values are uplifted using the Smits uplifting
+#[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(tag = "type")]
+pub enum RgbSpectrumConfig {
+    #[serde(rename = "reflectance")]
+    Reflectance { rgb: Color3f },
+    #[serde(rename = "illuminant")]
+    Illuminant { rgb: Color3f },
+    // #[serde(rename = "wavelengths")]
+    // Wavelengths { values: Vec<(Float, Float)> },
+}
 
-    fn from_rgb(rgb: &Color3f) -> Self {
-        RgbSpectrum::from_slice(&rgb.data)
-    }
-
-    fn from_xyz(xyz: &Color3f) -> Self {
-        RgbSpectrum::from_slice(color::xyz_to_rgb(xyz).as_slice())
-    }
-
-    fn to_luminance(self) -> Float {
-        color::rgb_to_lum(&self.0)
+impl From<RgbSpectrumConfig> for RgbSpectrum {
+    fn from(config: RgbSpectrumConfig) -> RgbSpectrum {
+        RgbSpectrum::new(config)
     }
 }
 
-#[test]
-fn construction() {
-    let a = RgbSpectrum::from_rgb(&Color3f::new(0.1, 0.2, 0.3));
-    let b = RgbSpectrum::from_rgb(&Color3f::new(0.4, 0.2, 0.3));
-    let c = a + b;
-    println!("c : {:?}", c)
+impl RgbSpectrum {
+    pub fn new(config: RgbSpectrumConfig) -> RgbSpectrum {
+        match config {
+            RgbSpectrumConfig::Reflectance { rgb } => RgbSpectrum {
+                rgb,
+                spectrum_type: RgbSpectrumType::Reflectance,
+            },
+            RgbSpectrumConfig::Illuminant { rgb } => RgbSpectrum {
+                rgb,
+                spectrum_type: RgbSpectrumType::Illuminant,
+            },
+        }
+    }
 }

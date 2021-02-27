@@ -1,7 +1,8 @@
 use crate::base::{
+    configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
     ray::Ray,
     records::{DirectLightRecord, Measure, PositionRecord},
-    spectrum::{Spectrum, SpectrumConversions, Zero},
+    spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
     vector::*,
     warp, Float,
 };
@@ -9,26 +10,31 @@ use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::{ConfigureWithScene, Scene},
+    textures::{ConstantTexture, ConstantTextureConfig, TexturePlugin},
 };
 use std::fmt::Debug;
 
 /// A constant emitter
 #[derive(Clone)]
 pub struct Constant {
-    intensity: Spectrum,
+    intensity: ConstantTexture,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
-    intensity: Color3f where "default_intensity" = Color3f::new(1.0,1.0,1.0)
+    #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
+    intensity : RgbSpectrumConfig where "default_intensity" = RgbSpectrumConfig::Illuminant { rgb: Color3f::repeat(1.0) },
 });
 
 impl Constant {
     /// Create a new constant emitter with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         Constant {
-            intensity: Spectrum::from_rgb(&config.intensity),
+            intensity: ConstantTextureConfig {
+                value: config.intensity,
+            }
+            .into(),
             scene_center: None,
             scene_radius: None,
         }
@@ -45,12 +51,28 @@ impl ConfigureWithScene for Constant {
 }
 
 impl EmitterPlugin for Constant {
-    fn emitted_radiance(&self, _ray: &Ray) -> Spectrum {
-        self.intensity
+    #[allow(unused_variables)]
+    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
+        }
     }
 
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
-        self.intensity
+    #[allow(unused_variables)]
+    fn eval(&self, _emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
+        }
     }
 
     fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
@@ -62,7 +84,16 @@ impl EmitterPlugin for Constant {
         if rec.pdf == 0.0 {
             Spectrum::zero()
         } else {
-            self.intensity / rec.pdf
+            #[cfg(feature = "rgb")]
+            {
+                self.intensity.eval_at(&Point2f::origin()) / rec.pdf
+            }
+            #[cfg(feature = "spectral")]
+            {
+                self.intensity
+                    .eval_at(&Point2f::origin(), &rec.ref_its.wavelengths)
+                    / rec.pdf
+            }
         }
     }
 

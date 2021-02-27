@@ -10,11 +10,12 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
 };
+use std::{fmt::Debug, sync::Arc};
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::{Wavelengths, Zero};
-
-use std::{fmt::Debug, sync::Arc};
+use crate::base::spectrum::Wavelengths;
+#[cfg(feature = "spectral")]
+use crate::samplers::SamplerPlugin;
 
 pub struct Perspective {
     /// The film on which the image will be displayed
@@ -65,7 +66,8 @@ impl Perspective {
 
 impl SensorPlugin for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
-    fn sample_ray(&self, sample_pos: Point2f, _sampler: &mut Sampler) -> Ray {
+    #[allow(unused_variables)]
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
         let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
         // Create a new ray at passing through the near_p point on the plane
@@ -81,7 +83,7 @@ impl SensorPlugin for Perspective {
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let sampled_wavelength = Wavelengths::zero();
+            let sampled_wavelength = Wavelengths::sample_wavelengths(sampler.next());
             Ray::new(
                 self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
                 self.camera_to_world * near_p.coords.normalize(),
