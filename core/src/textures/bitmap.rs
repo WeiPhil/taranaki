@@ -20,8 +20,8 @@ pub struct Bitmap {
     bitmap: BitmapStorage,
     /// An optional transform to apply to the uv coordinates
     transform: Transform2,
-    /// The mean value of the texture
-    mean: Spectrum,
+    /// The mean value of the texture assuming elements of the texture to be vector of three floats
+    mean: Vector3f,
     /// A rescaling factor applied to the output of the texture
     rescale: Float,
 }
@@ -40,9 +40,11 @@ impl Bitmap {
         let bitmap = BitmapStorage::load_from_file(&config.filename, config.format);
         let mean = bitmap
             .data()
-            .iter()
-            .fold(Spectrum::zero(), |res, value| res + value)
-            / bitmap.data().len() as Float;
+            .chunks_exact(3)
+            .fold(Vector3f::zero(), |res, vec| {
+                res + Vector3f::from_fn(|i, _| vec[i])
+            })
+            / (bitmap.data().len() / 3) as Float;
 
         Bitmap {
             bitmap,
@@ -58,7 +60,6 @@ impl Bitmap {
 }
 
 impl TexturePlugin for Bitmap {
-    #[inline]
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
@@ -140,7 +141,7 @@ impl TexturePlugin for Bitmap {
         self.bitmap.float3_at(pos.x, pos.y) * self.rescale
     }
 
-    fn mean(&self) -> Spectrum {
+    fn mean_float3(&self) -> Vector3f {
         self.mean * self.rescale
     }
 }

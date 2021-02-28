@@ -57,6 +57,8 @@ pub struct Film {
     filter_table: Vec<Float>,
     /// How the stored film should be written to disk
     pub output_format: DataFormat,
+    /// Pixel filter extent of the underlying filter
+    filter_extent: usize,
 }
 
 gen_struct_config!(FilmConfig for Film, {
@@ -92,6 +94,9 @@ impl Film {
 
         let filter: RecFilter = config.filter.into();
 
+        // Precompute the extent of the filter needed to lookup the filter table from the film blocks
+        let filter_extent = (2.0 * filter.radius()).ceil() as usize + 1;
+
         let sampling_bounds = Film::sampling_bounds(&bounds, filter.radius());
 
         let aspect_ratio = resolution.x as Float / resolution.y as Float;
@@ -124,6 +129,7 @@ impl Film {
             pixels,
             filter,
             filter_table,
+            filter_extent,
             output_format: config.output_format,
         }
     }
@@ -175,8 +181,13 @@ impl Film {
     }
 
     /// Returns the raw data stored in the film, storing the weights in the alpha channel
-    pub fn get_pixel_data(&self) -> &Vec<RwLock<Pixel>> {
+    pub fn pixel_data(&self) -> &Vec<RwLock<Pixel>> {
         &self.pixels
+    }
+
+    /// Returns the extent of pixel filter used
+    pub fn filter_extent(&self) -> usize {
+        self.filter_extent
     }
 
     /// Returns the image in the film after dividing by the filter weights
@@ -256,13 +267,15 @@ impl Debug for FilmBlock<'_> {
 }
 
 impl<'film> FilmBlock<'film> {
+    /// Create a new film block with the specified bounds, i.e. the region for which this
+    /// FilmBlock is responsible. The pixel area on the other hand is defined
     pub fn new(film: &'film Film, bounds: Bbox2i, pixel_area: Bbox2i) -> FilmBlock<'film> {
         let len = bounds.volume() as usize;
 
         let bounds_width = (bounds.max.x - bounds.min.x) as usize;
         let bounds_height = (bounds.max.y - bounds.min.y) as usize;
 
-        let pixel_filter_extent = (2.0 * film.filter.radius()).ceil() as usize + 1;
+        let pixel_filter_extent = film.filter_extent();
 
         FilmBlock {
             film,
@@ -275,6 +288,11 @@ impl<'film> FilmBlock<'film> {
             filter_weights_y: vec![0.0; pixel_filter_extent],
             filter_lookup_rescale: FILTER_RES as Float / film.filter.radius(),
         }
+    }
+
+    /// Returns a reference to the underlying film
+    pub fn film(&self) -> &'film Film {
+        self.film
     }
 
     fn add_contribution(

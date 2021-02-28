@@ -3,11 +3,11 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 512
+sample_count = 4
 
 [integrator]
 type = "path"
-max_depth = 3
+max_depth = 5
 
 [sensor]
 type = "perspective"

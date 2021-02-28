@@ -14,7 +14,6 @@ use crate::{
     sensors::SensorPlugin,
 };
 
-use crate::base::spectrum::SpectrumConversions;
 use log::info;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
@@ -29,6 +28,11 @@ pub struct Renderer {
     /// A simple progress sender (number of blocks completeded * samples count per block)
     progress: Arc<AtomicUsize>,
 }
+
+/// A struct representing a render interrupt that can be catched
+/// and handled appropriately
+#[derive(Debug, Clone)]
+pub struct RenderInterrupt;
 
 #[derive(Clone, Debug)]
 pub struct RenderConfiguration {
@@ -115,7 +119,7 @@ impl Renderer {
         integrator: &SamplingIntegrator,
         inv_res: Vector2f, // TODO:remove
         sample_count: UInt,
-    ) -> FilmBlock<'film> {
+    ) -> Result<FilmBlock<'film>, RenderInterrupt> {
         for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
             for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
                 for _ in 0..sample_count {
@@ -131,14 +135,17 @@ impl Renderer {
 
                     #[cfg(feature = "spectral")]
                     let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
-                    #[cfg(not(feature = "spectral"))]
+                    #[cfg(feature = "rgb")]
                     let radiance_estimate = radiance_estimate.to_xyz();
 
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
+                if self.should_stop.load(AtomicOrdering::Relaxed) {
+                    return Err(RenderInterrupt);
+                }
             }
         }
-        film_block
+        Ok(film_block)
     }
 
     fn batch_render(&self) -> BitmapStorage {
@@ -154,34 +161,37 @@ impl Renderer {
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
-                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
-                    if self.should_stop.load(AtomicOrdering::Relaxed) {
-                        return Err("Received interrupt signal : writing partial result to disk.");
-                    }
+                let render_block =
+                    |(film_block, sampler): (FilmBlock, Sampler)| -> Result<(), RenderInterrupt> {
+                        // Render a block with the indicated ammount of samples per pixel
+                        let sample_count = sampler.sample_count();
+                        let rendered_block = self.render_block(
+                            film_block,
+                            sampler,
+                            integrator,
+                            inv_res,
+                            sample_count,
+                        )?;
 
-                    // Render a block with the indicated ammount of samples per pixel
-                    let sample_count = sampler.sample_count();
-                    let rendered_block =
-                        self.render_block(film_block, sampler, integrator, inv_res, sample_count);
+                        // Acquires the film and add the block's contributions to the final image
+                        self.film.merge_film_block(rendered_block);
+                        self.progress
+                            .fetch_add(sample_count as usize, AtomicOrdering::Relaxed);
 
-                    // Acquires the film and add the block's contributions to the final image
-                    self.film.merge_film_block(rendered_block);
-                    self.progress
-                        .fetch_add(sample_count as usize, AtomicOrdering::Relaxed);
-
-                    Ok(())
-                };
+                        Ok(())
+                    };
 
                 if self.config.single_threaded {
-                    if let Err(message) =
+                    if let Err(RenderInterrupt) =
                         Iterator::try_for_each(&mut film_block_generator, render_block)
                     {
-                        warn!("{}", message)
+                        warn!("Received interrupt signal : writing partial result to disk.")
+                    } else {
                     }
-                } else if let Err(message) =
+                } else if let Err(RenderInterrupt) =
                     ParallelIterator::try_for_each(film_block_generator, render_block)
                 {
-                    warn!("{}", message)
+                    warn!("Received interrupt signal : writing partial result to disk.")
                 };
 
                 self.film.create_bitmap_from_film()
@@ -202,30 +212,28 @@ impl Renderer {
 
         match &self.scene.integrator {
             Integrator::Sampling(integrator) => {
-                let render_block = |(film_block, sampler): (FilmBlock, Sampler)| {
-                    if self.should_stop.load(AtomicOrdering::Relaxed) {
-                        return Err("Received interrupt signal : writing partial result to disk.");
-                    }
-                    // Render a single progression for a block
-                    let rendered_block =
-                        self.render_block(film_block, sampler, integrator, inv_res, 1);
+                let render_block =
+                    |(film_block, sampler): (FilmBlock, Sampler)| -> Result<(), RenderInterrupt> {
+                        // Render a single progression for a block
+                        let rendered_block =
+                            self.render_block(film_block, sampler, integrator, inv_res, 1)?;
 
-                    self.film.merge_film_block(rendered_block);
-                    self.progress.fetch_add(1, AtomicOrdering::Relaxed);
+                        self.film.merge_film_block(rendered_block);
+                        self.progress.fetch_add(1, AtomicOrdering::Relaxed);
 
-                    Ok(())
-                };
+                        Ok(())
+                    };
 
                 if self.config.single_threaded {
-                    if let Err(message) =
+                    if let Err(RenderInterrupt) =
                         Iterator::try_for_each(&mut film_block_generator, render_block)
                     {
-                        warn!("{}", message)
+                        warn!("Received interrupt signal : writing partial result to disk.")
                     }
-                } else if let Err(message) =
+                } else if let Err(RenderInterrupt) =
                     ParallelIterator::try_for_each(film_block_generator, render_block)
                 {
-                    warn!("{}", message)
+                    warn!("Received interrupt signal : writing partial result to disk.")
                 };
 
                 self.film.create_bitmap_from_film()

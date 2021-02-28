@@ -10,7 +10,7 @@ use crate::{
     base::{
         bitmap::DataFormat,
         ray::Ray,
-        spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
     },
     emitters::EmitterPlugin,
@@ -30,7 +30,7 @@ pub struct Area {
 
 gen_struct_config!(AreaConfig for Area, {
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
-    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrumConfig::Illuminant{ rgb : Color3f::repeat(0.5)}),
+    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
     #[serde(skip)]
     shape: Weak<Shape> where "default_shape" = Weak::new(),
 });

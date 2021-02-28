@@ -124,7 +124,6 @@ impl Shape {
 
 /// Manual dispatching of ShapeRefs to avoid the reimplementation of all the reference variants of the shapes
 impl ShapePlugin for ShapeRef<'_> {
-    #[inline]
     fn get_num_primitives(&self) -> usize {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.get_num_primitives(),
@@ -138,7 +137,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn get_shape_id(&self) -> ShapeId {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.get_shape_id(),
@@ -153,7 +151,6 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    #[inline]
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray),
@@ -167,7 +164,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray),
@@ -181,7 +177,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
@@ -195,7 +190,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
@@ -209,7 +203,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn is_emitter(&self) -> bool {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.is_emitter(),
@@ -223,7 +216,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn emitter(&self) -> Option<&Arc<Emitter>> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.emitter(),
@@ -237,12 +229,10 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
         panic!("Emitters can't be associated through a ShapeRef")
     }
 
-    #[inline]
     fn inverse_area(&self) -> Float {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
@@ -256,7 +246,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn area(&self) -> Float {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.area(),
@@ -270,7 +259,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.sample_position(sample),
@@ -284,7 +272,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
@@ -298,7 +285,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.sample_direct(direct_light_rec, sample),
@@ -312,7 +298,6 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    #[inline]
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_direct(direct_light_rec),

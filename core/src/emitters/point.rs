@@ -6,7 +6,7 @@ use crate::{
     base::{
         configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
         ray::Ray,
-        spectrum::{rgb::RgbSpectrumConfig, Spectrum},
+        spectrum::{rgb::RgbSpectrum, Spectrum},
         vector::*,
     },
     emitters::EmitterPlugin,
@@ -24,7 +24,7 @@ pub struct Point {
 
 gen_struct_config!(PointConfig for Point, {
     #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
-    intensity : RgbSpectrumConfig where "default_intensity" = RgbSpectrumConfig::Illuminant { rgb: Color3f::repeat(1.0) },
+    intensity : RgbSpectrum where "default_intensity" = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
     position: Point3f where "default_position" = Point3f::new(0.0,0.0,0.0)
 });
 

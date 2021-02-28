@@ -1,3 +1,9 @@
+use crate::{
+    base::spectrum::{rgb::RgbSpectrumType, Spectrum, Wavelengths},
+    base::Float,
+};
+use num_traits::Zero;
+
 /*
  * This file store the lists of SPD's derived by Smits (1999)
  * to allow the representation of RGB colors as spectras.
@@ -16,18 +22,20 @@
 */
 
 const SMITS_SAMPLES: usize = 32;
+const SMITS_MIN_WAVELENGTH: f64 = 380.0;
+const SMITS_MAX_WAVELENGTH: f64 = 720.0;
+
+// #[rustfmt::skip]
+// pub const SMITS_SAMPLE_WAVELENGHTS : [f64;SMITS_SAMPLES] = [
+//     380.000000, 390.967743, 401.935486, 412.903229, 423.870972, 434.838715,
+//     445.806458, 456.774200, 467.741943, 478.709686, 489.677429, 500.645172,
+//     511.612915, 522.580627, 533.548340, 544.516052, 555.483765, 566.451477,
+//     577.419189, 588.386902, 599.354614, 610.322327, 621.290039, 632.257751,
+//     643.225464, 654.193176, 665.160889, 676.128601, 687.096313, 698.064026,
+//     709.031738, 720.000000];
 
 #[rustfmt::skip]
-const SMITS_SAMPLE_WAVELENGHTS : [f64;SMITS_SAMPLES] = [
-    380.000000, 390.967743, 401.935486, 412.903229, 423.870972, 434.838715,
-    445.806458, 456.774200, 467.741943, 478.709686, 489.677429, 500.645172,
-    511.612915, 522.580627, 533.548340, 544.516052, 555.483765, 566.451477,
-    577.419189, 588.386902, 599.354614, 610.322327, 621.290039, 632.257751,
-    643.225464, 654.193176, 665.160889, 676.128601, 687.096313, 698.064026,
-    709.031738, 720.000000];
-
-#[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_WHITE : [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_WHITE : [f64;SMITS_SAMPLES] = [
     1.0618958571272863e+00, 1.0615019980348779e+00, 1.0614335379927147e+00,
     1.0622711654692485e+00, 1.0622036218416742e+00, 1.0625059965187085e+00,
     1.0623938486985884e+00, 1.0624706448043137e+00, 1.0625048144827762e+00,
@@ -41,7 +49,7 @@ const CONST_SMITS_REFL_SPECTRA_WHITE : [f64;SMITS_SAMPLES] = [
     1.0601263046243634e+00, 1.0606565756823634e+00];
 
 #[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_CYAN : [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_CYAN : [f64;SMITS_SAMPLES] = [
     1.0414628021426751e+00,  1.0328661533771188e+00,  1.0126146228964314e+00,
     1.0350460524836209e+00,  1.0078661447098567e+00,  1.0422280385081280e+00,
     1.0442596738499825e+00,  1.0535238290294409e+00,  1.0180776226938120e+00,
@@ -55,7 +63,7 @@ const CONST_SMITS_REFL_SPECTRA_CYAN : [f64;SMITS_SAMPLES] = [
     5.8762925143334985e-03,  2.5259399415550079e-02];
 
 #[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_MAGENTA : [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_MAGENTA : [f64;SMITS_SAMPLES] = [
     9.9422138151236850e-01,  9.8986937122975682e-01, 9.8293658286116958e-01,
     9.9627868399859310e-01,  1.0198955019000133e+00, 1.0166395501210359e+00,
     1.0220913178757398e+00,  9.9651666040682441e-01, 1.0097766178917882e+00,
@@ -69,7 +77,7 @@ const CONST_SMITS_REFL_SPECTRA_MAGENTA : [f64;SMITS_SAMPLES] = [
     8.9150987853523145e-01,  8.4866492652845082e-01];
 
 #[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_YELLOW : [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_YELLOW : [f64;SMITS_SAMPLES] = [
     5.5740622924920873e-03,  -4.7982831631446787e-03, -5.2536564298613798e-03,
     -6.4571480044499710e-03, -5.9693514658007013e-03, -2.1836716037686721e-03,
     1.6781120601055327e-02,  9.6096355429062641e-02,  2.1217357081986446e-01,
@@ -83,7 +91,7 @@ const CONST_SMITS_REFL_SPECTRA_YELLOW : [f64;SMITS_SAMPLES] = [
     1.0435963333422726e+00,  1.0392280772051465e+00];
 
 #[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_RED: [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_RED: [f64;SMITS_SAMPLES] = [
     1.6575604867086180e-01,  1.1846442802747797e-01,  1.2408293329637447e-01,
     1.1371272058349924e-01,  7.8992434518899132e-02,  3.2205603593106549e-02,
     -1.0798365407877875e-02, 1.8051975516730392e-02,  5.3407196598730527e-03,
@@ -97,7 +105,7 @@ const CONST_SMITS_REFL_SPECTRA_RED: [f64;SMITS_SAMPLES] = [
     9.3495763980962043e-01,  9.8713907792319400e-01];
 
 #[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_GREEN : [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_GREEN : [f64;SMITS_SAMPLES] = [
     2.6494153587602255e-03,  -5.0175013429732242e-03, -1.2547236272489583e-02,
     -9.4554964308388671e-03, -1.2526086181600525e-02, -7.9170697760437767e-03,
     -7.9955735204175690e-03, -9.3559433444469070e-03, 6.5468611982999303e-02,
@@ -111,7 +119,7 @@ const CONST_SMITS_REFL_SPECTRA_GREEN : [f64;SMITS_SAMPLES] = [
     5.4301225442817177e-03,  -2.7745589759259194e-03];
 
 #[rustfmt::skip]
-const CONST_SMITS_REFL_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
+const SMITS_REFL_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     9.9209771469720676e-01,  9.8876426059369127e-01,  9.9539040744505636e-01,
     9.9529317353008218e-01,  9.9181447411633950e-01,  1.0002584039673432e+00,
     9.9968478437342512e-01,  9.9988120766657174e-01,  9.8504012146370434e-01,
@@ -125,7 +133,7 @@ const CONST_SMITS_REFL_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     6.9596532104356399e-03,  4.1733649330980525e-03];
 
 #[rustfmt::skip]
-const CONST_SMITS_ILLUM_SPECTRA_WHITE : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_WHITE : [f64;SMITS_SAMPLES] = [
     1.1565232050369776e+00, 1.1567225000119139e+00, 1.1566203150243823e+00,
     1.1555782088080084e+00, 1.1562175509215700e+00, 1.1567674012207332e+00,
     1.1568023194808630e+00, 1.1567677445485520e+00, 1.1563563182952830e+00,
@@ -139,7 +147,7 @@ const CONST_SMITS_ILLUM_SPECTRA_WHITE : [f64;SMITS_SAMPLES] = [
     8.8065665428441120e-01, 8.8304706460276905e-01];
 
 #[rustfmt::skip]
-const CONST_SMITS_ILLUM_SPECTRA_CYAN : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_CYAN : [f64;SMITS_SAMPLES] = [
     1.1334479663682135e+00,  1.1266762330194116e+00,  1.1346827504710164e+00,
     1.1357395805744794e+00,  1.1356371830149636e+00,  1.1361152989346193e+00,
     1.1362179057706772e+00,  1.1364819652587022e+00,  1.1355107110714324e+00,
@@ -153,7 +161,7 @@ const CONST_SMITS_ILLUM_SPECTRA_CYAN : [f64;SMITS_SAMPLES] = [
     -4.5428914028274488e-03, -1.2541015360921132e-02];
 
 #[rustfmt::skip]
-const CONST_SMITS_ILLUM_SPECTRA_MAGENTA : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_MAGENTA : [f64;SMITS_SAMPLES] = [
     1.0371892935878366e+00,  1.0587542891035364e+00,  1.0767271213688903e+00,
     1.0762706844110288e+00,  1.0795289105258212e+00,  1.0743644742950074e+00,
     1.0727028691194342e+00,  1.0732447452056488e+00,  1.0823760816041414e+00,
@@ -167,7 +175,7 @@ const CONST_SMITS_ILLUM_SPECTRA_MAGENTA : [f64;SMITS_SAMPLES] = [
     1.0634247770423768e+00,  1.0150875475729566e+00];
 
 #[rustfmt::skip]
-const CONST_SMITS_ILLUM_SPECTRA_YELLOW : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_YELLOW : [f64;SMITS_SAMPLES] = [
     2.7756958965811972e-03,  3.9673820990646612e-03,  -1.4606936788606750e-04,
     3.6198394557748065e-04,  -2.5819258699309733e-04, -5.0133191628082274e-05,
     -2.4437242866157116e-04, -7.8061419948038946e-05, 4.9690301207540921e-02,
@@ -181,7 +189,7 @@ const CONST_SMITS_ILLUM_SPECTRA_YELLOW : [f64;SMITS_SAMPLES] = [
     5.6061186014968556e-01,  5.8228610381018719e-01];
 
 #[rustfmt::skip]
-const CONST_SMITS_ILLUM_SPECTRA_RED : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_RED : [f64;SMITS_SAMPLES] = [
     5.4711187157291841e-02,  5.5609066498303397e-02,  6.0755873790918236e-02,
     5.6232948615962369e-02,  4.6169940535708678e-02,  3.8012808167818095e-02,
     2.4424225756670338e-02,  3.8983580581592181e-03,  -5.6082252172734437e-04,
@@ -195,7 +203,7 @@ const CONST_SMITS_ILLUM_SPECTRA_RED : [f64;SMITS_SAMPLES] = [
     9.8866287772174755e-01,  9.9713856089735531e-01];
 
 #[rustfmt::skip]
-const CONST_SMITS_ILLUM_SPECTRA_GREEN : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_GREEN : [f64;SMITS_SAMPLES] = [
     2.5168388755514630e-02,  3.9427438169423720e-02,  6.2059571596425793e-03,
     7.1120859807429554e-03,  2.1760044649139429e-04,  7.3271839984290210e-12,
     -2.1623066217181700e-02, 1.5670209409407512e-02,  2.8019603188636222e-03,
@@ -209,7 +217,7 @@ const CONST_SMITS_ILLUM_SPECTRA_GREEN : [f64;SMITS_SAMPLES] = [
     4.2387394733956134e-02,  2.1252716926861620e-02];
 
 #[rustfmt::skip]
-pub const CONST_SMITS_ILLUM_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
+const SMITS_ILLUM_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     1.0570490759328752e+00,  1.0538466912851301e+00,  1.0550494258140670e+00,
     1.0530407754701832e+00,  1.0579930596460185e+00,  1.0578439494812371e+00,
     1.0583132387180239e+00,  1.0579712943137616e+00,  1.0561884233578465e+00,
@@ -222,113 +230,110 @@ pub const CONST_SMITS_ILLUM_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     1.4878477178237029e-01,  1.6624255403475907e-01,  1.6997613960634927e-01,
     1.5769743995852967e-01,  1.9069090525482305e-01];
 
-// pub static mut SMITS_REFL_SPECTRA_WHITE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_REFL_SPECTRA_CYAN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_REFL_SPECTRA_MAGENTA: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_REFL_SPECTRA_YELLOW: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_REFL_SPECTRA_RED: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_REFL_SPECTRA_GREEN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_REFL_SPECTRA_BLUE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_WHITE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_CYAN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_MAGENTA: [f64; WAVELENGTH_SAMPLES] =
-//     [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_YELLOW: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_RED: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_GREEN: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
-// pub static mut SMITS_ILLUM_SPECTRA_BLUE: [f64; WAVELENGTH_SAMPLES] = [0.0f64; WAVELENGTH_SAMPLES];
+pub fn smits_lerp(smits_data: &[f64], mut wavelength: f64) -> Float {
+    wavelength -= SMITS_MIN_WAVELENGTH;
+    wavelength *= (SMITS_SAMPLES - 1) as f64 / (SMITS_MAX_WAVELENGTH - SMITS_MIN_WAVELENGTH);
+    let offset = (wavelength as i32).clamp(0, (SMITS_SAMPLES - 2) as i32);
+    let weight = wavelength - offset as f64;
+    let offset = offset as usize;
+    ((1.0 - weight) * smits_data[offset] + weight * smits_data[offset + 1]) as Float
+}
 
-// pub unsafe fn init_static_smits_spectrums() {
-//     for i in 0..WAVELENGTH_SAMPLES {
-//         let t_start = i as f64 / WAVELENGTH_SAMPLES as f64;
-//         let wavelenght_start =
-//             (1.0 - t_start) * MIN_WAVELENGTH as f64 + t_start * MAX_WAVELENGTH as f64;
-//         let t_end = i as f64 / WAVELENGTH_SAMPLES as f64;
-//         let wavelenght_end = (1.0 - t_end) * MIN_WAVELENGTH as f64 + t_end * MAX_WAVELENGTH as f64;
+/// Implementation of the Smits uplifting as described in "An RGB to Spectrum Conversion for Reflectances, 2000"
+pub fn smits_uplift(
+    rgb: &[Float],
+    wavelengths: &Wavelengths,
+    spectrum_type: RgbSpectrumType,
+) -> Spectrum {
+    let mut uplifted = Spectrum::zero();
 
-//         SMITS_REFL_SPECTRA_WHITE[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_WHITE,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_REFL_SPECTRA_CYAN[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_CYAN,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_REFL_SPECTRA_MAGENTA[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_MAGENTA,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_REFL_SPECTRA_YELLOW[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_YELLOW,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_REFL_SPECTRA_RED[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_RED,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_REFL_SPECTRA_GREEN[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_GREEN,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_REFL_SPECTRA_BLUE[i] = integrate_spectrum(
-//             &CONST_SMITS_REFL_SPECTRA_BLUE,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_WHITE[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_WHITE,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_CYAN[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_CYAN,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_MAGENTA[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_MAGENTA,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_YELLOW[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_YELLOW,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_RED[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_RED,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_GREEN[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_GREEN,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//         SMITS_ILLUM_SPECTRA_BLUE[i] = integrate_spectrum(
-//             &CONST_SMITS_ILLUM_SPECTRA_BLUE,
-//             &SMITS_SAMPLE_WAVELENGHTS,
-//             wavelenght_start,
-//             wavelenght_end,
-//         );
-//     }
-// }
+    for (i, &wavelength) in wavelengths.iter().enumerate() {
+        if let RgbSpectrumType::Reflectance = spectrum_type {
+            if rgb[0] <= rgb[1] && rgb[0] <= rgb[2] {
+                uplifted[i] += rgb[0] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
+                if rgb[1] <= rgb[2] {
+                    uplifted[i] +=
+                        (rgb[1] - rgb[0]) * smits_lerp(&SMITS_REFL_SPECTRA_CYAN, wavelength as f64);
+                    uplifted[i] +=
+                        (rgb[2] - rgb[1]) * smits_lerp(&SMITS_REFL_SPECTRA_BLUE, wavelength as f64);
+                } else {
+                    uplifted[i] +=
+                        (rgb[2] - rgb[0]) * smits_lerp(&SMITS_REFL_SPECTRA_CYAN, wavelength as f64);
+                    uplifted[i] += (rgb[1] - rgb[2])
+                        * smits_lerp(&SMITS_REFL_SPECTRA_GREEN, wavelength as f64);
+                }
+            } else if rgb[1] <= rgb[0] && rgb[1] <= rgb[2] {
+                uplifted[i] += rgb[1] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
+                if rgb[0] <= rgb[2] {
+                    uplifted[i] += (rgb[0] - rgb[1])
+                        * smits_lerp(&SMITS_REFL_SPECTRA_MAGENTA, wavelength as f64);
+                    uplifted[i] +=
+                        (rgb[2] - rgb[0]) * smits_lerp(&SMITS_REFL_SPECTRA_BLUE, wavelength as f64);
+                } else {
+                    uplifted[i] += (rgb[2] - rgb[1])
+                        * smits_lerp(&SMITS_REFL_SPECTRA_MAGENTA, wavelength as f64);
+                    uplifted[i] +=
+                        (rgb[0] - rgb[2]) * smits_lerp(&SMITS_REFL_SPECTRA_RED, wavelength as f64);
+                }
+            } else {
+                uplifted[i] += rgb[2] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
+                if rgb[0] <= rgb[1] {
+                    uplifted[i] += (rgb[0] - rgb[2])
+                        * smits_lerp(&SMITS_REFL_SPECTRA_YELLOW, wavelength as f64);
+                    uplifted[i] += (rgb[1] - rgb[0])
+                        * smits_lerp(&SMITS_REFL_SPECTRA_GREEN, wavelength as f64);
+                } else {
+                    uplifted[i] += (rgb[1] - rgb[2])
+                        * smits_lerp(&SMITS_REFL_SPECTRA_YELLOW, wavelength as f64);
+                    uplifted[i] +=
+                        (rgb[0] - rgb[1]) * smits_lerp(&SMITS_REFL_SPECTRA_RED, wavelength as f64);
+                }
+            }
+            uplifted[i] *= 0.94;
+        } else {
+            if rgb[0] <= rgb[1] && rgb[0] <= rgb[2] {
+                uplifted[i] += rgb[0] * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength as f64);
+                if rgb[1] <= rgb[2] {
+                    uplifted[i] += (rgb[1] - rgb[0])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_CYAN, wavelength as f64);
+                    uplifted[i] += (rgb[2] - rgb[1])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_BLUE, wavelength as f64);
+                } else {
+                    uplifted[i] += (rgb[2] - rgb[0])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_CYAN, wavelength as f64);
+                    uplifted[i] += (rgb[1] - rgb[2])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_GREEN, wavelength as f64);
+                }
+            } else if rgb[1] <= rgb[0] && rgb[1] <= rgb[2] {
+                uplifted[i] += rgb[1] * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength as f64);
+                if rgb[0] <= rgb[2] {
+                    uplifted[i] += (rgb[0] - rgb[1])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_MAGENTA, wavelength as f64);
+                    uplifted[i] += (rgb[2] - rgb[0])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_BLUE, wavelength as f64);
+                } else {
+                    uplifted[i] += (rgb[2] - rgb[1])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_MAGENTA, wavelength as f64);
+                    uplifted[i] +=
+                        (rgb[0] - rgb[2]) * smits_lerp(&SMITS_ILLUM_SPECTRA_RED, wavelength as f64);
+                }
+            } else {
+                uplifted[i] += rgb[2] * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength as f64);
+                if rgb[0] <= rgb[1] {
+                    uplifted[i] += (rgb[0] - rgb[2])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_YELLOW, wavelength as f64);
+                    uplifted[i] += (rgb[1] - rgb[0])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_GREEN, wavelength as f64);
+                } else {
+                    uplifted[i] += (rgb[1] - rgb[2])
+                        * smits_lerp(&SMITS_ILLUM_SPECTRA_YELLOW, wavelength as f64);
+                    uplifted[i] +=
+                        (rgb[0] - rgb[1]) * smits_lerp(&SMITS_ILLUM_SPECTRA_RED, wavelength as f64);
+                }
+            }
+            uplifted[i] *= 0.86445;
+        }
+    }
+
+    uplifted
+}

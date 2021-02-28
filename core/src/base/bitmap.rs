@@ -14,6 +14,8 @@ use std::{
 };
 
 #[cfg(feature = "spectral")]
+use super::spectrum::rgb::RgbSpectrumType;
+#[cfg(feature = "spectral")]
 use super::spectrum::Wavelengths;
 
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
@@ -346,7 +348,7 @@ impl BitmapStorage {
     #[cfg(feature = "rgb")]
     pub fn spectrum_at(&self, x: usize, y: usize) -> Spectrum {
         let offset = (self.resolution.x * y + x) * self.element_size;
-        Spectrum::from_slice(&self.data[offset..(offset + self.element_size)])
+        Spectrum::from_rgb_slice(&self.data[offset..(offset + self.element_size)])
     }
 
     /// Returns a Spectrum at position (x,y) after applying uplifting if needed. Note there is no extra check
@@ -355,7 +357,16 @@ impl BitmapStorage {
     #[cfg(feature = "spectral")]
     pub fn spectrum_at(&self, x: usize, y: usize, wavelengths: &Wavelengths) -> Spectrum {
         let offset = (self.resolution.x * y + x) * self.element_size;
-        Spectrum::from_slice(&self.data[offset..(offset + self.element_size)])
+        let rgb_slice = &self.data[offset..(offset + self.element_size)];
+        match self.data_format {
+            DataFormat::ReflectanceRgb => {
+                Spectrum::from_rgb_slice(rgb_slice, wavelengths, RgbSpectrumType::Reflectance)
+            }
+            DataFormat::IlluminantRgb => {
+                Spectrum::from_rgb_slice(rgb_slice, wavelengths, RgbSpectrumType::Illuminant)
+            }
+            _ => panic!("Dataformat is not a spectrum!"),
+        }
     }
 
     fn convert_from_rgb_into(&mut self, data_format: DataFormat) {
@@ -374,9 +385,8 @@ impl BitmapStorage {
                     .data
                     .chunks_exact(4)
                     .flat_map(|rgba| {
-                        let mut srgb = color::linear_slice_to_srgb(&rgba[..3]);
-                        srgb.push(rgba[3]);
-                        srgb.into_iter()
+                        let srgb = color::linear_slice_to_srgb(&rgba[..3]);
+                        srgb.push(rgba[3]).data.into_iter()
                     })
                     .collect();
             }
@@ -384,7 +394,7 @@ impl BitmapStorage {
                 self.data = self
                     .data
                     .chunks_exact(3)
-                    .flat_map(|rgb| color::linear_slice_to_srgb(&rgb).into_iter())
+                    .flat_map(|rgb| color::linear_slice_to_srgb(&rgb).data.into_iter())
                     .collect();
             }
             DataFormat::Xyza => {
@@ -392,9 +402,8 @@ impl BitmapStorage {
                     .data
                     .chunks_exact(4)
                     .flat_map(|rgba| {
-                        let mut srgb = color::rgb_slice_to_xyz(&rgba[..3]);
-                        srgb.push(rgba[3]);
-                        srgb.into_iter()
+                        let srgb = color::rgb_slice_to_xyz(&rgba[..3]);
+                        srgb.push(rgba[3]).data.into_iter()
                     })
                     .collect();
             }
@@ -402,7 +411,7 @@ impl BitmapStorage {
                 self.data = self
                     .data
                     .chunks_exact(3)
-                    .flat_map(|rgb| color::rgb_slice_to_xyz(&rgb).into_iter())
+                    .flat_map(|rgb| color::rgb_slice_to_xyz(&rgb).data.into_iter())
                     .collect();
             }
             _ => panic!("Converting from Rgb into {:?} is not allowed", data_format),
@@ -420,9 +429,8 @@ impl BitmapStorage {
                     .data
                     .chunks_exact(4)
                     .flat_map(|srgba| {
-                        let mut srgb = color::srgb_slice_to_linear(&srgba[..3]);
-                        srgb.push(srgba[3]);
-                        srgb.into_iter()
+                        let srgb = color::srgb_slice_to_linear(&srgba[..3]);
+                        srgb.push(srgba[3]).data.into_iter()
                     })
                     .collect();
                 self.data_format = DataFormat::Rgba;
@@ -431,7 +439,7 @@ impl BitmapStorage {
                 self.data = self
                     .data
                     .chunks_exact(3)
-                    .flat_map(|srgb| color::srgb_slice_to_linear(&srgb).into_iter())
+                    .flat_map(|srgb| color::srgb_slice_to_linear(&srgb).data.into_iter())
                     .collect();
                 self.data_format = DataFormat::Rgb;
             }
@@ -440,9 +448,8 @@ impl BitmapStorage {
                     .data
                     .chunks_exact(4)
                     .flat_map(|xyza| {
-                        let mut xyz = color::xyz_slice_to_rgb(&xyza[..3]);
-                        xyz.push(xyza[3]);
-                        xyz.into_iter()
+                        let xyz = color::xyz_slice_to_rgb(&xyza[..3]);
+                        xyz.push(xyza[3]).data.into_iter()
                     })
                     .collect();
                 self.data_format = DataFormat::Rgba;
@@ -451,7 +458,7 @@ impl BitmapStorage {
                 self.data = self
                     .data
                     .chunks_exact(3)
-                    .flat_map(|xyz| color::xyz_slice_to_rgb(&xyz).into_iter())
+                    .flat_map(|xyz| color::xyz_slice_to_rgb(&xyz).data.into_iter())
                     .collect();
                 self.data_format = DataFormat::Rgb;
             }

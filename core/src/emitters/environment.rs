@@ -44,15 +44,13 @@ gen_struct_config!(EnvironmentConfig for Environment, {
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     uv_transform: Transform2Config where "default_uv_transform" = Transform2Config::default(),
     #[serde(deserialize_with="from_data_format")]
-    format : DataFormat where "default_format" = DataFormat::Rgb,
+    format : DataFormat where "default_format" = DataFormat::IlluminantRgb,
     rescale : Float where "default_rescale" = 1.0,
 });
 
 impl Environment {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(config: EnvironmentConfig) -> Environment {
-        // TODO: Support more!
-        assert!(config.format == DataFormat::Rgb);
         let env_map = BitmapTexture::new(BitmapTextureConfig::new(
             config.filename,
             config.uv_transform,

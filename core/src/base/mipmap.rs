@@ -75,31 +75,26 @@ impl Mipmap {
         Mipmap { mipmaps }
     }
 
-    #[inline]
     pub fn lookup(&self, x: usize, y: usize, level: usize) -> Float {
         self.mipmaps[level][x][y]
     }
 
     /// Returns the mipmap at the given level, 0 being the highest resolution
-    #[inline]
     pub fn mip_at(&self, level: usize) -> &MipLevel {
         &self.mipmaps[level]
     }
 
     /// Returns the width at the given level of the mipmap
-    #[inline]
     pub fn width_at(&self, level: usize) -> usize {
         self.mipmaps[level].len()
     }
 
     /// Returns the height at the given level of the mipmap
-    #[inline]
     pub fn height_at(&self, level: usize) -> usize {
         self.mipmaps[level][0].len()
     }
 
     /// Returns the number of levels the mipmap has
-    #[inline]
     pub fn levels(&self) -> usize {
         self.mipmaps.len()
     }

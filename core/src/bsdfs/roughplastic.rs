@@ -10,7 +10,7 @@ use crate::{
             MicrofacetDistributionPlugin,
         },
         optics::fresnel,
-        spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
     },
@@ -40,7 +40,7 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float where "default_int_ior" = 1.5046 ,
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
     /// Microfacet distribution model used
     distribution : String where "default_distribution" = String::from("ggx")
 });
@@ -66,7 +66,7 @@ impl RoughPlastic {
         }
 
         let albedo = Texture::from(config.albedo);
-        let mean: Spectrum = albedo.mean();
+        let mean: Vector3f = albedo.mean_float3();
 
         RoughPlastic {
             eta,

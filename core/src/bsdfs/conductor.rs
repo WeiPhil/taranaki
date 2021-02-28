@@ -6,7 +6,7 @@ use crate::{
         configparsing::variants::texture_or_reflectance_spectrum,
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
-        spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
         Float,
     },
@@ -23,9 +23,9 @@ pub struct Conductor {
 
 gen_struct_config!(ConductorConfig for Conductor, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta: TextureConfig where "default_eta" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::zeros()}),
+    eta: TextureConfig where "default_eta" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa: TextureConfig where "default_kappa" = TextureConfig::from(RgbSpectrumConfig::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    kappa: TextureConfig where "default_kappa" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
 
 });
 

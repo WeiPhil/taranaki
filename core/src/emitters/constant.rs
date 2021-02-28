@@ -2,7 +2,7 @@ use crate::base::{
     configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
     ray::Ray,
     records::{DirectLightRecord, Measure, PositionRecord},
-    spectrum::{rgb::RgbSpectrumConfig, Spectrum, Zero},
+    spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
     vector::*,
     warp, Float,
 };
@@ -24,7 +24,7 @@ pub struct Constant {
 
 gen_struct_config!(ConstantConfig for Constant, {
     #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
-    intensity : RgbSpectrumConfig where "default_intensity" = RgbSpectrumConfig::Illuminant { rgb: Color3f::repeat(1.0) },
+    intensity : RgbSpectrum where "default_intensity" = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
 });
 
 impl Constant {

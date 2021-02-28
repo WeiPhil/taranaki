@@ -2,7 +2,7 @@ use super::{ConstantTexture, ConstantTextureConfig, TexturePlugin};
 use crate::base::{
     configparsing::variants::reflectance_rgb_or_rgb_spectrum_config,
     records::ItsRecord,
-    spectrum::{rgb::RgbSpectrumConfig, Spectrum},
+    spectrum::{rgb::RgbSpectrum, Spectrum},
     transform::{Transform2, Transform2Config},
     vector::*,
 };
@@ -25,9 +25,9 @@ pub struct Checkerboard {
 
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
     #[serde(deserialize_with="reflectance_rgb_or_rgb_spectrum_config")]
-    color0 : RgbSpectrumConfig where "default_color0" = RgbSpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
+    color0 : RgbSpectrum where "default_color0" = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
     #[serde(deserialize_with="reflectance_rgb_or_rgb_spectrum_config")]
-    color1 : RgbSpectrumConfig where "default_color1" = RgbSpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
+    color1 : RgbSpectrum where "default_color1" = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
     transform: Transform2Config where "default_transform" = Transform2Config::default()
 });
 
@@ -49,7 +49,6 @@ impl Checkerboard {
 }
 
 impl TexturePlugin for Checkerboard {
-    #[inline]
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
@@ -90,7 +89,7 @@ impl TexturePlugin for Checkerboard {
         }
     }
 
-    fn mean(&self) -> Spectrum {
-        0.5 * self.color0.mean() + self.color1.mean()
+    fn mean_float3(&self) -> Vector3f {
+        0.5 * self.color0.mean_float3() + self.color1.mean_float3()
     }
 }

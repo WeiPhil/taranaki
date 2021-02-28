@@ -1,125 +1,130 @@
 #[cfg(feature = "spectral")]
 mod cie;
-
 pub mod rgb;
 #[cfg(feature = "spectral")]
 pub mod smits;
-
 pub mod wavelength;
 
 use super::vector::Color3f;
+use crate::base::color;
 use crate::base::Float;
 use approx::{abs_diff_eq, AbsDiffEq};
-
 use na::{allocator::Allocator, *};
 use std::ops::*;
+
 // Re-exporting Zero trait for convenience
 pub use num_traits::Zero;
 
-pub use self::wavelength::Wavelengths;
+#[cfg(feature = "spectral")]
+use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
+#[cfg(feature = "spectral")]
+use self::rgb::RgbSpectrumType;
+#[cfg(feature = "spectral")]
+use self::smits::smits_uplift;
 
-// Rgb related
+pub use self::wavelength::{Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
 
 pub const WAVELENGTH_SAMPLES: usize = 1;
+pub const INV_WAVELENGTH_SAMPLES: Float = 1.0 / WAVELENGTH_SAMPLES as Float;
 pub type WavelengthSamples = U1;
-
-#[cfg(feature = "rgb")]
-use crate::base::color;
 
 #[cfg(feature = "rgb")]
 pub type Spectrum = GenericSpectrum<U3>;
 #[cfg(feature = "spectral")]
 pub type Spectrum = GenericSpectrum<WavelengthSamples>;
 
-/// Trait representing different conversion from a spectrum
-pub trait SpectrumConversions {
-    #[cfg(feature = "rgb")]
-    fn to_xyz(self) -> Color3f;
-    #[cfg(feature = "spectral")]
-    fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f;
-
-    #[cfg(feature = "rgb")]
-    fn to_rgb(self) -> Color3f;
-    #[cfg(feature = "spectral")]
-    fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f;
-
-    #[cfg(feature = "rgb")]
-    fn from_rgb(rgb: &Color3f) -> Self;
-    #[cfg(feature = "spectral")]
-    fn from_rgb(rgb: &Color3f, wavelengths: &Wavelengths, spectrum_type: RgbSpectrumType) -> Self;
-
-    #[cfg(feature = "rgb")]
-    fn from_xyz(xyz: &Color3f) -> Self;
-    #[cfg(feature = "spectral")]
-    fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: RgbSpectrumType) -> Self;
-
-    #[cfg(feature = "rgb")]
-    fn to_luminance(self) -> Float;
-    #[cfg(feature = "spectral")]
-    fn to_luminance(self, wavelengths: &Wavelengths) -> Float;
-}
-
-impl SpectrumConversions for Spectrum {
-    #[cfg(feature = "rgb")]
-    fn to_xyz(self) -> Color3f {
+/// Implementation of different conversion to and from a spectrum
+#[cfg(feature = "rgb")]
+impl Spectrum {
+    pub fn to_xyz(self) -> Color3f {
         color::rgb_to_xyz(&Color3f::from_data(self.0.data))
     }
-    #[cfg(feature = "spectral")]
-    fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f {
-        todo!()
-        //     for value in self.0.iter(){
 
-        //         Color3f::new(
-        //         self[0] * cie_lerp(&CIE_X, spectrum[0] as f64) as Float,
-        //         self[0] * cie_lerp(&CIE_Y, spectrum[0] as f64) as Float,
-        //         self[0] * cie_lerp(&CIE_Z, spectrum[0] as f64) as Float,
-        //         )
-        // }
-
-        // color::rgb_to_xyz(&self.0)
-    }
-
-    #[cfg(feature = "rgb")]
-    fn to_rgb(self) -> Color3f {
+    pub fn to_rgb(self) -> Color3f {
         Color3f::from_data(self.0.data)
     }
-    #[cfg(feature = "spectral")]
-    fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f {
+
+    pub fn from_rgb(rgb: &Color3f) -> Self {
+        Self::from_data(rgb.data)
+    }
+
+    pub fn from_rgb_slice(rgb: &[Float]) -> Self {
+        Self::from_slice(rgb)
+    }
+
+    pub fn from_xyz(xyz: &Color3f) -> Self {
+        Self::from_data(color::xyz_to_rgb(xyz).data)
+    }
+
+    pub fn from_xyz_slice(_xyz: &Color3f) -> Self {
         todo!()
     }
 
-    #[cfg(feature = "rgb")]
-    fn from_rgb(_rgb: &Color3f) -> Self {
-        todo!()
-        // Just store as is in Spectrum
-    }
-    #[cfg(feature = "spectral")]
-    fn from_rgb(
-        rgb: &Color3f,
-        _wavelengths: &Wavelengths,
-        _spectrum_type: RgbSpectrumType,
-    ) -> Self {
-        todo!()
-        // !SPECTRAL UPLIFTING HERE!
-    }
-
-    #[cfg(feature = "rgb")]
-    fn from_xyz(_xyz: &Color3f) -> Self {
-        todo!()
-    }
-    #[cfg(feature = "spectral")]
-    fn from_xyz(xyz: &Color3f, wavelengths: &Wavelengths, spectrum_type: RgbSpectrumType) -> Self {
-        todo!()
-        // !SPECTRAL UPLIFTING HERE!
-    }
-
-    #[cfg(feature = "rgb")]
-    fn to_luminance(self) -> Float {
+    pub fn to_luminance(self) -> Float {
         self.to_xyz().y
     }
-    #[cfg(feature = "spectral")]
-    fn to_luminance(self, wavelengths: &Wavelengths) -> Float {
-        self.to_xyz(wavelengths).y
+}
+
+#[cfg(feature = "spectral")]
+impl Spectrum {
+    pub fn from_xyz(
+        xyz: &Color3f,
+        wavelengths: &Wavelengths,
+        spectrum_type: RgbSpectrumType,
+    ) -> Self {
+        Self::from_xyz_slice(xyz.as_slice(), wavelengths, spectrum_type)
+    }
+
+    pub fn from_xyz_slice(
+        xyz: &[Float],
+        wavelengths: &Wavelengths,
+        spectrum_type: RgbSpectrumType,
+    ) -> Self {
+        Self::from_rgb(&color::xyz_slice_to_rgb(xyz), wavelengths, spectrum_type)
+    }
+
+    pub fn from_rgb(
+        rgb: &Color3f,
+        wavelengths: &Wavelengths,
+        spectrum_type: RgbSpectrumType,
+    ) -> Self {
+        Self::from_rgb_slice(rgb.as_slice(), wavelengths, spectrum_type)
+    }
+
+    pub fn from_rgb_slice(
+        rgb: &[Float],
+        wavelengths: &Wavelengths,
+        spectrum_type: RgbSpectrumType,
+    ) -> Self {
+        smits_uplift(rgb, wavelengths, spectrum_type)
+    }
+
+    pub fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f {
+        // Compute a Riemann sum
+        let mut xyz = Color3f::zeros();
+        for (i, value) in self.0.iter().enumerate() {
+            xyz.x += value * cie_lerp(&CIE_X, wavelengths[i] as f64) as Float;
+            xyz.y += value * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
+            xyz.z += value * cie_lerp(&CIE_Z, wavelengths[i] as f64) as Float;
+        }
+        // We rescale by the inverse of the integrated luminance Y to ensure that
+        // a unit-valued spectrum integrates to unit luminance
+        xyz *= (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float
+            * CIE_Y_NORMALISATION
+            * INV_WAVELENGTH_SAMPLES;
+        xyz
+    }
+
+    pub fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f {
+        color::xyz_to_rgb(&self.to_xyz(wavelengths))
+    }
+
+    pub fn to_luminance(self, wavelengths: &Wavelengths) -> Float {
+        let mut y = 0.0;
+        for (i, value) in self.0.iter().enumerate() {
+            y += value * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
+        }
+        y
     }
 }
 
@@ -134,54 +139,50 @@ where
     N: DimName,
     DefaultAllocator: Allocator<Float, N>,
 {
-    #[inline]
     pub fn from_slice(data: &[Float]) -> GenericSpectrum<N> {
         GenericSpectrum(VectorN::from_fn(|i, _| data[i]))
     }
 
-    #[inline]
+    pub fn from_data(
+        data: <DefaultAllocator as Allocator<Float, N, U1>>::Buffer,
+    ) -> GenericSpectrum<N> {
+        GenericSpectrum(VectorN::from_data(data))
+    }
+
     pub fn repeat(value: Float) -> GenericSpectrum<N> {
         GenericSpectrum(VectorN::repeat(value))
     }
 
-    #[inline]
     pub fn sqrt(&self) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(Float::sqrt))
     }
 
-    #[inline]
     pub fn min(&self) -> Float {
         self.0.min()
     }
 
-    #[inline]
     pub fn max(&self) -> Float {
         self.0.max()
     }
 
-    #[inline]
     pub fn clamp(&self, min: Float, max: Float) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(|value| Float::clamp(value, min, max)))
     }
 
-    #[inline]
     pub fn is_finite(&self) -> bool {
         self.0
             .fold(true, |res, value| res && Float::is_finite(value))
     }
 
-    #[inline]
     pub fn is_nan(&self) -> bool {
         self.0.fold(true, |res, value| res && Float::is_nan(value))
     }
 
-    #[inline]
     pub fn is_infinite(&self) -> bool {
         self.0
             .fold(true, |res, value| res && Float::is_infinite(value))
     }
 
-    #[inline]
     pub fn data(&self) -> &<DefaultAllocator as Allocator<Float, N, U1>>::Buffer {
         &self.0.data
     }

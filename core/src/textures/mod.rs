@@ -4,7 +4,7 @@ pub mod constant;
 
 use crate::base::{
     records::ItsRecord,
-    spectrum::{rgb::RgbSpectrumConfig, Spectrum},
+    spectrum::{rgb::RgbSpectrum, Spectrum},
     vector::*,
 };
 use crate::gen_enum_config;
@@ -32,10 +32,12 @@ gen_enum_config!(TextureConfig for Texture, {
     Bitmap as "bitmap" : BitmapTextureConfig,
 });
 
-impl From<RgbSpectrumConfig> for TextureConfig {
+impl From<RgbSpectrum> for TextureConfig {
     /// Creates a constant texture config when only a color is specified
-    fn from(config: RgbSpectrumConfig) -> Self {
-        TextureConfig::Constant(ConstantTextureConfig { value: config })
+    fn from(rgb_spectrum: RgbSpectrum) -> Self {
+        TextureConfig::Constant(ConstantTextureConfig {
+            value: rgb_spectrum,
+        })
     }
 }
 
@@ -55,6 +57,7 @@ pub trait TexturePlugin {
     /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
     /// ( This is usefull when using normal maps or bump maps for example)
     fn eval_float3(&self, uv: &Point2f) -> Vector3f;
-    /// Returns the mean spectrum of the texture
-    fn mean(&self) -> Spectrum;
+    /// Returns the mean value of the texture assuming elements of the texture to be vector of three floats
+    /// TODO: Remove when the roughplastic doesn't need this anymore
+    fn mean_float3(&self) -> Vector3f;
 }

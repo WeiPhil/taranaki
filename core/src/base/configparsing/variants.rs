@@ -1,5 +1,5 @@
 use crate::base::{
-    spectrum::rgb::RgbSpectrumConfig,
+    spectrum::rgb::RgbSpectrum,
     transform::Matrix4f,
     vector::Color3f,
     vector::{Vector2f, Vector3f},
@@ -54,7 +54,7 @@ where
             match res {
                 Err(err) => Err(err),
                 Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig {
-                    value: RgbSpectrumConfig::Reflectance { rgb },
+                    value: RgbSpectrum::Reflectance { rgb },
                 })),
             }
         }
@@ -99,7 +99,7 @@ where
             match res {
                 Err(err) => Err(err),
                 Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig {
-                    value: RgbSpectrumConfig::Illuminant { rgb },
+                    value: RgbSpectrum::Illuminant { rgb },
                 })),
             }
         }
@@ -120,15 +120,15 @@ where
 /// a reflectance spectra which is converted to a constant textures
 pub fn reflectance_rgb_or_rgb_spectrum_config<'de, D>(
     deserializer: D,
-) -> Result<RgbSpectrumConfig, D::Error>
+) -> Result<RgbSpectrum, D::Error>
 where
     D: Deserializer<'de>,
 {
     // We can both parse a texture config or an array using this specialized deserializer
-    struct ReflectanceRgbOrRgbSpectrumConfig;
+    struct ReflectanceRgbOrRgbSpectrum;
 
-    impl<'de> Visitor<'de> for ReflectanceRgbOrRgbSpectrumConfig {
-        type Value = RgbSpectrumConfig;
+    impl<'de> Visitor<'de> for ReflectanceRgbOrRgbSpectrum {
+        type Value = RgbSpectrum;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
             formatter.write_str("spectrum config or rgb")
@@ -136,7 +136,7 @@ where
 
         // Visitor for a sequence, implemented by nalgebra and allowing us to construct
         // the desired ConstantTextureConfig from an array
-        fn visit_seq<A>(self, seq: A) -> Result<RgbSpectrumConfig, A::Error>
+        fn visit_seq<A>(self, seq: A) -> Result<RgbSpectrum, A::Error>
         where
             A: SeqAccess<'de>,
         {
@@ -145,12 +145,12 @@ where
 
             match res {
                 Err(err) => Err(err),
-                Ok(rgb) => Ok(RgbSpectrumConfig::Reflectance { rgb }),
+                Ok(rgb) => Ok(RgbSpectrum::Reflectance { rgb }),
             }
         }
 
         // Visitor for a classic struct
-        fn visit_map<M>(self, map: M) -> Result<RgbSpectrumConfig, M::Error>
+        fn visit_map<M>(self, map: M) -> Result<RgbSpectrum, M::Error>
         where
             M: MapAccess<'de>,
         {
@@ -158,22 +158,22 @@ where
         }
     }
 
-    deserializer.deserialize_any(ReflectanceRgbOrRgbSpectrumConfig)
+    deserializer.deserialize_any(ReflectanceRgbOrRgbSpectrum)
 }
 
 /// This specialized deserializer can both handle generic TextureConfigs as well as
 /// a reflectance spectra which is converted to a constant textures
 pub fn illuminant_rgb_or_rgb_spectrum_config<'de, D>(
     deserializer: D,
-) -> Result<RgbSpectrumConfig, D::Error>
+) -> Result<RgbSpectrum, D::Error>
 where
     D: Deserializer<'de>,
 {
     // We can both parse a texture config or an array using this specialized deserializer
-    struct IlluminantRgbOrRgbSpectrumConfig;
+    struct IlluminantRgbOrRgbSpectrum;
 
-    impl<'de> Visitor<'de> for IlluminantRgbOrRgbSpectrumConfig {
-        type Value = RgbSpectrumConfig;
+    impl<'de> Visitor<'de> for IlluminantRgbOrRgbSpectrum {
+        type Value = RgbSpectrum;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
             formatter.write_str("spectrum config or rgb")
@@ -181,7 +181,7 @@ where
 
         // Visitor for a sequence, implemented by nalgebra and allowing us to construct
         // the desired ConstantTextureConfig from an array
-        fn visit_seq<A>(self, seq: A) -> Result<RgbSpectrumConfig, A::Error>
+        fn visit_seq<A>(self, seq: A) -> Result<RgbSpectrum, A::Error>
         where
             A: SeqAccess<'de>,
         {
@@ -190,12 +190,12 @@ where
 
             match res {
                 Err(err) => Err(err),
-                Ok(rgb) => Ok(RgbSpectrumConfig::Illuminant { rgb }),
+                Ok(rgb) => Ok(RgbSpectrum::Illuminant { rgb }),
             }
         }
 
         // Visitor for a classic struct
-        fn visit_map<M>(self, map: M) -> Result<RgbSpectrumConfig, M::Error>
+        fn visit_map<M>(self, map: M) -> Result<RgbSpectrum, M::Error>
         where
             M: MapAccess<'de>,
         {
@@ -203,7 +203,7 @@ where
         }
     }
 
-    deserializer.deserialize_any(IlluminantRgbOrRgbSpectrumConfig)
+    deserializer.deserialize_any(IlluminantRgbOrRgbSpectrum)
 }
 
 /// Deserialize from an array of 2 float or a single float

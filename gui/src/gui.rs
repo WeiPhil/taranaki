@@ -193,7 +193,7 @@ impl Gui {
 
 fn copy_texture(film: Arc<Film>, tex_sender: Sender<Vec<f32>>) {
     let data = film
-        .get_pixel_data()
+        .pixel_data()
         .iter()
         .flat_map(|p| {
             let pixel = match p.try_read() {

@@ -2,7 +2,7 @@ use super::TexturePlugin;
 use crate::base::{
     bitmap::BitmapStorage,
     records::ItsRecord,
-    spectrum::{rgb::RgbSpectrumConfig, Spectrum},
+    spectrum::{rgb::RgbSpectrum, Spectrum},
     vector::*,
 };
 use crate::gen_struct_config;
@@ -17,17 +17,17 @@ pub struct Constant {
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
-    value : RgbSpectrumConfig where "default_value" = RgbSpectrumConfig::Reflectance { rgb: Color3f::repeat(0.5) },
+    value : RgbSpectrum where "default_value" = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
 });
 
 impl Constant {
     /// Create a new constant texture with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         let constant_bitmap = match config.value {
-            RgbSpectrumConfig::Reflectance { rgb } => {
+            RgbSpectrum::Reflectance { rgb } => {
                 BitmapStorage::from_reflectance_rgb(vec![rgb], Vector2s::new(1, 1))
             }
-            RgbSpectrumConfig::Illuminant { rgb } => {
+            RgbSpectrum::Illuminant { rgb } => {
                 BitmapStorage::from_illuminant_rgb(vec![rgb], Vector2s::new(1, 1))
             }
         };
@@ -61,15 +61,8 @@ impl TexturePlugin for Constant {
         self.constant_bitmap.float3_at(0, 0)
     }
 
-    fn mean(&self) -> Spectrum {
-        #[cfg(feature = "rgb")]
-        {
-            self.constant_bitmap.spectrum_at(0, 0)
-        }
-        #[cfg(feature = "spectral")]
-        {
-            todo!()
-        }
+    fn mean_float3(&self) -> Vector3f {
+        self.constant_bitmap.float3_at(0, 0)
     }
 }
 
