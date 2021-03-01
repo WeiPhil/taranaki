@@ -365,7 +365,7 @@ impl BitmapStorage {
             DataFormat::IlluminantRgb => {
                 Spectrum::from_rgb_slice(rgb_slice, wavelengths, RgbSpectrumType::Illuminant)
             }
-            _ => panic!("Dataformat is not a spectrum!"),
+            _ => panic!("{:?} is not a spectrum!", self.data_format),
         }
     }
 
@@ -730,8 +730,8 @@ impl BitmapStorage {
         BitmapStorage {
             data,
             resolution,
-            data_format: DataFormat::Rgb,
-            element_size: DataFormat::Rgb.element_size(),
+            data_format,
+            element_size: data_format.element_size(),
         }
     }
 

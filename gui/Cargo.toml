@@ -5,8 +5,14 @@ authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
 edition = "2018"
 
 [[bin]]
-name = "taranaki"
+name = "taranaki-rgb"
 path = "src/main.rs"
+required-features = ["rgb"]
+
+[[bin]]
+name = "taranaki-spectral"
+path = "src/main.rs"
+required-features = ["spectral"]
 
 [dependencies]
 taranaki-core = { path = "../core" }
@@ -15,3 +21,8 @@ rayon = "1.5.0"
 log = "0.4"
 glium = "0.29.0"
 ctrlc = "3.1.7"
+
+# We use this trick to allow the compilation of two separate binaries
+[features]
+spectral = ["taranaki-core/spectral"]
+rgb = ["taranaki-core/rgb"]

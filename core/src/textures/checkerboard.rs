@@ -21,8 +21,6 @@ pub struct Checkerboard {
     transform: Transform2,
 }
 
-// TODO : reflectance_rgb_or_rgb_spectrum_config
-
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
     #[serde(deserialize_with="reflectance_rgb_or_rgb_spectrum_config")]
     color0 : RgbSpectrum where "default_color0" = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
