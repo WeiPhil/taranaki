@@ -1,0 +1,254 @@
+use super::BsdfPlugin;
+use crate::base::{
+    frame::Frame,
+    optics::*,
+    records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
+    spectrum::{Spectrum, Zero},
+    vector::*,
+    Float,
+};
+
+use crate::gen_struct_config;
+use crate::measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material};
+use std::fmt::Debug;
+
+#[derive(Debug)]
+pub struct Sellmeier {
+    /// The relative index of refraction
+    coeffs: SellmeierCoeffs,
+    // Extorior medium index of refraction, default = air
+    ext_ior: Float,
+}
+
+// TODO rewrite to directly deserialize from b,c, or material!
+
+gen_struct_config!(SellmeierConfig for Sellmeier, {
+    #[serde(deserialize_with="from_optional_material")]
+    material : Option<Material> where "default_material" = None ,
+    b: Option<Vector3f> where "default_b" = None,
+    c: Option<Vector3f> where "default_c" = None,
+    ext_ior : Float where "default_ext_ior" = 1.000277 ,
+});
+
+impl Sellmeier {
+    pub fn new(config: SellmeierConfig) -> Sellmeier {
+        if cfg!(not(feature = "spectral")) {
+            warn!("The Sellmeier's bsdf is wavelength dependent and not suited for non-spectral rendering, the wavelength is fixed to 587.6nm (Bk7 equivalent)");
+        }
+
+        // Either use the material or the manual coefficients specified
+        if let Some(material) = config.material {
+            if config.b.is_some() || config.c.is_some() {
+                panic!("A material name was parsed, coefficients b and c should not be specified!");
+            } else {
+                Sellmeier {
+                    coeffs: SellmeierCoeffs::from(material),
+                    ext_ior: config.ext_ior,
+                }
+            }
+        } else {
+            if let (Some(b), Some(c)) = (config.b, config.c) {
+                Sellmeier {
+                    coeffs: SellmeierCoeffs { b, c },
+                    ext_ior: config.ext_ior,
+                }
+            } else {
+                panic!(
+                    "No material was parsed, coefficients b and c have to be specified instead!"
+                );
+            }
+        }
+    }
+
+    #[allow(unused_variables)]
+    fn sellmeier_ior(&self, its: &ItsRecord) -> Float {
+        let lambda;
+        #[cfg(feature = "spectral")]
+        {
+            // Convert to micrometers
+            lambda = its.wavelengths[0] * 0.001;
+        }
+        #[cfg(feature = "rgb")]
+        {
+            // For rgb render we choose an arbitrary wavelength
+            // For the Bk7 material this will be equivalent to a dielectric with the same material
+            lambda = 0.5876;
+        };
+
+        let lambda_sqr = lambda * lambda;
+
+        let mut sellmeier = 1.0;
+        for (b, c) in self.coeffs.b.iter().zip(self.coeffs.c.iter()) {
+            sellmeier += (b * lambda_sqr) / (lambda_sqr - c);
+        }
+
+        sellmeier.sqrt()
+    }
+}
+
+impl BsdfPlugin for Sellmeier {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+        // Compute the wavelength dependent ior
+        let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+        let eta = int_ior / self.ext_ior;
+        let inv_eta = self.ext_ior / int_ior;
+
+        // Compute the fresnel to know if we should sample a reflection or a refraction
+        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+
+        if sample.x <= fresnel {
+            // sampling a reflection
+
+            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
+            bsdf_rec.eta = 1.0;
+            Spectrum::repeat(1.0)
+        } else {
+            // sampling a refraction
+
+            bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
+
+            /*
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
+             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
+             */
+            let compression;
+            if cos_theta_t < 0.0 {
+                bsdf_rec.eta = eta;
+                compression = inv_eta;
+            } else {
+                bsdf_rec.eta = inv_eta;
+                compression = eta;
+            };
+
+            Spectrum::repeat(compression * compression)
+        }
+    }
+
+    fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
+        if let Some(wo) = &bsdf_rec.wo {
+            // The evaluation can only be non-zero if we explicitely requested for the discrete measure
+            if bsdf_rec.measure != Measure::Dirac {
+                return Spectrum::zero();
+            }
+            // Compute the wavelength dependent ior
+            let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+            let eta = int_ior / self.ext_ior;
+            let inv_eta = self.ext_ior / int_ior;
+
+            // Compute the fresnel
+            let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+
+            // We evaluate the reflection/refraction based on which hemisphere both directions are
+            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
+                if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
+                    Spectrum::repeat(fresnel)
+                } else {
+                    Spectrum::zero()
+                }
+            } else {
+                if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(&wo) - 1.0).abs() > 1e-3 {
+                    /*
+                     *  When a transmission occurs we need to rescale the radiance to take into
+                     *  account the solid angle compression. This usually cancels out along a path
+                     *  but can lead to small errors in certain setups.
+                     *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
+                     */
+                    let compression;
+                    if cos_theta_t < 0.0 {
+                        compression = inv_eta;
+                    } else {
+                        compression = eta;
+                    };
+
+                    Spectrum::repeat((1.0 - fresnel) * compression * compression)
+                } else {
+                    Spectrum::zero()
+                }
+            }
+        } else {
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        }
+    }
+
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+        if let Some(wo) = &bsdf_rec.wo {
+            // The pdf can only be non-zero if we explicitely requested for the discrete measure
+            if bsdf_rec.measure != Measure::Dirac {
+                return 0.0;
+            }
+
+            // Compute the wavelength dependent ior
+            let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+            let eta = int_ior / self.ext_ior;
+            let inv_eta = self.ext_ior / int_ior;
+
+            // Compute the fresnel
+            let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+
+            // We evaluate the reflection/refraction based on which hemisphere both directions are
+            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
+                if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
+                    fresnel
+                } else {
+                    0.0
+                }
+            } else {
+                if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(&wo) - 1.0).abs() > 1e-3 {
+                    1.0 - fresnel
+                } else {
+                    0.0
+                }
+            }
+        } else {
+            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        }
+    }
+
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+        // Compute the wavelength dependent ior
+        let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+        let eta = int_ior / self.ext_ior;
+        let inv_eta = self.ext_ior / int_ior;
+
+        // Compute the fresnel to know if we should sample a reflection or a refraction
+        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+
+        if sample.x <= fresnel {
+            // sampling a reflection
+
+            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
+            bsdf_rec.eta = 1.0;
+            (Spectrum::repeat(1.0), fresnel)
+        } else {
+            // sampling a refraction
+
+            bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
+
+            /*
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
+             */
+            let compression;
+            if cos_theta_t < 0.0 {
+                bsdf_rec.eta = eta;
+                compression = inv_eta;
+            } else {
+                bsdf_rec.eta = inv_eta;
+                compression = eta;
+            };
+
+            (Spectrum::repeat(compression * compression), 1.0 - fresnel)
+        }
+    }
+
+    fn lobes(&self) -> BsdfLobe {
+        BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
+    }
+}

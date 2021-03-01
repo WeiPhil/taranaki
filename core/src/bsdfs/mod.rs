@@ -7,10 +7,11 @@ pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
 pub mod roughplastic;
+pub mod sellmeier;
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, normalmap::*, null::*,
-    roughconductor::*, roughplastic::*,
+    roughconductor::*, roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -35,6 +36,7 @@ pub enum Bsdf {
     BumpMap(BumpMap),
     NormalMap(NormalMap),
     DoubleSided(DoubleSided),
+    Sellmeier(Sellmeier),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -48,6 +50,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     BumpMap as "bumpmap" : BumpMapConfig,
     NormalMap as "normalmap" : NormalMapConfig,
     DoubleSided as "doublesided" : DoubleSidedConfig,
+    Sellmeier as "sellmeier" : SellmeierConfig,
 });
 
 #[enum_dispatch]

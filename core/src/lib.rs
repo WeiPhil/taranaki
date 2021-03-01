@@ -31,6 +31,7 @@ pub mod filters;
 pub mod integrators;
 pub mod kdtree;
 pub mod lighthierarchy;
+pub mod measured;
 pub mod mediums;
 pub mod parser;
 pub mod phases;
