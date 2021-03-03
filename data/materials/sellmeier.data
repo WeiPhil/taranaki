@@ -1,0 +1,51 @@
+# Sellmeier coefficients for different materials. 
+# Data from https://refractiveindex.info/
+# b = [B1,B2,B3], c = [C1,C2,C3]
+[[sellmeier]]
+material = "bk7"
+b = [1.03961212, 0.231792344, 1.01046945]
+c = [0.00600069867, 0.0200179144, 103.560653]
+
+# Data from "Linear refractive index and absorption measurements of nonlinear optical 
+# liquids in the visible and near-infrared spectral region" (https://d-nb.info/102770462X/34)
+# The ansatz of Sellmeier is used up to the first or second degree in the following data thus the zero terms
+# All data was measured at 20 degree celcius
+[[sellmeier]]
+material = "nitrobenzene"
+b = [1.30628, 0.00502, 0.0]
+c = [0.02268, 0.18487, 0.0]
+
+[[sellmeier]]
+material = "water"
+b = [0.75831, 0.08495, 0.0]
+c = [0.01007, 8.91377, 0.0]
+
+[[sellmeier]]
+material = "heavy_water"
+b = [-0.30637, 0.74659, 0.0]
+c = [-47.26686, 0.00893, 0.0]
+
+[[sellmeier]]
+material = "chloroform"
+b = [1.04647, 0.00345, 0.0]
+c = [0.01048, 0.15207, 0.0]
+
+[[sellmeier]]
+material = "ethanol"
+b = [0.83189, -0.15582, 0.0]
+c = [0.00930, -49.45200, 0.0]
+
+[[sellmeier]]
+material = "carbon_disulfide"
+b = [1.50387, 0.0, 0.0]
+c = [0.03049, 0.0, 0.0]
+
+[[sellmeier]]
+material = "carbon_tetrachloride"
+b = [1.09215, 0.0, 0.0]
+c = [0.01187, 0.0, 0.0]
+
+[[sellmeier]]
+material = "toluene"
+b = [1.17477, 0.0, 0.0]
+c = [0.01825, 0.0, 0.0]

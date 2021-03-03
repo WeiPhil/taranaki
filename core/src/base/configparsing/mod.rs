@@ -382,3 +382,88 @@ macro_rules! gen_enum_config {
         )*
     };
 }
+
+#[macro_export]
+macro_rules! gen_enum_config_untagged {
+    // For enumarated enums (not holding any inner type)
+    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
+        pub enum $enumnameconfig {
+            $(
+            #[serde(rename = $strname)]
+            $(#[$serdemetas])*
+            $enumattribute,
+            )*
+        }
+
+        impl From<$enumnameconfig> for $enumname {
+            /// Create a new enum from a given configuration
+            fn from(config: $enumnameconfig) -> $enumname {
+                match config{
+                    $($enumnameconfig::$enumattribute => $enumname::$enumattribute ,)*
+                }
+            }
+        }
+    };
+
+    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
+        pub enum $enumnameconfig {
+            $(
+            #[serde(rename = $strname)]
+            $(#[$serdemetas])*
+            $enumattribute($configtypename),
+            )*
+        }
+
+        $(
+            impl From<$configtypename> for $enumnameconfig {
+                /// Create a new enum from a given configuration
+                fn from(config: $configtypename) -> $enumnameconfig {
+                    $enumnameconfig::$enumattribute(config)
+                }
+            }
+        )*
+
+        impl From<$enumnameconfig> for $enumname {
+            /// Create a new enum from a given configuration
+            fn from(config: $enumnameconfig) -> $enumname {
+                match config{
+                    $($enumnameconfig::$enumattribute(enum_config) => $enumname::$enumattribute(<$configtypename>::from(enum_config).into()) ,)*
+                }
+            }
+        }
+    };
+    // Variants without an associated enum
+    // For enumarated enums (not holding any inner type) without an associated enum
+    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
+        pub enum $enumnameconfig {
+            $(
+            #[serde(rename = $strname)]
+            $(#[$serdemetas])*
+            $enumattribute,
+            )*
+        }
+    };
+    // without an associated enum
+    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
+        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
+        pub enum $enumnameconfig {
+            $(
+            #[serde(rename = $strname)]
+            $(#[$serdemetas])*
+            $enumattribute($configtypename),
+            )*
+        }
+
+        $(
+            impl From<$configtypename> for $enumnameconfig {
+                /// Create a new enum from a given configuration
+                fn from(config: $configtypename) -> $enumnameconfig {
+                    $enumnameconfig::$enumattribute(config)
+                }
+            }
+        )*
+    };
+}

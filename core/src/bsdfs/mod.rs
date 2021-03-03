@@ -18,7 +18,6 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{spectrum::Spectrum, vector::*, Float},
     gen_enum_config,
-    phases::{PhaseFunction, PhaseFunctionConfig},
 };
 use std::fmt::Debug;
 
@@ -31,7 +30,6 @@ pub enum Bsdf {
     RoughPlastic(RoughPlastic),
     Conductor(Conductor),
     RoughConductor(RoughConductor),
-    PhaseFunction(PhaseFunction),
     Null(Null),
     BumpMap(BumpMap),
     NormalMap(NormalMap),
@@ -45,7 +43,6 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Diffuse as "diffuse" : DiffuseConfig,
     RoughPlastic as "roughplastic" : RoughPlasticConfig,
     RoughConductor as "roughconductor" : RoughConductorConfig,
-    PhaseFunction as "phase" : PhaseFunctionConfig,
     Null as "null" : NullConfig,
     BumpMap as "bumpmap" : BumpMapConfig,
     NormalMap as "normalmap" : NormalMapConfig,

@@ -3,7 +3,7 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 4
+sample_count = 128
 
 [integrator]
 type = "path"
@@ -38,15 +38,17 @@ filename = "meshes/light.obj"
   albedo = [0.0, 0.0, 0.0]
 
   [shape.emitter]
-  type = "area"
+  type = "collimated"
+  # radiance = [160, 160, 160]
   radiance = [40, 40, 40]
+  exponent = 200.0
 
 [[shape]]
 type = "obj"
 filename = "meshes/sphere1.obj"
 
   [shape.bsdf]
-  type = "diffuse"
+  type = "dielectric"
   albedo = [0.5, 0.5, 0.5]
 
 [[shape]]

@@ -1,4 +1,5 @@
 pub mod area;
+pub mod collimated;
 pub mod constant;
 pub mod environment;
 pub mod point;
@@ -11,6 +12,8 @@ use crate::{
 };
 pub use area::Area as AreaEmitter;
 pub use area::AreaConfig as AreaEmitterConfig;
+pub use collimated::Collimated as CollimatedEmitter;
+pub use collimated::CollimatedConfig as CollimatedEmitterConfig;
 pub use constant::Constant as ConstantEmitter;
 pub use constant::ConstantConfig as ConstantEmitterConfig;
 pub use environment::Environment as EnvironmentEmitter;
@@ -27,6 +30,7 @@ pub enum Emitter {
     Point(PointEmitter),
     Area(AreaEmitter),
     Environment(EnvironmentEmitter),
+    Collimated(CollimatedEmitter),
 }
 
 gen_enum_config!(EmitterConfig for Emitter, {
@@ -34,6 +38,7 @@ gen_enum_config!(EmitterConfig for Emitter, {
     Point as "point" : PointEmitterConfig,
     Area as "area" : AreaEmitterConfig,
     Environment as "environment" : EnvironmentEmitterConfig,
+    Collimated as "collimated" : CollimatedEmitterConfig,
 });
 
 #[enum_dispatch]

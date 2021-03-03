@@ -185,6 +185,20 @@ impl TnkiParser {
                                     // shape.assign_emitter();
                                     emitter = Some(tmp_emitter);
                                 },
+                                EmitterConfig::Collimated(mut collimated_config) =>{
+                                    collimated_config.shape = Arc::downgrade(&shape);
+                                    let tmp_emitter: Arc<Emitter> = Arc::new(Emitter::Collimated(collimated_config.into()));
+                                    let mut_shape = unsafe { Arc::get_mut_unchecked(&mut shape) };
+                                    match mut_shape {
+                                        Shape::$shapevariant(inner_shape) => {
+                                            inner_shape.set_emitter(tmp_emitter.clone());
+                                        }
+                                        _ => panic!("Can't set any emitter for this shape variant")
+                                    }
+
+                                    // shape.assign_emitter();
+                                    emitter = Some(tmp_emitter);
+                                },
                                 _ => panic!("Only area emitters can be assigned to shapes")
                             }
                         }

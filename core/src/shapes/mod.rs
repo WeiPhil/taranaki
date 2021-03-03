@@ -13,7 +13,6 @@ use crate::{
     base::{vector::Vector2f, Float, UInt},
     emitters::Emitter,
     gen_enum_config,
-    mediums::{Homogeneous, Medium, MediumRef},
 };
 
 use std::sync::atomic::AtomicU32;
@@ -33,7 +32,6 @@ pub enum Shape {
     Rectangle(Rectangle),
     Cube(Cube),
     Instance(Instance),
-    Medium(Medium),
 }
 
 gen_enum_config!(ShapeConfig for Shape, {
@@ -51,7 +49,6 @@ pub enum ShapeRef<'shape> {
     Rectangle(&'shape Rectangle),
     Cube(&'shape Cube),
     Instance(&'shape Instance),
-    Medium(MediumRef<'shape>),
 }
 
 /// A trait that any shape should implement
@@ -131,9 +128,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.get_num_primitives(),
             ShapeRef::Cube(shape) => shape.get_num_primitives(),
             ShapeRef::Instance(shape) => shape.get_num_primitives(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.get_num_primitives(),
-            },
         }
     }
 
@@ -144,9 +138,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.get_shape_id(),
             ShapeRef::Cube(shape) => shape.get_shape_id(),
             ShapeRef::Instance(shape) => shape.get_shape_id(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.get_shape_id(),
-            },
         }
     }
 
@@ -158,9 +149,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray),
             ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.ray_intersect_shape(ray),
-            },
         }
     }
 
@@ -171,9 +159,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray),
             ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.ray_intersect(idx, ray),
-            },
         }
     }
 
@@ -184,9 +169,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
             ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.shadow_ray_intersect(idx, ray),
-            },
         }
     }
 
@@ -197,9 +179,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.bbox(idx, time_start, time_end),
-            },
         }
     }
 
@@ -210,9 +189,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.is_emitter(),
             ShapeRef::Cube(shape) => shape.is_emitter(),
             ShapeRef::Instance(shape) => shape.is_emitter(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.is_emitter(),
-            },
         }
     }
 
@@ -223,9 +199,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.emitter(),
             ShapeRef::Cube(shape) => shape.emitter(),
             ShapeRef::Instance(shape) => shape.emitter(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.emitter(),
-            },
         }
     }
 
@@ -240,9 +213,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.inverse_area(),
             ShapeRef::Cube(shape) => shape.inverse_area(),
             ShapeRef::Instance(shape) => shape.inverse_area(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.inverse_area(),
-            },
         }
     }
 
@@ -253,9 +223,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.area(),
             ShapeRef::Cube(shape) => shape.area(),
             ShapeRef::Instance(shape) => shape.area(),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.area(),
-            },
         }
     }
 
@@ -266,9 +233,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.sample_position(sample),
             ShapeRef::Cube(shape) => shape.sample_position(sample),
             ShapeRef::Instance(shape) => shape.sample_position(sample),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.sample_position(sample),
-            },
         }
     }
 
@@ -279,9 +243,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Cube(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Instance(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.pdf_position(pos_sample),
-            },
         }
     }
 
@@ -292,9 +253,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Cube(shape) => shape.sample_direct(direct_light_rec, sample),
             ShapeRef::Instance(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.sample_direct(direct_light_rec, sample),
-            },
         }
     }
 
@@ -305,9 +263,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Cube(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Instance(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::Medium(shape) => match shape {
-                MediumRef::Homogeneous(medium) => medium.pdf_direct(direct_light_rec),
-            },
         }
     }
 }
