@@ -17,6 +17,7 @@ use core::fmt::Debug;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
 /// If created with a color sets a constant texture
+#[derive(Debug)]
 pub struct Diffuse {
     albedo: Texture,
 }
@@ -99,12 +100,6 @@ impl BsdfPlugin for Diffuse {
 
     fn lobes(&self) -> BsdfLobe {
         BsdfLobe::DIFFUSE_REFLECTION | BsdfLobe::FRONT_SIDE
-    }
-}
-
-impl Debug for Diffuse {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Diffuse [ albedo = {:?} ]", self.albedo)
     }
 }
 

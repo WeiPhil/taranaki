@@ -5,7 +5,6 @@ pub fn reflect(w: &Vector3f) -> Vector3f {
     Vector3f::new(-w.x, -w.y, w.z)
 }
 
-/// Reflects a vector around an arbitrary normal
 pub fn reflect_around(w: &Vector3f, n: &Vector3f) -> Vector3f {
     (2.0 * n.dot(w) * n) - w
 }
@@ -17,6 +16,18 @@ pub fn reflect_around(w: &Vector3f, n: &Vector3f) -> Vector3f {
 pub fn refract(w: &Vector3f, cos_theta_t: Float, eta: Float, inv_eta: Float) -> Vector3f {
     let factor = if cos_theta_t < 0.0 { inv_eta } else { eta };
     Vector3f::new(factor * -w.x, factor * -w.y, cos_theta_t)
+}
+
+/// Refract a vector around an arbitrary normal
+pub fn refract_around(
+    w: &Vector3f,
+    n: &Vector3f,
+    cos_theta_t: Float,
+    eta: Float,
+    inv_eta: Float,
+) -> Vector3f {
+    let factor = if cos_theta_t < 0.0 { inv_eta } else { eta };
+    n * (w.dot(n) * factor + cos_theta_t) - w * factor
 }
 
 /// Schlick's approximation of the fresnel for dielectric

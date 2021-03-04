@@ -6,12 +6,13 @@ pub mod doublesided;
 pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
+pub mod roughdielectric;
 pub mod roughplastic;
 pub mod sellmeier;
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, normalmap::*, null::*,
-    roughconductor::*, roughplastic::*, sellmeier::*,
+    roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -26,6 +27,7 @@ use std::fmt::Debug;
 #[derive(Debug)]
 pub enum Bsdf {
     Dielectric(Dielectric),
+    RoughDielectric(RoughDielectric),
     Diffuse(Diffuse),
     RoughPlastic(RoughPlastic),
     Conductor(Conductor),
@@ -39,6 +41,7 @@ pub enum Bsdf {
 
 gen_enum_config!(BsdfConfig for Bsdf, {
     Dielectric as "dielectric" : DielectricConfig,
+    RoughDielectric as "roughdielectric" : RoughDielectricConfig,
     Conductor as "conductor" : ConductorConfig,
     Diffuse as "diffuse" : DiffuseConfig,
     RoughPlastic as "roughplastic" : RoughPlasticConfig,

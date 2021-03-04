@@ -14,6 +14,7 @@ use crate::{
     textures::{Texture, TextureConfig, TexturePlugin},
 };
 use std::fmt::Debug;
+#[derive(Debug)]
 pub struct Conductor {
     /// Relative index of refraction eta = n_t / n_i
     eta: Texture,
@@ -114,15 +115,5 @@ impl BsdfPlugin for Conductor {
 
     fn lobes(&self) -> BsdfLobe {
         BsdfLobe::DIRAC_REFLECTION | BsdfLobe::FRONT_SIDE
-    }
-}
-
-impl Debug for Conductor {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "Conductor [ eta : {:?} , kappa : {:?}]",
-            self.eta, self.kappa
-        )
     }
 }

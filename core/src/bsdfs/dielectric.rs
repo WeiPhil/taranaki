@@ -10,6 +10,7 @@ use crate::base::{
 use crate::gen_struct_config;
 use std::fmt::Debug;
 
+#[derive(Debug)]
 pub struct Dielectric {
     /// The relative index of refraction
     eta: Float,
@@ -42,15 +43,13 @@ impl BsdfPlugin for Dielectric {
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         if sample.x <= fresnel {
-            // sampling a reflection
-
+            // Reflected direction with respect to the halfvector m
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
             Spectrum::repeat(1.0)
         } else {
-            // sampling a refraction
-
+            // Refracted direction with respect to the halfvector m
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
 
@@ -186,16 +185,6 @@ impl BsdfPlugin for Dielectric {
 
     fn lobes(&self) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
-    }
-}
-
-impl Debug for Dielectric {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "Dielectric [ eta = {:?} , inv_eta = {:?}]",
-            self.eta, self.inv_eta
-        )
     }
 }
 

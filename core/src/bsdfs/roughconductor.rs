@@ -8,7 +8,7 @@ use crate::{
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
-        optics::fresnel_complex_exact,
+        optics::{fresnel_complex_exact, reflect_around},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
         Float,
@@ -18,6 +18,7 @@ use crate::{
 };
 
 use std::fmt::Debug;
+#[derive(Debug)]
 pub struct RoughConductor {
     /// Relative index of refraction eta = n_t / n_i
     eta: Texture,
@@ -87,7 +88,7 @@ impl BsdfPlugin for RoughConductor {
         }
 
         // Reflected incident direction about m
-        let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
+        let wo = reflect_around(&bsdf_rec.wi, &m);
         if Frame::cos_theta(&wo) <= 0.0 {
             return Spectrum::zero();
         }
@@ -209,15 +210,5 @@ impl BsdfPlugin for RoughConductor {
     fn lobes(&self) -> BsdfLobe {
         // TODO : add anysotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
-    }
-}
-
-impl Debug for RoughConductor {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "RoughConductor [ eta : {:?} , kappa : {:?}]",
-            self.eta, self.kappa
-        )
     }
 }

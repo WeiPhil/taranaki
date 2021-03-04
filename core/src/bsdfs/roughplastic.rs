@@ -9,7 +9,7 @@ use crate::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
             MicrofacetDistributionPlugin,
         },
-        optics::fresnel,
+        optics::{fresnel, reflect_around},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
@@ -105,7 +105,7 @@ impl BsdfPlugin for RoughPlastic {
             }
 
             // Reflected incident direction about m
-            bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
+            bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
@@ -209,7 +209,7 @@ impl BsdfPlugin for RoughPlastic {
             }
 
             // Reflected incident direction about m
-            bsdf_rec.wo = Some(2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi);
+            bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());

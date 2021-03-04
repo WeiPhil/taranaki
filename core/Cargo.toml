@@ -32,7 +32,7 @@ approx = "0.4.0"
 hypothesis = { path = "../hypothesis" }
 
 [features]
-default = []
+default = ["rgb"]
 double_precision = []
 spectral = []
 rgb = []
