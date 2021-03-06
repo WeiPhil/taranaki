@@ -309,7 +309,6 @@ impl GgxDistribution {
  *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
 */
 impl MicrofacetDistributionPlugin for GgxDistribution {
-    // TODO : test correctness
     fn eval(&self, m: &Normal3f) -> Float {
         let cos_theta_sqr = Frame::cos_theta(&m) * Frame::cos_theta(&m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)
@@ -320,7 +319,6 @@ impl MicrofacetDistributionPlugin for GgxDistribution {
         1.0 / (PI * self.alpha_x * self.alpha_y * root * root)
     }
 
-    // TODO : test correctness
     fn sample_naive(&self, sample: Vector2f) -> Normal3f {
         let (sin_phi_m, cos_phi_m);
         let alpha_sqr;
@@ -352,7 +350,6 @@ impl MicrofacetDistributionPlugin for GgxDistribution {
         )
     }
 
-    // TODO : test correctness
     fn sample(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f {
         // Step 1: transforming the view direction to the hemisphere configuration
         let vh: Vector3f =
@@ -379,7 +376,6 @@ impl MicrofacetDistributionPlugin for GgxDistribution {
         Normal3f::new(self.alpha_x * n_h.x, self.alpha_y * n_h.y, (n_h.z).max(0.0)).normalize()
     }
 
-    // TODO : test correctness
     fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
         let abs_tan_theta = Frame::tan_theta(&w).abs();
 

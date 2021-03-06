@@ -17,8 +17,9 @@ pub use self::{
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
-    base::{spectrum::Spectrum, vector::*, Float},
+    base::{spectrum::Spectrum, Float},
     gen_enum_config,
+    samplers::Sampler,
 };
 use std::fmt::Debug;
 
@@ -59,7 +60,7 @@ pub trait BsdfPlugin {
      *  Samples a direction from a BSDF and returns fr/pdf * cos(theta).
      *  (fr : reflection function)
      */
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum;
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: &mut Sampler) -> Spectrum;
 
     /**     
      *  Evaluates a given set of incoming and outgoing direction for the BSDF
@@ -76,7 +77,8 @@ pub trait BsdfPlugin {
      *  Samples a direction from the BSDF and returns the pdf as a byproduct.
      *  This is usefull when doing multiple importance sampling
      */
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float);
+    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler)
+        -> (Spectrum, Float);
 
     /**     
      *  Returns the samplable components of this BSDF, usefull e.g to avoid sampling the

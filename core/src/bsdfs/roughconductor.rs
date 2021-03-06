@@ -14,6 +14,7 @@ use crate::{
         Float,
     },
     gen_struct_config,
+    samplers::{Sampler, SamplerPlugin},
     textures::{Texture, TextureConfig, TexturePlugin},
 };
 
@@ -71,7 +72,7 @@ impl RoughConductor {
 }
 
 impl BsdfPlugin for RoughConductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             return Spectrum::zero();
@@ -80,7 +81,7 @@ impl BsdfPlugin for RoughConductor {
         bsdf_rec.eta = 1.0;
 
         // Sample the distribution of visible microfacet normal
-        let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
+        let m = self.micro_dist.sample(&bsdf_rec.wi, sampler.next_2d());
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
@@ -164,7 +165,11 @@ impl BsdfPlugin for RoughConductor {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             return (Spectrum::zero(), 0.0);
@@ -173,7 +178,7 @@ impl BsdfPlugin for RoughConductor {
         bsdf_rec.eta = 1.0;
 
         // Sample the distribution of visible microfacet normal
-        let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
+        let m = self.micro_dist.sample(&bsdf_rec.wi, sampler.next_2d());
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {

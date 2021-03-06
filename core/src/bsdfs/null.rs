@@ -3,8 +3,9 @@ use super::BsdfPlugin;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::spectrum::{Spectrum, Zero},
-    base::{vector::*, Float},
+    base::Float,
     gen_struct_config,
+    samplers::Sampler,
 };
 use std::fmt::Debug;
 
@@ -15,7 +16,7 @@ pub struct Null;
 gen_struct_config!(NullConfig for Null);
 
 impl BsdfPlugin for Null {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         bsdf_rec.eta = 1.0;
@@ -38,7 +39,11 @@ impl BsdfPlugin for Null {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        _sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         (Spectrum::repeat(1.0), 1.0)

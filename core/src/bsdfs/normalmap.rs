@@ -13,6 +13,7 @@ use crate::{
         Float,
     },
     gen_struct_config,
+    samplers::Sampler,
     textures::{CheckerboardTextureConfig, Texture, TextureConfig, TexturePlugin},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
@@ -101,7 +102,7 @@ impl NormalMap {
 }
 
 impl BsdfPlugin for NormalMap {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -110,7 +111,7 @@ impl BsdfPlugin for NormalMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let sampled = self.bsdf.sample(&mut displaced_bsdf_rec, sample);
+        let sampled = self.bsdf.sample(&mut displaced_bsdf_rec, sampler);
 
         // If the contribution is not null handle the transformation back to the original frame
         if !sampled.is_zero() {
@@ -186,7 +187,11 @@ impl BsdfPlugin for NormalMap {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -195,7 +200,7 @@ impl BsdfPlugin for NormalMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sample);
+        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sampler);
 
         // If the contribution is not null handle the transformation back to the original frame
         if pdf != 0.0 {

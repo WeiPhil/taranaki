@@ -15,6 +15,7 @@ use crate::{
         warp, Float, INV_PI,
     },
     gen_struct_config,
+    samplers::{Sampler, SamplerPlugin},
     textures::{Texture, TextureConfig, TexturePlugin},
 };
 
@@ -80,7 +81,7 @@ impl RoughPlastic {
 
 // TODO : Add naive sampling strategies
 impl BsdfPlugin for RoughPlastic {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             return Spectrum::zero();
@@ -89,7 +90,7 @@ impl BsdfPlugin for RoughPlastic {
         // Relative index of refraction
         bsdf_rec.eta = 1.0;
 
-        let mut sample = sample;
+        let mut sample = sampler.next_2d();
 
         let cos_theta_wo;
         if sample.x < self.ks {
@@ -184,7 +185,11 @@ impl BsdfPlugin for RoughPlastic {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             return (Spectrum::zero(), 0.0);
@@ -193,7 +198,7 @@ impl BsdfPlugin for RoughPlastic {
         // Relative index of refraction
         bsdf_rec.eta = 1.0;
 
-        let mut sample = sample;
+        let mut sample = sampler.next_2d();
 
         let cos_theta_wo;
         if sample.x < self.ks {

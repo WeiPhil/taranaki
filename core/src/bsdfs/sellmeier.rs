@@ -1,11 +1,14 @@
 use super::BsdfPlugin;
-use crate::base::{
-    frame::Frame,
-    optics::*,
-    records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
-    spectrum::{Spectrum, Zero},
-    vector::*,
-    Float,
+use crate::{
+    base::{
+        frame::Frame,
+        optics::*,
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
+        spectrum::{Spectrum, Zero},
+        vector::*,
+        Float,
+    },
+    samplers::{Sampler, SamplerPlugin},
 };
 
 use crate::gen_struct_config;
@@ -87,7 +90,7 @@ impl Sellmeier {
 }
 
 impl BsdfPlugin for Sellmeier {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Compute the wavelength dependent ior
         let int_ior = self.sellmeier_ior(&bsdf_rec.its);
         let eta = int_ior / self.ext_ior;
@@ -96,7 +99,7 @@ impl BsdfPlugin for Sellmeier {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
-        if sample.x <= fresnel {
+        if sampler.next() <= fresnel {
             // sampling a reflection
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
@@ -208,7 +211,11 @@ impl BsdfPlugin for Sellmeier {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         // Compute the wavelength dependent ior
         let int_ior = self.sellmeier_ior(&bsdf_rec.its);
         let eta = int_ior / self.ext_ior;
@@ -217,7 +224,7 @@ impl BsdfPlugin for Sellmeier {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
-        if sample.x <= fresnel {
+        if sampler.next() <= fresnel {
             // sampling a reflection
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));

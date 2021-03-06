@@ -151,7 +151,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // Sample a new direction from the bsdf and update the throughput accordingly */
             let mut bsdf_rec = BsdfRecord::from_its(&its);
             // Get the probability of sampling the direction as a byproduct of the sampling
-            let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler.next_2d());
+            let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
 
             if bsdf_value.is_zero() {
                 break;

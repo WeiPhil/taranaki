@@ -114,7 +114,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
 
             // Sample a new direction from the bsdf and update the throughput accordingly */
             let mut bsdf_rec = BsdfRecord::from_its(&its);
-            let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+            let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler);
             throughput *= bsdf_value;
 
             // keep track of the relative index of refraction

@@ -1,12 +1,15 @@
 use super::BsdfPlugin;
-use crate::base::{
-    bitmap::DataFormat,
-    configparsing::variants::texture_or_reflectance_spectrum,
-    frame::Frame,
-    records::{BsdfLobe, BsdfRecord, Measure},
-    spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
-    vector::*,
-    warp, Float, INV_PI,
+use crate::{
+    base::{
+        bitmap::DataFormat,
+        configparsing::variants::texture_or_reflectance_spectrum,
+        frame::Frame,
+        records::{BsdfLobe, BsdfRecord, Measure},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        vector::*,
+        warp, Float, INV_PI,
+    },
+    samplers::{Sampler, SamplerPlugin},
 };
 use crate::{
     gen_struct_config,
@@ -43,12 +46,12 @@ impl Diffuse {
 }
 
 impl BsdfPlugin for Diffuse {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             return Spectrum::zero();
         }
-        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
+        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         bsdf_rec.eta = 1.0;
         self.albedo.eval(&bsdf_rec.its)
@@ -85,12 +88,16 @@ impl BsdfPlugin for Diffuse {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             return (Spectrum::zero(), 0.0);
         }
-        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
+        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         (
             self.albedo.eval(&bsdf_rec.its),
@@ -141,7 +148,7 @@ fn sample_equal_eval_over_pdf() {
 
         let mut bsdf_rec = BsdfRecord::from_its(&its);
 
-        let sampled = bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+        let sampled = bsdf.sample(&mut bsdf_rec, &mut sampler);
         let eval = bsdf.eval(&bsdf_rec);
         let pdf = bsdf.pdf(&bsdf_rec);
 

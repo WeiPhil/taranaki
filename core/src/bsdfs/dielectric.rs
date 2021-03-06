@@ -1,13 +1,16 @@
 use super::BsdfPlugin;
-use crate::base::{
-    frame::Frame,
-    optics::*,
-    records::{BsdfLobe, BsdfRecord, Measure},
-    spectrum::{Spectrum, Zero},
-    vector::*,
-    Float,
-};
 use crate::gen_struct_config;
+use crate::samplers::SamplerPlugin;
+use crate::{
+    base::{
+        frame::Frame,
+        optics::*,
+        records::{BsdfLobe, BsdfRecord, Measure},
+        spectrum::{Spectrum, Zero},
+        Float,
+    },
+    samplers::Sampler,
+};
 use std::fmt::Debug;
 
 #[derive(Debug)]
@@ -37,12 +40,12 @@ impl Dielectric {
 }
 
 impl BsdfPlugin for Dielectric {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
-        if sample.x <= fresnel {
+        if sampler.next() <= fresnel {
             // Reflected direction with respect to the halfvector m
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
@@ -147,12 +150,16 @@ impl BsdfPlugin for Dielectric {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
-        if sample.x <= fresnel {
+        if sampler.next() <= fresnel {
             // sampling a reflection
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
@@ -186,14 +193,4 @@ impl BsdfPlugin for Dielectric {
     fn lobes(&self) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
-}
-
-#[test]
-fn test() {
-    let vec = Vector3f::new(1.0, 0.0, 0.0);
-    let vec2 = Vector3f::new(0.0, 0.0, 1.0);
-
-    println!("{}", -(vec.dot(&vec2)));
-    println!("{}", (-vec.dot(&vec2)));
-    println!("{}", -vec.dot(&vec2));
 }

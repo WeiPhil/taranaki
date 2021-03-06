@@ -54,7 +54,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
                     break;
                 }
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler.next_2d());
+                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler);
                 if bsdf_value.is_zero() {
                     break;
                 }

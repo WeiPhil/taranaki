@@ -11,6 +11,7 @@ use crate::{
         Float,
     },
     gen_struct_config,
+    samplers::Sampler,
     textures::{Texture, TextureConfig, TexturePlugin},
 };
 use std::fmt::Debug;
@@ -40,7 +41,7 @@ impl Conductor {
 }
 
 impl BsdfPlugin for Conductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> Spectrum {
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             Spectrum::zero()
@@ -94,7 +95,11 @@ impl BsdfPlugin for Conductor {
         }
     }
 
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, _sample: Vector2f) -> (Spectrum, Float) {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        _sampler: &mut Sampler,
+    ) -> (Spectrum, Float) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             (Spectrum::zero(), 0.0)
