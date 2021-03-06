@@ -75,23 +75,18 @@ impl BsdfPlugin for RoughDielectric {
         let (wo, weight) = if sampler.next() <= fresnel {
             // Reflected incident direction about m
             let wo = reflect_around(&bsdf_rec.wi, &m);
+            bsdf_rec.eta = 1.0;
+            bsdf_rec.wo = Some(wo);
+            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
             if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
                 return Spectrum::zero();
             }
 
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.wo = Some(wo);
-            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
-
             (wo, 1.0)
         } else {
             // Refracted direction with respect to the halfvector m
             let wo = refract_around(&bsdf_rec.wi, &m, cos_theta_t, self.eta, self.inv_eta);
-
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
-                return Spectrum::zero();
-            }
 
             bsdf_rec.wo = Some(wo);
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_TRANSMISSION;
@@ -111,9 +106,14 @@ impl BsdfPlugin for RoughDielectric {
                 compression = self.eta;
             };
 
+            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
+                return Spectrum::zero();
+            }
+
             (wo, compression * compression)
         };
 
+        // We use visible normal sampling
         let g1 = self.micro_dist.smith_g1(&wo, &m);
 
         Spectrum::repeat(weight * g1)
@@ -169,7 +169,8 @@ impl BsdfPlugin for RoughDielectric {
                 // TODO: add eta factors and compression when not using radiance
 
                 Spectrum::repeat(
-                    ((1.0 - fresnel) * g * d / (Frame::cos_theta(&bsdf_rec.wi) * denom * denom))
+                    (((1.0 - fresnel) * g * d * bsdf_rec.wi.dot(&wh) * wo.dot(&wh))
+                        / (Frame::cos_theta(&bsdf_rec.wi) * denom * denom))
                         .abs(),
                 )
             }
@@ -197,24 +198,8 @@ impl BsdfPlugin for RoughDielectric {
                 }
             };
 
-            wh *= Frame::cos_theta(&wh).signum();
-
-            let (_, fresnel) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
-
-            let wi_pos = Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi;
-
-            let g1 = self.micro_dist.smith_g1(&wi_pos, &wh);
-
-            let d = self.micro_dist.eval(&wh);
-
-            let micro_facet_pdf = d * g1 * wi_pos.dot(&wh) / Frame::cos_theta(&wi_pos);
-
-            if micro_facet_pdf == 0.0 {
-                return 0.0;
-            }
-
-            if reflected {
-                (micro_facet_pdf * fresnel / (4.0 * wo.dot(&wh))).abs()
+            let jacobian = if reflected {
+                1.0 / (4.0 * wo.dot(&wh))
             } else {
                 let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
                     self.eta
@@ -223,8 +208,27 @@ impl BsdfPlugin for RoughDielectric {
                 };
                 let denom = bsdf_rec.wi.dot(&wh) + eta * wo.dot(&wh);
 
-                (micro_facet_pdf * (1.0 - fresnel) * eta * eta * wo.dot(&wh) / (denom * denom))
-                    .abs()
+                (eta * eta * wo.dot(&wh)) / (denom * denom)
+            };
+
+            // Flip to be on macrosurface side
+            wh *= Frame::cos_theta(&wh).signum();
+
+            let micro_facet_pdf = self.micro_dist.pdf(
+                &(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi),
+                &wh,
+            );
+
+            if micro_facet_pdf == 0.0 {
+                return 0.0;
+            }
+
+            let (_, fresnel) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
+
+            if reflected {
+                (fresnel * micro_facet_pdf * jacobian).abs()
+            } else {
+                ((1.0 - fresnel) * micro_facet_pdf * jacobian).abs()
             }
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
@@ -249,28 +253,32 @@ impl BsdfPlugin for RoughDielectric {
 
         let (cos_theta_t, fresnel) = fresnel(bsdf_rec.wi.dot(&m), self.eta, self.inv_eta);
 
-        let (wo, weight, pdf_sampled) = if sampler.next() <= fresnel {
+        let micro_facet_pdf = self
+            .micro_dist
+            .pdf(&(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi), &m);
+
+        if micro_facet_pdf == 0.0 {
+            return (Spectrum::zero(), 0.0);
+        }
+
+        let (wo, weight, jacobian_fresnel) = if sampler.next() <= fresnel {
             // Reflected incident direction about m
             let wo = reflect_around(&bsdf_rec.wi, &m);
-
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-                return (Spectrum::zero(), 0.0);
-            }
 
             bsdf_rec.eta = 1.0;
             bsdf_rec.wo = Some(wo);
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
-            let pdf_sampled = fresnel / (4.0 * wo.dot(&m));
+            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
+                return (Spectrum::zero(), 0.0);
+            }
 
-            (wo, 1.0, pdf_sampled)
+            let jacobian = 1.0 / (4.0 * wo.dot(&m));
+
+            (wo, 1.0, jacobian * fresnel)
         } else {
             // Refracted direction with respect to the halfvector m
             let wo = refract_around(&bsdf_rec.wi, &m, cos_theta_t, self.eta, self.inv_eta);
-
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
-                return (Spectrum::zero(), 0.0);
-            }
 
             bsdf_rec.wo = Some(wo);
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_TRANSMISSION;
@@ -290,31 +298,23 @@ impl BsdfPlugin for RoughDielectric {
                 compression = self.eta;
             };
 
+            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
+                return (Spectrum::zero(), 0.0);
+            }
+
             let denom = bsdf_rec.wi.dot(&m) + bsdf_rec.eta * wo.dot(&m);
 
-            let pdf_sampled =
-                (1.0 - fresnel) * bsdf_rec.eta * bsdf_rec.eta * wo.dot(&m) / (denom * denom);
+            let jacobian = bsdf_rec.eta * bsdf_rec.eta * wo.dot(&m) / (denom * denom);
 
-            (wo, compression * compression, pdf_sampled)
+            (wo, compression * compression, jacobian * (1.0 - fresnel))
         };
 
-        let g1_wo = self.micro_dist.smith_g1(&wo, &m);
-
-        let d = self.micro_dist.eval(&m);
-
-        let wi_pos = Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi;
-
-        let g1_wi = self.micro_dist.smith_g1(&wi_pos, &m);
-
-        let micro_facet_pdf = d * g1_wi * wi_pos.dot(&m) / Frame::cos_theta(&wi_pos);
-
-        if micro_facet_pdf == 0.0 {
-            return (Spectrum::zero(), 0.0);
-        }
+        // We use visible normal sampling
+        let g1 = self.micro_dist.smith_g1(&wo, &m);
 
         (
-            Spectrum::repeat(weight * g1_wo),
-            (micro_facet_pdf * pdf_sampled).abs(),
+            Spectrum::repeat(weight * g1),
+            (micro_facet_pdf * jacobian_fresnel).abs(),
         )
     }
 
