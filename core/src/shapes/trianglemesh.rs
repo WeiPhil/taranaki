@@ -107,9 +107,17 @@ impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
         let to_world = Transform3::from(config.to_world);
 
+        if !config.filename.exists() {
+            error!(
+                "The specified mesh file doesn't exist on disk : {:?}",
+                config.filename
+            );
+            std::process::exit(1);
+        }
+
         // We ignore any materials defined in the file for now
         let models = match tobj::load_obj_buf(
-            &mut BufReader::new(File::open(config.filename.clone()).expect("Obj file not found")),
+            &mut BufReader::new(File::open(config.filename.clone()).unwrap()),
             true,
             |_| Ok((Vec::new(), HashMap::new())),
         ) {

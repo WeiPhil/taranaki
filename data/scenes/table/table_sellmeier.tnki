@@ -18,12 +18,12 @@ fov = 35
   [sensor.film]
   width = 800
   height = 600
-  #glass crop                  
-# [sensor.film.crop_region]                  
-# min = [240, 20]                  
-# max = [410, 290]  
-# [sensor.film.crop_region]  
-# min = [40, 340]  
+  #glass crop                                
+# [sensor.film.crop_region]                                
+# min = [240, 20]                                
+# max = [410, 290]                
+# [sensor.film.crop_region]                
+# min = [40, 340]                
 # max = [410, 500]
 
   # Lights

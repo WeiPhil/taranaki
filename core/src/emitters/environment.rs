@@ -59,7 +59,7 @@ impl Environment {
         ));
 
         // Create mipmap for hierarchicalwarp
-        info!("Creating a mipmap for the hierarchical sampling..");
+        info!("Creating mipmap for hierarchical sampling..");
         // The hierarchical warp will Convert Bitmap to luminance values and adjust luminance for spherical mapping distortion
         let hierarchical = HierarchicalWarp::new(Mipmap::new(env_map.storage(), true));
         info!("Done!");

@@ -231,6 +231,12 @@ impl BitmapStorage {
     /// indicates wether ldr format should be automatically converted to linear colors if the format allows it
     /// or read as-is, this should usually be set to true.
     pub fn load_from_file(filename: &Path, data_format: DataFormat) -> BitmapStorage {
+        // Check if file exists
+        if !filename.exists() {
+            error!("The specified image doesn't exist on disk : {:?}", filename);
+            std::process::exit(1);
+        }
+
         let bitmap = if filename
             .extension()
             .map(|ext| ext == "exr")
