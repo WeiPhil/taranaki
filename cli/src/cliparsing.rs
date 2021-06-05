@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use clap::{App, Arg};
 
-use taranaki_core::renderer::RenderConfiguration;
+use taranaki_core::renderer::RenderJob;
 
-pub fn parse_command_line() -> RenderConfiguration {
+pub fn parse_command_line() -> RenderJob {
     let matches = App::new("Taranaki")
         .version("0.1.0")
         .about("A physically-based raytracer in Rust")
@@ -74,6 +74,5 @@ pub fn parse_command_line() -> RenderConfiguration {
     // setting the logger verbosity
     std::env::set_var("TARANAKI_LOG_LEVEL", log_level);
 
-    // RenderConfiguration::new(384, 216, 1024, 50, String::from("image.png"), false, true);
-    RenderConfiguration::new(scene_filename, output_filename, singlethreaded, !batched)
+    RenderJob::new(scene_filename, output_filename, singlethreaded, !batched)
 }

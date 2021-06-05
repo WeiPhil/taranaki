@@ -13,6 +13,7 @@ use std::{fmt::Debug, sync::Arc};
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
 
+#[derive(Clone)]
 pub struct Thinlens {
     /// The film on which the image will be displayed
     film: Arc<Film>,

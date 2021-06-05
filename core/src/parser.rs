@@ -2,7 +2,6 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     film::Film,
     integrators::{Integrator, SamplingIntegratorConfig},
-    renderer::RenderConfiguration,
     samplers::SamplerConfig,
     scene::Scene,
     sensors::Sensor,
@@ -37,7 +36,7 @@ pub struct MultiSceneConfig {
 
 impl TnkiParser {
     /// Loads a scene from a scene configuration files
-    pub fn load_scene_from_config(config: SceneConfig) -> (Scene, Arc<Film>) {
+    pub fn load_scene_from_config(config: SceneConfig) -> (Arc<Scene>, Arc<Film>) {
         let sensor: Sensor = config.sensor.into();
 
         let integrator = Integrator::Sampling(config.integrator.into());
@@ -69,7 +68,7 @@ impl TnkiParser {
 
         scene.init();
 
-        (scene, film)
+        (Arc::new(scene), film)
     }
 
     /**
@@ -77,8 +76,7 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_scene(render_config: &RenderConfiguration) -> (Scene, Arc<Film>) {
-        let filename = &render_config.scene_filename;
+    pub fn load_scene(filename: &Path) -> (Arc<Scene>, Arc<Film>) {
         info!("Loading scene from {:?}..", &filename);
 
         let toml_string =
@@ -98,8 +96,7 @@ impl TnkiParser {
         let config: SceneConfig = toml::from_str(&toml_string).unwrap();
         let scene_name = config.name.clone();
 
-        let scene_film = TnkiParser::load_scene_from_config(config);
-
+        let (scene, film) = TnkiParser::load_scene_from_config(config);
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
@@ -110,9 +107,9 @@ impl TnkiParser {
             "" => info!("Scene loaded!"),
             name => info!("Scene loaded! ({})", name),
         }
-        debug!("\n{:#?}", scene_film.0);
+        debug!("\n{:#?}", scene);
 
-        scene_film
+        (scene, film)
     }
 
     /**
@@ -120,7 +117,7 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_multi_scene(filename: &Path) -> Vec<(Scene, Arc<Film>)> {
+    pub fn load_multi_scene(filename: &Path) -> Vec<(Arc<Scene>, Arc<Film>)> {
         info!("Loading multiple scenes from {:?}..", &filename);
 
         let toml_string =

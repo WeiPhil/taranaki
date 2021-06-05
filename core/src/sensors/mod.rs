@@ -10,7 +10,7 @@ use crate::{base::vector::Point2f, film::Film, gen_enum_config};
 
 /// A generic Sensor enum to store concrete types that implement the SensorPlugin trait
 #[enum_dispatch(SensorPlugin)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Sensor {
     Perspective(Perspective),
     Thinlens(Thinlens),

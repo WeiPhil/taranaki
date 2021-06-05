@@ -5,7 +5,7 @@ use crate::{
     samplers::Sampler,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NormalIntegrator;
 
 gen_struct_config!(NormalIntegratorConfig for NormalIntegrator);

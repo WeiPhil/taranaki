@@ -3,18 +3,15 @@ use crate::{
     base::{vector::*, Float, Int, UInt},
     gen_struct_config_with_attributes,
 };
-use na::{
-    allocator::Allocator, ClosedAdd, ClosedMul, ClosedSub, DefaultAllocator, DimName, Point,
-    Scalar, SimdPartialOrd, VectorN, U2, U3,
-};
+use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd};
 use std::{fmt::Display, iter::Product};
 
-pub type Bbox3f = Bbox<Float, U3>;
-pub type Bbox3i = Bbox<Int, U3>;
-pub type Bbox3u = Bbox<UInt, U3>;
-pub type Bbox2f = Bbox<Float, U2>;
-pub type Bbox2i = Bbox<Int, U2>;
-pub type Bbox2u = Bbox<UInt, U2>;
+pub type Bbox3f = Bbox<Float, 3>;
+pub type Bbox3i = Bbox<Int, 3>;
+pub type Bbox3u = Bbox<UInt, 3>;
+pub type Bbox2f = Bbox<Float, 2>;
+pub type Bbox2i = Bbox<Int, 2>;
+pub type Bbox2u = Bbox<UInt, 2>;
 
 gen_struct_config_with_attributes!(Bbox3fConfig for Bbox3f, {
     min: Point3f = Point3f::new(0.0,0.0,0.0),
@@ -46,31 +43,27 @@ gen_struct_config_with_attributes!(Bbox2uConfig for Bbox2u, {
     max : Point2u = Point2u::new(0,0)
 });
 
-//// A generic axis aligned bounding box defined by two N-dimensional min and a max points
+//// A generic axis aligned bounding box defined by two R-dimensional min and a max points
 #[derive(Clone, Debug, PartialEq)]
-pub struct Bbox<N, R>
+pub struct Bbox<T, const R: usize>
 where
-    R: DimName,
-    N: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<N>,
-    DefaultAllocator: Allocator<N, R>,
+    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<T>,
 {
-    pub min: Point<N, R>,
-    pub max: Point<N, R>,
+    pub min: Point<T, R>,
+    pub max: Point<T, R>,
 }
 
-impl<N, R> Bbox<N, R>
+impl<T, const R: usize> Bbox<T, R>
 where
-    R: DimName,
-    N: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product + Product<N>,
-    DefaultAllocator: Allocator<N, R>,
+    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product + Product<T>,
 {
     /// Creates a new bounding box from two positions (no check is made regarding the validity of the bbox)
-    pub fn new(min: Point<N, R>, max: Point<N, R>) -> Bbox<N, R> {
+    pub fn new(min: Point<T, R>, max: Point<T, R>) -> Bbox<T, R> {
         Bbox { min, max }
     }
 
     /// Creates a new collapsed bounding box from a single point
-    pub fn new_collapsed(p: Point<N, R>) -> Bbox<N, R> {
+    pub fn new_collapsed(p: Point<T, R>) -> Bbox<T, R> {
         Bbox {
             min: p.clone(),
             max: p,
@@ -78,39 +71,39 @@ where
     }
 
     /// Compute the volume (area for Bbox2) of the bounding box
-    pub fn volume(&self) -> N {
+    pub fn volume(&self) -> T {
         self.extent().iter().cloned().product()
     }
 
     /// Compute the diagonal of the bounding box
-    pub fn extent(&self) -> VectorN<N, R> {
+    pub fn extent(&self) -> SVector<T, R> {
         self.max.clone() - self.min.clone()
     }
 
     /// Expand the bounding box to contain another bounding box
-    pub fn expand(&self, other: &Bbox<N, R>) -> Bbox<N, R> {
+    pub fn expand(&self, other: &Bbox<T, R>) -> Bbox<T, R> {
         Bbox::new(self.min.inf(&other.min), self.max.sup(&other.max))
     }
 
     /// Expand the bounding box to contain another bounding box (mutable self version)
-    pub fn expand_mut(&mut self, other: &Bbox<N, R>) {
+    pub fn expand_mut(&mut self, other: &Bbox<T, R>) {
         self.min = self.min.inf(&other.min);
         self.max = self.max.sup(&other.max);
     }
 
     /// Return the intersection between two bounding boxes
-    pub fn intersect(&self, other: &Bbox<N, R>) -> Bbox<N, R> {
+    pub fn intersect(&self, other: &Bbox<T, R>) -> Bbox<T, R> {
         Bbox::new(self.min.sup(&other.min), self.max.inf(&other.max))
     }
 
     /// Return the intersection between two bounding boxes (mutable self version)
-    pub fn intersect_mut(&mut self, other: &Bbox<N, R>) {
+    pub fn intersect_mut(&mut self, other: &Bbox<T, R>) {
         self.min = self.min.sup(&other.min);
         self.max = self.max.inf(&other.max);
     }
 
     /// Expand the bounding box to contain another point
-    pub fn expand_with(&mut self, p: &Point<N, R>) {
+    pub fn expand_with(&mut self, p: &Point<T, R>) {
         self.min = self.min.inf(&p);
         self.max = self.max.sup(&p);
     }
@@ -136,11 +129,9 @@ impl From<Bbox3u> for Bbox3i {
     }
 }
 
-impl<N, R> Display for Bbox<N, R>
+impl<T, const R: usize> Display for Bbox<T, R>
 where
-    R: DimName,
-    N: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product + Product<N>,
-    DefaultAllocator: Allocator<N, R>,
+    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product + Product<T>,
 {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

@@ -17,13 +17,11 @@ use std::{
 };
 
 fn main() {
-    let config = parse_command_line();
+    let render_job = parse_command_line();
 
     logger::init();
 
     info!("Running in CLI mode");
-
-    let (scene, film) = TnkiParser::load_scene(&config);
 
     let should_stop = Arc::new(AtomicBool::new(false));
     let ctrlhandler_should_stop = should_stop.clone();
@@ -43,13 +41,11 @@ fn main() {
 
     // Spawn the main rendering thread
     std::thread::spawn(move || {
-        render(scene, film, config, should_stop, render_progress);
+        render(render_job, should_stop, render_progress, None);
+        println!("");
     });
-
     loop {
-        let ten_millis = time::Duration::from_millis(500);
-
-        thread::sleep(ten_millis);
+        thread::sleep(time::Duration::from_millis(500));
 
         let processed = progress.load(AtomicOrdering::Relaxed);
         if processed < num_blocks_samples {

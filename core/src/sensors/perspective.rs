@@ -17,6 +17,7 @@ use crate::base::spectrum::Wavelengths;
 #[cfg(feature = "spectral")]
 use crate::samplers::SamplerPlugin;
 
+#[derive(Clone)]
 pub struct Perspective {
     /// The film on which the image will be displayed
     film: Arc<Film>,

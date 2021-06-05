@@ -20,7 +20,7 @@ use crate::{
  *  in a scene, for example uniformly at random in the scene or based
  *  on the light's overall contribution to the scene.
  */
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct LightHierarchy {
     /// A list of references to the emitters (environment included if any)
     emitters: Vec<Arc<Emitter>>,

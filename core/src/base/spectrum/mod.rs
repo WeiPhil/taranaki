@@ -8,8 +8,8 @@ pub mod wavelength;
 use super::vector::Color3f;
 use crate::base::color;
 use crate::base::Float;
-use approx::{abs_diff_eq, AbsDiffEq};
-use na::{allocator::Allocator, *};
+use approx::AbsDiffEq;
+use na::*;
 use std::ops::*;
 
 // Re-exporting Zero trait for convenience
@@ -26,12 +26,11 @@ pub use self::wavelength::{Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
 
 pub const WAVELENGTH_SAMPLES: usize = 1;
 pub const INV_WAVELENGTH_SAMPLES: Float = 1.0 / WAVELENGTH_SAMPLES as Float;
-pub type WavelengthSamples = U1;
 
 #[cfg(feature = "rgb")]
-pub type Spectrum = GenericSpectrum<U3>;
+pub type Spectrum = GenericSpectrum<3>;
 #[cfg(feature = "spectral")]
-pub type Spectrum = GenericSpectrum<WavelengthSamples>;
+pub type Spectrum = GenericSpectrum<WAVELENGTH_SAMPLES>;
 
 /// Implementation of different conversion to and from a spectrum
 #[cfg(feature = "rgb")]
@@ -128,29 +127,20 @@ impl Spectrum {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct GenericSpectrum<N>(VectorN<Float, N>)
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>;
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GenericSpectrum<const N: usize>(OVector<Float, Const<N>>);
 
-impl<N> GenericSpectrum<N>
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>,
-{
-    pub fn from_slice(data: &[Float]) -> GenericSpectrum<N> {
-        GenericSpectrum(VectorN::from_fn(|i, _| data[i]))
+impl<const N: usize> GenericSpectrum<N> {
+    pub fn from_slice(slice: &[Float]) -> GenericSpectrum<N> {
+        GenericSpectrum(SVector::from_fn(|i, _| slice[i]))
     }
 
-    pub fn from_data(
-        data: <DefaultAllocator as Allocator<Float, N, U1>>::Buffer,
-    ) -> GenericSpectrum<N> {
-        GenericSpectrum(VectorN::from_data(data))
+    pub fn from_data(data: ArrayStorage<Float, N, 1>) -> GenericSpectrum<N> {
+        GenericSpectrum(OVector::from_array_storage(data))
     }
 
     pub fn repeat(value: Float) -> GenericSpectrum<N> {
-        GenericSpectrum(VectorN::repeat(value))
+        GenericSpectrum(SVector::repeat(value))
     }
 
     pub fn sqrt(&self) -> GenericSpectrum<N> {
@@ -183,53 +173,29 @@ where
             .fold(true, |res, value| res && Float::is_infinite(value))
     }
 
-    pub fn data(&self) -> &<DefaultAllocator as Allocator<Float, N, U1>>::Buffer {
+    pub fn data(&self) -> &ArrayStorage<Float, N, 1> {
         &self.0.data
     }
 }
 
-macro_rules! generic_spectrum_copy_variants {
-    ( $($num:ty),* ) => {
-        $(
-            impl Copy for GenericSpectrum<$num> where DefaultAllocator: Allocator<Float, $num> {}
-        )*
-    };
-}
-
-generic_spectrum_copy_variants!(
-    U1, U2, U3, U4, U5, U6, U7, U8, U9, U10, U11, U12, U13, U14, U15, U16, U17, U18, U19, U20, U21,
-    U22, U23, U24, U25, U26, U27, U28, U29, U30, U31, U32, U33, U34, U35, U36, U37, U38, U39, U40,
-    U41, U42, U43, U44, U45, U46, U47, U48, U49, U50, U51, U52, U53, U54, U55, U56, U57, U58, U59,
-    U60, U61, U62, U63, U64, U65, U66, U67, U68, U69, U70, U71, U72, U73, U74, U75, U76, U77, U78,
-    U79, U80, U81, U82, U83, U84, U85, U86, U87, U88, U89, U90, U91, U92, U93, U94, U95, U96, U97,
-    U98, U99, U100, U101, U102, U103, U104, U105, U106, U107, U108, U109, U110, U111, U112, U113,
-    U114, U115, U116, U117, U118, U119, U120, U121, U122, U123, U124, U125, U126, U127
-);
-
-impl<N> AbsDiffEq for GenericSpectrum<N>
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>,
-{
+impl<const N: usize> AbsDiffEq for GenericSpectrum<N> {
     type Epsilon = Float;
 
     fn default_epsilon() -> Float {
-        VectorN::default_epsilon()
+        todo!();
+        // SVector::default_epsilon()
     }
 
-    fn abs_diff_eq(&self, rhs: &GenericSpectrum<N>, epsilon: Self::Epsilon) -> bool {
-        abs_diff_eq!(&self.0, &rhs.0, epsilon = epsilon)
+    fn abs_diff_eq(&self, _rhs: &GenericSpectrum<N>, _epsilon: Self::Epsilon) -> bool {
+        todo!();
+        // abs_diff_eq!(&self.0, &rhs.0, epsilon = epsilon)
     }
 }
 
-impl<N> Zero for GenericSpectrum<N>
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>,
-{
+impl<const N: usize> Zero for GenericSpectrum<N> {
     #[inline]
     fn zero() -> Self {
-        GenericSpectrum(VectorN::zero())
+        GenericSpectrum(SVector::zero())
     }
 
     #[inline]
@@ -238,21 +204,13 @@ where
     }
 }
 
-impl<N> From<VectorN<Float, N>> for GenericSpectrum<N>
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>,
-{
-    fn from(vec: VectorN<Float, N>) -> Self {
+impl<const N: usize> From<SVector<Float, N>> for GenericSpectrum<N> {
+    fn from(vec: SVector<Float, N>) -> Self {
         GenericSpectrum(vec)
     }
 }
 
-impl<N> Index<usize> for GenericSpectrum<N>
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>,
-{
+impl<const N: usize> Index<usize> for GenericSpectrum<N> {
     type Output = Float;
 
     #[inline]
@@ -261,11 +219,7 @@ where
     }
 }
 
-impl<N> IndexMut<usize> for GenericSpectrum<N>
-where
-    N: DimName,
-    DefaultAllocator: Allocator<Float, N>,
-{
+impl<const N: usize> IndexMut<usize> for GenericSpectrum<N> {
     #[inline]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         &mut self.0[index]
@@ -274,10 +228,7 @@ where
 
 macro_rules! impl_generic_spectrum_variant {
     ($operatortrait:ident,$operatorfunc:ident,$othertype:ty; $self:ident,$other:ident => $resultref:block , $result:block) => {
-        impl<N> $operatortrait<&$othertype> for GenericSpectrum<N>
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<&$othertype> for GenericSpectrum<N>
         {
             type Output = GenericSpectrum<N>;
 
@@ -286,10 +237,7 @@ macro_rules! impl_generic_spectrum_variant {
             }
         }
 
-        impl<N> $operatortrait<$othertype> for GenericSpectrum<N>
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<$othertype> for GenericSpectrum<N>
         {
             type Output = GenericSpectrum<N>;
 
@@ -298,10 +246,7 @@ macro_rules! impl_generic_spectrum_variant {
             }
         }
 
-        impl<N> $operatortrait<$othertype> for &GenericSpectrum<N>
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<$othertype> for &GenericSpectrum<N>
         {
             type Output = GenericSpectrum<N>;
 
@@ -310,10 +255,7 @@ macro_rules! impl_generic_spectrum_variant {
             }
         }
 
-        impl<N> $operatortrait<&$othertype> for &GenericSpectrum<N>
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<&$othertype> for &GenericSpectrum<N>
         {
             type Output = GenericSpectrum<N>;
 
@@ -326,20 +268,14 @@ macro_rules! impl_generic_spectrum_variant {
 
 macro_rules! impl_generic_spectrum_variant_assign {
     ($operatortrait:ident,$operatorfunc:ident,$othertype:ty; $self:ident,$other:ident => $resultref:block , $result:block) => {
-        impl<N> $operatortrait<&$othertype> for GenericSpectrum<N>
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<&$othertype> for GenericSpectrum<N>
         {
             fn $operatorfunc(&mut $self, $other: &$othertype) {
                 $resultref
             }
         }
 
-        impl<N> $operatortrait<$othertype> for GenericSpectrum<N>
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<$othertype> for GenericSpectrum<N>
         {
             fn $operatorfunc(&mut $self, $other: $othertype) {
                 $result
@@ -436,10 +372,7 @@ impl_generic_spectrum_variant_assign!(SubAssign, sub_assign, Float; self, other 
 
 macro_rules! impl_generic_spectrum_lhs_float {
     ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $resultref:block , $result:block) => {
-        impl<N> $operatortrait<&GenericSpectrum<N>> for Float
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<&GenericSpectrum<N>> for Float
         {
             type Output = GenericSpectrum<N>;
 
@@ -448,10 +381,7 @@ macro_rules! impl_generic_spectrum_lhs_float {
             }
         }
 
-        impl<N> $operatortrait<GenericSpectrum<N>> for Float
-        where
-            N: DimName,
-            DefaultAllocator: Allocator<Float, N>,
+        impl<const N:usize> $operatortrait<GenericSpectrum<N>> for Float
         {
             type Output = GenericSpectrum<N>;
 

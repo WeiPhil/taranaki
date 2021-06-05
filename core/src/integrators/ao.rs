@@ -11,7 +11,7 @@ use crate::{
 };
 use crate::{base::INF, gen_struct_config};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct AmbientOcclusionIntegrator;
 
 gen_struct_config!(AmbientOcclusionIntegratorConfig for AmbientOcclusionIntegrator);

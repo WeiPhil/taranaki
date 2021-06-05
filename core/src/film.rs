@@ -40,6 +40,7 @@ pub struct Pixel {
     // Sumed filter weights (sums to number of contributions for a box filter)
     pub filter_weights: Float,
 }
+
 pub struct Film {
     pub aspect_ratio: Float,
     pub resolution: Vector2u,
@@ -117,8 +118,6 @@ impl Film {
             })
             .collect();
 
-        // Create a channel to communicate progress and pixel data efficiently
-
         Film {
             aspect_ratio,
             resolution,
@@ -131,6 +130,26 @@ impl Film {
             filter_table,
             filter_extent,
             output_format: config.output_format,
+        }
+    }
+
+    pub fn clone_and_clear_buffer(&self) -> Film {
+        let pixel_buffer: Vec<RwLock<Pixel>> =
+            std::iter::repeat_with(|| RwLock::new(Pixel::default()))
+                .take((self.resolution.x * self.resolution.y) as usize)
+                .collect();
+        Film {
+            aspect_ratio: self.aspect_ratio,
+            resolution: self.resolution,
+            cropped_res: self.cropped_res,
+            inv_resolution: self.inv_resolution,
+            bounds: self.bounds.clone(),
+            sampling_bounds: self.sampling_bounds.clone(),
+            pixels: pixel_buffer,
+            filter: self.filter.clone(),
+            filter_table: self.filter_table.clone(),
+            output_format: self.output_format,
+            filter_extent: self.filter_extent,
         }
     }
 
@@ -163,19 +182,19 @@ impl Film {
         let start_index = (film_block.bounds.min.y as usize) * film_width + film_block_min_x;
         let mut running_index = start_index;
 
-        let mut row_processed = 0;
+        let mut column_processed = 0;
         for pixel in film_block.data {
             let mut pixel_mutex = self.pixels[running_index].write();
             pixel_mutex.radiance_estimate += pixel.radiance_estimate;
             pixel_mutex.filter_weights += pixel.filter_weights;
             drop(pixel_mutex);
 
-            if row_processed == (film_block.bounds_width - 1) {
+            if column_processed == (film_block.bounds_width - 1) {
                 running_index += film_width - film_block.bounds_width + 1;
-                row_processed = 0;
+                column_processed = 0;
             } else {
                 running_index += 1;
-                row_processed += 1;
+                column_processed += 1;
             }
         }
     }
@@ -198,11 +217,14 @@ impl Film {
             .flat_map(|p| {
                 let pixel_read = p.read();
                 if pixel_read.filter_weights != 0.0 {
-                    (pixel_read.radiance_estimate / pixel_read.filter_weights)
-                        .data
-                        .into_iter()
+                    let inv_filter_weight = 1.0 / pixel_read.filter_weights;
+                    vec![
+                        (pixel_read.radiance_estimate.x * inv_filter_weight) as f32,
+                        (pixel_read.radiance_estimate.y * inv_filter_weight) as f32,
+                        (pixel_read.radiance_estimate.z * inv_filter_weight) as f32,
+                    ]
                 } else {
-                    Color3f::zeros().data.into_iter()
+                    vec![0.0, 0.0, 0.0, 0.0]
                 }
             })
             .collect();
@@ -239,9 +261,11 @@ impl Debug for Film {
 pub struct FilmBlock<'film> {
     film: &'film Film,
     data: Vec<Pixel>,
-    bounds: Bbox2i,
-    bounds_width: usize,
-    bounds_height: usize,
+    /// The pixel area cropped to the film size (ignoring filtering)
+    pub bounds: Bbox2i,
+    pub bounds_width: usize,
+    pub bounds_height: usize,
+    /// The entire pixel area handled by this block (with filtering)
     pub pixel_area: Bbox2i,
     /// Pre-allocated vector of weights used for pixel filtering
     filter_weights_x: Vec<Float>,
@@ -279,7 +303,7 @@ impl<'film> FilmBlock<'film> {
 
         FilmBlock {
             film,
-            data: vec![Pixel::default(); len], // use unsafe{std::mem::zeroed()} ?
+            data: vec![Pixel::default(); len],
             bounds,
             bounds_width,
             bounds_height,

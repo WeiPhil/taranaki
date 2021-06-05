@@ -15,6 +15,7 @@ use std::{fmt::Debug, sync::Arc};
     A datastructure containing both the geometry of the scene (with all its attached shaders)
     and a sensor type independent of the geometry involved in the scene.
 **/
+#[derive(Clone)]
 pub struct Scene {
     /// An indicative name for a scene
     pub name: String,

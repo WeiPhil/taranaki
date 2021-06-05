@@ -13,7 +13,7 @@ use crate::{
     shapes::ShapePlugin,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct PathNeeIntegrator {
     /// Maximum number of bounces before terminating a path (-1 = infinity)
     max_depth: Int,

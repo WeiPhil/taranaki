@@ -3,7 +3,7 @@ name = "Scene inspired from Veach's scene for MIS"
 
 [sampler]
 type = "independent"
-sample_count = 256
+sample_count = 1
 
 [integrator]
 type = "path"

@@ -4,13 +4,11 @@ use taranaki_core::{base::logger, parser::TnkiParser};
 use taranaki_gui::gui::Gui;
 
 fn main() {
-    let config = parse_command_line();
+    let render_job = parse_command_line();
 
     logger::init();
 
     info!("Running in GUI mode");
 
-    let (scene, film) = TnkiParser::load_scene(&config);
-
-    Gui::run(scene, film, config)
+    Gui::run(render_job)
 }

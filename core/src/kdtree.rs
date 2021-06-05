@@ -23,6 +23,7 @@ pub type KdTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).
 /// The implementation in Taranaki is a simple port of PBRT's KD Tree.
+#[derive(Clone)]
 pub struct KdTree {
     /// List of indices to primitives created during kd-tree construction
     primitive_indices: Vec<KdTreePrimId>,
