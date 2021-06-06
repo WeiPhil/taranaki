@@ -8,17 +8,19 @@ use std::{
     time::Instant,
 };
 
-use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
+use crossbeam_channel::{bounded, unbounded, Sender};
+
+use log::warn;
+use nfd2::Response;
 
 use glium::{
-    glutin::{self, dpi::LogicalSize, event::VirtualKeyCode},
+    glutin::{self, dpi::LogicalSize},
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 use taranaki_core::{
-    base::UInt,
-    film::{Film, BLOCK_SIZE},
+    base::vector::Vector2f,
+    film::Film,
     renderer::{render, RenderJob},
-    samplers::SamplerPlugin,
 };
 #[derive(Copy, Clone)]
 struct VertexGl {
@@ -28,7 +30,9 @@ struct VertexGl {
 
 implement_vertex!(VertexGl, position, uv);
 
-const SIDE_PANEL_WIDTH: f32 = 250.0;
+// These are SOFT max used to estimate the offset of the framebuffer at start
+const LEFT_PANEL_MAX_WIDTH: f32 = 250.0;
+const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 
 pub struct Gui;
 
@@ -55,8 +59,8 @@ impl Gui {
         // 2. Parameters for building the Window.
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
-                render_job.film.resolution.x as f32 + SIDE_PANEL_WIDTH,
-                render_job.film.resolution.y as f32,
+                render_job.film.resolution.x as f32 + LEFT_PANEL_MAX_WIDTH - 4.0,
+                render_job.film.resolution.y as f32 + MENU_BAR_MAX_HEIGHT,
             ))
             .with_title("Taranaki");
         // 3. Parameters for building the OpenGL context.
@@ -82,17 +86,10 @@ impl Gui {
 
         let (block_progress_sender, block_progress_receiver) = unbounded();
 
-        // Compute total number of blocks
-        let num_blocks_samples = (render_job
-            .film
-            .sampling_bounds
-            .extent()
-            .fold(1, |acc, val| {
-                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-            })
-            * render_job.scene.sampler.sample_count()) as usize;
+        let mut framebuffer_padding = Vector2f::zeros();
 
-        let (program, plane_vertex_buffer, plane_indices) = Self::prepare_render_frame(&display);
+        let (program, _, plane_indices) =
+            Self::prepare_framebuffer_program_and_data(&display, &framebuffer_padding);
 
         let mut rendered_texture = glium::texture::Texture2d::empty(
             &display,
@@ -104,19 +101,17 @@ impl Gui {
         let (tex_sender, tex_receiver) = bounded(1);
 
         let mut update_texture = true;
-
         let mut time = Instant::now();
         let mut texture_update_time = Instant::now();
         let mut frame_count = 0;
         let mut gui_config = GuiConfig::new(render_job);
+        let mut active_film = None;
 
         // Setting up style of egui
         let mut egui = egui_glium::EguiGlium::new(&display);
         let mut new_style = (*egui.ctx().style()).clone();
-        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0); 
+        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
         egui.ctx().set_style(new_style);
-
-        let mut active_film = None;
 
         events_loop.run(move |event, _, control_flow| {
             frame_count = frame_count + 1;
@@ -129,7 +124,7 @@ impl Gui {
             let mut redraw = || {
                 egui.begin_frame(&display);
 
-                if let Ok((block_bounds, thread_id)) = block_progress_receiver.try_recv() {
+                if let Ok((_block_bounds, _thread_id)) = block_progress_receiver.try_recv() {
                     // Update the actual progress
                     // let processed = progress.load(AtomicOrdering::Relaxed);
                     // if processed < num_blocks_samples {
@@ -145,14 +140,60 @@ impl Gui {
                     // }
                 }
 
-                egui::SidePanel::left("Render Panel", SIDE_PANEL_WIDTH).show(egui.ctx(), |ui| {
+                egui::TopPanel::top("Menu and info").show(egui.ctx(), |ui| {
+                    ui.set_max_height(MENU_BAR_MAX_HEIGHT);
+                    egui::menu::bar(ui, |ui| {
+                        egui::menu::menu(ui, "File", |ui| {  
+                            ui.add_space(4.0);
+                            ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
+
+                            if ui.button(" 🗁 Open Scene ").clicked() {
+                                let handle = std::thread::spawn(|| {
+                                    match nfd2::open_file_dialog(Some("tnki"), None).expect("Unexpected Error while opening file dialog!") {
+                                        Response::Okay(file_path) => Some(file_path),
+                                        Response::OkayMultiple(mut files) => {
+                                            warn!("Multiple files selected : using first occurence"); files.pop()
+                                        },
+                                        Response::Cancel => None,
+                                    }
+                                });
+                                if let Ok(Some(filename)) = handle.join(){
+                                    warn!("The current render has been stopped (TODO: allow to queue render jobs and select active one)");
+                                    warn!("LOADING THE SCENE FREEZES THE UI FOR NOW");
+                                    warn!("AVOID CRASHING ON ERROR AND INFORM USER!");
+                                    render_should_stop.store(true, AtomicOrdering::Relaxed);
+                                    gui_config.render_job_handle.take().map(thread::JoinHandle::join);
+                                    let aquired_render_job = gui_config.render_job.take().unwrap();
+                                    let mut output_filename = filename.clone();
+                                    output_filename.set_extension("exr");
+                                    gui_config.render_job = Some(RenderJob::new(filename,output_filename,aquired_render_job.single_threaded,aquired_render_job.progressive));
+                                    
+                                }
+                            }
+                            ui.separator();
+                            if ui.button(" 💾 Save As.. ").clicked() {
+                                warn!("TODO: we will need to keep the finished job to save the bitmap");
+                            }
+                            ui.add_space(2.0);
+                        });
+                        if let Some(render_job) = gui_config.render_job.as_ref(){
+                            ui.centered_and_justified(|ui| {
+                                ui.label(format!("Loaded Scene : {}",render_job.scene_filename.display()));
+                            });
+                        }
+                    });
+                    // Add a one pixel padding for esthetics
+                    framebuffer_padding.y = ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
+                });
+
+                egui::SidePanel::left("Render Panel", LEFT_PANEL_MAX_WIDTH).show(egui.ctx(), |ui| {
                     ui.add_space(2.0);
 
                     ui.group(|ui| {
                         ui.vertical_centered(|ui| {
-                            
+
                             ui.heading( "Scene Render");
-                      
+
                             ui.vertical_centered_justified(|ui| {
                                 ui.vertical_centered_justified(|ui| {
                                     ui.set_enabled(gui_config.render_job_handle.is_none());
@@ -201,6 +242,11 @@ impl Gui {
                         });
 
                         ui.vertical_centered_justified(|ui| {
+                            let num_blocks_samples = if let Some(render_job) = gui_config.render_job.as_ref(){
+                                render_job.num_blocks_samples()
+                            }else{
+                                0
+                            };
                             let processed = progress.load(AtomicOrdering::Relaxed);
                             let percentage = 100.0 * processed as f32 / num_blocks_samples as f32;
 
@@ -225,32 +271,32 @@ impl Gui {
                                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                                 );
                             }
-                            ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
-                            if processed == num_blocks_samples {
+                            if processed == num_blocks_samples{ 
                                 gui_config
                                     .render_job_handle
                                     .take()
                                     .map(thread::JoinHandle::join);
-                            }
+                            } 
+                            ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
                         });
                     });
 
                     ui.separator();
 
                     if let Some(mut render_job) = gui_config.render_job.take(){
-                        let progressive = &mut render_job.progressive; 
+                        let progressive = &mut render_job.progressive;
                         egui::CollapsingHeader::new("Render Configuration")
                             .default_open(true)
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.label("Mode : ").on_hover_text(
                                         "Changes the rendering mode to either progressive or batch for the next render.",
-                                    );;
+                                    );
                                     ui.selectable_value(progressive, true, "Progressive");
                                     ui.selectable_value(progressive, false, "Batch");
                                 });
                             });
-                        gui_config.render_job = Some(render_job); 
+                        gui_config.render_job = Some(render_job);
                     }
 
                     ui.separator();
@@ -265,6 +311,7 @@ impl Gui {
                             gui_config.quit = true;
                         }
                     });
+                    framebuffer_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
                 });
 
                 let (needs_repaint, shapes) = egui.end_frame(&display);
@@ -333,11 +380,11 @@ impl Gui {
                     if let Some(film) = &active_film {
                         frame
                             .draw(
-                                &Self::offseted_plane_vertex_buffer(&display),
+                                &Self::offseted_plane_vertex_buffer(&display,&framebuffer_padding),
                                 &plane_indices,
                                 &program,
                                 &uniform! {
-                                    win_aspect_ratio: (win_size.width - SIDE_PANEL_WIDTH) / win_size.height,
+                                    win_aspect_ratio: (win_size.width - framebuffer_padding.x) / (win_size.height-framebuffer_padding.y),
                                     cam_aspect_ratio:  film.aspect_ratio,
                                     tex: rendered_texture.sampled(),
                                 }, //&glium::uniforms::EmptyUniforms,
@@ -387,8 +434,9 @@ impl Gui {
         }
     }
 
-    fn prepare_render_frame(
+    fn prepare_framebuffer_program_and_data(
         display: &glium::Display,
+        framebuffer_padding: &Vector2f,
     ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
         // The program that creates
         let program = glium::Program::from_source(
@@ -409,21 +457,30 @@ impl Gui {
 
         (
             program,
-            Self::offseted_plane_vertex_buffer(&display),
+            Self::offseted_plane_vertex_buffer(&display, &framebuffer_padding),
             plane_indices,
         )
     }
 
-    fn offseted_plane_vertex_buffer(display: &glium::Display) -> VertexBuffer<VertexGl> {
-        let win_width = display.gl_window().window().inner_size().width as f32;
-        let offset =
-            2.0 * SIDE_PANEL_WIDTH * display.gl_window().window().scale_factor() as f32 / win_width;
+    fn offseted_plane_vertex_buffer(
+        display: &glium::Display,
+        framebuffer_padding: &Vector2f,
+    ) -> VertexBuffer<VertexGl> {
+        // get window width in physical pixel size
+        let win_size = Vector2f::new(
+            display.gl_window().window().inner_size().width as f32,
+            display.gl_window().window().inner_size().height as f32,
+        );
+        // scale to physical pixel size and compute offset
+        let offset = display.gl_window().window().scale_factor() as f32
+            * 2.0
+            * framebuffer_padding.component_div(&win_size);
 
         VertexBuffer::new(
             display,
             &[
                 VertexGl {
-                    position: [1.0, 1.0], // top right
+                    position: [1.0, 1.0 - offset.y], // top right
                     uv: [0.0, 0.0],
                 },
                 VertexGl {
@@ -431,11 +488,11 @@ impl Gui {
                     uv: [0.0, 1.0],
                 },
                 VertexGl {
-                    position: [-1.0 + offset, -1.0],
+                    position: [-1.0 + offset.x, -1.0],
                     uv: [1.0, 1.0], // bottom left
                 },
                 VertexGl {
-                    position: [-1.0 + offset, 1.0], // top left
+                    position: [-1.0 + offset.x, 1.0 - offset.y], // top left
                     uv: [1.0, 0.0],
                 },
             ],

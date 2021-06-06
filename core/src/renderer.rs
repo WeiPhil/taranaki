@@ -8,7 +8,7 @@ use crate::{
         vector::*,
         Float, UInt,
     },
-    film::{Film, FilmBlock, FilmBlockGenerator},
+    film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     parser::TnkiParser,
     samplers::{Sampler, SamplerPlugin},
@@ -50,6 +50,8 @@ pub struct RenderJob {
     pub single_threaded: bool,
     /// Use progressive rendering
     pub progressive: bool,
+    /// Number of blocks * spp to process in total
+    num_blocks_samples: usize,
 }
 
 impl RenderJob {
@@ -60,6 +62,11 @@ impl RenderJob {
         progressive: bool,
     ) -> RenderJob {
         let (scene, film) = TnkiParser::load_scene(&scene_filename);
+
+        let num_blocks_samples = (film.sampling_bounds.extent().fold(1, |acc, val| {
+            acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
+        }) * scene.sampler.sample_count()) as usize;
+
         RenderJob {
             scene_filename,
             output_filename,
@@ -67,6 +74,7 @@ impl RenderJob {
             film,
             single_threaded,
             progressive,
+            num_blocks_samples,
         }
     }
 
@@ -80,7 +88,12 @@ impl RenderJob {
             film: Arc::new(cleared_film),
             single_threaded: self.single_threaded,
             progressive: self.progressive,
+            num_blocks_samples: self.num_blocks_samples,
         }
+    }
+
+    pub fn num_blocks_samples(&self) -> usize {
+        self.num_blocks_samples
     }
 
     pub fn set_progressive(&mut self, progressive: bool) {
