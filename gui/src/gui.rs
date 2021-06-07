@@ -1,4 +1,5 @@
 use std::{
+    path::PathBuf,
     sync::Arc,
     sync::{
         atomic::AtomicBool,
@@ -8,15 +9,18 @@ use std::{
     time::Instant,
 };
 
-use crossbeam_channel::{bounded, unbounded, Sender};
+use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
 
+use egui_glium::EguiGlium;
+use futures::executor::ThreadPool;
 use log::warn;
-use nfd2::Response;
 
 use glium::{
+    glutin::event::Event,
     glutin::{self, dpi::LogicalSize},
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
+
 use taranaki_core::{
     base::vector::Vector2f,
     film::Film,
@@ -42,6 +46,12 @@ pub struct GuiConfig {
     pub render_job: Option<RenderJob>,
 }
 
+pub enum TnkiUserEvent {
+    LoadNewScene(PathBuf),
+    BlockProgress,
+    Progress,
+}
+
 impl GuiConfig {
     fn new(render_job: RenderJob) -> Self {
         GuiConfig {
@@ -55,7 +65,7 @@ impl GuiConfig {
 impl Gui {
     pub fn run(render_job: RenderJob) {
         // 1. The **winit::EventsLoop** for handling events.
-        let events_loop = glium::glutin::event_loop::EventLoop::new();
+        let events_loop = glium::glutin::event_loop::EventLoop::<TnkiUserEvent>::with_user_event();
         // 2. Parameters for building the Window.
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
@@ -84,7 +94,7 @@ impl Gui {
 
         let progress = Arc::new(AtomicUsize::new(0));
 
-        let (block_progress_sender, block_progress_receiver) = unbounded();
+        // let (block_progress_sender, block_progress_receiver) = unbounded();
 
         let mut framebuffer_padding = Vector2f::zeros();
 
@@ -106,12 +116,16 @@ impl Gui {
         let mut frame_count = 0;
         let mut gui_config = GuiConfig::new(render_job);
         let mut active_film = None;
+        let mut load_scene_file = Arc::new(AtomicBool::new(false));
 
         // Setting up style of egui
         let mut egui = egui_glium::EguiGlium::new(&display);
         let mut new_style = (*egui.ctx().style()).clone();
         new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
         egui.ctx().set_style(new_style);
+
+        // Async Executor setup
+        let executor = ThreadPool::new().unwrap();
 
         events_loop.run(move |event, _, control_flow| {
             frame_count = frame_count + 1;
@@ -121,200 +135,32 @@ impl Gui {
                 frame_count = 0;
             }
 
-            let mut redraw = || {
-                egui.begin_frame(&display);
+            let mut update_and_draw = || {
+                let (needs_repaint, shapes) = Self::update_ui(
+                    &display,
+                    &mut egui,
+                    &mut gui_config,
+                    &mut framebuffer_padding,
+                    &mut active_film,
+                    render_should_stop.clone(),
+                    progress.clone(),
+                    &mut &mut update_texture,
+                );
 
-                if let Ok((_block_bounds, _thread_id)) = block_progress_receiver.try_recv() {
-                    // Update the actual progress
-                    // let processed = progress.load(AtomicOrdering::Relaxed);
-                    // if processed < num_blocks_samples {
-                    //     display.gl_window().window().set_title(
-                    //         format!(
-                    //             "Taranaki  {:.2}%",
-                    //             100.0 * processed as f32 / num_blocks_samples as f32
-                    //         )
-                    //         .as_ref(),
-                    //     )
-                    // } else {
-                    //     display.gl_window().window().set_title("Taranaki  ✔")
-                    // }
-                }
-
-                egui::TopPanel::top("Menu and info").show(egui.ctx(), |ui| {
-                    ui.set_max_height(MENU_BAR_MAX_HEIGHT);
-                    egui::menu::bar(ui, |ui| {
-                        egui::menu::menu(ui, "File", |ui| {  
-                            ui.add_space(4.0);
-                            ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
-
-                            if ui.button(" 🗁 Open Scene ").clicked() {
-                                let handle = std::thread::spawn(|| {
-                                    match nfd2::open_file_dialog(Some("tnki"), None).expect("Unexpected Error while opening file dialog!") {
-                                        Response::Okay(file_path) => Some(file_path),
-                                        Response::OkayMultiple(mut files) => {
-                                            warn!("Multiple files selected : using first occurence"); files.pop()
-                                        },
-                                        Response::Cancel => None,
-                                    }
-                                });
-                                if let Ok(Some(filename)) = handle.join(){
-                                    warn!("The current render has been stopped (TODO: allow to queue render jobs and select active one)");
-                                    warn!("LOADING THE SCENE FREEZES THE UI FOR NOW");
-                                    warn!("AVOID CRASHING ON ERROR AND INFORM USER!");
-                                    render_should_stop.store(true, AtomicOrdering::Relaxed);
-                                    gui_config.render_job_handle.take().map(thread::JoinHandle::join);
-                                    let aquired_render_job = gui_config.render_job.take().unwrap();
-                                    let mut output_filename = filename.clone();
-                                    output_filename.set_extension("exr");
-                                    gui_config.render_job = Some(RenderJob::new(filename,output_filename,aquired_render_job.single_threaded,aquired_render_job.progressive));
-                                    
-                                }
-                            }
-                            ui.separator();
-                            if ui.button(" 💾 Save As.. ").clicked() {
-                                warn!("TODO: we will need to keep the finished job to save the bitmap");
-                            }
-                            ui.add_space(2.0);
-                        });
-                        if let Some(render_job) = gui_config.render_job.as_ref(){
-                            ui.centered_and_justified(|ui| {
-                                ui.label(format!("Loaded Scene : {}",render_job.scene_filename.display()));
-                            });
-                        }
-                    });
-                    // Add a one pixel padding for esthetics
-                    framebuffer_padding.y = ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
-                });
-
-                egui::SidePanel::left("Render Panel", LEFT_PANEL_MAX_WIDTH).show(egui.ctx(), |ui| {
-                    ui.add_space(2.0);
-
-                    ui.group(|ui| {
-                        ui.vertical_centered(|ui| {
-
-                            ui.heading( "Scene Render");
-
-                            ui.vertical_centered_justified(|ui| {
-                                ui.vertical_centered_justified(|ui| {
-                                    ui.set_enabled(gui_config.render_job_handle.is_none());
-                                    if ui.button("▶ Start").clicked() {
-                                        if gui_config.render_job_handle.is_none() {
-                                            let aquired_render_job =
-                                                gui_config.render_job.take().unwrap();
-
-                                            gui_config.render_job =
-                                                Some(aquired_render_job.clone_and_clear_film());
-                                            active_film = Some(aquired_render_job.film.clone());
-
-                                            render_should_stop
-                                                .store(false, AtomicOrdering::Relaxed);
-                                            let render_should_stop = render_should_stop.clone();
-                                            let render_progress = progress.clone();
-                                            let render_block_progress_sender =
-                                                block_progress_sender.clone();
-                                            gui_config.render_job_handle =
-                                                Some(std::thread::spawn(move || {
-                                                    render(
-                                                        aquired_render_job,
-                                                        render_should_stop,
-                                                        render_progress,
-                                                        Some(render_block_progress_sender),
-                                                    );
-                                                }));
-                                            update_texture = true;
-                                            progress.store(0, AtomicOrdering::Relaxed);
-                                        }
-                                    }
-                                });
-                                ui.vertical_centered_justified(|ui| {
-                                    ui.set_enabled(gui_config.render_job_handle.is_some());
-                                    if ui.button("⏹ Stop").clicked() {
-                                        if gui_config.render_job_handle.is_some() {
-                                            render_should_stop.store(true, AtomicOrdering::Relaxed);
-                                            gui_config
-                                                .render_job_handle
-                                                .take()
-                                                .map(thread::JoinHandle::join);
-                                        }
-                                    }
-                                });
-                            });
-                        });
-
-                        ui.vertical_centered_justified(|ui| {
-                            let num_blocks_samples = if let Some(render_job) = gui_config.render_job.as_ref(){
-                                render_job.num_blocks_samples()
-                            }else{
-                                0
-                            };
-                            let processed = progress.load(AtomicOrdering::Relaxed);
-                            let percentage = 100.0 * processed as f32 / num_blocks_samples as f32;
-
-                            let (mut rect, _response) =
-                                ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
-                            ui.painter().rect(
-                                rect,
-                                5.0,
-                                egui::Color32::from_gray(64),
-                                egui::Stroke::new(2.0, egui::Color32::WHITE),
-                            );
-
-                            if processed <= num_blocks_samples && percentage > 3.0 {
-                                let underlying_width = rect.width();
-                                rect.set_width(
-                                    underlying_width * processed as f32 / num_blocks_samples as f32,
-                                );
-                                ui.painter().rect(
-                                    rect,
-                                    5.0,
-                                    egui::Color32::from_rgb(42, 84, 50),
-                                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                                );
-                            }
-                            if processed == num_blocks_samples{ 
-                                gui_config
-                                    .render_job_handle
-                                    .take()
-                                    .map(thread::JoinHandle::join);
-                            } 
-                            ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
-                        });
-                    });
-
-                    ui.separator();
-
-                    if let Some(mut render_job) = gui_config.render_job.take(){
-                        let progressive = &mut render_job.progressive;
-                        egui::CollapsingHeader::new("Render Configuration")
-                            .default_open(true)
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label("Mode : ").on_hover_text(
-                                        "Changes the rendering mode to either progressive or batch for the next render.",
-                                    );
-                                    ui.selectable_value(progressive, true, "Progressive");
-                                    ui.selectable_value(progressive, false, "Batch");
-                                });
-                            });
-                        gui_config.render_job = Some(render_job);
-                    }
-
-                    ui.separator();
-
-                    ui.vertical_centered_justified(|ui| {
-                        if ui.button("❌ Quit").clicked() {
-                            render_should_stop.store(true, AtomicOrdering::Relaxed);
-                            gui_config
-                                .render_job_handle
-                                .take()
-                                .map(thread::JoinHandle::join);
-                            gui_config.quit = true;
-                        }
-                    });
-                    framebuffer_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
-                });
-
-                let (needs_repaint, shapes) = egui.end_frame(&display);
+                Self::draw_frame(
+                    &display,
+                    &mut egui,
+                    shapes,
+                    &active_film,
+                    &mut texture_update_time,
+                    &mut update_texture,
+                    tex_sender.clone(),
+                    &tex_receiver,
+                    &mut rendered_texture,
+                    &framebuffer_padding,
+                    &program,
+                    &plane_indices,
+                );
 
                 *control_flow = if gui_config.quit {
                     glutin::event_loop::ControlFlow::Exit
@@ -326,88 +172,39 @@ impl Gui {
                         Instant::now() + std::time::Duration::from_nanos(33_333_334),
                     )
                 };
-
-                {
-                    let mut frame = display.draw();
-
-                    let clear_color = egui::Rgba::from_gray(0.1);
-                    frame.clear_color(
-                        clear_color[0],
-                        clear_color[1],
-                        clear_color[2],
-                        clear_color[3],
-                    );
-
-                    // Check if we need to update the texture again and only do it if some time passed
-                    if texture_update_time.elapsed().as_nanos() > 33_333_334 && update_texture {
-                        if let Some(film) = &active_film {
-                            let film_clone = film.clone();
-                            let tex_sender = tex_sender.clone();
-                            thread::spawn(move || {
-                                Self::copy_texture(film_clone, tex_sender);
-                            });
-                        }
-                        // We block any further updates of the texture until job completion
-                        update_texture = false;
-                        texture_update_time = Instant::now();
-                    }
-
-                    // Check if we received the new texture yet and update if yes
-                    if let (Ok(data), Some(film)) = (tex_receiver.try_recv(), &active_film) {
-                        rendered_texture = glium::texture::Texture2d::with_format(
-                            &display,
-                            glium::texture::RawImage2d::from_raw_rgba(
-                                data,
-                                (film.resolution.x as u32, film.resolution.y as u32),
-                            ),
-                            glium::texture::UncompressedFloatFormat::F32F32F32F32,
-                            glium::texture::MipmapsOption::NoMipmap,
-                        )
-                        .unwrap();
-                        update_texture = true;
-                    }
-
-                    // Get the rendered frame size to adjust rendered texture format
-                    let win_size = glium::glutin::dpi::PhysicalSize::new(
-                        display.gl_window().window().inner_size().width as f32,
-                        display.gl_window().window().inner_size().height as f32,
-                    ).to_logical(display.gl_window().window().scale_factor()) as LogicalSize<f32>;
-
-                    // Paint the gui
-                    egui.paint(&display, &mut frame, shapes);
-
-                    // Draw the texture
-                    if let Some(film) = &active_film {
-                        frame
-                            .draw(
-                                &Self::offseted_plane_vertex_buffer(&display,&framebuffer_padding),
-                                &plane_indices,
-                                &program,
-                                &uniform! {
-                                    win_aspect_ratio: (win_size.width - framebuffer_padding.x) / (win_size.height-framebuffer_padding.y),
-                                    cam_aspect_ratio:  film.aspect_ratio,
-                                    tex: rendered_texture.sampled(),
-                                }, //&glium::uniforms::EmptyUniforms,
-                                &Default::default(),
-                            )
-                            .unwrap();
-                    }
-
-                    frame.finish().unwrap();
-                }
             };
 
             match event {
                 // Platform-dependent event handlers to workaround a winit bug
                 // See: https://github.com/rust-windowing/winit/issues/987
                 // See: https://github.com/rust-windowing/winit/issues/1619
-                glutin::event::Event::RedrawEventsCleared if cfg!(windows) => redraw(),
-                glutin::event::Event::RedrawRequested(_) if !cfg!(windows) => redraw(),
+                Event::RedrawEventsCleared if cfg!(windows) => update_and_draw(),
+                Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw(),
 
-                glutin::event::Event::WindowEvent { event, .. } => {
+                Event::WindowEvent { event, .. } => {
                     egui.on_event(event, control_flow);
                     display.gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
                 }
+                Event::UserEvent(tnki_event) => match tnki_event {
+                    TnkiUserEvent::LoadNewScene(filename) => {
+                        render_should_stop.store(true, AtomicOrdering::Relaxed);
+                        gui_config
+                            .render_job_handle
+                            .take()
+                            .map(thread::JoinHandle::join);
+                        let aquired_render_job = gui_config.render_job.take().unwrap();
+                        let mut output_filename = filename.clone();
+                        output_filename.set_extension("exr");
+                        gui_config.render_job = Some(RenderJob::new(
+                            filename,
+                            output_filename,
+                            aquired_render_job.single_threaded,
+                            aquired_render_job.progressive,
+                        ));
+                    }
+                    TnkiUserEvent::BlockProgress => {}
+                    _ => {}
+                },
 
                 _ => (),
             }
@@ -432,6 +229,278 @@ impl Gui {
         if let Err(err) = tex_sender.send(data) {
             println!("Couldn't send the texture: {}", err);
         }
+    }
+
+    fn update_ui(
+        display: &glium::Display,
+        egui: &mut EguiGlium,
+        gui_config: &mut GuiConfig,
+        framebuffer_padding: &mut Vector2f,
+        active_film: &mut Option<Arc<Film>>,
+        render_should_stop: Arc<AtomicBool>,
+        progress: Arc<AtomicUsize>,
+        update_texture: &mut bool,
+    ) -> (bool, Vec<egui::epaint::ClippedShape>) {
+        egui.begin_frame(&display);
+
+        // if let Ok((_block_bounds, _thread_id)) = block_progress_receiver.try_recv() {
+        // Update the actual progress
+        // let processed = progress.load(AtomicOrdering::Relaxed);
+        // if processed < num_blocks_samples {
+        //     display.gl_window().window().set_title(
+        //         format!(
+        //             "Taranaki  {:.2}%",
+        //             100.0 * processed as f32 / num_blocks_samples as f32
+        //         )
+        //         .as_ref(),
+        //     )
+        // } else {
+        //     display.gl_window().window().set_title("Taranaki  ✔")
+        // }
+        // }
+
+        egui::TopPanel::top("Menu and info").show(egui.ctx(), |ui| {
+            ui.set_max_height(MENU_BAR_MAX_HEIGHT);
+            egui::menu::bar(ui, |ui| {
+                egui::menu::menu(ui, "File", |ui| {
+                    ui.add_space(4.0);
+                    ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
+
+                    if ui.button(" 🗁 Open Scene ").clicked() {
+                        // load_scene_file.store(true, AtomicOrdering::Relaxed);
+                    }
+                    ui.separator();
+                    if ui.button(" 💾 Save As.. ").clicked() {
+                        warn!("TODO: we will need to keep the finished job to save the bitmap");
+                    }
+                    ui.add_space(2.0);
+                });
+                if let Some(render_job) = gui_config.render_job.as_ref() {
+                    ui.centered_and_justified(|ui| {
+                        ui.label(format!(
+                            "Loaded Scene : {}",
+                            render_job.scene_filename.display()
+                        ));
+                    });
+                }
+            });
+            // Add a one pixel padding for esthetics
+            framebuffer_padding.y = ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
+        });
+
+        egui::SidePanel::left("Render Panel", LEFT_PANEL_MAX_WIDTH).show(egui.ctx(), |ui| {
+            ui.add_space(2.0);
+
+            ui.group(|ui| {
+                ui.vertical_centered(|ui| {
+
+                    ui.heading( "Scene Render");
+
+                    ui.vertical_centered_justified(|ui| {
+                        ui.vertical_centered_justified(|ui| {
+                            ui.set_enabled(gui_config.render_job_handle.is_none());
+                            if ui.button("▶ Start").clicked() {
+                                if gui_config.render_job_handle.is_none() {
+                                    let aquired_render_job =
+                                        gui_config.render_job.take().unwrap();
+
+                                    gui_config.render_job =
+                                        Some(aquired_render_job.clone_and_clear_film());
+                                    *active_film = Some(aquired_render_job.film.clone());
+
+                                    render_should_stop
+                                        .store(false, AtomicOrdering::Relaxed);
+                                    let render_should_stop = render_should_stop.clone();
+                                    let render_progress = progress.clone();
+                                    // let render_block_progress_sender =
+                                    //     block_progress_sender.clone();
+                                    gui_config.render_job_handle =
+                                        Some(std::thread::spawn(move || {
+                                            render(
+                                                aquired_render_job,
+                                                render_should_stop,
+                                                render_progress,
+                                                // Some(render_block_progress_sender),
+                                                None
+                                            );
+                                        }));
+                                    *update_texture = true;
+                                    progress.store(0, AtomicOrdering::Relaxed);
+                                }
+                            }
+                        });
+                        ui.vertical_centered_justified(|ui| {
+                            ui.set_enabled(gui_config.render_job_handle.is_some());
+                            if ui.button("⏹ Stop").clicked() {
+                                if gui_config.render_job_handle.is_some() {
+                                    render_should_stop.store(true, AtomicOrdering::Relaxed);
+                                    gui_config
+                                        .render_job_handle
+                                        .take()
+                                        .map(thread::JoinHandle::join);
+                                }
+                            }
+                        });
+                    });
+                });
+
+                ui.vertical_centered_justified(|ui| {
+                    let num_blocks_samples = if let Some(render_job) = gui_config.render_job.as_ref(){
+                        render_job.num_blocks_samples()
+                    }else{
+                        0
+                    };
+                    let processed = progress.load(AtomicOrdering::Relaxed);
+                    let percentage = 100.0 * processed as f32 / num_blocks_samples as f32;
+
+                    let (mut rect, _response) =
+                        ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
+                    ui.painter().rect(
+                        rect,
+                        5.0,
+                        egui::Color32::from_gray(64),
+                        egui::Stroke::new(2.0, egui::Color32::WHITE),
+                    );
+
+                    if processed <= num_blocks_samples && percentage > 3.0 {
+                        let underlying_width = rect.width();
+                        rect.set_width(
+                            underlying_width * processed as f32 / num_blocks_samples as f32,
+                        );
+                        ui.painter().rect(
+                            rect,
+                            5.0,
+                            egui::Color32::from_rgb(42, 84, 50),
+                            egui::Stroke::new(2.0, egui::Color32::WHITE),
+                        );
+                    }
+                    if processed == num_blocks_samples{
+                        gui_config
+                            .render_job_handle
+                            .take()
+                            .map(thread::JoinHandle::join);
+                    }
+                    ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
+                });
+            });
+
+            ui.separator();
+
+            if let Some(mut render_job) = gui_config.render_job.take(){
+                let progressive = &mut render_job.progressive;
+                egui::CollapsingHeader::new("Render Configuration")
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Mode : ").on_hover_text(
+                                "Changes the rendering mode to either progressive or batch for the next render.",
+                            );
+                            ui.selectable_value(progressive, true, "Progressive");
+                            ui.selectable_value(progressive, false, "Batch");
+                        });
+                    });
+                gui_config.render_job = Some(render_job);
+            }
+
+            ui.separator();
+
+            ui.vertical_centered_justified(|ui| {
+                if ui.button("❌ Quit").clicked() {
+                    render_should_stop.store(true, AtomicOrdering::Relaxed);
+                    gui_config
+                        .render_job_handle
+                        .take()
+                        .map(thread::JoinHandle::join);
+                    gui_config.quit = true;
+                }
+            });
+            framebuffer_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
+        });
+
+        egui.end_frame(&display)
+    }
+
+    fn draw_frame(
+        display: &glium::Display,
+        egui: &mut EguiGlium,
+        shapes: Vec<egui::epaint::ClippedShape>,
+        active_film: &Option<Arc<Film>>,
+        texture_update_time: &mut Instant,
+        update_texture: &mut bool,
+        tex_sender: Sender<Vec<f32>>,
+        tex_receiver: &Receiver<Vec<f32>>,
+        rendered_texture: &mut glium::Texture2d,
+        framebuffer_padding: &Vector2f,
+        program: &Program,
+        plane_indices: &IndexBuffer<u16>,
+    ) {
+        let mut frame = display.draw();
+
+        let clear_color = egui::Rgba::from_gray(0.1);
+        frame.clear_color(
+            clear_color[0],
+            clear_color[1],
+            clear_color[2],
+            clear_color[3],
+        );
+
+        // Check if we need to update the texture again and only do it if some time passed
+        if texture_update_time.elapsed().as_nanos() > 33_333_334 && *update_texture {
+            if let Some(film) = &active_film {
+                let film_clone = film.clone();
+                thread::spawn(move || {
+                    Self::copy_texture(film_clone, tex_sender);
+                });
+            }
+            // We block any further updates of the texture until job completion
+            *update_texture = false;
+            *texture_update_time = Instant::now();
+        }
+
+        // Check if we received the new texture yet and update if yes
+        if let (Ok(data), Some(film)) = (tex_receiver.try_recv(), &active_film) {
+            *rendered_texture = glium::texture::Texture2d::with_format(
+                display,
+                glium::texture::RawImage2d::from_raw_rgba(
+                    data,
+                    (film.resolution.x as u32, film.resolution.y as u32),
+                ),
+                glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                glium::texture::MipmapsOption::NoMipmap,
+            )
+            .unwrap();
+            *update_texture = true;
+        }
+
+        // Get the rendered frame size to adjust rendered texture format
+        let win_size = glium::glutin::dpi::PhysicalSize::new(
+            display.gl_window().window().inner_size().width as f32,
+            display.gl_window().window().inner_size().height as f32,
+        )
+        .to_logical(display.gl_window().window().scale_factor())
+            as LogicalSize<f32>;
+
+        // Paint the gui
+        egui.paint(&display, &mut frame, shapes);
+
+        // Draw the texture
+        if let Some(film) = &active_film {
+            frame
+                .draw(
+                    &Self::offseted_plane_vertex_buffer(&display,&framebuffer_padding),
+                    plane_indices,
+                    program,
+                    &uniform! {
+                        win_aspect_ratio: (win_size.width - framebuffer_padding.x) / (win_size.height-framebuffer_padding.y),
+                        cam_aspect_ratio:  film.aspect_ratio,
+                        tex: rendered_texture.sampled(),
+                    }, //&glium::uniforms::EmptyUniforms,
+                    &Default::default(),
+                )
+                .unwrap();
+        }
+
+        frame.finish().unwrap();
     }
 
     fn prepare_framebuffer_program_and_data(
@@ -500,3 +569,19 @@ impl Gui {
         .unwrap()
     }
 }
+
+// struct ThreadPoolExecutor {
+//     pool: futures::executor::ThreadPool,
+// }
+
+// impl ThreadPoolExecutor {
+//     fn new() -> Self {
+//         Self {
+//             pool: futures::executor::ThreadPool::new().unwrap(),
+//         }
+//     }
+
+//     fn execut<F: Future<Output = ()> + Send + 'static>(&self, f: F) {
+//         self.pool.spawn_ok(f);
+//     }
+// }
