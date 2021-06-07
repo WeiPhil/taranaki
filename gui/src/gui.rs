@@ -76,7 +76,7 @@ impl Gui {
 
         // Render texture program, and buffer
         let mut render_texture_padding = Vector2f::zeros();
-        let (render_texture_program, render_texture_index_buffer) =
+        let render_texture_draw_data =
             Self::render_texture_program_and_index_buffer(&display);
         let mut render_texture = glium::texture::Texture2d::empty(
             &display,
@@ -89,7 +89,7 @@ impl Gui {
 
         // Progress quads program and index buffer
         let mut progress = 0;
-        let (progress_quad_program, progress_quad_index_buffer) = Self::progress_quad_program_and_buffers(&display);
+        let progress_quad_draw_data = Self::progress_quad_program_and_buffers(&display);
         let mut progress_quads_transforms = HashMap::new();
 
         let mut gui_config = GuiConfig::new(render_job);
@@ -138,10 +138,8 @@ impl Gui {
                     &active_film, 
                     &mut render_texture,
                     &render_texture_padding,
-                    &render_texture_program,
-                    &render_texture_index_buffer,
-                    &progress_quad_program,
-                    &progress_quad_index_buffer,
+                    &render_texture_draw_data, 
+                    &progress_quad_draw_data,
                     &progress_quads_transforms
                 );
 
@@ -204,28 +202,19 @@ impl Gui {
                     TnkiEvent::InProgress((bbox,thread_id)) => {
 
                         
-                        // if let Some(film) = &active_film {
-                        //     let extent = bbox.extent();
-                        //     let scale = (extent.x as f32 /film.resolution.x as f32,extent.y as f32 /film.resolution.y as f32);
-                        //     // // let translate_to_top_left = 
-                        //     // // Get the rendered frame size to adjust rendered texture format
-                        //     // let win_size = Vector2f::new(
-                        //     //     display.gl_window().window().inner_size().width as f32,
-                        //     //     display.gl_window().window().inner_size().height as f32,
-                        //     // );
-                        //     // let offset = display.gl_window().window().scale_factor() as f32
-                        //     // * 2.0
-                        //     // * render_texture_padding.component_div(&win_size);
+                        if let Some(film) = &active_film {
+                            let extent = bbox.extent();
+                            let scale = Vector2f::new(extent.x as f32 /film.resolution.x as f32,extent.y as f32 /film.resolution.y as f32);
 
-                        //     progress_quads_transforms.insert(thread_id,[
-                        //     [scale.0, 0.0, 0.0, 0.0],
-                        //     [0.0, scale.1, 0.0, 0.0],
-                        //     [0.0, 0.0, 1.0, 0.0],
-                        //     [0.0, 0.0, 0.0, 1.0f32],
-                        // ]);
+                            progress_quads_transforms.insert(thread_id,[
+                            [scale.x, 0.0, 0.0, 0.0],
+                            [0.0, scale.y, 0.0, 0.0],
+                            [0.0, 0.0, 1.0, 0.0],
+                            [0.0, 0.0, 0.0, 1.0f32],
+                        ]);
 
-                        // display.gl_window().window().request_redraw();
-                        // }
+                        display.gl_window().window().request_redraw();
+                        }
                     },
                     TnkiEvent::BlockFinished((samples_per_block,_thread_id)) => {
                         progress += samples_per_block;
@@ -457,10 +446,8 @@ impl Gui {
         active_film: &Option<Arc<Film>>, 
         render_texture: &mut glium::Texture2d,
         render_texture_padding: &Vector2f,
-        render_texture_program: &Program,
-        render_texture_index_buffer: &IndexBuffer<u16>, 
-        progress_quad_program: &Program,
-        progress_quad_index_buffer: &IndexBuffer<u16>, 
+        render_texture_draw_data: &(Program, VertexBuffer<VertexGl>,IndexBuffer<u16>),
+        progress_quad_draw_data: &(Program, VertexBuffer<VertexGl>,IndexBuffer<u16>),
         progress_quads_transforms: &HashMap<ThreadId,[[f32;4];4]>
     ) {
         let mut frame = display.draw();
@@ -486,16 +473,33 @@ impl Gui {
 
         // Draw the render texture and the progress quads
         if let Some(film) = &active_film {
+                
+            let (scale_x,scale_y) = ((win_size.width - render_texture_padding.x)/win_size.width, (win_size.height - render_texture_padding.y)/win_size.height);
+            let (offset_x,offset_y) = (render_texture_padding.x/win_size.width,render_texture_padding.y/win_size.height);
+
+            let win_aspect_ratio = (win_size.width - render_texture_padding.x) / (win_size.height-render_texture_padding.y);
+            let cam_aspect_ratio =  film.aspect_ratio;
+            let to_frame = if win_aspect_ratio > cam_aspect_ratio{
+                [[(win_size.height-render_texture_padding.y)/win_size.width * film.aspect_ratio, 0.0, 0.0, 0.0],
+                [0.0, scale_y, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [offset_x, -offset_y, 0.0, 1.0f32]]
+            }else{
+                [[scale_x, 0.0, 0.0, 0.0],
+                [0.0, 1.0/win_size.height / film.aspect_ratio * (win_size.width - render_texture_padding.x), 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [offset_x, -offset_y, 0.0, 1.0f32]]
+            };
+          
             frame
                 .draw(
-                    &Self::offseted_render_texture_vertex_buffer(&display,&render_texture_padding),
-                    render_texture_index_buffer,
-                    render_texture_program,
+                    &render_texture_draw_data.1,
+                    &render_texture_draw_data.2,
+                    &render_texture_draw_data.0,
                     &uniform! {
-                        win_aspect_ratio: (win_size.width - render_texture_padding.x) / (win_size.height-render_texture_padding.y),
-                        cam_aspect_ratio:  film.aspect_ratio,
                         tex: render_texture.sampled(),
-                    }, //&glium::uniforms::EmptyUniforms,
+                        to_frame: to_frame
+                    },
                     &Default::default(),
                 )
                 .unwrap();
@@ -508,19 +512,16 @@ impl Gui {
                 .. Default::default()
             };
 
-            let offseted_vertex_buffer = Self::offseted_render_texture_vertex_buffer(&display,&render_texture_padding);
-
-            for (_,&transform) in progress_quads_transforms{
+            for (_,&quad_transform) in progress_quads_transforms{
                 frame
                     .draw(
-                        &offseted_vertex_buffer,
-                        progress_quad_index_buffer,
-                        progress_quad_program,
+                        &progress_quad_draw_data.1,
+                        &progress_quad_draw_data.2,
+                        &progress_quad_draw_data.0,
                         &uniform! {
-                            win_aspect_ratio: (win_size.width - render_texture_padding.x) / (win_size.height-render_texture_padding.y),
-                            cam_aspect_ratio:  film.aspect_ratio,
                             rgba: [1.0,0.4,0.2,0.0f32],
-                            scale_translate: transform,
+                            quad_transform: quad_transform,
+                            to_frame: to_frame,
                         },
                         &lines_draw_params,
                     )
@@ -531,7 +532,7 @@ impl Gui {
         frame.finish().unwrap();
     }
 
-    fn render_texture_program_and_index_buffer(display: &glium::Display) -> (Program, IndexBuffer<u16>) {
+    fn render_texture_program_and_index_buffer(display: &glium::Display) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
         // The program that creates
         let render_texture_program = glium::Program::from_source(
             display,
@@ -542,6 +543,29 @@ impl Gui {
         )
         .unwrap();
 
+        let render_texture_vertex_buffer = VertexBuffer::new(
+            display,
+            &[
+                VertexGl {
+                    position: [1.0, 1.0], // top right
+                    uv: [0.0, 0.0],
+                },
+                VertexGl {
+                    position: [1.0, -1.0], // bottom right
+                    uv: [0.0, 1.0],
+                },
+                VertexGl {
+                    position: [-1.0, -1.0],
+                    uv: [1.0, 1.0], // bottom left
+                },
+                VertexGl {
+                    position: [-1.0, 1.0], // top left
+                    uv: [1.0, 0.0],
+                },
+            ],
+        )
+        .unwrap();
+
         let render_texture_index_buffer = IndexBuffer::new(
             display,
             glium::index::PrimitiveType::TrianglesList,
@@ -549,15 +573,14 @@ impl Gui {
         )
         .unwrap();
 
-        // The vertex buffer will be created on the fly and should be consistent with the index buffer used
-
         (
             render_texture_program,
+            render_texture_vertex_buffer,
             render_texture_index_buffer,
         )
     }
 
-    fn progress_quad_program_and_buffers(display: &glium::Display) -> (Program, IndexBuffer<u16>) {
+    fn progress_quad_program_and_buffers(display: &glium::Display) -> (Program, VertexBuffer<VertexGl>,IndexBuffer<u16>) {
         let progress_quad_program = glium::Program::from_source(
             display,
             include_str!("../shaders/progress_quad.vert"),
@@ -566,38 +589,11 @@ impl Gui {
         )
         .unwrap();
 
-        let lines_index_buffer = IndexBuffer::new(
-            display,
-            glium::index::PrimitiveType::LineStrip,
-            &[0, 1, 2, 3, 0u16],
-        )
-        .unwrap();
-
-        (
-            progress_quad_program,
-            lines_index_buffer,
-        )
-    }
-
-    fn offseted_render_texture_vertex_buffer(
-        display: &glium::Display,
-        render_texture_padding: &Vector2f,
-    ) -> VertexBuffer<VertexGl> {
-        // get window width in physical pixel size
-        let win_size = Vector2f::new(
-            display.gl_window().window().inner_size().width as f32,
-            display.gl_window().window().inner_size().height as f32,
-        );
-        // scale to physical pixel size and compute offset
-        let offset = display.gl_window().window().scale_factor() as f32
-            * 2.0
-            * render_texture_padding.component_div(&win_size);
-
-        VertexBuffer::new(
+        let progress_quad_vertex_buffer = VertexBuffer::new(
             display,
             &[
                 VertexGl {
-                    position: [1.0, 1.0 - offset.y], // top right
+                    position: [1.0, 1.0], // top right
                     uv: [0.0, 0.0],
                 },
                 VertexGl {
@@ -605,15 +601,29 @@ impl Gui {
                     uv: [0.0, 1.0],
                 },
                 VertexGl {
-                    position: [-1.0 + offset.x, -1.0],
+                    position: [-1.0, -1.0],
                     uv: [1.0, 1.0], // bottom left
                 },
                 VertexGl {
-                    position: [-1.0 + offset.x, 1.0 - offset.y], // top left
+                    position: [-1.0, 1.0], // top left
                     uv: [1.0, 0.0],
                 },
             ],
         )
-        .unwrap()
+        .unwrap();
+
+        let progress_quad_index_buffer = IndexBuffer::new(
+            display,
+            glium::index::PrimitiveType::LineStrip,
+            &[0, 1, 2, 3, 0u16],
+        )
+        .unwrap();  
+
+        (
+            progress_quad_program,
+            progress_quad_vertex_buffer,
+            progress_quad_index_buffer,
+        )
     }
+
 }
