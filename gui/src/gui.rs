@@ -1,14 +1,10 @@
-use std::{ 
-    sync::Arc,
-    sync::{
+use std::{sync::Arc, sync::{
         atomic::AtomicBool,
         atomic::{ Ordering as AtomicOrdering},
-    },
-    thread::{self, JoinHandle},
-    time::{Duration, Instant},
-};
+    }, thread::{self, JoinHandle, ThreadId}, time::{Duration, Instant}};
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
+use std::collections::HashMap;
 use log::warn;
 
 use glium::{
@@ -17,7 +13,8 @@ use glium::{
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
-use taranaki_core::{base::{UInt, vector::Vector2f}, film::Film, renderer::{RenderJob, TnkiEvent, render}};
+use taranaki_core::{base::{bbox::Bbox2i, vector::Vector2f}, film::Film, renderer::{RenderJob, TnkiEvent, render}};
+
 #[derive(Copy, Clone)]
 struct VertexGl {
     position: [f32; 2],
@@ -77,26 +74,29 @@ impl Gui {
         })
         .unwrap();
 
-        let mut progress = 0;
-
-        let mut framebuffer_padding = Vector2f::zeros();
-
-        let (program, _, plane_indices) =
-            Self::prepare_framebuffer_program_and_data(&display, &framebuffer_padding);
-
-        let mut rendered_texture = glium::texture::Texture2d::empty(
+        // Render texture program, and buffer
+        let mut render_texture_padding = Vector2f::zeros();
+        let (render_texture_program, render_texture_index_buffer) =
+            Self::render_texture_program_and_index_buffer(&display);
+        let mut render_texture = glium::texture::Texture2d::empty(
             &display,
             render_job.film.resolution.x as u32,
             render_job.film.resolution.y as u32,
         )
         .unwrap();
+        let mut update_render_texture = true;
+        let mut render_texture_update_time = Instant::now();
 
-        let mut update_texture = true;
-        let mut time = Instant::now();
-        let mut texture_update_time = Instant::now();
-        let mut frame_count = 0;
+        // Progress quads program and index buffer
+        let mut progress = 0;
+        let (progress_quad_program, progress_quad_index_buffer) = Self::progress_quad_program_and_buffers(&display);
+        let mut progress_quads_transforms = HashMap::new();
+
         let mut gui_config = GuiConfig::new(render_job);
         let mut active_film = None;
+        // Uncomment for FPS count
+        // let mut time = Instant::now();
+        // let mut frame_count = 0;
 
         // Setting up style of egui
         let mut egui = egui_glium::EguiGlium::new(&display);
@@ -109,6 +109,7 @@ impl Gui {
         let event_loop_proxy = event_loop.create_proxy();
 
         event_loop.run(move |event, _, control_flow| {
+            // Uncomment for FPS count
             // frame_count = frame_count + 1;
             // if time.elapsed().as_secs_f32() >= 1.0 {
             //     println!("FPS : {}", frame_count);
@@ -121,8 +122,8 @@ impl Gui {
                     &display,
                     &mut egui,
                     &mut gui_config,
-                    &mut framebuffer_padding,
-                    &mut update_texture,
+                    &mut render_texture_padding,
+                    &mut update_render_texture,
                     &mut active_film,
                     render_should_stop.clone(),
                     &mut progress,
@@ -135,10 +136,13 @@ impl Gui {
                     &mut egui,
                     shapes,
                     &active_film, 
-                    &mut rendered_texture,
-                    &framebuffer_padding,
-                    &program,
-                    &plane_indices, 
+                    &mut render_texture,
+                    &render_texture_padding,
+                    &render_texture_program,
+                    &render_texture_index_buffer,
+                    &progress_quad_program,
+                    &progress_quad_index_buffer,
+                    &progress_quads_transforms
                 );
 
                 *control_flow = if gui_config.quit {
@@ -180,12 +184,12 @@ impl Gui {
                             aquired_render_job.progressive,
                         ));
                     }
-                    TnkiEvent::TextureUpdate(texture_data) => {
+                    TnkiEvent::TextureUpdate(render_texture_data) => {
                         if let Some(film) = &active_film {
-                            rendered_texture = glium::texture::Texture2d::with_format(
+                            render_texture = glium::texture::Texture2d::with_format(
                                 &display,
                                 glium::texture::RawImage2d::from_raw_rgba(
-                                    texture_data,
+                                    render_texture_data,
                                     (film.resolution.x as u32, film.resolution.y as u32),
                                 ),
                                 glium::texture::UncompressedFloatFormat::F32F32F32F32,
@@ -193,14 +197,40 @@ impl Gui {
                             )
                             .unwrap();
                         }
-                        texture_update_time = Instant::now();
-                        update_texture = true;
+                        render_texture_update_time = Instant::now();
+                        update_render_texture = true;
                         display.gl_window().window().request_redraw();
                     }
-                    TnkiEvent::Progress((_bbox,_thread_id,samples_per_block)) => {
+                    TnkiEvent::InProgress((bbox,thread_id)) => {
+
+                        
+                        // if let Some(film) = &active_film {
+                        //     let extent = bbox.extent();
+                        //     let scale = (extent.x as f32 /film.resolution.x as f32,extent.y as f32 /film.resolution.y as f32);
+                        //     // // let translate_to_top_left = 
+                        //     // // Get the rendered frame size to adjust rendered texture format
+                        //     // let win_size = Vector2f::new(
+                        //     //     display.gl_window().window().inner_size().width as f32,
+                        //     //     display.gl_window().window().inner_size().height as f32,
+                        //     // );
+                        //     // let offset = display.gl_window().window().scale_factor() as f32
+                        //     // * 2.0
+                        //     // * render_texture_padding.component_div(&win_size);
+
+                        //     progress_quads_transforms.insert(thread_id,[
+                        //     [scale.0, 0.0, 0.0, 0.0],
+                        //     [0.0, scale.1, 0.0, 0.0],
+                        //     [0.0, 0.0, 1.0, 0.0],
+                        //     [0.0, 0.0, 0.0, 1.0f32],
+                        // ]);
+
+                        // display.gl_window().window().request_redraw();
+                        // }
+                    },
+                    TnkiEvent::BlockFinished((samples_per_block,_thread_id)) => {
                         progress += samples_per_block;
-                        // Check if enough time passed to update the texture again
-                        if update_texture && texture_update_time.elapsed() > Duration::from_millis(34) {
+                        // Check if enough time passed to update the render texture again
+                        if update_render_texture && render_texture_update_time.elapsed() > Duration::from_millis(34) {
                             if let Some(film) = &active_film {
                                 let film_clone = film.clone();
                                 let event_loop_proxy = event_loop_proxy.clone();
@@ -223,11 +253,11 @@ impl Gui {
                                         .send_event(TnkiEvent::TextureUpdate(future_data))
                                         .ok();
                                 });
-                                update_texture = false;
+                                update_render_texture = false;
                             }
                         }
 
-                    }
+                    },
                     _ => {}
                 },
 
@@ -240,8 +270,8 @@ impl Gui {
         display: &glium::Display,
         egui: &mut EguiGlium,
         gui_config: &mut GuiConfig,
-        framebuffer_padding: &mut Vector2f,
-        update_texture: &mut bool,
+        render_texture_padding: &mut Vector2f,
+        update_render_texture: &mut bool,
         active_film: &mut Option<Arc<Film>>,
         render_should_stop: Arc<AtomicBool>,
         progress: &mut usize,
@@ -289,7 +319,7 @@ impl Gui {
                 }
             });
             // Add a one pixel padding for esthetics
-            framebuffer_padding.y = ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
+            render_texture_padding.y = ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
         });
 
         egui::SidePanel::left("Render Panel", LEFT_PANEL_MAX_WIDTH).show(egui.ctx(), |ui| {
@@ -325,7 +355,7 @@ impl Gui {
                                                 Some(event_loop_proxy)
                                             );
                                         }));
-                                    *update_texture = true;
+                                    *update_render_texture = true;
                                     *progress = 0;
                                 }
                             }
@@ -414,7 +444,7 @@ impl Gui {
                     gui_config.quit = true;
                 }
             });
-            framebuffer_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
+            render_texture_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
         });
 
         egui.end_frame(&display)
@@ -425,10 +455,13 @@ impl Gui {
         egui: &mut EguiGlium,
         shapes: Vec<egui::epaint::ClippedShape>,
         active_film: &Option<Arc<Film>>, 
-        rendered_texture: &mut glium::Texture2d,
-        framebuffer_padding: &Vector2f,
-        program: &Program,
-        plane_indices: &IndexBuffer<u16>, 
+        render_texture: &mut glium::Texture2d,
+        render_texture_padding: &Vector2f,
+        render_texture_program: &Program,
+        render_texture_index_buffer: &IndexBuffer<u16>, 
+        progress_quad_program: &Program,
+        progress_quad_index_buffer: &IndexBuffer<u16>, 
+        progress_quads_transforms: &HashMap<ThreadId,[[f32;4];4]>
     ) {
         let mut frame = display.draw();
 
@@ -451,32 +484,56 @@ impl Gui {
         // Paint the gui
         egui.paint(&display, &mut frame, shapes);
 
-        // Draw the texture
+        // Draw the render texture and the progress quads
         if let Some(film) = &active_film {
             frame
                 .draw(
-                    &Self::offseted_plane_vertex_buffer(&display,&framebuffer_padding),
-                    plane_indices,
-                    program,
+                    &Self::offseted_render_texture_vertex_buffer(&display,&render_texture_padding),
+                    render_texture_index_buffer,
+                    render_texture_program,
                     &uniform! {
-                        win_aspect_ratio: (win_size.width - framebuffer_padding.x) / (win_size.height-framebuffer_padding.y),
+                        win_aspect_ratio: (win_size.width - render_texture_padding.x) / (win_size.height-render_texture_padding.y),
                         cam_aspect_ratio:  film.aspect_ratio,
-                        tex: rendered_texture.sampled(),
+                        tex: render_texture.sampled(),
                     }, //&glium::uniforms::EmptyUniforms,
                     &Default::default(),
                 )
                 .unwrap();
+
+            
+            // Draw the quads
+            let lines_draw_params = glium::DrawParameters {
+                polygon_mode: glium::PolygonMode::Line,
+                line_width: Some(2.0),
+                .. Default::default()
+            };
+
+            let offseted_vertex_buffer = Self::offseted_render_texture_vertex_buffer(&display,&render_texture_padding);
+
+            for (_,&transform) in progress_quads_transforms{
+                frame
+                    .draw(
+                        &offseted_vertex_buffer,
+                        progress_quad_index_buffer,
+                        progress_quad_program,
+                        &uniform! {
+                            win_aspect_ratio: (win_size.width - render_texture_padding.x) / (win_size.height-render_texture_padding.y),
+                            cam_aspect_ratio:  film.aspect_ratio,
+                            rgba: [1.0,0.4,0.2,0.0f32],
+                            scale_translate: transform,
+                        },
+                        &lines_draw_params,
+                    )
+                    .unwrap();
+            }
         }
 
         frame.finish().unwrap();
     }
 
-    fn prepare_framebuffer_program_and_data(
-        display: &glium::Display,
-        framebuffer_padding: &Vector2f,
-    ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
+    fn render_texture_program_and_index_buffer(display: &glium::Display) -> (Program, IndexBuffer<u16>) {
         // The program that creates
-        let program = glium::Program::from_source(
+        let render_texture_program = glium::Program::from_source(
             display,
             include_str!("../shaders/preview.vert"),
             include_str!("../shaders/preview_xyz.frag"),
@@ -485,23 +542,46 @@ impl Gui {
         )
         .unwrap();
 
-        let plane_indices = IndexBuffer::new(
+        let render_texture_index_buffer = IndexBuffer::new(
             display,
             glium::index::PrimitiveType::TrianglesList,
             &[0, 1, 2, 2, 3, 0u16],
         )
         .unwrap();
 
+        // The vertex buffer will be created on the fly and should be consistent with the index buffer used
+
         (
-            program,
-            Self::offseted_plane_vertex_buffer(&display, &framebuffer_padding),
-            plane_indices,
+            render_texture_program,
+            render_texture_index_buffer,
         )
     }
 
-    fn offseted_plane_vertex_buffer(
+    fn progress_quad_program_and_buffers(display: &glium::Display) -> (Program, IndexBuffer<u16>) {
+        let progress_quad_program = glium::Program::from_source(
+            display,
+            include_str!("../shaders/progress_quad.vert"),
+            include_str!("../shaders/progress_quad.frag"), 
+            None,
+        )
+        .unwrap();
+
+        let lines_index_buffer = IndexBuffer::new(
+            display,
+            glium::index::PrimitiveType::LineStrip,
+            &[0, 1, 2, 3, 0u16],
+        )
+        .unwrap();
+
+        (
+            progress_quad_program,
+            lines_index_buffer,
+        )
+    }
+
+    fn offseted_render_texture_vertex_buffer(
         display: &glium::Display,
-        framebuffer_padding: &Vector2f,
+        render_texture_padding: &Vector2f,
     ) -> VertexBuffer<VertexGl> {
         // get window width in physical pixel size
         let win_size = Vector2f::new(
@@ -511,7 +591,7 @@ impl Gui {
         // scale to physical pixel size and compute offset
         let offset = display.gl_window().window().scale_factor() as f32
             * 2.0
-            * framebuffer_padding.component_div(&win_size);
+            * render_texture_padding.component_div(&win_size);
 
         VertexBuffer::new(
             display,

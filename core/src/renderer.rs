@@ -31,7 +31,8 @@ pub struct Renderer {
 pub enum TnkiEvent {
     TextureUpdate(Vec<f32>),
     LoadNewScene(PathBuf),
-    Progress((Bbox2i, ThreadId, usize)),
+    InProgress((Bbox2i, ThreadId)),
+    BlockFinished((usize, ThreadId)),
     RenderInterrupt,
 }
 
@@ -247,13 +248,12 @@ impl Renderer {
         sample_count: usize,
         proxy: &Option<EventLoopProxy<TnkiEvent>>,
     ) -> Result<FilmBlock<'film>, TnkiEvent> {
-        // Send info on block processed
+        // Send progress info
         if let Some(proxy) = proxy {
             proxy
-                .send_event(TnkiEvent::Progress((
+                .send_event(TnkiEvent::InProgress((
                     film_block.bounds.clone(),
                     std::thread::current().id(),
-                    sample_count,
                 )))
                 .ok();
         }
@@ -281,6 +281,15 @@ impl Renderer {
                     return Err(TnkiEvent::RenderInterrupt);
                 }
             }
+        }
+        // Send progress confirmation
+        if let Some(proxy) = proxy {
+            proxy
+                .send_event(TnkiEvent::BlockFinished((
+                    sample_count,
+                    std::thread::current().id(),
+                )))
+                .ok();
         }
 
         Ok(film_block)
