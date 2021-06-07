@@ -1,13 +1,7 @@
 use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
-    base::{
-        bbox::Bbox2i,
-        bitmap::{BitmapStorage, DataFormat},
-        spectrum::Spectrum,
-        vector::*,
-        Float, UInt,
-    },
+    base::{bbox::Bbox2i, bitmap::DataFormat, spectrum::Spectrum, vector::*, Float, UInt},
     film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     parser::TnkiParser,
@@ -19,22 +13,27 @@ use crate::{
 use log::info;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
-
-use crossbeam_channel::Sender;
+use winit::event_loop::EventLoopProxy;
 
 pub struct Renderer {
     pub render_job: RenderJob,
     /// Indicates if the main thread requested the render to stop
     pub should_stop: Arc<AtomicBool>,
     /// A simple progress sender (number of blocks completeded * samples count per block)
-    progress: Arc<AtomicUsize>,
-    block_progress_sender: Option<Sender<(Bbox2i, ThreadId)>>,
+    cli_progress: Option<Arc<AtomicUsize>>,
+    // An optional event sender when the gui is used with the renderer
+    // event_loop_proxy: Option<Arc<EventLoopProxy<TnkiEvent>>>,
 }
 
-/// A struct representing a render interrupt that can be catched
-/// and handled appropriately
+/// Different types of events that can either be used to transmit info or
+/// or handle specific errors/interrupts during rendering
 #[derive(Debug, Clone)]
-pub struct RenderInterrupt;
+pub enum TnkiEvent {
+    TextureUpdate(Vec<f32>),
+    LoadNewScene(PathBuf),
+    Progress((Bbox2i, ThreadId, usize)),
+    RenderInterrupt,
+}
 
 #[derive(Debug, Clone)]
 pub struct RenderJob {
@@ -65,7 +64,7 @@ impl RenderJob {
 
         let num_blocks_samples = (film.sampling_bounds.extent().fold(1, |acc, val| {
             acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-        }) * scene.sampler.sample_count()) as usize;
+        }) * scene.sampler.sample_count() as UInt) as usize;
 
         RenderJob {
             scene_filename,
@@ -113,30 +112,113 @@ impl RenderJob {
 pub fn render(
     render_job: RenderJob,
     should_stop: Arc<AtomicBool>,
-    progress: Arc<AtomicUsize>,
-    block_progress_sender: Option<Sender<(Bbox2i, ThreadId)>>,
+    cli_progress: Option<Arc<AtomicUsize>>,
+    proxy: Option<EventLoopProxy<TnkiEvent>>,
 ) {
     let renderer = Renderer {
         render_job,
         should_stop,
-        progress,
-        block_progress_sender,
+        cli_progress,
     };
 
-    renderer.render();
+    renderer.render(proxy);
 }
 
 impl Renderer {
-    pub fn render(&self) {
+    pub fn render(&self, proxy: Option<EventLoopProxy<TnkiEvent>>) {
         info!("Rendering... ");
 
         let render_time = Instant::now();
 
         // Render using either progressive or batch rendering
-        let mut bitmap = if self.render_job.progressive {
-            self.progressive_render()
-        } else {
-            self.batch_render()
+        let mut bitmap = {
+            let inv_res = self.film().inv_resolution;
+
+            let progressive_mode = self.render_job.progressive;
+            let sample_per_block = if progressive_mode {
+                1
+            } else {
+                self.scene().sampler.sample_count()
+            };
+
+            let mut film_block_generator = if progressive_mode {
+                FilmBlockGenerator::new_progressive(
+                    &self.film(),
+                    &self.scene().sampler,
+                    self.film().filter.clone(),
+                    self.film().sampling_bounds.clone(),
+                    self.film().bounds.clone(),
+                )
+            } else {
+                FilmBlockGenerator::new_batch(
+                    &self.film(),
+                    &self.scene().sampler,
+                    self.film().filter.clone(),
+                    self.film().sampling_bounds.clone(),
+                    self.film().bounds.clone(),
+                )
+            };
+
+            match &self.scene().integrator {
+                Integrator::Sampling(integrator) => {
+                    // While the interior of the closure is the same for single and multi-threaded, we need
+                    // to clone the senders for the parralel iterator
+                    let result = if self.render_job.single_threaded {
+                        // Single-Threaded
+                        Iterator::try_for_each(
+                            &mut film_block_generator,
+                            |(film_block, sampler)| -> Result<(), TnkiEvent> {
+                                // Render a progression for a block
+                                let rendered_block = self.render_block(
+                                    film_block,
+                                    sampler,
+                                    integrator,
+                                    inv_res,
+                                    sample_per_block,
+                                    &proxy,
+                                )?;
+
+                                self.film().merge_film_block(rendered_block);
+                                if let Some(progress) = &self.cli_progress {
+                                    progress.fetch_add(sample_per_block, AtomicOrdering::Relaxed);
+                                }
+
+                                Ok(())
+                            },
+                        )
+                    } else {
+                        // Multi-Threaded
+                        ParallelIterator::try_for_each_with(
+                            film_block_generator,
+                            proxy,
+                            |proxy, (film_block, sampler)| -> Result<(), TnkiEvent> {
+                                // Render a single progression for a block
+                                let rendered_block = self.render_block(
+                                    film_block,
+                                    sampler,
+                                    integrator,
+                                    inv_res,
+                                    sample_per_block,
+                                    &proxy,
+                                )?;
+
+                                self.film().merge_film_block(rendered_block);
+                                if let Some(progress) = &self.cli_progress {
+                                    progress.fetch_add(sample_per_block, AtomicOrdering::Relaxed);
+                                }
+
+                                Ok(())
+                            },
+                        )
+                    };
+
+                    if let Err(TnkiEvent::RenderInterrupt) = result {
+                        warn!("Received interrupt signal : writing partial result to disk.")
+                    };
+
+                    self.film().create_bitmap_from_film()
+                }
+            }
         };
 
         let elapsed_time = render_time.elapsed().as_secs();
@@ -162,13 +244,18 @@ impl Renderer {
         mut sampler: Sampler,
         integrator: &SamplingIntegrator,
         inv_res: Vector2f, // TODO:remove
-        sample_count: UInt,
-    ) -> Result<FilmBlock<'film>, RenderInterrupt> {
+        sample_count: usize,
+        proxy: &Option<EventLoopProxy<TnkiEvent>>,
+    ) -> Result<FilmBlock<'film>, TnkiEvent> {
         // Send info on block processed
-        if let Some(sender) = &self.block_progress_sender {
-            sender
-                .send((film_block.bounds.clone(), std::thread::current().id()))
-                .unwrap();
+        if let Some(proxy) = proxy {
+            proxy
+                .send_event(TnkiEvent::Progress((
+                    film_block.bounds.clone(),
+                    std::thread::current().id(),
+                    sample_count,
+                )))
+                .ok();
         }
         for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
             for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
@@ -191,105 +278,12 @@ impl Renderer {
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
                 if self.should_stop.load(AtomicOrdering::Relaxed) {
-                    return Err(RenderInterrupt);
+                    return Err(TnkiEvent::RenderInterrupt);
                 }
             }
         }
 
         Ok(film_block)
-    }
-
-    fn batch_render(&self) -> BitmapStorage {
-        let inv_res = self.film().inv_resolution;
-
-        let mut film_block_generator = FilmBlockGenerator::new_batch(
-            &self.film(),
-            &self.scene().sampler,
-            self.film().filter.clone(),
-            self.film().sampling_bounds.clone(),
-            self.film().bounds.clone(),
-        );
-
-        match &self.scene().integrator {
-            Integrator::Sampling(integrator) => {
-                let render_block =
-                    |(film_block, sampler): (FilmBlock, Sampler)| -> Result<(), RenderInterrupt> {
-                        // Render a block with the indicated ammount of samples per pixel
-                        let sample_count = sampler.sample_count();
-                        let rendered_block = self.render_block(
-                            film_block,
-                            sampler,
-                            integrator,
-                            inv_res,
-                            sample_count,
-                        )?;
-
-                        // Acquires the film and add the block's contributions to the final image
-                        self.film().merge_film_block(rendered_block);
-                        self.progress
-                            .fetch_add(sample_count as usize, AtomicOrdering::Relaxed);
-
-                        Ok(())
-                    };
-
-                if self.render_job.single_threaded {
-                    if let Err(RenderInterrupt) =
-                        Iterator::try_for_each(&mut film_block_generator, render_block)
-                    {
-                        warn!("Received interrupt signal : writing partial result to disk.")
-                    } else {
-                    }
-                } else if let Err(RenderInterrupt) =
-                    ParallelIterator::try_for_each(film_block_generator, render_block)
-                {
-                    warn!("Received interrupt signal : writing partial result to disk.")
-                };
-
-                self.film().create_bitmap_from_film()
-            }
-        }
-    }
-
-    fn progressive_render(&self) -> BitmapStorage {
-        let inv_res = self.film().inv_resolution;
-
-        let mut film_block_generator = FilmBlockGenerator::new_progressive(
-            &self.film(),
-            &self.scene().sampler,
-            self.film().filter.clone(),
-            self.film().sampling_bounds.clone(),
-            self.film().bounds.clone(),
-        );
-
-        match &self.scene().integrator {
-            Integrator::Sampling(integrator) => {
-                let render_block =
-                    |(film_block, sampler): (FilmBlock, Sampler)| -> Result<(), RenderInterrupt> {
-                        // Render a single progression for a block
-                        let rendered_block =
-                            self.render_block(film_block, sampler, integrator, inv_res, 1)?;
-
-                        self.film().merge_film_block(rendered_block);
-                        self.progress.fetch_add(1, AtomicOrdering::Relaxed);
-
-                        Ok(())
-                    };
-
-                if self.render_job.single_threaded {
-                    if let Err(RenderInterrupt) =
-                        Iterator::try_for_each(&mut film_block_generator, render_block)
-                    {
-                        warn!("Received interrupt signal : writing partial result to disk.")
-                    }
-                } else if let Err(RenderInterrupt) =
-                    ParallelIterator::try_for_each(film_block_generator, render_block)
-                {
-                    warn!("Received interrupt signal : writing partial result to disk.")
-                };
-
-                self.film().create_bitmap_from_film()
-            }
-        }
     }
 
     pub fn scene(&self) -> &Arc<Scene> {

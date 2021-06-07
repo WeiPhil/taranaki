@@ -523,10 +523,10 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             sampling_bounds,
             film_bounds,
             num_blocks,
-            total_num_blocks: num_blocks.x * num_blocks.y * sampler.sample_count(),
+            total_num_blocks: num_blocks.x * num_blocks.y * sampler.sample_count() as UInt,
             mutable_data: Mutex::new(FilmBlockGeneratorMutData {
                 processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
-                num_rounds_left: sampler.sample_count(),
+                num_rounds_left: sampler.sample_count() as UInt,
                 current_direction: 0,
                 left_steps: 1,
                 nexmax_t_steps: 1,

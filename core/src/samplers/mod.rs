@@ -3,7 +3,7 @@ pub mod independent;
 pub use self::independent::*;
 
 use crate::{
-    base::{vector::*, Float, UInt},
+    base::{vector::*, Float},
     gen_enum_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -31,7 +31,7 @@ pub trait SamplerPlugin {
     fn in_range(&mut self, range: Range<usize>) -> usize;
 
     /// Returns the configured number of samples
-    fn sample_count(&self) -> UInt;
+    fn sample_count(&self) -> usize;
 
     /// Returns a clone of that sampler with a specific seed
     fn clone_with(&self, seed: u64) -> Sampler;

@@ -1,12 +1,6 @@
 use log::info;
 use taranaki_cli::cliparsing::parse_command_line;
-use taranaki_core::{
-    base::{logger, UInt},
-    film::BLOCK_SIZE,
-    parser::TnkiParser,
-    renderer::render,
-    samplers::SamplerPlugin,
-};
+use taranaki_core::{base::logger, renderer::render};
 
 use std::{
     sync::{
@@ -24,6 +18,7 @@ fn main() {
     info!("Running in CLI mode");
 
     let should_stop = Arc::new(AtomicBool::new(false));
+    let should_stop_main = should_stop.clone();
     let ctrlhandler_should_stop = should_stop.clone();
 
     ctrlc::set_handler(move || {
@@ -35,26 +30,31 @@ fn main() {
     let render_progress = progress.clone();
 
     // Compute total number of blocks
-    let num_blocks_samples = (film.sampling_bounds.extent().fold(1, |acc, val| {
-        acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-    }) * scene.sampler.sample_count()) as usize;
+    let num_blocks_samples = render_job.num_blocks_samples();
 
     // Spawn the main rendering thread
-    std::thread::spawn(move || {
-        render(render_job, should_stop, render_progress, None);
-        println!("");
+    let handle = std::thread::spawn(move || {
+        render(render_job, should_stop, Some(render_progress), None);
     });
-    loop {
-        thread::sleep(time::Duration::from_millis(500));
 
+    let pb = indicatif::ProgressBar::new(num_blocks_samples as u64);
+    pb.set_style(
+        indicatif::ProgressStyle::default_bar()
+            .template("[{elapsed_precise}] [{wide_bar:.green}] ETA : {eta} ")
+            .progress_chars("#>-"),
+    );
+
+    let mut increment;
+    let mut last_processed = 0;
+    loop {
         let processed = progress.load(AtomicOrdering::Relaxed);
-        if processed < num_blocks_samples {
-            print!(
-                "\r{:.2}%",
-                100.0 * processed as f32 / num_blocks_samples as f32
-            );
-        } else {
+        increment = processed - last_processed;
+        last_processed = processed;
+        pb.inc(increment as u64);
+        if should_stop_main.load(AtomicOrdering::Relaxed) || processed == num_blocks_samples {
+            handle.join().unwrap();
             break;
         }
+        thread::sleep(time::Duration::from_millis(500));
     }
 }

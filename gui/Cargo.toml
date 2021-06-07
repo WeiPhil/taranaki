@@ -17,7 +17,6 @@ required-features = ["spectral"]
 [dependencies]
 taranaki-core = { path = "../core" }
 taranaki-cli = { path = "../cli" } # While we still process parameters in the command-line
-crossbeam-channel = "*"
 log = "0.4"
 glium = "0.29.1"
 ctrlc = "3.1.7"

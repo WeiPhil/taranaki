@@ -1,16 +1,12 @@
-use std::{
-    path::PathBuf,
+use std::{ 
     sync::Arc,
     sync::{
         atomic::AtomicBool,
-        atomic::{AtomicUsize, Ordering as AtomicOrdering},
+        atomic::{ Ordering as AtomicOrdering},
     },
     thread::{self, JoinHandle},
-    time::Instant,
+    time::{Duration, Instant},
 };
-
-use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
-
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
 use log::warn;
@@ -21,11 +17,7 @@ use glium::{
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
-use taranaki_core::{
-    base::vector::Vector2f,
-    film::Film,
-    renderer::{render, RenderJob},
-};
+use taranaki_core::{base::{UInt, vector::Vector2f}, film::Film, renderer::{RenderJob, TnkiEvent, render}};
 #[derive(Copy, Clone)]
 struct VertexGl {
     position: [f32; 2],
@@ -46,12 +38,6 @@ pub struct GuiConfig {
     pub render_job: Option<RenderJob>,
 }
 
-pub enum TnkiUserEvent {
-    LoadNewScene(PathBuf),
-    BlockProgress,
-    Progress,
-}
-
 impl GuiConfig {
     fn new(render_job: RenderJob) -> Self {
         GuiConfig {
@@ -65,7 +51,7 @@ impl GuiConfig {
 impl Gui {
     pub fn run(render_job: RenderJob) {
         // Create the main winit event loop and build a window
-        let event_loop = glium::glutin::event_loop::EventLoop::<TnkiUserEvent>::with_user_event();
+        let event_loop = glium::glutin::event_loop::EventLoop::<TnkiEvent>::with_user_event();
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
                 render_job.film.resolution.x as f32 + LEFT_PANEL_MAX_WIDTH - 4.0,
@@ -91,9 +77,7 @@ impl Gui {
         })
         .unwrap();
 
-        let progress = Arc::new(AtomicUsize::new(0));
-
-        // let (block_progress_sender, block_progress_receiver) = unbounded();
+        let mut progress = 0;
 
         let mut framebuffer_padding = Vector2f::zeros();
 
@@ -106,8 +90,6 @@ impl Gui {
             render_job.film.resolution.y as u32,
         )
         .unwrap();
-
-        let (tex_sender, tex_receiver) = bounded(1);
 
         let mut update_texture = true;
         let mut time = Instant::now();
@@ -127,12 +109,12 @@ impl Gui {
         let event_loop_proxy = event_loop.create_proxy();
 
         event_loop.run(move |event, _, control_flow| {
-            frame_count = frame_count + 1;
-            if time.elapsed().as_secs_f32() >= 1.0 {
-                println!("FPS : {}", frame_count);
-                time = Instant::now();
-                frame_count = 0;
-            }
+            // frame_count = frame_count + 1;
+            // if time.elapsed().as_secs_f32() >= 1.0 {
+            //     println!("FPS : {}", frame_count);
+            //     time = Instant::now();
+            //     frame_count = 0;
+            // }
 
             let mut update_and_draw = || {
                 let (needs_repaint, shapes) = Self::update_ui(
@@ -140,10 +122,10 @@ impl Gui {
                     &mut egui,
                     &mut gui_config,
                     &mut framebuffer_padding,
+                    &mut update_texture,
                     &mut active_film,
                     render_should_stop.clone(),
-                    progress.clone(),
-                    &mut update_texture,
+                    &mut progress,
                     event_loop_proxy.clone(),
                     &executor,
                 );
@@ -152,15 +134,11 @@ impl Gui {
                     &display,
                     &mut egui,
                     shapes,
-                    &active_film,
-                    &mut texture_update_time,
-                    &mut update_texture,
-                    tex_sender.clone(),
-                    &tex_receiver,
+                    &active_film, 
                     &mut rendered_texture,
                     &framebuffer_padding,
                     &program,
-                    &plane_indices,
+                    &plane_indices, 
                 );
 
                 *control_flow = if gui_config.quit {
@@ -169,9 +147,7 @@ impl Gui {
                     display.gl_window().window().request_redraw();
                     glutin::event_loop::ControlFlow::Poll
                 } else {
-                    glutin::event_loop::ControlFlow::WaitUntil(
-                        Instant::now() + std::time::Duration::from_nanos(33_333_334),
-                    )
+                    glutin::event_loop::ControlFlow::Wait
                 };
             };
 
@@ -187,7 +163,7 @@ impl Gui {
                     display.gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
                 }
                 Event::UserEvent(tnki_event) => match tnki_event {
-                    TnkiUserEvent::LoadNewScene(filename) => {
+                    TnkiEvent::LoadNewScene(filename) => {
                         render_should_stop.store(true, AtomicOrdering::Relaxed);
                         gui_config
                             .render_job_handle
@@ -204,7 +180,54 @@ impl Gui {
                             aquired_render_job.progressive,
                         ));
                     }
-                    TnkiUserEvent::BlockProgress => {}
+                    TnkiEvent::TextureUpdate(texture_data) => {
+                        if let Some(film) = &active_film {
+                            rendered_texture = glium::texture::Texture2d::with_format(
+                                &display,
+                                glium::texture::RawImage2d::from_raw_rgba(
+                                    texture_data,
+                                    (film.resolution.x as u32, film.resolution.y as u32),
+                                ),
+                                glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                                glium::texture::MipmapsOption::NoMipmap,
+                            )
+                            .unwrap();
+                        }
+                        texture_update_time = Instant::now();
+                        update_texture = true;
+                        display.gl_window().window().request_redraw();
+                    }
+                    TnkiEvent::Progress((_bbox,_thread_id,samples_per_block)) => {
+                        progress += samples_per_block;
+                        // Check if enough time passed to update the texture again
+                        if update_texture && texture_update_time.elapsed() > Duration::from_millis(34) {
+                            if let Some(film) = &active_film {
+                                let film_clone = film.clone();
+                                let event_loop_proxy = event_loop_proxy.clone();
+                                executor.spawn_ok(async move {
+                                    let future_data = film_clone
+                                        .pixel_data()
+                                        .iter()
+                                        .flat_map(|pixel| match pixel.try_read() {
+                                            Some(pix_mut) => vec![
+                                                pix_mut.radiance_estimate.x as f32,
+                                                pix_mut.radiance_estimate.y as f32,
+                                                pix_mut.radiance_estimate.z as f32,
+                                                pix_mut.filter_weights as f32,
+                                            ],
+                                            _ => vec![0.0, 0.0, 0.0, 0.0],
+                                        })
+                                        .collect::<Vec<f32>>();
+
+                                    event_loop_proxy
+                                        .send_event(TnkiEvent::TextureUpdate(future_data))
+                                        .ok();
+                                });
+                                update_texture = false;
+                            }
+                        }
+
+                    }
                     _ => {}
                 },
 
@@ -213,55 +236,19 @@ impl Gui {
         });
     }
 
-    fn copy_texture(film: Arc<Film>, tex_sender: Sender<Vec<f32>>) {
-        let data = film
-            .pixel_data()
-            .iter()
-            .flat_map(|pixel| match pixel.try_read() {
-                Some(pix_mut) => vec![
-                    pix_mut.radiance_estimate.x as f32,
-                    pix_mut.radiance_estimate.y as f32,
-                    pix_mut.radiance_estimate.z as f32,
-                    pix_mut.filter_weights as f32,
-                ],
-                _ => vec![0.0, 0.0, 0.0, 0.0],
-            })
-            .collect::<Vec<f32>>();
-
-        if let Err(err) = tex_sender.send(data) {
-            println!("Couldn't send the texture: {}", err);
-        }
-    }
-
     fn update_ui(
         display: &glium::Display,
         egui: &mut EguiGlium,
         gui_config: &mut GuiConfig,
         framebuffer_padding: &mut Vector2f,
+        update_texture: &mut bool,
         active_film: &mut Option<Arc<Film>>,
         render_should_stop: Arc<AtomicBool>,
-        progress: Arc<AtomicUsize>,
-        update_texture: &mut bool,
-        event_loop_proxy: EventLoopProxy<TnkiUserEvent>,
+        progress: &mut usize,
+        event_loop_proxy: EventLoopProxy<TnkiEvent>,
         executor: &ThreadPool,
     ) -> (bool, Vec<egui::epaint::ClippedShape>) {
         egui.begin_frame(&display);
-
-        // if let Ok((_block_bounds, _thread_id)) = block_progress_receiver.try_recv() {
-        // Update the actual progress
-        // let processed = progress.load(AtomicOrdering::Relaxed);
-        // if processed < num_blocks_samples {
-        //     display.gl_window().window().set_title(
-        //         format!(
-        //             "Taranaki  {:.2}%",
-        //             100.0 * processed as f32 / num_blocks_samples as f32
-        //         )
-        //         .as_ref(),
-        //     )
-        // } else {
-        //     display.gl_window().window().set_title("Taranaki  ✔")
-        // }
-        // }
 
         egui::TopPanel::top("Menu and info").show(egui.ctx(), |ui| {
             ui.set_max_height(MENU_BAR_MAX_HEIGHT);
@@ -275,11 +262,11 @@ impl Gui {
                             .add_filter("taranaki", &["tnki"])
                             .set_parent(display.gl_window().window())
                             .pick_file();
-
+                        let event_loop_proxy = event_loop_proxy.clone();
                         executor.spawn_ok(async move {
                             if let Some(file_handle) = file_dialog.await {
                                 event_loop_proxy
-                                    .send_event(TnkiUserEvent::LoadNewScene(
+                                    .send_event(TnkiEvent::LoadNewScene(
                                         file_handle.path().to_path_buf(),
                                     ))
                                     .ok();
@@ -328,21 +315,18 @@ impl Gui {
                                     render_should_stop
                                         .store(false, AtomicOrdering::Relaxed);
                                     let render_should_stop = render_should_stop.clone();
-                                    let render_progress = progress.clone();
-                                    // let render_block_progress_sender =
-                                    //     block_progress_sender.clone();
+                                    let event_loop_proxy = event_loop_proxy.clone();
                                     gui_config.render_job_handle =
                                         Some(std::thread::spawn(move || {
                                             render(
                                                 aquired_render_job,
                                                 render_should_stop,
-                                                render_progress,
-                                                // Some(render_block_progress_sender),
-                                                None
+                                                None, 
+                                                Some(event_loop_proxy)
                                             );
                                         }));
                                     *update_texture = true;
-                                    progress.store(0, AtomicOrdering::Relaxed);
+                                    *progress = 0;
                                 }
                             }
                         });
@@ -367,8 +351,7 @@ impl Gui {
                     }else{
                         0
                     };
-                    let processed = progress.load(AtomicOrdering::Relaxed);
-                    let percentage = 100.0 * processed as f32 / num_blocks_samples as f32;
+                    let percentage = 100.0 * *progress as f32 / num_blocks_samples as f32;
 
                     let (mut rect, _response) =
                         ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
@@ -379,10 +362,10 @@ impl Gui {
                         egui::Stroke::new(2.0, egui::Color32::WHITE),
                     );
 
-                    if processed <= num_blocks_samples && percentage > 3.0 {
+                    if *progress <= num_blocks_samples && percentage > 3.0 {
                         let underlying_width = rect.width();
                         rect.set_width(
-                            underlying_width * processed as f32 / num_blocks_samples as f32,
+                            underlying_width * *progress as f32 / num_blocks_samples as f32,
                         );
                         ui.painter().rect(
                             rect,
@@ -391,7 +374,7 @@ impl Gui {
                             egui::Stroke::new(2.0, egui::Color32::WHITE),
                         );
                     }
-                    if processed == num_blocks_samples{
+                    if *progress == num_blocks_samples{
                         gui_config
                             .render_job_handle
                             .take()
@@ -441,15 +424,11 @@ impl Gui {
         display: &glium::Display,
         egui: &mut EguiGlium,
         shapes: Vec<egui::epaint::ClippedShape>,
-        active_film: &Option<Arc<Film>>,
-        texture_update_time: &mut Instant,
-        update_texture: &mut bool,
-        tex_sender: Sender<Vec<f32>>,
-        tex_receiver: &Receiver<Vec<f32>>,
+        active_film: &Option<Arc<Film>>, 
         rendered_texture: &mut glium::Texture2d,
         framebuffer_padding: &Vector2f,
         program: &Program,
-        plane_indices: &IndexBuffer<u16>,
+        plane_indices: &IndexBuffer<u16>, 
     ) {
         let mut frame = display.draw();
 
@@ -460,34 +439,6 @@ impl Gui {
             clear_color[2],
             clear_color[3],
         );
-
-        // Check if we need to update the texture again and only do it if some time passed
-        if texture_update_time.elapsed().as_nanos() > 33_333_334 && *update_texture {
-            if let Some(film) = &active_film {
-                let film_clone = film.clone();
-                thread::spawn(move || {
-                    Self::copy_texture(film_clone, tex_sender);
-                });
-            }
-            // We block any further updates of the texture until job completion
-            *update_texture = false;
-            *texture_update_time = Instant::now();
-        }
-
-        // Check if we received the new texture yet and update if yes
-        if let (Ok(data), Some(film)) = (tex_receiver.try_recv(), &active_film) {
-            *rendered_texture = glium::texture::Texture2d::with_format(
-                display,
-                glium::texture::RawImage2d::from_raw_rgba(
-                    data,
-                    (film.resolution.x as u32, film.resolution.y as u32),
-                ),
-                glium::texture::UncompressedFloatFormat::F32F32F32F32,
-                glium::texture::MipmapsOption::NoMipmap,
-            )
-            .unwrap();
-            *update_texture = true;
-        }
 
         // Get the rendered frame size to adjust rendered texture format
         let win_size = glium::glutin::dpi::PhysicalSize::new(

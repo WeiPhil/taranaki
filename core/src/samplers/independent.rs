@@ -1,6 +1,6 @@
 use super::{Sampler, SamplerPlugin};
 use crate::{
-    base::{random::Pcg32, vector::*, Float, UInt},
+    base::{random::Pcg32, vector::*, Float},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -14,12 +14,12 @@ use std::{fmt::Debug, ops::Range};
 pub struct Independent {
     rng: Pcg32,
     seed: u64,
-    sample_count: UInt,
+    sample_count: usize,
 }
 
 gen_struct_config!(IndependentConfig for Independent, {
     seed: u64 where "default_seed" = 0,
-    sample_count: UInt where "default_sample_count" = 128,
+    sample_count: usize where "default_sample_count" = 128,
 });
 
 impl Independent {
@@ -42,7 +42,7 @@ impl SamplerPlugin for Independent {
         Vector2f::new(self.rng.gen::<Float>(), self.rng.gen::<Float>())
     }
 
-    fn sample_count(&self) -> UInt {
+    fn sample_count(&self) -> usize {
         self.sample_count
     }
 
