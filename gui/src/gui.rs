@@ -16,8 +16,8 @@ use futures::executor::ThreadPool;
 use log::warn;
 
 use glium::{
-    glutin::event::Event,
     glutin::{self, dpi::LogicalSize},
+    glutin::{event::Event, event_loop::EventLoopProxy},
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
@@ -64,24 +64,23 @@ impl GuiConfig {
 
 impl Gui {
     pub fn run(render_job: RenderJob) {
-        // 1. The **winit::EventsLoop** for handling events.
-        let events_loop = glium::glutin::event_loop::EventLoop::<TnkiUserEvent>::with_user_event();
-        // 2. Parameters for building the Window.
+        // Create the main winit event loop and build a window
+        let event_loop = glium::glutin::event_loop::EventLoop::<TnkiUserEvent>::with_user_event();
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
                 render_job.film.resolution.x as f32 + LEFT_PANEL_MAX_WIDTH - 4.0,
                 render_job.film.resolution.y as f32 + MENU_BAR_MAX_HEIGHT,
             ))
             .with_title("Taranaki");
-        // 3. Parameters for building the OpenGL context.
+        // Create the opengl context
         let cb = glium::glutin::ContextBuilder::new()
             .with_depth_buffer(0)
             .with_srgb(true)
             .with_stencil_buffer(0)
             .with_vsync(true);
-        // 4. Build the Display with the given window and OpenGL context parameters and register the
-        //    window with the events_loop.
-        let display = glium::Display::new(wb, cb, &events_loop).unwrap();
+        // Build the Display with the given window and OpenGL context parameters and register the
+        // window with the events_loop.
+        let display = glium::Display::new(wb, cb, &event_loop).unwrap();
 
         let render_should_stop = Arc::new(AtomicBool::new(false));
 
@@ -116,7 +115,6 @@ impl Gui {
         let mut frame_count = 0;
         let mut gui_config = GuiConfig::new(render_job);
         let mut active_film = None;
-        let mut load_scene_file = Arc::new(AtomicBool::new(false));
 
         // Setting up style of egui
         let mut egui = egui_glium::EguiGlium::new(&display);
@@ -126,8 +124,9 @@ impl Gui {
 
         // Async Executor setup
         let executor = ThreadPool::new().unwrap();
+        let event_loop_proxy = event_loop.create_proxy();
 
-        events_loop.run(move |event, _, control_flow| {
+        event_loop.run(move |event, _, control_flow| {
             frame_count = frame_count + 1;
             if time.elapsed().as_secs_f32() >= 1.0 {
                 println!("FPS : {}", frame_count);
@@ -144,7 +143,9 @@ impl Gui {
                     &mut active_film,
                     render_should_stop.clone(),
                     progress.clone(),
-                    &mut &mut update_texture,
+                    &mut update_texture,
+                    event_loop_proxy.clone(),
+                    &executor,
                 );
 
                 Self::draw_frame(
@@ -195,6 +196,7 @@ impl Gui {
                         let aquired_render_job = gui_config.render_job.take().unwrap();
                         let mut output_filename = filename.clone();
                         output_filename.set_extension("exr");
+                        active_film = None;
                         gui_config.render_job = Some(RenderJob::new(
                             filename,
                             output_filename,
@@ -240,6 +242,8 @@ impl Gui {
         render_should_stop: Arc<AtomicBool>,
         progress: Arc<AtomicUsize>,
         update_texture: &mut bool,
+        event_loop_proxy: EventLoopProxy<TnkiUserEvent>,
+        executor: &ThreadPool,
     ) -> (bool, Vec<egui::epaint::ClippedShape>) {
         egui.begin_frame(&display);
 
@@ -267,7 +271,20 @@ impl Gui {
                     ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
 
                     if ui.button(" 🗁 Open Scene ").clicked() {
-                        // load_scene_file.store(true, AtomicOrdering::Relaxed);
+                        let file_dialog = rfd::AsyncFileDialog::new()
+                            .add_filter("taranaki", &["tnki"])
+                            .set_parent(display.gl_window().window())
+                            .pick_file();
+
+                        executor.spawn_ok(async move {
+                            if let Some(file_handle) = file_dialog.await {
+                                event_loop_proxy
+                                    .send_event(TnkiUserEvent::LoadNewScene(
+                                        file_handle.path().to_path_buf(),
+                                    ))
+                                    .ok();
+                            }
+                        });
                     }
                     ui.separator();
                     if ui.button(" 💾 Save As.. ").clicked() {
@@ -569,19 +586,3 @@ impl Gui {
         .unwrap()
     }
 }
-
-// struct ThreadPoolExecutor {
-//     pool: futures::executor::ThreadPool,
-// }
-
-// impl ThreadPoolExecutor {
-//     fn new() -> Self {
-//         Self {
-//             pool: futures::executor::ThreadPool::new().unwrap(),
-//         }
-//     }
-
-//     fn execut<F: Future<Output = ()> + Send + 'static>(&self, f: F) {
-//         self.pool.spawn_ok(f);
-//     }
-// }
