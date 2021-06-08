@@ -1,11 +1,13 @@
-use std::{sync::Arc, sync::{
-        atomic::AtomicBool,
-        atomic::{ Ordering as AtomicOrdering},
-    }, thread::{self, JoinHandle, ThreadId}, time::{Duration, Instant}};
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
-use std::collections::HashMap;
 use log::warn;
+use std::collections::HashMap;
+use std::{
+    sync::Arc,
+    sync::{atomic::AtomicBool, atomic::Ordering as AtomicOrdering},
+    thread::{JoinHandle, ThreadId},
+    time::{Duration, Instant},
+};
 
 use glium::{
     glutin::{self, dpi::LogicalSize},
@@ -13,7 +15,11 @@ use glium::{
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
-use taranaki_core::{base::{bbox::Bbox2i, vector::Vector2f}, film::Film, renderer::{RenderJob, TnkiEvent, render}};
+use taranaki_core::{
+    base::vector::Vector2f,
+    film::Film,
+    renderer::{render, RenderJob, TnkiEvent},
+};
 
 #[derive(Copy, Clone)]
 struct VertexGl {
@@ -76,8 +82,7 @@ impl Gui {
 
         // Render texture program, and buffer
         let mut render_texture_padding = Vector2f::zeros();
-        let render_texture_draw_data =
-            Self::render_texture_program_and_index_buffer(&display);
+        let render_texture_draw_data = Self::render_texture_program_and_index_buffer(&display);
         let mut render_texture = glium::texture::Texture2d::empty(
             &display,
             render_job.film.resolution.x as u32,
@@ -135,12 +140,12 @@ impl Gui {
                     &display,
                     &mut egui,
                     shapes,
-                    &active_film, 
+                    &active_film,
                     &mut render_texture,
                     &render_texture_padding,
-                    &render_texture_draw_data, 
+                    &render_texture_draw_data,
                     &progress_quad_draw_data,
-                    &progress_quads_transforms
+                    &progress_quads_transforms,
                 );
 
                 *control_flow = if gui_config.quit {
@@ -167,10 +172,7 @@ impl Gui {
                 Event::UserEvent(tnki_event) => match tnki_event {
                     TnkiEvent::LoadNewScene(filename) => {
                         render_should_stop.store(true, AtomicOrdering::Relaxed);
-                        gui_config
-                            .render_job_handle
-                            .take()
-                            .map(thread::JoinHandle::join);
+                        gui_config.render_job_handle.take().map(JoinHandle::join);
                         let aquired_render_job = gui_config.render_job.take().unwrap();
                         let mut output_filename = filename.clone();
                         output_filename.set_extension("exr");
@@ -199,32 +201,48 @@ impl Gui {
                         update_render_texture = true;
                         display.gl_window().window().request_redraw();
                     }
-                    TnkiEvent::InProgress((bbox,thread_id)) => {
-
-                        
+                    TnkiEvent::InProgress((bbox, thread_id)) => {
                         if let Some(film) = &active_film {
+                            // println!("bbox {:?}",bbox);
                             let extent = bbox.extent();
-                            let scale = Vector2f::new(extent.x as f32 /film.resolution.x as f32,extent.y as f32 /film.resolution.y as f32);
+                            let quad_scale = Vector2f::new(
+                                extent.x as f32 / film.resolution.x as f32,
+                                extent.y as f32 / film.resolution.y as f32,
+                            );
+                            let quad_translate = Vector2f::new(
+                                -1.0 + (quad_scale.x * 0.5
+                                    + bbox.min.x as f32 / film.resolution.x as f32)
+                                    * 2.0,
+                                -1.0 + (quad_scale.y * 0.5
+                                    + bbox.min.y as f32 / film.resolution.y as f32)
+                                    * 2.0,
+                            );
+                            #[rustfmt::skip]
+                            progress_quads_transforms.insert(
+                                thread_id,
+                                [
+                                    [quad_scale.x, 0.0, 0.0, 0.0],
+                                    [0.0, quad_scale.y, 0.0, 0.0],
+                                    [0.0, 0.0, 1.0, 0.0],
+                                    [quad_translate.x, -quad_translate.y, 0.0, 1.0f32],
+                                ],
+                            );
 
-                            progress_quads_transforms.insert(thread_id,[
-                            [scale.x, 0.0, 0.0, 0.0],
-                            [0.0, scale.y, 0.0, 0.0],
-                            [0.0, 0.0, 1.0, 0.0],
-                            [0.0, 0.0, 0.0, 1.0f32],
-                        ]);
-
-                        display.gl_window().window().request_redraw();
+                            display.gl_window().window().request_redraw();
                         }
-                    },
-                    TnkiEvent::BlockFinished((samples_per_block,_thread_id)) => {
+                    }
+                    TnkiEvent::BlockFinished((samples_per_block, thread_id)) => {
+                        progress_quads_transforms.remove(&thread_id);
                         progress += samples_per_block;
                         // Check if enough time passed to update the render texture again
-                        if update_render_texture && render_texture_update_time.elapsed() > Duration::from_millis(34) {
+                        if update_render_texture
+                            && render_texture_update_time.elapsed() > Duration::from_millis(34)
+                        {
                             if let Some(film) = &active_film {
                                 let film_clone = film.clone();
                                 let event_loop_proxy = event_loop_proxy.clone();
                                 executor.spawn_ok(async move {
-                                    let future_data = film_clone
+                                    let texture_data = film_clone
                                         .pixel_data()
                                         .iter()
                                         .flat_map(|pixel| match pixel.try_read() {
@@ -239,14 +257,52 @@ impl Gui {
                                         .collect::<Vec<f32>>();
 
                                     event_loop_proxy
-                                        .send_event(TnkiEvent::TextureUpdate(future_data))
+                                        .send_event(TnkiEvent::TextureUpdate(texture_data))
                                         .ok();
                                 });
                                 update_render_texture = false;
                             }
                         }
 
-                    },
+                        display.gl_window().window().request_redraw();
+                    }
+                    TnkiEvent::EndRenderJob => {
+                        render_should_stop.store(true, AtomicOrdering::Relaxed);
+                        if let Some(film) = &active_film {
+                            // Do a last (blocking) read of the film without try_lock
+                            // to guarantee a correct framebuffer
+                            let texture_data = film
+                                .pixel_data()
+                                .iter()
+                                .flat_map(|pixel| {
+                                    let pixel = pixel.read();
+                                    vec![
+                                        pixel.radiance_estimate.x as f32,
+                                        pixel.radiance_estimate.y as f32,
+                                        pixel.radiance_estimate.z as f32,
+                                        pixel.filter_weights as f32,
+                                    ]
+                                })
+                                .collect::<Vec<f32>>();
+
+                            render_texture = glium::texture::Texture2d::with_format(
+                                &display,
+                                glium::texture::RawImage2d::from_raw_rgba(
+                                    texture_data,
+                                    (film.resolution.x as u32, film.resolution.y as u32),
+                                ),
+                                glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                                glium::texture::MipmapsOption::NoMipmap,
+                            )
+                            .unwrap();
+
+                            render_texture_update_time = Instant::now();
+                            update_render_texture = true;
+                            display.gl_window().window().request_redraw();
+                        }
+                        progress_quads_transforms.clear();
+                        gui_config.render_job_handle.take().map(JoinHandle::join);
+                    }
                     _ => {}
                 },
 
@@ -340,7 +396,7 @@ impl Gui {
                                             render(
                                                 aquired_render_job,
                                                 render_should_stop,
-                                                None, 
+                                                None,
                                                 Some(event_loop_proxy)
                                             );
                                         }));
@@ -353,11 +409,7 @@ impl Gui {
                             ui.set_enabled(gui_config.render_job_handle.is_some());
                             if ui.button("⏹ Stop").clicked() {
                                 if gui_config.render_job_handle.is_some() {
-                                    render_should_stop.store(true, AtomicOrdering::Relaxed);
-                                    gui_config
-                                        .render_job_handle
-                                        .take()
-                                        .map(thread::JoinHandle::join);
+                                    event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
                                 }
                             }
                         });
@@ -394,10 +446,9 @@ impl Gui {
                         );
                     }
                     if *progress == num_blocks_samples{
-                        gui_config
-                            .render_job_handle
-                            .take()
-                            .map(thread::JoinHandle::join);
+                        event_loop_proxy
+                                    .send_event(TnkiEvent::EndRenderJob)
+                                    .ok();
                     }
                     ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
                 });
@@ -429,7 +480,7 @@ impl Gui {
                     gui_config
                         .render_job_handle
                         .take()
-                        .map(thread::JoinHandle::join);
+                        .map(JoinHandle::join);
                     gui_config.quit = true;
                 }
             });
@@ -443,12 +494,12 @@ impl Gui {
         display: &glium::Display,
         egui: &mut EguiGlium,
         shapes: Vec<egui::epaint::ClippedShape>,
-        active_film: &Option<Arc<Film>>, 
+        active_film: &Option<Arc<Film>>,
         render_texture: &mut glium::Texture2d,
         render_texture_padding: &Vector2f,
-        render_texture_draw_data: &(Program, VertexBuffer<VertexGl>,IndexBuffer<u16>),
-        progress_quad_draw_data: &(Program, VertexBuffer<VertexGl>,IndexBuffer<u16>),
-        progress_quads_transforms: &HashMap<ThreadId,[[f32;4];4]>
+        render_texture_draw_data: &(Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
+        progress_quad_draw_data: &(Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
+        progress_quads_transforms: &HashMap<ThreadId, [[f32; 4]; 4]>,
     ) {
         let mut frame = display.draw();
 
@@ -473,12 +524,20 @@ impl Gui {
 
         // Draw the render texture and the progress quads
         if let Some(film) = &active_film {
-                
-            let (scale_x,scale_y) = ((win_size.width - render_texture_padding.x)/win_size.width, (win_size.height - render_texture_padding.y)/win_size.height);
-            let (offset_x,offset_y) = (render_texture_padding.x/win_size.width,render_texture_padding.y/win_size.height);
+            let (scale_x, scale_y) = (
+                (win_size.width - render_texture_padding.x) / win_size.width,
+                (win_size.height - render_texture_padding.y) / win_size.height,
+            );
+            let (offset_x, offset_y) = (
+                render_texture_padding.x / win_size.width,
+                render_texture_padding.y / win_size.height,
+            );
 
-            let win_aspect_ratio = (win_size.width - render_texture_padding.x) / (win_size.height-render_texture_padding.y);
-            let cam_aspect_ratio =  film.aspect_ratio;
+            let win_aspect_ratio = (win_size.width - render_texture_padding.x)
+                / (win_size.height - render_texture_padding.y);
+            let cam_aspect_ratio = film.aspect_ratio;
+
+            #[rustfmt::skip]
             let to_frame = if win_aspect_ratio > cam_aspect_ratio{
                 [[(win_size.height-render_texture_padding.y)/win_size.width * film.aspect_ratio, 0.0, 0.0, 0.0],
                 [0.0, scale_y, 0.0, 0.0],
@@ -490,7 +549,7 @@ impl Gui {
                 [0.0, 0.0, 1.0, 0.0],
                 [offset_x, -offset_y, 0.0, 1.0f32]]
             };
-          
+
             frame
                 .draw(
                     &render_texture_draw_data.1,
@@ -504,22 +563,20 @@ impl Gui {
                 )
                 .unwrap();
 
-            
             // Draw the quads
             let lines_draw_params = glium::DrawParameters {
                 polygon_mode: glium::PolygonMode::Line,
                 line_width: Some(2.0),
-                .. Default::default()
+                ..Default::default()
             };
 
-            for (_,&quad_transform) in progress_quads_transforms{
+            for (_, &quad_transform) in progress_quads_transforms {
                 frame
                     .draw(
                         &progress_quad_draw_data.1,
                         &progress_quad_draw_data.2,
                         &progress_quad_draw_data.0,
                         &uniform! {
-                            rgba: [1.0,0.4,0.2,0.0f32],
                             quad_transform: quad_transform,
                             to_frame: to_frame,
                         },
@@ -532,7 +589,9 @@ impl Gui {
         frame.finish().unwrap();
     }
 
-    fn render_texture_program_and_index_buffer(display: &glium::Display) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
+    fn render_texture_program_and_index_buffer(
+        display: &glium::Display,
+    ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
         // The program that creates
         let render_texture_program = glium::Program::from_source(
             display,
@@ -580,11 +639,13 @@ impl Gui {
         )
     }
 
-    fn progress_quad_program_and_buffers(display: &glium::Display) -> (Program, VertexBuffer<VertexGl>,IndexBuffer<u16>) {
+    fn progress_quad_program_and_buffers(
+        display: &glium::Display,
+    ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
         let progress_quad_program = glium::Program::from_source(
             display,
             include_str!("../shaders/progress_quad.vert"),
-            include_str!("../shaders/progress_quad.frag"), 
+            include_str!("../shaders/progress_quad.frag"),
             None,
         )
         .unwrap();
@@ -617,7 +678,7 @@ impl Gui {
             glium::index::PrimitiveType::LineStrip,
             &[0, 1, 2, 3, 0u16],
         )
-        .unwrap();  
+        .unwrap();
 
         (
             progress_quad_program,
@@ -625,5 +686,4 @@ impl Gui {
             progress_quad_index_buffer,
         )
     }
-
 }

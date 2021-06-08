@@ -34,6 +34,7 @@ pub enum TnkiEvent {
     InProgress((Bbox2i, ThreadId)),
     BlockFinished((usize, ThreadId)),
     RenderInterrupt,
+    EndRenderJob,
 }
 
 #[derive(Debug, Clone)]
