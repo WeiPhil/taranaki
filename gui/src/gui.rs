@@ -333,20 +333,8 @@ impl Gui {
                     ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
 
                     if ui.button(" 🗁 Open Scene ").clicked() {
-                        let file_dialog = rfd::AsyncFileDialog::new()
-                            .add_filter("taranaki", &["tnki"])
-                            .set_parent(display.gl_window().window())
-                            .pick_file();
                         let event_loop_proxy = event_loop_proxy.clone();
-                        executor.spawn_ok(async move {
-                            if let Some(file_handle) = file_dialog.await {
-                                event_loop_proxy
-                                    .send_event(TnkiEvent::LoadNewScene(
-                                        file_handle.path().to_path_buf(),
-                                    ))
-                                    .ok();
-                            }
-                        });
+                        Self::open_scene(executor, event_loop_proxy);
                     }
                     ui.separator();
                     if ui.button(" 💾 Save As.. ").clicked() {
@@ -445,11 +433,6 @@ impl Gui {
                             egui::Stroke::new(2.0, egui::Color32::WHITE),
                         );
                     }
-                    if *progress == num_blocks_samples{
-                        event_loop_proxy
-                                    .send_event(TnkiEvent::EndRenderJob)
-                                    .ok();
-                    }
                     ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
                 });
             });
@@ -488,6 +471,38 @@ impl Gui {
         });
 
         egui.end_frame(&display)
+    }
+
+    // Both native_dialog and rdf are multi-plateform however both have some downsides.
+    // On linux system rfd uses gtk which is a huge dependency, native-dialog does not rely on gtk
+    // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only
+    // rfd offers async file dialog
+    #[cfg(target_os = "linux")]
+    fn open_scene(executor: &ThreadPool, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
+        let file_dialog = native_dialog::FileDialog::new()
+            .add_filter("taranaki", &["tnki"])
+            .show_open_single_file();
+        executor.spawn_ok(async move {
+            if let Ok(Some(file_handle)) = file_dialog {
+                event_loop_proxy
+                    .send_event(TnkiEvent::LoadNewScene(file_handle))
+                    .ok();
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn open_scene(executor: &ThreadPool, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
+        let file_dialog = rfd::AsyncFileDialog::new()
+            .add_filter("taranaki", &["tnki"])
+            .pick_file();
+        executor.spawn_ok(async move {
+            if let Some(file_handle) = file_dialog.await {
+                event_loop_proxy
+                    .send_event(TnkiEvent::LoadNewScene(file_handle.path().to_path_buf()))
+                    .ok();
+            }
+        });
     }
 
     fn draw_frame(

@@ -192,7 +192,7 @@ impl Renderer {
                         // Multi-Threaded
                         ParallelIterator::try_for_each_with(
                             film_block_generator,
-                            proxy,
+                            proxy.clone(),
                             |proxy, (film_block, sampler)| -> Result<(), TnkiEvent> {
                                 // Render a single progression for a block
                                 let rendered_block = self.render_block(
@@ -236,6 +236,11 @@ impl Renderer {
             &self.render_job.output_filename,
             DataFormat::Auto == self.film().output_format,
         );
+
+        // Inform the gui about the termination
+        if let Some(proxy) = proxy {
+            proxy.send_event(TnkiEvent::EndRenderJob).ok();
+        }
 
         info!("Done!");
     }
