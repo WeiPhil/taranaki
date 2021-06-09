@@ -11,6 +11,7 @@ use crate::{
     base::ray::{Ray, ShadowRay},
     base::records::{DirectLightRecord, ItsRecord, PositionRecord},
     base::{vector::Vector2f, Float, UInt},
+    bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
 };
@@ -107,6 +108,9 @@ pub trait ShapePlugin {
 
     /// Returns the probability of sampling the direct illumination on emitter shapes
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
+
+    /// Returns the underlying idxs ids
+    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf>;
 }
 
 /** Shape **/
@@ -264,5 +268,9 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Cube(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Instance(shape) => shape.pdf_direct(direct_light_rec),
         }
+    }
+
+    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+        panic!("No mutable access from a ShapeRef");
     }
 }

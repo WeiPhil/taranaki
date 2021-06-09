@@ -53,9 +53,9 @@ impl Environment {
     pub fn new(config: EnvironmentConfig) -> Environment {
         let env_map = BitmapTexture::new(BitmapTextureConfig::new(
             config.filename,
-            config.uv_transform,
             config.rescale,
             config.format,
+            config.uv_transform,
         ));
 
         // Create mipmap for hierarchicalwarp

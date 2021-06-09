@@ -28,10 +28,10 @@ pub struct Bitmap {
 
 gen_struct_config!(BitmapConfig for Bitmap, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
-    transform: Transform2Config where "default_transform" = Transform2Config::default(),
     rescale: Float where "default_rescale" = 1.0,
     #[serde(deserialize_with="from_data_format")]
     format : DataFormat where "default_format" = DataFormat::Auto,
+    transform: Transform2Config where "default_transform" = Transform2Config::default(),
 });
 
 impl Bitmap {

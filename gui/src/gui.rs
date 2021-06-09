@@ -460,6 +460,14 @@ impl Gui {
 
             ui.separator();
 
+            if ui.button("TEST").clicked() {
+                let mut aquired_render_job = gui_config.render_job.take().unwrap();
+                aquired_render_job.set_testing(2.0);
+                gui_config.render_job = Some(aquired_render_job);
+            }
+
+            ui.separator();
+
             ui.vertical_centered_justified(|ui| {
                 if ui.button("❌ Quit").clicked() {
                     render_should_stop.store(true, AtomicOrdering::Relaxed);

@@ -63,6 +63,7 @@ impl RenderJob {
         samples_per_progression: usize,
     ) -> RenderJob {
         let (scene, film) = TnkiParser::load_scene(&scene_filename);
+        let samples_per_progression = samples_per_progression.min(scene.sampler.sample_count());
 
         // This is only used to get an estimate of the overall progress and should not be used for other purpose
         let num_blocks_samples = (film.sampling_bounds.extent().fold(1, |acc, val| {
@@ -91,6 +92,28 @@ impl RenderJob {
             single_threaded: self.single_threaded,
             samples_per_progression: self.samples_per_progression,
             num_blocks_samples: self.num_blocks_samples,
+        }
+    }
+
+    pub fn set_testing(&mut self, test_value: Float) {
+        use crate::shapes::ShapePlugin;
+        for shape in self.scene.kdtree.shapes() {
+            // println!(
+            //     "strong : {}, weak : {}",
+            //     Arc::strong_count(shape),
+            //     Arc::weak_count(shape),
+            // );
+            let mut_shape = unsafe { Arc::get_mut_unchecked(shape) };
+
+            println!(
+                "bsdf : strong : {}, weak : {}",
+                Arc::strong_count(mut_shape.get_bsdf_mut()),
+                Arc::weak_count(mut_shape.get_bsdf_mut()),
+            );
+
+            let mut_bsdf = Arc::get_mut(mut_shape.get_bsdf_mut()).unwrap();
+
+            println!("{:?}", mut_bsdf);
         }
     }
 

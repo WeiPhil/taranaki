@@ -260,6 +260,10 @@ impl ShapePlugin for Rectangle {
             panic!("Can't convert the pdf to {:?}", rec.measure);
         }
     }
+
+    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+        &mut self.bsdf
+    }
 }
 
 impl Debug for Rectangle {

@@ -7,7 +7,7 @@ use crate::{
         vector::*,
         Float,
     },
-    bsdfs::{BsdfConfig, DiffuseConfig},
+    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     shapes::instance::InstanceConfig,
@@ -166,6 +166,10 @@ impl ShapePlugin for Cube {
 
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
         self.0.pdf_direct(direct_light_rec)
+    }
+
+    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+        self.0.get_bsdf_mut()
     }
 }
 

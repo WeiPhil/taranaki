@@ -40,10 +40,10 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     ext_ior : Float where "default_ext_ior" = 1.000277 ,
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float where "default_int_ior" = 1.5046 ,
+    /// Microfacet distribution model used
+    distribution : String where "default_distribution" = String::from("ggx"),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
-    /// Microfacet distribution model used
-    distribution : String where "default_distribution" = String::from("ggx")
 });
 
 impl RoughPlastic {
@@ -246,6 +246,11 @@ impl BsdfPlugin for RoughPlastic {
 
 impl Debug for RoughPlastic {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "RoughPlastic []",)
+        fmt.debug_struct("RoughPlastic")
+            .field("albedo", &self.albedo)
+            .field("ks", &self.ks)
+            .field("eta", &self.eta)
+            .field("micro_dist", &self.micro_dist)
+            .finish()
     }
 }
