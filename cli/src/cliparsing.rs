@@ -18,13 +18,14 @@ pub fn parse_command_line() -> RenderJob {
                 .takes_value(true),
         )
         .arg(
-            Arg::new("batch")
+            Arg::new("samples_per_progression")
                 .short('b')
-                .long("batch")
-                .about("Batch rendering? (instead of progressive)")
+                .long("samples_per_progression")
+                .about("Samples per pixel per block")
+                .default_value("16")
         )
         .arg(
-            Arg::new("singlethreaded")
+            Arg::new("single_threaded")
                 .short('t')
                 .long("singlethreaded")
                 .about("Use only one core?")
@@ -41,10 +42,16 @@ pub fn parse_command_line() -> RenderJob {
     // Required set to true, it's safe unwrapping
     let scene_filename = PathBuf::from(matches.value_of("scene_filename").unwrap());
 
-    let singlethreaded: bool = matches.occurrences_of("singlethreaded") > 0;
-    let batched: bool = matches.occurrences_of("batch") > 0;
+    let single_threaded = matches.occurrences_of("single_threaded") > 0;
+    let samples_per_progression = matches.value_of("samples_per_progression").unwrap();
+    let samples_per_progression = match samples_per_progression.parse::<usize>() {
+        Ok(number) => number,
+        Err(parse_error) => {
+            panic!("samples_per_progression parsing error : {:?}", parse_error);
+        }
+    };
 
-    let output_filename: PathBuf = match matches.value_of("output") {
+    let output_filename = match matches.value_of("output") {
         Some(output_filename) => {
             let mut output_filename = PathBuf::from(output_filename);
             match output_filename.extension() {
@@ -74,5 +81,10 @@ pub fn parse_command_line() -> RenderJob {
     // setting the logger verbosity
     std::env::set_var("TARANAKI_LOG_LEVEL", log_level);
 
-    RenderJob::new(scene_filename, output_filename, singlethreaded, !batched)
+    RenderJob::new(
+        scene_filename,
+        output_filename,
+        single_threaded,
+        samples_per_progression,
+    )
 }

@@ -36,7 +36,7 @@ pub struct MultiSceneConfig {
 
 impl TnkiParser {
     /// Loads a scene from a scene configuration files
-    pub fn load_scene_from_config(config: SceneConfig) -> (Arc<Scene>, Arc<Film>) {
+    pub fn load_scene_from_config(config: SceneConfig) -> (Scene, Arc<Film>) {
         let sensor: Sensor = config.sensor.into();
 
         let integrator = Integrator::Sampling(config.integrator.into());
@@ -68,7 +68,7 @@ impl TnkiParser {
 
         scene.init();
 
-        (Arc::new(scene), film)
+        (scene, film)
     }
 
     /**
@@ -76,7 +76,7 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_scene(filename: &Path) -> (Arc<Scene>, Arc<Film>) {
+    pub fn load_scene(filename: &Path) -> (Scene, Arc<Film>) {
         info!("Loading scene from {:?}..", &filename);
 
         let toml_string =
@@ -117,7 +117,7 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_multi_scene(filename: &Path) -> Vec<(Arc<Scene>, Arc<Film>)> {
+    pub fn load_multi_scene(filename: &Path) -> Vec<(Scene, Arc<Film>)> {
         info!("Loading multiple scenes from {:?}..", &filename);
 
         let toml_string =

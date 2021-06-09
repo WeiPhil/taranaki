@@ -19,6 +19,7 @@ use taranaki_core::{
     base::vector::Vector2f,
     film::Film,
     renderer::{render, RenderJob, TnkiEvent},
+    samplers::SamplerPlugin,
 };
 
 #[derive(Copy, Clone)]
@@ -181,7 +182,7 @@ impl Gui {
                             filename,
                             output_filename,
                             aquired_render_job.single_threaded,
-                            aquired_render_job.progressive,
+                            aquired_render_job.samples_per_progression,
                         ));
                     }
                     TnkiEvent::TextureUpdate(render_texture_data) => {
@@ -333,20 +334,8 @@ impl Gui {
                     ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
 
                     if ui.button(" 🗁 Open Scene ").clicked() {
-                        let file_dialog = rfd::AsyncFileDialog::new()
-                            .add_filter("taranaki", &["tnki"])
-                            .set_parent(display.gl_window().window())
-                            .pick_file();
                         let event_loop_proxy = event_loop_proxy.clone();
-                        executor.spawn_ok(async move {
-                            if let Some(file_handle) = file_dialog.await {
-                                event_loop_proxy
-                                    .send_event(TnkiEvent::LoadNewScene(
-                                        file_handle.path().to_path_buf(),
-                                    ))
-                                    .ok();
-                            }
-                        });
+                        Self::open_scene(executor, event_loop_proxy);
                     }
                     ui.separator();
                     if ui.button(" 💾 Save As.. ").clicked() {
@@ -372,23 +361,20 @@ impl Gui {
 
             ui.group(|ui| {
                 ui.vertical_centered(|ui| {
-
-                    ui.heading( "Scene Render");
+                    ui.heading("Scene Render");
 
                     ui.vertical_centered_justified(|ui| {
                         ui.vertical_centered_justified(|ui| {
                             ui.set_enabled(gui_config.render_job_handle.is_none());
                             if ui.button("▶ Start").clicked() {
                                 if gui_config.render_job_handle.is_none() {
-                                    let aquired_render_job =
-                                        gui_config.render_job.take().unwrap();
+                                    let aquired_render_job = gui_config.render_job.take().unwrap();
 
                                     gui_config.render_job =
                                         Some(aquired_render_job.clone_and_clear_film());
                                     *active_film = Some(aquired_render_job.film.clone());
 
-                                    render_should_stop
-                                        .store(false, AtomicOrdering::Relaxed);
+                                    render_should_stop.store(false, AtomicOrdering::Relaxed);
                                     let render_should_stop = render_should_stop.clone();
                                     let event_loop_proxy = event_loop_proxy.clone();
                                     gui_config.render_job_handle =
@@ -397,7 +383,7 @@ impl Gui {
                                                 aquired_render_job,
                                                 render_should_stop,
                                                 None,
-                                                Some(event_loop_proxy)
+                                                Some(event_loop_proxy),
                                             );
                                         }));
                                     *update_render_texture = true;
@@ -417,11 +403,12 @@ impl Gui {
                 });
 
                 ui.vertical_centered_justified(|ui| {
-                    let num_blocks_samples = if let Some(render_job) = gui_config.render_job.as_ref(){
-                        render_job.num_blocks_samples()
-                    }else{
-                        0
-                    };
+                    let num_blocks_samples =
+                        if let Some(render_job) = gui_config.render_job.as_ref() {
+                            render_job.num_blocks_samples()
+                        } else {
+                            1
+                        };
                     let percentage = 100.0 * *progress as f32 / num_blocks_samples as f32;
 
                     let (mut rect, _response) =
@@ -445,28 +432,27 @@ impl Gui {
                             egui::Stroke::new(2.0, egui::Color32::WHITE),
                         );
                     }
-                    if *progress == num_blocks_samples{
-                        event_loop_proxy
-                                    .send_event(TnkiEvent::EndRenderJob)
-                                    .ok();
-                    }
                     ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
                 });
             });
 
             ui.separator();
 
-            if let Some(mut render_job) = gui_config.render_job.take(){
-                let progressive = &mut render_job.progressive;
+            if let Some(mut render_job) = gui_config.render_job.take() {
+                let samples_per_progression = &mut render_job.samples_per_progression;
+                let sample_count = render_job.scene.sampler.sample_count();
                 egui::CollapsingHeader::new("Render Configuration")
                     .default_open(true)
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label("Mode : ").on_hover_text(
-                                "Changes the rendering mode to either progressive or batch for the next render.",
+                            ui.label("Samples per progression: ").on_hover_text(
+                                "Changes the number of samples per pixel used per iteration.",
                             );
-                            ui.selectable_value(progressive, true, "Progressive");
-                            ui.selectable_value(progressive, false, "Batch");
+                            ui.add(
+                                egui::DragValue::new(samples_per_progression)
+                                    .speed(0.5)
+                                    .clamp_range(1..=sample_count),
+                            );
                         });
                     });
                 gui_config.render_job = Some(render_job);
@@ -477,10 +463,7 @@ impl Gui {
             ui.vertical_centered_justified(|ui| {
                 if ui.button("❌ Quit").clicked() {
                     render_should_stop.store(true, AtomicOrdering::Relaxed);
-                    gui_config
-                        .render_job_handle
-                        .take()
-                        .map(JoinHandle::join);
+                    gui_config.render_job_handle.take().map(JoinHandle::join);
                     gui_config.quit = true;
                 }
             });
@@ -488,6 +471,38 @@ impl Gui {
         });
 
         egui.end_frame(&display)
+    }
+
+    // Both native_dialog and rdf are multi-plateform however both have some downsides.
+    // On linux system rfd uses gtk which is a huge dependency, native-dialog does not rely on gtk
+    // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only
+    // rfd offers async file dialog
+    #[cfg(target_os = "linux")]
+    fn open_scene(executor: &ThreadPool, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
+        let file_dialog = native_dialog::FileDialog::new()
+            .add_filter("taranaki", &["tnki"])
+            .show_open_single_file();
+        executor.spawn_ok(async move {
+            if let Ok(Some(file_handle)) = file_dialog {
+                event_loop_proxy
+                    .send_event(TnkiEvent::LoadNewScene(file_handle))
+                    .ok();
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn open_scene(executor: &ThreadPool, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
+        let file_dialog = rfd::AsyncFileDialog::new()
+            .add_filter("taranaki", &["tnki"])
+            .pick_file();
+        executor.spawn_ok(async move {
+            if let Some(file_handle) = file_dialog.await {
+                event_loop_proxy
+                    .send_event(TnkiEvent::LoadNewScene(file_handle.path().to_path_buf()))
+                    .ok();
+            }
+        });
     }
 
     fn draw_frame(
@@ -519,9 +534,6 @@ impl Gui {
         .to_logical(display.gl_window().window().scale_factor())
             as LogicalSize<f32>;
 
-        // Paint the gui
-        egui.paint(&display, &mut frame, shapes);
-
         // Draw the render texture and the progress quads
         if let Some(film) = &active_film {
             let (scale_x, scale_y) = (
@@ -535,10 +547,9 @@ impl Gui {
 
             let win_aspect_ratio = (win_size.width - render_texture_padding.x)
                 / (win_size.height - render_texture_padding.y);
-            let cam_aspect_ratio = film.aspect_ratio;
 
             #[rustfmt::skip]
-            let to_frame = if win_aspect_ratio > cam_aspect_ratio{
+            let to_frame = if win_aspect_ratio > film.aspect_ratio{
                 [[(win_size.height-render_texture_padding.y)/win_size.width * film.aspect_ratio, 0.0, 0.0, 0.0],
                 [0.0, scale_y, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
@@ -585,6 +596,9 @@ impl Gui {
                     .unwrap();
             }
         }
+
+        // Paint the gui
+        egui.paint(&display, &mut frame, shapes);
 
         frame.finish().unwrap();
     }

@@ -44,14 +44,14 @@ pub struct RenderJob {
     /// Ouput path of the render
     pub output_filename: PathBuf,
     /// Use single threaded? (debug)
-    pub scene: Arc<Scene>,
+    pub scene: Scene,
     /// Film
     pub film: Arc<Film>,
     /// Use single threaded? (debug)
     pub single_threaded: bool,
-    /// Use progressive rendering
-    pub progressive: bool,
-    /// Number of blocks * spp to process in total
+    /// The number of samples per pixel per block
+    pub samples_per_progression: usize,
+    /// The number of block times the sample count (only used to indicate progress)
     num_blocks_samples: usize,
 }
 
@@ -60,10 +60,11 @@ impl RenderJob {
         scene_filename: PathBuf,
         output_filename: PathBuf,
         single_threaded: bool,
-        progressive: bool,
+        samples_per_progression: usize,
     ) -> RenderJob {
         let (scene, film) = TnkiParser::load_scene(&scene_filename);
 
+        // This is only used to get an estimate of the overall progress and should not be used for other purpose
         let num_blocks_samples = (film.sampling_bounds.extent().fold(1, |acc, val| {
             acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
         }) * scene.sampler.sample_count() as UInt) as usize;
@@ -74,8 +75,8 @@ impl RenderJob {
             scene,
             film,
             single_threaded,
-            progressive,
-            num_blocks_samples,
+            samples_per_progression,
+            num_blocks_samples: num_blocks_samples,
         }
     }
 
@@ -88,21 +89,13 @@ impl RenderJob {
             scene: self.scene.clone(),
             film: Arc::new(cleared_film),
             single_threaded: self.single_threaded,
-            progressive: self.progressive,
+            samples_per_progression: self.samples_per_progression,
             num_blocks_samples: self.num_blocks_samples,
         }
     }
 
     pub fn num_blocks_samples(&self) -> usize {
         self.num_blocks_samples
-    }
-
-    pub fn set_progressive(&mut self, progressive: bool) {
-        self.progressive = progressive;
-    }
-
-    pub fn set_single_threaded(&mut self, single_threaded: bool) {
-        self.single_threaded = single_threaded;
     }
 
     pub fn set_output_filename(&mut self, output_filename: PathBuf) {
@@ -136,30 +129,16 @@ impl Renderer {
         let mut bitmap = {
             let inv_res = self.film().inv_resolution;
 
-            let progressive_mode = self.render_job.progressive;
-            let sample_per_block = if progressive_mode {
-                1
-            } else {
-                self.scene().sampler.sample_count()
-            };
+            let samples_per_progression = self.render_job.samples_per_progression;
 
-            let mut film_block_generator = if progressive_mode {
-                FilmBlockGenerator::new_progressive(
-                    &self.film(),
-                    &self.scene().sampler,
-                    self.film().filter.clone(),
-                    self.film().sampling_bounds.clone(),
-                    self.film().bounds.clone(),
-                )
-            } else {
-                FilmBlockGenerator::new_batch(
-                    &self.film(),
-                    &self.scene().sampler,
-                    self.film().filter.clone(),
-                    self.film().sampling_bounds.clone(),
-                    self.film().bounds.clone(),
-                )
-            };
+            let mut film_block_generator = FilmBlockGenerator::new(
+                &self.film(),
+                &self.scene().sampler,
+                self.film().filter.clone(),
+                self.film().sampling_bounds.clone(),
+                self.film().bounds.clone(),
+                samples_per_progression,
+            );
 
             match &self.scene().integrator {
                 Integrator::Sampling(integrator) => {
@@ -176,13 +155,16 @@ impl Renderer {
                                     sampler,
                                     integrator,
                                     inv_res,
-                                    sample_per_block,
+                                    samples_per_progression,
                                     &proxy,
                                 )?;
 
                                 self.film().merge_film_block(rendered_block);
                                 if let Some(progress) = &self.cli_progress {
-                                    progress.fetch_add(sample_per_block, AtomicOrdering::Relaxed);
+                                    progress.fetch_add(
+                                        samples_per_progression,
+                                        AtomicOrdering::Relaxed,
+                                    );
                                 }
 
                                 Ok(())
@@ -192,7 +174,7 @@ impl Renderer {
                         // Multi-Threaded
                         ParallelIterator::try_for_each_with(
                             film_block_generator,
-                            proxy,
+                            proxy.clone(),
                             |proxy, (film_block, sampler)| -> Result<(), TnkiEvent> {
                                 // Render a single progression for a block
                                 let rendered_block = self.render_block(
@@ -200,13 +182,16 @@ impl Renderer {
                                     sampler,
                                     integrator,
                                     inv_res,
-                                    sample_per_block,
+                                    samples_per_progression,
                                     &proxy,
                                 )?;
 
                                 self.film().merge_film_block(rendered_block);
                                 if let Some(progress) = &self.cli_progress {
-                                    progress.fetch_add(sample_per_block, AtomicOrdering::Relaxed);
+                                    progress.fetch_add(
+                                        samples_per_progression,
+                                        AtomicOrdering::Relaxed,
+                                    );
                                 }
 
                                 Ok(())
@@ -237,6 +222,11 @@ impl Renderer {
             DataFormat::Auto == self.film().output_format,
         );
 
+        // Inform the gui about the termination
+        if let Some(proxy) = proxy {
+            proxy.send_event(TnkiEvent::EndRenderJob).ok();
+        }
+
         info!("Done!");
     }
 
@@ -246,7 +236,7 @@ impl Renderer {
         mut sampler: Sampler,
         integrator: &SamplingIntegrator,
         inv_res: Vector2f, // TODO:remove
-        sample_count: usize,
+        samples_per_progression: usize,
         proxy: &Option<EventLoopProxy<TnkiEvent>>,
     ) -> Result<FilmBlock<'film>, TnkiEvent> {
         // Send progress info
@@ -258,9 +248,10 @@ impl Renderer {
                 )))
                 .ok();
         }
+
         for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
             for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
-                for _ in 0..sample_count {
+                for _ in 0..samples_per_progression {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
                     let mut ray = self.scene().sensor.sample_ray(
@@ -287,7 +278,7 @@ impl Renderer {
         if let Some(proxy) = proxy {
             proxy
                 .send_event(TnkiEvent::BlockFinished((
-                    sample_count,
+                    samples_per_progression,
                     std::thread::current().id(),
                 )))
                 .ok();
@@ -296,7 +287,7 @@ impl Renderer {
         Ok(film_block)
     }
 
-    pub fn scene(&self) -> &Arc<Scene> {
+    pub fn scene(&self) -> &Scene {
         &self.render_job.scene
     }
 

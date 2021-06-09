@@ -30,8 +30,11 @@ pub trait SamplerPlugin {
     /// Samples a random index in the specified range
     fn in_range(&mut self, range: Range<usize>) -> usize;
 
-    /// Returns the configured number of samples
+    /// Returns the configured number of samples per pixels
     fn sample_count(&self) -> usize;
+
+    /// Sets the samples per pixel to the specified value
+    fn set_sample_count(&mut self, spp: usize);
 
     /// Returns a clone of that sampler with a specific seed
     fn clone_with(&self, seed: u64) -> Sampler;

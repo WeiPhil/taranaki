@@ -46,6 +46,10 @@ impl SamplerPlugin for Independent {
         self.sample_count
     }
 
+    fn set_sample_count(&mut self, spp: usize) {
+        self.sample_count = spp;
+    }
+
     fn in_range(&mut self, range: Range<usize>) -> usize {
         self.rng.in_range(range)
     }
@@ -62,6 +66,9 @@ impl SamplerPlugin for Independent {
 
 impl Debug for Independent {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Sampler::Independent [ seed = {} ]", self.seed)
+        fmt.debug_struct("Sampler::Independent ")
+            .field("seed", &self.seed)
+            .field("sample_count", &self.sample_count)
+            .finish()
     }
 }

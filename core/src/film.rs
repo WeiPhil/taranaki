@@ -467,13 +467,19 @@ struct FilmBlockGeneratorMutData {
 }
 
 impl<'sampler> FilmBlockGenerator<'sampler> {
-    pub fn new_batch(
+    pub fn new(
         film: &'sampler Film,
         sampler: &'sampler Sampler,
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
+        samples_per_progression: usize,
     ) -> FilmBlockGenerator<'sampler> {
+        let mut spp = sampler.sample_count();
+        if spp % samples_per_progression != 0 {
+            spp = (spp + samples_per_progression) - (spp % samples_per_progression);
+            warn!("The total number of samples per pixels (spp) has to be a multiple of the number of spp per block : rounding up the total spp to {}",spp);
+        };
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
@@ -489,44 +495,10 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             sampling_bounds,
             film_bounds,
             num_blocks,
-            total_num_blocks: num_blocks.x * num_blocks.y,
+            total_num_blocks: num_blocks.x * num_blocks.y * (spp / samples_per_progression) as UInt,
             mutable_data: Mutex::new(FilmBlockGeneratorMutData {
                 processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
-                num_rounds_left: 1,
-                current_direction: 0,
-                left_steps: 1,
-                nexmax_t_steps: 1,
-                round_blocks_left: num_blocks.x * num_blocks.y,
-            }),
-        }
-    }
-
-    pub fn new_progressive(
-        film: &'sampler Film,
-        sampler: &'sampler Sampler,
-        filter: RecFilter,
-        sampling_bounds: Bbox2i,
-        film_bounds: Bbox2i,
-    ) -> FilmBlockGenerator<'sampler> {
-        // Compute number of tiles to use for parallel rendering
-        let sampling_extent = sampling_bounds.extent();
-
-        let num_blocks = Point2u::new(
-            (sampling_extent.x as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
-            (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
-        );
-
-        FilmBlockGenerator {
-            film,
-            sampler,
-            filter,
-            sampling_bounds,
-            film_bounds,
-            num_blocks,
-            total_num_blocks: num_blocks.x * num_blocks.y * sampler.sample_count() as UInt,
-            mutable_data: Mutex::new(FilmBlockGeneratorMutData {
-                processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
-                num_rounds_left: sampler.sample_count() as UInt,
+                num_rounds_left: (spp / samples_per_progression) as UInt,
                 current_direction: 0,
                 left_steps: 1,
                 nexmax_t_steps: 1,
