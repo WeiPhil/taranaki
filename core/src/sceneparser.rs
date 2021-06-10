@@ -1,82 +1,22 @@
 use crate::{
     emitters::{Emitter, EmitterConfig},
-    film::Film,
-    integrators::{Integrator, SamplingIntegratorConfig},
-    samplers::SamplerConfig,
-    scene::Scene,
-    sensors::Sensor,
-    sensors::SensorConfig,
-    sensors::SensorPlugin,
+    scene::{MultiSceneConfig, Scene, SceneConfig},
     shapes::Shape,
     shapes::ShapeConfig,
     shapes::*,
 };
 
-use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, sync::Arc};
 
-pub struct TnkiParser;
+pub struct SceneParser;
 
-/// Structure used to parse a single scene
-#[derive(Deserialize, Serialize, Debug)]
-pub struct SceneConfig {
-    name: String,
-    sampler: SamplerConfig,
-    integrator: SamplingIntegratorConfig,
-    sensor: SensorConfig,
-    shape: Vec<ShapeConfig>,
-    emitter: Option<Vec<EmitterConfig>>,
-}
-
-/// Structure used to parse multiples scenes in a single file
-#[derive(Deserialize, Serialize, Debug)]
-pub struct MultiSceneConfig {
-    scene: Vec<SceneConfig>,
-}
-
-impl TnkiParser {
-    /// Loads a scene from a scene configuration files
-    pub fn load_scene_from_config(config: SceneConfig) -> (Scene, Arc<Film>) {
-        let sensor: Sensor = config.sensor.into();
-
-        let integrator = Integrator::Sampling(config.integrator.into());
-
-        let sampler = config.sampler.into();
-
-        let film = sensor.film();
-
-        let mut scene = Scene::new_empty(config.name, sensor, integrator, sampler);
-
-        // Parse all shapes and associated instances
-        for shape_config in config.shape {
-            let shapes_emitters = TnkiParser::parse_shape_config(shape_config);
-
-            for (shape, optional_emitter) in shapes_emitters {
-                scene.add_shape(shape);
-                if let Some(emitter) = optional_emitter {
-                    scene.add_emitter(emitter);
-                }
-            }
-        }
-
-        // Parse all emitters (which are not associated with a shape)
-        if let Some(emitter_configs) = config.emitter {
-            for emitter_config in emitter_configs {
-                scene.add_emitter(Arc::new(emitter_config.into()));
-            }
-        }
-
-        scene.init();
-
-        (scene, film)
-    }
-
+impl SceneParser {
     /**
-     *  Loads a .tnki scene file and builds a new scene and associated film.
+     *  Parses a .tnki scene file and builds a new scene and associated film.
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_scene(filename: &Path) -> (Scene, Arc<Film>) {
+    pub fn parse_scene_from_file(filename: &Path) -> Scene {
         info!("Loading scene from {:?}..", &filename);
 
         let toml_string =
@@ -96,7 +36,7 @@ impl TnkiParser {
         let config: SceneConfig = toml::from_str(&toml_string).unwrap();
         let scene_name = config.name.clone();
 
-        let (scene, film) = TnkiParser::load_scene_from_config(config);
+        let scene = Scene::new(config);
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
@@ -109,7 +49,7 @@ impl TnkiParser {
         }
         debug!("\n{:#?}", scene);
 
-        (scene, film)
+        scene
     }
 
     /**
@@ -117,7 +57,7 @@ impl TnkiParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn load_multi_scene(filename: &Path) -> Vec<(Scene, Arc<Film>)> {
+    pub fn parse_multi_scene_from_file(filename: &Path) -> Vec<Scene> {
         info!("Loading multiple scenes from {:?}..", &filename);
 
         let toml_string =
@@ -141,14 +81,14 @@ impl TnkiParser {
 
         for config in multi_scene_config.scene {
             let scene_name = config.name.clone();
-            let scene_film = TnkiParser::load_scene_from_config(config);
+            let scene = Scene::new(config);
 
             match scene_name.as_ref() {
                 "" => info!("Scene loaded!"),
                 name => info!("Scene loaded! ({})", name),
             }
 
-            scenes.push(scene_film);
+            scenes.push(scene);
         }
 
         std::env::set_current_dir(current_working_dir)
@@ -157,7 +97,9 @@ impl TnkiParser {
         scenes
     }
 
-    fn parse_shape_config(shape_config: ShapeConfig) -> Vec<(Arc<Shape>, Option<Arc<Emitter>>)> {
+    pub fn parse_shape_config(
+        shape_config: ShapeConfig,
+    ) -> Vec<(Arc<Shape>, Option<Arc<Emitter>>)> {
         macro_rules! parse_shapes_with_instances {
             ($($shapevariant:ident),+) => {
                 {

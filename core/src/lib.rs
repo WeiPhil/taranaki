@@ -33,7 +33,7 @@ pub mod kdtree;
 pub mod lighthierarchy;
 pub mod measured;
 pub mod mediums;
-pub mod parser;
+pub mod sceneparser;
 pub mod phases;
 pub mod renderer;
 pub mod samplers;

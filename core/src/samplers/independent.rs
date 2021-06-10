@@ -15,20 +15,29 @@ pub struct Independent {
     rng: Pcg32,
     seed: u64,
     sample_count: usize,
+    samples_per_progression: usize,
 }
 
 gen_struct_config!(IndependentConfig for Independent, {
     seed: u64 where "default_seed" = 0,
     sample_count: usize where "default_sample_count" = 128,
+    samples_per_progression: usize where "default_samples_per_progression" = 0,
 });
 
 impl Independent {
     /// Creates a new independent sampler from a seed value
     pub fn new(config: IndependentConfig) -> Self {
+        // The special value of 0 indicates the max sample count
+        let samples_per_progression = if config.samples_per_progression == 0 {
+            config.sample_count
+        } else {
+            config.samples_per_progression
+        };
         Independent {
             rng: Pcg32::from(config.seed),
             seed: config.seed,
             sample_count: config.sample_count,
+            samples_per_progression,
         }
     }
 }
@@ -50,6 +59,21 @@ impl SamplerPlugin for Independent {
         self.sample_count = spp;
     }
 
+    /// Returns the configured samples per pixel
+    fn samples_per_progression(&self) -> usize {
+        self.samples_per_progression
+    }
+
+    /// Sets the samples per pixel to the specified value
+    fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
+        if samples_per_progression > self.sample_count {
+            warn!("Can't set a higher samples per progression than total sample count! Setting maximum value.");
+            self.samples_per_progression = self.sample_count;
+        } else {
+            self.samples_per_progression = samples_per_progression;
+        }
+    }
+
     fn in_range(&mut self, range: Range<usize>) -> usize {
         self.rng.in_range(range)
     }
@@ -58,7 +82,8 @@ impl SamplerPlugin for Independent {
         Independent {
             rng: Pcg32::from(seed),
             seed,
-            sample_count: self.sample_count(),
+            sample_count: self.sample_count,
+            samples_per_progression: self.samples_per_progression,
         }
         .into()
     }

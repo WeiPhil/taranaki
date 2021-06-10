@@ -1,15 +1,17 @@
-use crate::{
-    base::ray::Ray,
-    base::{bbox::Bbox3f, ray::ShadowRay, records::ItsRecord},
-    emitters::Emitter,
-    integrators::Integrator,
-    kdtree::KdTree,
-    lighthierarchy::LightHierarchy,
-    samplers::Sampler,
-    sensors::Sensor,
-    shapes::Shape,
-};
+use crate::{base::ray::Ray, base::{bbox::Bbox3f, ray::ShadowRay, records::ItsRecord}, kdtree::KdTree, lighthierarchy::LightHierarchy, sceneparser::SceneParser};
 use std::{fmt::Debug, sync::Arc};
+
+use crate::{
+    emitters::{Emitter, EmitterConfig},
+    integrators::{Integrator, SamplingIntegratorConfig},
+    samplers::{Sampler,SamplerConfig},
+    sensors::Sensor,
+    sensors::SensorConfig,
+    shapes::Shape,
+    shapes::ShapeConfig,
+};
+
+use serde::{Deserialize, Serialize};
 
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
@@ -35,9 +37,32 @@ pub struct Scene {
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
+    /// A list of all the shapes present in the scene including instanced ones
     shapes: Vec<Arc<Shape>>,
 
+    /// A list of all the shapes
     emitters: Vec<Arc<Emitter>>,
+
+    config : SceneConfig,
+
+    initialised : bool,
+}
+
+/// Scene Configuration structure reprensenting a deserialised tnki file
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub struct SceneConfig {
+    pub name: String,
+    pub sampler: SamplerConfig,
+    pub integrator: SamplingIntegratorConfig,
+    pub sensor: SensorConfig,
+    pub shape: Vec<ShapeConfig>,
+    pub emitter: Option<Vec<EmitterConfig>>,
+}
+
+/// Structure used to parse multiples scenes in a single file
+#[derive(Deserialize, Serialize, Debug)]
+pub struct MultiSceneConfig {
+    pub scene: Vec<SceneConfig>,
 }
 
 /// A trait that can be implemented by members of the scene.
@@ -52,14 +77,16 @@ where
 }
 
 impl Scene {
-    pub fn new_empty(
-        name: String,
-        sensor: Sensor,
-        integrator: Integrator,
-        sampler: Sampler,
-    ) -> Scene {
-        Scene {
-            name,
+
+    /// Creates a new scene from a scene configuration
+    pub fn new(config : SceneConfig) -> Scene{
+        let config_clone = config.clone();
+        let sensor: Sensor = config.sensor.into();
+        let integrator = Integrator::Sampling(config.integrator.into());
+        let sampler = config.sampler.into();
+
+        let mut scene = Scene {
+            name : config.name,
             sensor,
             integrator,
             sampler,
@@ -67,7 +94,32 @@ impl Scene {
             lighthierarchy: LightHierarchy::default(),
             shapes: Vec::new(),
             emitters: Vec::new(),
+            config : config_clone,
+            initialised : false,
+        };
+
+        // Parse all shapes and associated instances
+        for shape_config in config.shape {
+        let shapes_emitters = SceneParser::parse_shape_config(shape_config);
+
+            for (shape, optional_emitter) in shapes_emitters {
+                scene.add_shape(shape);
+                if let Some(emitter) = optional_emitter {
+                    scene.add_emitter(emitter);
+                }
+            }
         }
+    
+        // Parse all emitters (which are not associated with a shape)
+        if let Some(emitter_configs) = config.emitter {
+            for emitter_config in emitter_configs {
+                scene.add_emitter(Arc::new(emitter_config.into()));
+            }
+        }
+
+        scene.init();
+    
+        scene
     }
 
     /// Initializes the scene components and build the acceleration datastructure
@@ -79,6 +131,7 @@ impl Scene {
             unsafe { Arc::get_mut_unchecked(emitter).configure_with_scene(self) };
         }
         self.emitters = configured_emitters;
+        self.initialised = true;
     }
 
     ///Adds a shape to the scene and to the underlying acceleration datastructure
@@ -102,6 +155,18 @@ impl Scene {
 
     pub fn bbox(&self) -> Option<Bbox3f> {
         self.kdtree.bbox()
+    }
+
+    pub fn shapes(&self) -> &Vec<Arc<Shape>> {
+        &self.shapes
+    }
+
+    pub fn shapes_mut(&mut self) -> &mut Vec<Arc<Shape>> {
+        &mut self.shapes
+    }
+
+    pub fn config(&mut self) -> &mut Vec<Arc<Shape>> {
+        &mut self.shapes
     }
 }
 

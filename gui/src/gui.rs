@@ -1,6 +1,6 @@
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
-use log::warn;
+use log::{error, warn};
 use std::collections::HashMap;
 use std::{
     sync::Arc,
@@ -37,17 +37,28 @@ const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 pub struct Gui;
 
 pub struct GuiConfig {
-    pub quit: bool,
-    pub render_job_handle: Option<JoinHandle<()>>,
-    pub render_job: Option<RenderJob>,
+    pub should_quit: bool,
+    pub render_jobs: Vec<RenderJob>,
+    pub active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
+    pub last_completed_job: Option<Arc<RenderJob>>,
 }
 
 impl GuiConfig {
-    fn new(render_job: RenderJob) -> Self {
+    fn new(render_jobs: Vec<RenderJob>) -> Self {
         GuiConfig {
-            quit: false,
-            render_job_handle: None,
-            render_job: Some(render_job),
+            should_quit: false,
+            render_jobs: render_jobs,
+            active_render_job: None,
+            last_completed_job: None,
+        }
+    }
+
+    /// Returns a reference to current render job's film if any
+    pub fn active_film(&self) -> Option<&Film> {
+        if let Some((active_job, _)) = self.active_render_job.as_ref() {
+            Some(active_job.film())
+        } else {
+            None
         }
     }
 }
@@ -58,8 +69,8 @@ impl Gui {
         let event_loop = glium::glutin::event_loop::EventLoop::<TnkiEvent>::with_user_event();
         let wb = glium::glutin::window::WindowBuilder::new()
             .with_inner_size(glium::glutin::dpi::LogicalSize::new(
-                render_job.film.resolution.x as f32 + LEFT_PANEL_MAX_WIDTH - 4.0,
-                render_job.film.resolution.y as f32 + MENU_BAR_MAX_HEIGHT,
+                render_job.film().resolution.x as f32 + LEFT_PANEL_MAX_WIDTH - 4.0,
+                render_job.film().resolution.y as f32 + MENU_BAR_MAX_HEIGHT,
             ))
             .with_title("Taranaki");
         // Create the opengl context
@@ -86,8 +97,8 @@ impl Gui {
         let render_texture_draw_data = Self::render_texture_program_and_index_buffer(&display);
         let mut render_texture = glium::texture::Texture2d::empty(
             &display,
-            render_job.film.resolution.x as u32,
-            render_job.film.resolution.y as u32,
+            render_job.film().resolution.x as u32,
+            render_job.film().resolution.y as u32,
         )
         .unwrap();
         let mut update_render_texture = true;
@@ -98,8 +109,7 @@ impl Gui {
         let progress_quad_draw_data = Self::progress_quad_program_and_buffers(&display);
         let mut progress_quads_transforms = HashMap::new();
 
-        let mut gui_config = GuiConfig::new(render_job);
-        let mut active_film = None;
+        let mut gui_config = GuiConfig::new(vec![render_job]);
         // Uncomment for FPS count
         // let mut time = Instant::now();
         // let mut frame_count = 0;
@@ -130,18 +140,23 @@ impl Gui {
                     &mut gui_config,
                     &mut render_texture_padding,
                     &mut update_render_texture,
-                    &mut active_film,
                     render_should_stop.clone(),
                     &mut progress,
                     event_loop_proxy.clone(),
                     &executor,
                 );
 
+                // Either the current job or the last processed one is displayed
+                let active_film = gui_config.active_film().or(gui_config
+                    .last_completed_job
+                    .as_ref()
+                    .and_then(|job| Some(job.film())));
+
                 Self::draw_frame(
                     &display,
                     &mut egui,
                     shapes,
-                    &active_film,
+                    active_film,
                     &mut render_texture,
                     &render_texture_padding,
                     &render_texture_draw_data,
@@ -149,7 +164,7 @@ impl Gui {
                     &progress_quads_transforms,
                 );
 
-                *control_flow = if gui_config.quit {
+                *control_flow = if gui_config.should_quit {
                     glutin::event_loop::ControlFlow::Exit
                 } else if needs_repaint {
                     display.gl_window().window().request_redraw();
@@ -172,21 +187,22 @@ impl Gui {
                 }
                 Event::UserEvent(tnki_event) => match tnki_event {
                     TnkiEvent::LoadNewScene(filename) => {
+                        // TODO : Add to the list instead of killing the previous render
                         render_should_stop.store(true, AtomicOrdering::Relaxed);
-                        gui_config.render_job_handle.take().map(JoinHandle::join);
-                        let aquired_render_job = gui_config.render_job.take().unwrap();
+                        gui_config
+                            .active_render_job
+                            .take()
+                            .map(|(_, handle)| handle.join());
                         let mut output_filename = filename.clone();
                         output_filename.set_extension("exr");
-                        active_film = None;
-                        gui_config.render_job = Some(RenderJob::new(
+                        gui_config.render_jobs[0] = RenderJob::new(
                             filename,
                             output_filename,
-                            aquired_render_job.single_threaded,
-                            aquired_render_job.samples_per_progression,
-                        ));
+                            gui_config.render_jobs[0].single_threaded,
+                        );
                     }
                     TnkiEvent::TextureUpdate(render_texture_data) => {
-                        if let Some(film) = &active_film {
+                        if let Some(film) = gui_config.active_film() {
                             render_texture = glium::texture::Texture2d::with_format(
                                 &display,
                                 glium::texture::RawImage2d::from_raw_rgba(
@@ -203,7 +219,7 @@ impl Gui {
                         display.gl_window().window().request_redraw();
                     }
                     TnkiEvent::InProgress((bbox, thread_id)) => {
-                        if let Some(film) = &active_film {
+                        if let Some(film) = gui_config.active_film() {
                             // println!("bbox {:?}",bbox);
                             let extent = bbox.extent();
                             let quad_scale = Vector2f::new(
@@ -239,11 +255,14 @@ impl Gui {
                         if update_render_texture
                             && render_texture_update_time.elapsed() > Duration::from_millis(34)
                         {
-                            if let Some(film) = &active_film {
-                                let film_clone = film.clone();
+                            if let Some((active_render_job, _)) =
+                                gui_config.active_render_job.as_ref()
+                            {
                                 let event_loop_proxy = event_loop_proxy.clone();
+                                let active_render_job_ref = active_render_job.clone();
                                 executor.spawn_ok(async move {
-                                    let texture_data = film_clone
+                                    let texture_data = active_render_job_ref
+                                        .film()
                                         .pixel_data()
                                         .iter()
                                         .flat_map(|pixel| match pixel.try_read() {
@@ -269,7 +288,7 @@ impl Gui {
                     }
                     TnkiEvent::EndRenderJob => {
                         render_should_stop.store(true, AtomicOrdering::Relaxed);
-                        if let Some(film) = &active_film {
+                        if let Some(film) = gui_config.active_film() {
                             // Do a last (blocking) read of the film without try_lock
                             // to guarantee a correct framebuffer
                             let texture_data = film
@@ -302,7 +321,15 @@ impl Gui {
                             display.gl_window().window().request_redraw();
                         }
                         progress_quads_transforms.clear();
-                        gui_config.render_job_handle.take().map(JoinHandle::join);
+                        if let Some((ended_job, job_handle)) = gui_config.active_render_job.take() {
+                            gui_config.last_completed_job = Some(ended_job);
+                            if let Err(err) = job_handle.join() {
+                                error!(
+                                    "Something went wrong while ending the render job {:?}",
+                                    err
+                                );
+                            }
+                        }
                     }
                     _ => {}
                 },
@@ -318,7 +345,6 @@ impl Gui {
         gui_config: &mut GuiConfig,
         render_texture_padding: &mut Vector2f,
         update_render_texture: &mut bool,
-        active_film: &mut Option<Arc<Film>>,
         render_should_stop: Arc<AtomicBool>,
         progress: &mut usize,
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
@@ -343,7 +369,8 @@ impl Gui {
                     }
                     ui.add_space(2.0);
                 });
-                if let Some(render_job) = gui_config.render_job.as_ref() {
+                // TODO : add a ui list with the loaded scenes and only show the selected one
+                if let Some(render_job) = gui_config.render_jobs.first() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
@@ -365,36 +392,41 @@ impl Gui {
 
                     ui.vertical_centered_justified(|ui| {
                         ui.vertical_centered_justified(|ui| {
-                            ui.set_enabled(gui_config.render_job_handle.is_none());
+                            ui.set_enabled(gui_config.active_render_job.is_none());
                             if ui.button("▶ Start").clicked() {
-                                if gui_config.render_job_handle.is_none() {
-                                    let aquired_render_job = gui_config.render_job.take().unwrap();
-
-                                    gui_config.render_job =
-                                        Some(aquired_render_job.clone_and_clear_film());
-                                    *active_film = Some(aquired_render_job.film.clone());
-
+                                if gui_config.active_render_job.is_none()
+                                    && !gui_config.render_jobs.is_empty()
+                                {
+                                    // Make sure we reset the stop flag
                                     render_should_stop.store(false, AtomicOrdering::Relaxed);
+
+                                    // TODO : We just take the first, make this dependent on the selected scene when we add this feature
+                                    let active_render_job =
+                                        Arc::new(gui_config.render_jobs.first().unwrap().clone());
+
+                                    // Clone the needed references
                                     let render_should_stop = render_should_stop.clone();
                                     let event_loop_proxy = event_loop_proxy.clone();
-                                    gui_config.render_job_handle =
-                                        Some(std::thread::spawn(move || {
-                                            render(
-                                                aquired_render_job,
-                                                render_should_stop,
-                                                None,
-                                                Some(event_loop_proxy),
-                                            );
-                                        }));
+                                    let render_job = active_render_job.clone();
+                                    let render_job_handle = std::thread::spawn(move || {
+                                        render(
+                                            render_job,
+                                            render_should_stop,
+                                            None,
+                                            Some(event_loop_proxy),
+                                        );
+                                    });
+                                    gui_config.active_render_job =
+                                        Some((active_render_job, render_job_handle));
                                     *update_render_texture = true;
                                     *progress = 0;
                                 }
                             }
                         });
                         ui.vertical_centered_justified(|ui| {
-                            ui.set_enabled(gui_config.render_job_handle.is_some());
+                            ui.set_enabled(gui_config.active_render_job.is_some());
                             if ui.button("⏹ Stop").clicked() {
-                                if gui_config.render_job_handle.is_some() {
+                                if gui_config.active_render_job.is_some() {
                                     event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
                                 }
                             }
@@ -403,43 +435,56 @@ impl Gui {
                 });
 
                 ui.vertical_centered_justified(|ui| {
-                    let num_blocks_samples =
-                        if let Some(render_job) = gui_config.render_job.as_ref() {
-                            render_job.num_blocks_samples()
-                        } else {
-                            1
-                        };
-                    let percentage = 100.0 * *progress as f32 / num_blocks_samples as f32;
+                    if let Some(render_job) = gui_config
+                        .active_render_job
+                        .as_ref()
+                        .and_then(|pair| Some(&pair.0))
+                        .or(gui_config.last_completed_job.as_ref())
+                    {
+                        let num_blocks_samples = render_job.num_blocks_samples();
+                        let percentage = 100.0 * *progress as f32 / num_blocks_samples as f32;
 
-                    let (mut rect, _response) =
-                        ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
-                    ui.painter().rect(
-                        rect,
-                        5.0,
-                        egui::Color32::from_gray(64),
-                        egui::Stroke::new(2.0, egui::Color32::WHITE),
-                    );
-
-                    if *progress <= num_blocks_samples && percentage > 3.0 {
-                        let underlying_width = rect.width();
-                        rect.set_width(
-                            underlying_width * *progress as f32 / num_blocks_samples as f32,
-                        );
+                        let (mut rect, _response) =
+                            ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
                         ui.painter().rect(
                             rect,
                             5.0,
-                            egui::Color32::from_rgb(42, 84, 50),
+                            egui::Color32::from_gray(64),
                             egui::Stroke::new(2.0, egui::Color32::WHITE),
                         );
-                    }
-                    ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
+
+                        if *progress <= num_blocks_samples && percentage > 3.0 {
+                            let underlying_width = rect.width();
+                            rect.set_width(
+                                underlying_width * *progress as f32 / num_blocks_samples as f32,
+                            );
+                            ui.painter().rect(
+                                rect,
+                                5.0,
+                                egui::Color32::from_rgb(42, 84, 50),
+                                egui::Stroke::new(2.0, egui::Color32::WHITE),
+                            );
+                        }
+                        ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
+                    } else {
+                        let (rect, _response) =
+                            ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
+                        ui.painter().rect(
+                            rect,
+                            5.0,
+                            egui::Color32::from_gray(64),
+                            egui::Stroke::new(2.0, egui::Color32::WHITE),
+                        );
+                        ui.label("⏳ Progress : 0.0% \t");
+                    };
                 });
             });
 
             ui.separator();
 
-            if let Some(mut render_job) = gui_config.render_job.take() {
-                let samples_per_progression = &mut render_job.samples_per_progression;
+            if let Some(render_job) = gui_config.render_jobs.first_mut() {
+                let mut samples_per_progression =
+                    render_job.scene.sampler.samples_per_progression();
                 let sample_count = render_job.scene.sampler.sample_count();
                 egui::CollapsingHeader::new("Render Configuration")
                     .default_open(true)
@@ -449,30 +494,33 @@ impl Gui {
                                 "Changes the number of samples per pixel used per iteration.",
                             );
                             ui.add(
-                                egui::DragValue::new(samples_per_progression)
+                                egui::DragValue::new(&mut samples_per_progression)
                                     .speed(0.5)
                                     .clamp_range(1..=sample_count),
                             );
+                            render_job.set_samples_per_progression(samples_per_progression);
                         });
                     });
-                gui_config.render_job = Some(render_job);
             }
 
-            ui.separator();
+            // ui.separator();
 
-            if ui.button("TEST").clicked() {
-                let mut aquired_render_job = gui_config.render_job.take().unwrap();
-                aquired_render_job.set_testing(2.0);
-                gui_config.render_job = Some(aquired_render_job);
-            }
+            // if ui.button("TEST").clicked() {
+            //     if let Some(render_job) = gui_config.render_jobs.first_mut() {
+            //         render_job.set_testing(2.0);
+            //     }
+            // }
 
             ui.separator();
 
             ui.vertical_centered_justified(|ui| {
                 if ui.button("❌ Quit").clicked() {
                     render_should_stop.store(true, AtomicOrdering::Relaxed);
-                    gui_config.render_job_handle.take().map(JoinHandle::join);
-                    gui_config.quit = true;
+                    gui_config
+                        .active_render_job
+                        .take()
+                        .map(|(_, handle)| handle.join());
+                    gui_config.should_quit = true;
                 }
             });
             render_texture_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
@@ -517,7 +565,7 @@ impl Gui {
         display: &glium::Display,
         egui: &mut EguiGlium,
         shapes: Vec<egui::epaint::ClippedShape>,
-        active_film: &Option<Arc<Film>>,
+        active_film: Option<&Film>,
         render_texture: &mut glium::Texture2d,
         render_texture_padding: &Vector2f,
         render_texture_draw_data: &(Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
@@ -543,7 +591,7 @@ impl Gui {
             as LogicalSize<f32>;
 
         // Draw the render texture and the progress quads
-        if let Some(film) = &active_film {
+        if let Some(film) = active_film {
             let (scale_x, scale_y) = (
                 (win_size.width - render_texture_padding.x) / win_size.width,
                 (win_size.height - render_texture_padding.y) / win_size.height,

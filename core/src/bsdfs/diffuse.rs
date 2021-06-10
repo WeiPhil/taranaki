@@ -33,7 +33,6 @@ gen_struct_config!(DiffuseConfig for Diffuse, {
 impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(mut config: DiffuseConfig) -> Diffuse {
-        println!("{}", toml::to_string_pretty(&config).unwrap());
         if let TextureConfig::Bitmap(config) = &mut config.albedo {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;

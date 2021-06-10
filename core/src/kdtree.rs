@@ -283,10 +283,6 @@ impl KdTree {
         self.bbox.clone()
     }
 
-    pub fn shapes(&mut self) -> &mut Vec<Arc<Shape>> {
-        &mut self.shapes
-    }
-
     /** Adds a shape to the kd tree. Note that this does not update the kdtree dynamically.
      *  Only thread-safe references to every shape are stored in the BVH
      */

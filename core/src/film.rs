@@ -71,6 +71,29 @@ gen_struct_config!(FilmConfig for Film, {
     output_format: DataFormat where "default_output_format" = DataFormat::Auto,
 });
 
+/// To provide a clean film without possible loss of pixel data we always wipe its content
+/// To also copy the pixel data use the clone_with_data function instead
+impl Clone for Film {
+    fn clone(&self) -> Self {
+        let cleared_pixel_data = std::iter::repeat_with(|| RwLock::default())
+            .take((self.resolution.x * self.resolution.y) as usize)
+            .collect();
+        Film {
+            aspect_ratio: self.aspect_ratio,
+            resolution: self.resolution,
+            cropped_res: self.cropped_res,
+            inv_resolution: self.inv_resolution,
+            bounds: self.bounds.clone(),
+            sampling_bounds: self.sampling_bounds.clone(),
+            pixels: cleared_pixel_data,
+            filter: self.filter.clone(),
+            filter_table: self.filter_table.clone(),
+            output_format: self.output_format,
+            filter_extent: self.filter_extent,
+        }
+    }
+}
+
 impl Film {
     pub fn new(config: FilmConfig) -> Film {
         let resolution = Vector2u::new(config.width, config.height);
@@ -133,11 +156,19 @@ impl Film {
         }
     }
 
-    pub fn clone_and_clear_buffer(&self) -> Film {
-        let pixel_buffer: Vec<RwLock<Pixel>> =
-            std::iter::repeat_with(|| RwLock::new(Pixel::default()))
-                .take((self.resolution.x * self.resolution.y) as usize)
-                .collect();
+    /// This function allows to clone a film with its current pixel data, however, it is the user's
+    /// task to make sure the obtained data is consistent since it could be read and written by other threads
+    /// at the same time.
+    pub fn clone_with_data(&self) -> Film {
+        let pixel_data = self
+            .pixels
+            .iter()
+            .map(|pixel_lock| {
+                let pixel = pixel_lock.read();
+                RwLock::new(pixel.clone())
+            })
+            .collect();
+
         Film {
             aspect_ratio: self.aspect_ratio,
             resolution: self.resolution,
@@ -145,12 +176,18 @@ impl Film {
             inv_resolution: self.inv_resolution,
             bounds: self.bounds.clone(),
             sampling_bounds: self.sampling_bounds.clone(),
-            pixels: pixel_buffer,
+            pixels: pixel_data,
             filter: self.filter.clone(),
             filter_table: self.filter_table.clone(),
             output_format: self.output_format,
             filter_extent: self.filter_extent,
         }
+    }
+
+    pub fn clear(&mut self) {
+        self.pixels = std::iter::repeat_with(|| RwLock::default())
+            .take((self.resolution.x * self.resolution.y) as usize)
+            .collect();
     }
 
     /** Compute the discrete pixel bounds to which samples can contribute to from two points in floating point value.
@@ -451,6 +488,60 @@ pub struct FilmBlockGenerator<'film> {
     mutable_data: Mutex<FilmBlockGeneratorMutData>,
 }
 
+impl<'film> FilmBlockGenerator<'film> {
+    fn advance_block_generator(&self, mut_data: &mut spin::MutexGuard<FilmBlockGeneratorMutData>) {
+        mut_data.round_blocks_left -= 1;
+
+        if mut_data.round_blocks_left != 0 {
+            loop {
+                match mut_data.current_direction {
+                    0 => {
+                        mut_data.processed_block.x -= 1;
+                    }
+                    1 => {
+                        mut_data.processed_block.y += 1;
+                    }
+                    2 => {
+                        mut_data.processed_block.x += 1;
+                    }
+                    3 => {
+                        mut_data.processed_block.y -= 1;
+                    }
+                    _ => unreachable!(),
+                }
+
+                mut_data.left_steps -= 1;
+
+                if mut_data.left_steps == 0 {
+                    mut_data.current_direction = (mut_data.current_direction + 1) % 4;
+
+                    if mut_data.current_direction == 0 || mut_data.current_direction == 2 {
+                        mut_data.nexmax_t_steps += 1;
+                    }
+                    mut_data.left_steps = mut_data.nexmax_t_steps;
+                }
+
+                if mut_data.processed_block.x >= 0
+                    && mut_data.processed_block.y >= 0
+                    && mut_data.processed_block.x < self.num_blocks.x as Int
+                    && mut_data.processed_block.y < self.num_blocks.y as Int
+                {
+                    break;
+                }
+            }
+        } else {
+            // In case we finished a round reset the block generator for the next round
+            mut_data.num_rounds_left -= 1;
+            mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
+            mut_data.processed_block.x = self.num_blocks.x as Int / 2;
+            mut_data.processed_block.y = self.num_blocks.y as Int / 2;
+            mut_data.current_direction = 0;
+            mut_data.nexmax_t_steps = 1;
+            mut_data.left_steps = 1;
+        }
+    }
+}
+
 /// Internal data structure to hold
 struct FilmBlockGeneratorMutData {
     pub processed_block: Point2i,
@@ -473,13 +564,9 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
         filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
-        samples_per_progression: usize,
     ) -> FilmBlockGenerator<'sampler> {
-        let mut spp = sampler.sample_count();
-        if spp % samples_per_progression != 0 {
-            spp = (spp + samples_per_progression) - (spp % samples_per_progression);
-            warn!("The total number of samples per pixels (spp) has to be a multiple of the number of spp per block : rounding up the total spp to {}",spp);
-        };
+        let spp = sampler.sample_count();
+        let samples_per_progression = sampler.samples_per_progression();
         // Compute number of tiles to use for parallel rendering
         let sampling_extent = sampling_bounds.extent();
 
@@ -488,6 +575,12 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             (sampling_extent.y as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE,
         );
 
+        let num_rounds = if spp % samples_per_progression != 0 {
+            ((spp / samples_per_progression) + 1) as UInt
+        } else {
+            (spp / samples_per_progression) as UInt
+        };
+
         FilmBlockGenerator {
             film,
             sampler,
@@ -495,10 +588,10 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             sampling_bounds,
             film_bounds,
             num_blocks,
-            total_num_blocks: num_blocks.x * num_blocks.y * (spp / samples_per_progression) as UInt,
+            total_num_blocks: num_blocks.x * num_blocks.y * num_rounds,
             mutable_data: Mutex::new(FilmBlockGeneratorMutData {
                 processed_block: Point2i::new(num_blocks.x as Int / 2, num_blocks.y as Int / 2),
-                num_rounds_left: (spp / samples_per_progression) as UInt,
+                num_rounds_left: num_rounds,
                 current_direction: 0,
                 left_steps: 1,
                 nexmax_t_steps: 1,
@@ -537,17 +630,30 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
 
 /// Implementation of the Iterator trait for a FilmBlockGenerator
 impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
-    type Item = (FilmBlock<'sampler>, Sampler);
+    type Item = (FilmBlock<'sampler>, Sampler, usize);
 
     fn next(&mut self) -> Option<Self::Item> {
         // This locking is actually unecessary since this will only run single
         // threaded but it will never fail locking hence not an issue either
         let mut mut_data = self.mutable_data.lock();
 
-        // If all the rounds have been completed or should stop is true
+        // If all the rounds have been completed
         if mut_data.num_rounds_left == 0 {
             None
         } else {
+            let samples_per_progression = self.sampler.samples_per_progression();
+            // Make sure we don't exceed the maximum number of samples specified for the last iteration
+            let block_samples = if mut_data.num_rounds_left == 1 {
+                let spp = self.sampler.sample_count();
+                if spp % samples_per_progression != 0 {
+                    spp - spp / samples_per_progression * samples_per_progression
+                } else {
+                    samples_per_progression
+                }
+            } else {
+                samples_per_progression
+            };
+
             let (x, y) = (mut_data.processed_block.x, mut_data.processed_block.y);
             let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
             let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
@@ -559,61 +665,13 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
             let sampler_seed = x as UInt
                 + self.num_blocks.x * (y as UInt + self.num_blocks.y * (mut_data.num_rounds_left));
 
-            mut_data.round_blocks_left -= 1;
-
-            if mut_data.round_blocks_left != 0 {
-                loop {
-                    match mut_data.current_direction {
-                        0 => {
-                            mut_data.processed_block.x -= 1;
-                        }
-                        1 => {
-                            mut_data.processed_block.y += 1;
-                        }
-                        2 => {
-                            mut_data.processed_block.x += 1;
-                        }
-                        3 => {
-                            mut_data.processed_block.y -= 1;
-                        }
-                        _ => unreachable!(),
-                    }
-
-                    mut_data.left_steps -= 1;
-
-                    if mut_data.left_steps == 0 {
-                        mut_data.current_direction = (mut_data.current_direction + 1) % 4;
-
-                        if mut_data.current_direction == 0 || mut_data.current_direction == 2 {
-                            mut_data.nexmax_t_steps += 1;
-                        }
-                        mut_data.left_steps = mut_data.nexmax_t_steps;
-                    }
-
-                    if mut_data.processed_block.x >= 0
-                        && mut_data.processed_block.y >= 0
-                        && mut_data.processed_block.x < self.num_blocks.x as Int
-                        && mut_data.processed_block.y < self.num_blocks.y as Int
-                    {
-                        break;
-                    }
-                }
-            } else {
-                // In case we finished a round reset the block generator for the next round
-                mut_data.num_rounds_left -= 1;
-                mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
-                mut_data.processed_block.x = self.num_blocks.x as Int / 2;
-                mut_data.processed_block.y = self.num_blocks.y as Int / 2;
-                mut_data.current_direction = 0;
-                mut_data.nexmax_t_steps = 1;
-                mut_data.left_steps = 1;
-            }
-
+            self.advance_block_generator(&mut mut_data);
             drop(mut_data);
 
             Some((
                 self.next_block(pixel_area_bounds),
                 self.sampler.clone_with(sampler_seed as u64),
+                block_samples,
             ))
         }
     }
@@ -621,7 +679,7 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
 
 /// Implementation of rayon's parallel variant of the Iterator trait for a FilmBlockGenerator
 impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
-    type Item = (FilmBlock<'a>, Sampler);
+    type Item = (FilmBlock<'a>, Sampler, usize);
 
     fn drive_unindexed<C>(self, consumer: C) -> C::Result
     where
@@ -632,6 +690,19 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
             .map(|_| {
                 // We ensure that the data is never modified at the same using a global lock on the mutable data
                 let mut mut_data = self.mutable_data.lock();
+
+                let samples_per_progression = self.sampler.samples_per_progression();
+                // Make sure we don't exceed the maximum number of samples specified for the last iteration
+                let block_samples = if mut_data.num_rounds_left == 1 {
+                    let spp = self.sampler.sample_count();
+                    if spp % samples_per_progression != 0 {
+                        spp - spp / samples_per_progression * samples_per_progression
+                    } else {
+                        samples_per_progression
+                    }
+                } else {
+                    samples_per_progression
+                };
 
                 let (x, y) = (mut_data.processed_block.x, mut_data.processed_block.y);
                 let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
@@ -645,61 +716,13 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                     + self.num_blocks.x
                         * (y as UInt + self.num_blocks.y * (mut_data.num_rounds_left));
 
-                mut_data.round_blocks_left -= 1;
-
-                if mut_data.round_blocks_left != 0 {
-                    loop {
-                        match mut_data.current_direction {
-                            0 => {
-                                mut_data.processed_block.x -= 1;
-                            }
-                            1 => {
-                                mut_data.processed_block.y += 1;
-                            }
-                            2 => {
-                                mut_data.processed_block.x += 1;
-                            }
-                            3 => {
-                                mut_data.processed_block.y -= 1;
-                            }
-                            _ => unreachable!(),
-                        }
-
-                        mut_data.left_steps -= 1;
-
-                        if mut_data.left_steps == 0 {
-                            mut_data.current_direction = (mut_data.current_direction + 1) % 4;
-
-                            if mut_data.current_direction == 0 || mut_data.current_direction == 2 {
-                                mut_data.nexmax_t_steps += 1;
-                            }
-                            mut_data.left_steps = mut_data.nexmax_t_steps;
-                        }
-
-                        if mut_data.processed_block.x >= 0
-                            && mut_data.processed_block.y >= 0
-                            && mut_data.processed_block.x < self.num_blocks.x as Int
-                            && mut_data.processed_block.y < self.num_blocks.y as Int
-                        {
-                            break;
-                        }
-                    }
-                } else {
-                    // In case we finished a round reset the block generator for the next round
-                    mut_data.num_rounds_left -= 1;
-                    mut_data.round_blocks_left = self.num_blocks.x * self.num_blocks.y;
-                    mut_data.processed_block.x = self.num_blocks.x as Int / 2;
-                    mut_data.processed_block.y = self.num_blocks.y as Int / 2;
-                    mut_data.current_direction = 0;
-                    mut_data.nexmax_t_steps = 1;
-                    mut_data.left_steps = 1;
-                }
-
+                self.advance_block_generator(&mut mut_data);
                 drop(mut_data);
 
                 (
                     self.next_block(pixel_area_bounds),
                     self.sampler.clone_with(sampler_seed as u64),
+                    block_samples,
                 )
             })
             .drive_unindexed(consumer)

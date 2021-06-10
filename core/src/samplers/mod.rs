@@ -36,6 +36,12 @@ pub trait SamplerPlugin {
     /// Sets the samples per pixel to the specified value
     fn set_sample_count(&mut self, spp: usize);
 
+    /// Returns the configured samples per pixel
+    fn samples_per_progression(&self) -> usize;
+
+    /// Sets the samples per pixel to the specified value
+    fn set_samples_per_progression(&mut self, samples_per_progression: usize);
+
     /// Returns a clone of that sampler with a specific seed
     fn clone_with(&self, seed: u64) -> Sampler;
 }

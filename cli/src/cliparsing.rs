@@ -18,13 +18,6 @@ pub fn parse_command_line() -> RenderJob {
                 .takes_value(true),
         )
         .arg(
-            Arg::new("samples_per_progression")
-                .short('b')
-                .long("samples_per_progression")
-                .about("Samples per pixel per block")
-                .default_value("16")
-        )
-        .arg(
             Arg::new("single_threaded")
                 .short('t')
                 .long("singlethreaded")
@@ -43,13 +36,6 @@ pub fn parse_command_line() -> RenderJob {
     let scene_filename = PathBuf::from(matches.value_of("scene_filename").unwrap());
 
     let single_threaded = matches.occurrences_of("single_threaded") > 0;
-    let samples_per_progression = matches.value_of("samples_per_progression").unwrap();
-    let samples_per_progression = match samples_per_progression.parse::<usize>() {
-        Ok(number) => number,
-        Err(parse_error) => {
-            panic!("samples_per_progression parsing error : {:?}", parse_error);
-        }
-    };
 
     let output_filename = match matches.value_of("output") {
         Some(output_filename) => {
@@ -81,10 +67,5 @@ pub fn parse_command_line() -> RenderJob {
     // setting the logger verbosity
     std::env::set_var("TARANAKI_LOG_LEVEL", log_level);
 
-    RenderJob::new(
-        scene_filename,
-        output_filename,
-        single_threaded,
-        samples_per_progression,
-    )
+    RenderJob::new(scene_filename, output_filename, single_threaded)
 }

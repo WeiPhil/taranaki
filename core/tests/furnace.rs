@@ -4,12 +4,11 @@ extern crate hypothesis;
 mod furnace {
     use hypothesis::TTest;
     use std::path::PathBuf;
-    use taranaki_core::parser::TnkiParser;
     use taranaki_core::samplers::SamplerPlugin;
     use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
     use taranaki_core::{
         integrators::{Integrator, SamplingIntegratorPlugin},
-        renderer::RenderConfiguration,
+        renderer::RenderJob,
     };
 
     /// This test performs a statistical furnace test. The camera is enclosed in a box where
@@ -22,11 +21,11 @@ mod furnace {
         let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         filename.push("tests/scenes/furnace_pathbsdf.tnki");
 
-        let render_config = RenderConfiguration::new(filename, PathBuf::from(""), false, false);
-
-        let (scene, _) = TnkiParser::load_scene(&render_config);
-
         let sample_count = 10000;
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false, sample_count);
+
+        let scene = render_job.scene;
+
         let mut sampler = scene.sampler.clone();
 
         let Integrator::Sampling(integrator) = &scene.integrator;
@@ -60,11 +59,10 @@ mod furnace {
         let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         filename.push("tests/scenes/furnace_pathnee.tnki");
 
-        let render_config = RenderConfiguration::new(filename, PathBuf::from(""), false, false);
-
-        let (scene, _) = TnkiParser::load_scene(&render_config);
-
         let sample_count = 10000;
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false, sample_count);
+
+        let scene = render_job.scene;
         let mut sampler = scene.sampler.clone();
 
         let Integrator::Sampling(integrator) = &scene.integrator;
@@ -98,11 +96,10 @@ mod furnace {
         let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         filename.push("tests/scenes/furnace_path.tnki");
 
-        let render_config = RenderConfiguration::new(filename, PathBuf::from(""), false, false);
-
-        let (scene, _) = TnkiParser::load_scene(&render_config);
-
         let sample_count = 10000;
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false, sample_count);
+
+        let scene = render_job.scene;
         let mut sampler = scene.sampler.clone();
 
         let Integrator::Sampling(integrator) = &scene.integrator;

@@ -34,7 +34,12 @@ fn main() {
 
     // Spawn the main rendering thread
     let handle = std::thread::spawn(move || {
-        render(render_job, should_stop, Some(render_progress), None);
+        render(
+            Arc::new(render_job),
+            should_stop,
+            Some(render_progress),
+            None,
+        );
     });
 
     let pb = indicatif::ProgressBar::new(num_blocks_samples as u64);
@@ -53,6 +58,7 @@ fn main() {
         pb.inc(increment as u64);
         if should_stop_main.load(AtomicOrdering::Relaxed) || processed == num_blocks_samples {
             handle.join().unwrap();
+            println!("");
             break;
         }
         thread::sleep(time::Duration::from_millis(500));

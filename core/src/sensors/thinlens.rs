@@ -8,7 +8,7 @@ use crate::{
     samplers::Sampler,
     samplers::SamplerPlugin,
 };
-use std::{fmt::Debug, sync::Arc};
+use std::{fmt::Debug};
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
@@ -16,7 +16,7 @@ use crate::base::spectrum::Wavelengths;
 #[derive(Clone)]
 pub struct Thinlens {
     /// The film on which the image will be displayed
-    film: Arc<Film>,
+    film: Film,
     /// The lens radius, i.e. half of its aperture
     lens_radius: Float,
     /// The distance (z) at which the focus plane is located
@@ -66,7 +66,7 @@ impl Thinlens {
         let sample_to_camera = camera_to_sample.inverse();
 
         Thinlens {
-            film: Arc::new(film),
+            film,
             lens_radius: config.aperture * 0.5,
             focus_dist: config.focus_dist,
             camera_to_world: config.to_world.into(),
@@ -132,8 +132,12 @@ impl SensorPlugin for Thinlens {
         }
     }
 
-    fn film(&self) -> Arc<Film> {
-        self.film.clone()
+    fn film(&self) -> &Film {
+        &self.film
+    }
+
+    fn film_mut(&mut self) -> &mut Film {
+        &mut self.film
     }
 }
 

@@ -10,7 +10,7 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
 };
-use std::{fmt::Debug, sync::Arc};
+use std::{fmt::Debug};
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
@@ -20,7 +20,7 @@ use crate::samplers::SamplerPlugin;
 #[derive(Clone)]
 pub struct Perspective {
     /// The film on which the image will be displayed
-    film: Arc<Film>,
+    film: Film,
     /// Transformation to be applied to any ray sent by the camera
     camera_to_world: Transform3,
     /// Transformation from normalized image plane coordinates to camera space.
@@ -57,7 +57,7 @@ impl Perspective {
         let sample_to_camera = camera_to_sample.inverse();
 
         Perspective {
-            film: Arc::new(film),
+            film,
             camera_to_world: config.to_world.into(),
             sample_to_camera,
             camera_to_sample,
@@ -94,8 +94,12 @@ impl SensorPlugin for Perspective {
         }
     }
 
-    fn film(&self) -> Arc<Film> {
-        self.film.clone()
+    fn film(&self) -> &Film {
+        &self.film
+    }
+
+    fn film_mut(&mut self) -> &mut Film {
+        &mut self.film
     }
 }
 

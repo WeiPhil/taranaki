@@ -5,7 +5,7 @@ mod directlight {
     use hypothesis::TTest;
     use std::path::PathBuf;
     use taranaki_core::integrators::{Integrator, SamplingIntegratorPlugin};
-    use taranaki_core::parser::TnkiParser;
+    use taranaki_core::sceneparser::SceneParser;
     use taranaki_core::samplers::SamplerPlugin;
     use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
 
@@ -19,7 +19,7 @@ mod directlight {
 
         let ref_value = 0.0898394;
 
-        let test_scenes = TnkiParser::load_multi_scene(&filename);
+        let test_scenes = SceneParser::parse_multi_scene_from_file(&filename);
 
         for (scene, _) in test_scenes {
             let sample_count = 10000;
@@ -57,7 +57,7 @@ mod directlight {
 
         let ref_value = 0.02292;
 
-        let test_scenes = TnkiParser::load_multi_scene(&filename);
+        let test_scenes = SceneParser::parse_multi_scene_from_file(&filename);
 
         for (scene, _) in test_scenes {
             let sample_count = 10000;
@@ -95,7 +95,7 @@ mod directlight {
 
         let ref_value = 0.0534198;
 
-        let test_scenes = TnkiParser::load_multi_scene(&filename);
+        let test_scenes = SceneParser::parse_multi_scene_from_file(&filename);
 
         for (scene, _) in test_scenes {
             let sample_count = 10000;
@@ -133,7 +133,7 @@ mod directlight {
 
         let ref_value = 0.0205314;
 
-        let test_scenes = TnkiParser::load_multi_scene(&filename);
+        let test_scenes = SceneParser::parse_multi_scene_from_file(&filename);
 
         for (scene, _) in test_scenes {
             let sample_count = 10000;
@@ -171,7 +171,7 @@ mod directlight {
 
         let ref_value = 0.26174;
 
-        let test_scenes = TnkiParser::load_multi_scene(&filename);
+        let test_scenes = SceneParser::parse_multi_scene_from_file(&filename);
 
         for (scene, _) in test_scenes {
             let sample_count = 10000;

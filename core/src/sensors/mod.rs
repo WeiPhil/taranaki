@@ -1,8 +1,7 @@
 pub mod perspective;
 pub mod thinlens;
 
-pub use perspective::*;
-use std::sync::Arc;
+pub use perspective::*; 
 pub use thinlens::*;
 
 use crate::{base::ray::Ray, samplers::Sampler};
@@ -26,6 +25,9 @@ pub trait SensorPlugin {
     /// Samples a ray from the sensor
     fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray;
 
-    /// Returns an atomic reference to the film
-    fn film(&self) -> Arc<Film>;
+    /// Returns an reference to the sensor's film
+    fn film(&self) -> &Film;
+
+    /// Returns a mutable reference to the sensor's film
+    fn film_mut(&mut self) -> &mut Film;
 }
