@@ -384,11 +384,6 @@ impl TriangleMesh {
         bbox
     }
 
-    /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
-    pub fn bsdf(&self) -> &Bsdf {
-        self.bsdf.as_ref()
-    }
-
     /// Returns wether the mesh uses geometric normals instead of shading normals
     pub fn geometric_normals(&self) -> bool {
         self.geometric_normals
@@ -563,7 +558,11 @@ impl ShapePlugin for TriangleMesh {
         }
     }
 
-    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf(&self) -> &Arc<Bsdf> {
+        &self.bsdf
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         &mut self.bsdf
     }
 }

@@ -171,8 +171,12 @@ impl ShapePlugin for Instance {
         self.shape.pdf_direct(direct_light_rec)
     }
 
-    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
-        Arc::get_mut(&mut self.shape).unwrap().get_bsdf_mut()
+    fn bsdf(&self) -> &Arc<Bsdf> {
+        self.shape.bsdf()
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+        Arc::get_mut(&mut self.shape).unwrap().bsdf_mut()
     }
 }
 

@@ -2,7 +2,7 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
-    base::{frame::Frame, spectrum::Spectrum, Float},
+    base::{configparsing::TnkiConfigId, frame::Frame, spectrum::Spectrum, Float},
     gen_struct_config,
     samplers::Sampler,
 };
@@ -15,6 +15,8 @@ pub struct DoubleSided {
     /// The nested bsdf that will be evaluated when hitting the back
     /// If none specified it will use the front one by default
     bsdf_back: Arc<Bsdf>,
+    /// A unique id in sync with the associated configuration
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(DoubleSidedConfig for DoubleSided, {
@@ -39,7 +41,11 @@ impl DoubleSided {
             panic!("Double-sided bsdfs can't contain any transmission lobe!");
         }
 
-        DoubleSided { bsdf, bsdf_back }
+        DoubleSided {
+            bsdf,
+            bsdf_back,
+            id: config.id,
+        }
     }
 }
 
@@ -116,6 +122,10 @@ impl BsdfPlugin for DoubleSided {
 
     fn lobes(&self) -> BsdfLobe {
         self.bsdf.lobes() | self.bsdf_back.lobes() | BsdfLobe::BACK_SIDE | BsdfLobe::FRONT_SIDE
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

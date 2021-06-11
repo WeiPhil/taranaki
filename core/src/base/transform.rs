@@ -14,7 +14,7 @@ mod transform3 {
         base::ray::Ray,
         base::Float,
         base::{ray::ShadowRay, vector::*},
-        gen_enum_config, gen_struct_config,
+        gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
     use na::{Matrix4, Projective3, Rotation3, Unit};
@@ -170,7 +170,7 @@ mod transform3 {
             let y_axis: Vector3f = z_axis.cross(&x_axis);
 
             #[rustfmt::skip]
-        let lookat: Matrix4f = Matrix4f::new(x_axis.x,y_axis.x,z_axis.x,origin.x,
+            let lookat: Matrix4f = Matrix4f::new(x_axis.x,y_axis.x,z_axis.x,origin.x,
                                             x_axis.y,y_axis.y,z_axis.y,origin.y,
                                             x_axis.z,y_axis.z,z_axis.z,origin.z,
                                             0.0     ,0.0     ,0.0     ,1.0);
@@ -278,7 +278,7 @@ mod transform3 {
         Lookat as "lookat" : LookatConfig,
     });
 
-    gen_struct_config!(Transform3Config for Transform3, {
+    gen_anonymous_struct_config!(Transform3Config for Transform3, {
         Vec<Transform3VariantConfig> = vec![Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())]
     });
 
@@ -323,7 +323,7 @@ mod transform2 {
     };
 
     use crate::base::Float;
-    use crate::{base::vector::*, gen_enum_config, gen_struct_config};
+    use crate::{base::vector::*, gen_anonymous_struct_config, gen_enum_config, gen_struct_config};
 
     use na::{Matrix3, Projective2, Rotation2};
 
@@ -500,7 +500,7 @@ mod transform2 {
         Rotation2 as "rotation" : Rotation2Config,
     });
 
-    gen_struct_config!(Transform2Config for Transform2, {
+    gen_anonymous_struct_config!(Transform2Config for Transform2, {
         Vec<Transform2VariantConfig> = vec![Transform2VariantConfig::Scaling2(Scaling2Config::default())]
     });
 

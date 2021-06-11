@@ -12,7 +12,7 @@ use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::ConfigureWithScene,
-    textures::{ConstantTexture, ConstantTextureConfig, TexturePlugin},
+    textures::{ConstantTexture, TexturePlugin},
 };
 
 #[derive(Clone, Debug)]
@@ -32,10 +32,7 @@ impl Point {
     /// Create a new point light
     pub fn new(config: PointConfig) -> Point {
         Point {
-            intensity: ConstantTextureConfig {
-                value: config.intensity,
-            }
-            .into(),
+            intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
             position: config.position,
         }
     }

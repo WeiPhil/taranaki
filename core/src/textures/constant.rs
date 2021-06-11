@@ -33,6 +33,18 @@ impl Constant {
         };
         Constant { constant_bitmap }
     }
+
+    pub fn from_rgb_spectrum(rgb_spectrum: RgbSpectrum) -> Constant {
+        let constant_bitmap = match rgb_spectrum {
+            RgbSpectrum::Reflectance { rgb } => {
+                BitmapStorage::from_reflectance_rgb(vec![rgb], Vector2s::new(1, 1))
+            }
+            RgbSpectrum::Illuminant { rgb } => {
+                BitmapStorage::from_illuminant_rgb(vec![rgb], Vector2s::new(1, 1))
+            }
+        };
+        Constant { constant_bitmap }
+    }
 }
 
 impl TexturePlugin for Constant {

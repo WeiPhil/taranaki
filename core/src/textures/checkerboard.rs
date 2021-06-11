@@ -1,4 +1,4 @@
-use super::{ConstantTexture, ConstantTextureConfig, TexturePlugin};
+use super::{ConstantTexture, TexturePlugin};
 use crate::base::{
     configparsing::variants::reflectance_rgb_or_rgb_spectrum_config,
     records::ItsRecord,
@@ -33,14 +33,8 @@ impl Checkerboard {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(config: CheckerboardConfig) -> Checkerboard {
         Checkerboard {
-            color0: ConstantTextureConfig {
-                value: config.color0,
-            }
-            .into(),
-            color1: ConstantTextureConfig {
-                value: config.color1,
-            }
-            .into(),
+            color0: ConstantTexture::from_rgb_spectrum(config.color0),
+            color1: ConstantTexture::from_rgb_spectrum(config.color1),
             transform: config.transform.into(),
         }
     }

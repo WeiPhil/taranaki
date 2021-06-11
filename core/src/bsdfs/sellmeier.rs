@@ -1,6 +1,7 @@
 use super::BsdfPlugin;
 use crate::{
     base::{
+        configparsing::TnkiConfigId,
         frame::Frame,
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
@@ -21,6 +22,8 @@ pub struct Sellmeier {
     coeffs: SellmeierCoeffs,
     // Extorior medium index of refraction, default = air
     ext_ior: Float,
+    /// A unique id in sync with the associated configuration
+    id: TnkiConfigId,
 }
 
 // TODO rewrite to directly deserialize from b,c, or material!
@@ -47,6 +50,7 @@ impl Sellmeier {
                 Sellmeier {
                     coeffs: SellmeierCoeffs::from(material),
                     ext_ior: config.ext_ior,
+                    id: config.id,
                 }
             }
         } else {
@@ -54,6 +58,7 @@ impl Sellmeier {
                 Sellmeier {
                     coeffs: SellmeierCoeffs { b, c },
                     ext_ior: config.ext_ior,
+                    id: config.id,
                 }
             } else {
                 panic!(
@@ -257,5 +262,9 @@ impl BsdfPlugin for Sellmeier {
 
     fn lobes(&self) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }

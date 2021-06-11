@@ -22,7 +22,7 @@ mod furnace {
         filename.push("tests/scenes/furnace_pathbsdf.tnki");
 
         let sample_count = 10000;
-        let render_job = RenderJob::new(filename, PathBuf::from(""), false, sample_count);
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene;
 
@@ -60,7 +60,7 @@ mod furnace {
         filename.push("tests/scenes/furnace_pathnee.tnki");
 
         let sample_count = 10000;
-        let render_job = RenderJob::new(filename, PathBuf::from(""), false, sample_count);
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene;
         let mut sampler = scene.sampler.clone();
@@ -97,7 +97,7 @@ mod furnace {
         filename.push("tests/scenes/furnace_path.tnki");
 
         let sample_count = 10000;
-        let render_job = RenderJob::new(filename, PathBuf::from(""), false, sample_count);
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene;
         let mut sampler = scene.sampler.clone();

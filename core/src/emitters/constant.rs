@@ -10,7 +10,7 @@ use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
     scene::{ConfigureWithScene, Scene},
-    textures::{ConstantTexture, ConstantTextureConfig, TexturePlugin},
+    textures::{ConstantTexture, TexturePlugin},
 };
 use std::fmt::Debug;
 
@@ -31,10 +31,7 @@ impl Constant {
     /// Create a new constant emitter with the given color
     pub fn new(config: ConstantConfig) -> Constant {
         Constant {
-            intensity: ConstantTextureConfig {
-                value: config.intensity,
-            }
-            .into(),
+            intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
             scene_center: None,
             scene_radius: None,
         }

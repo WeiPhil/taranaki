@@ -168,8 +168,12 @@ impl ShapePlugin for Cube {
         self.0.pdf_direct(direct_light_rec)
     }
 
-    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
-        self.0.get_bsdf_mut()
+    fn bsdf(&self) -> &Arc<Bsdf> {
+        self.0.bsdf()
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+        self.0.bsdf_mut()
     }
 }
 

@@ -4,6 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         color,
+        configparsing::TnkiConfigId,
         frame::Frame,
         records::ItsRecord,
         spectrum::{Spectrum, Zero},
@@ -30,6 +31,8 @@ pub struct BumpMap {
     epsilon: Float,
     /// The inverse of the displacement delta used TODO: use screen-space displacement
     inv_epsilon: Float,
+    /// A unique id in sync with the associated configuration
+    id : TnkiConfigId,
 }
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
@@ -48,6 +51,7 @@ impl BumpMap {
             transform: config.transform.into(),
             epsilon: config.epsilon,
             inv_epsilon: 1.0 / config.epsilon,
+            id : config.id,
         }
     }
 
@@ -211,6 +215,10 @@ impl BsdfPlugin for BumpMap {
 
     fn lobes(&self) -> BsdfLobe {
         self.bsdf.lobes()
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

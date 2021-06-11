@@ -2,12 +2,14 @@ use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
     base::{bbox::Bbox2i, bitmap::DataFormat, spectrum::Spectrum, vector::*, Float, UInt},
+    bsdfs::{BsdfConfig, BsdfPlugin, DiffuseConfig},
     film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     sceneparser::SceneParser,
     sensors::SensorPlugin,
+    shapes::ShapePlugin,
 };
 
 use log::info;
@@ -95,26 +97,11 @@ impl RenderJob {
         }
     }
 
-    pub fn set_testing(&mut self, test_value: Float) {
-        use crate::shapes::ShapePlugin;
-        for shape in self.scene.shapes_mut() {
-            // println!(
-            //     "strong : {}, weak : {}",
-            //     Arc::strong_count(shape),
-            //     Arc::weak_count(shape),
-            // );
-            let mut_shape = unsafe { Arc::get_mut_unchecked(shape) };
-
-            println!(
-                "bsdf : strong : {}, weak : {}",
-                Arc::strong_count(mut_shape.get_bsdf_mut()),
-                Arc::weak_count(mut_shape.get_bsdf_mut()),
-            );
-
-            let mut_bsdf = Arc::get_mut(mut_shape.get_bsdf_mut()).unwrap();
-
-            println!("{:?}", mut_bsdf);
-        }
+    pub fn set_testing(&mut self, _test_value: Float) -> Result<(), &str> {
+        let new_bsdf = BsdfConfig::Diffuse(DiffuseConfig::default());
+        let previous_bsdf_id = self.scene.shapes()[0].bsdf().id();
+        println!("prev {:?}", self.scene.shapes()[0].bsdf());
+        self.scene.replace_bsdf(previous_bsdf_id, new_bsdf)
     }
 
     pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {

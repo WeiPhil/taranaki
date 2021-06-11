@@ -1,22 +1,6 @@
 use super::BsdfPlugin;
 
-use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
-    base::{
-        bitmap::DataFormat,
-        configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
-        frame::Frame,
-        microfacet::MicrofacetDistributionPlugin,
-        microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
-        optics::{fresnel_complex_exact, reflect_around},
-        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
-        vector::*,
-        Float,
-    },
-    gen_struct_config,
-    samplers::{Sampler, SamplerPlugin},
-    textures::{Texture, TextureConfig, TexturePlugin},
-};
+use crate::{base::records::{BsdfLobe, BsdfRecord, Measure}, base::{Float, bitmap::DataFormat, configparsing::{TnkiConfigId, variants::{array2f_or_float, texture_or_reflectance_spectrum}}, frame::Frame, microfacet::MicrofacetDistributionPlugin, microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution}, optics::{fresnel_complex_exact, reflect_around}, spectrum::{rgb::RgbSpectrum, Spectrum, Zero}, vector::*}, gen_struct_config, samplers::{Sampler, SamplerPlugin}, textures::{Texture, TextureConfig, TexturePlugin}};
 
 use std::fmt::Debug;
 #[derive(Debug)]
@@ -27,6 +11,8 @@ pub struct RoughConductor {
     kappa: Texture,
     /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
+    /// A unique id in sync with the associated configuration
+    id : TnkiConfigId,
 }
 
 gen_struct_config!(RoughConductorConfig for RoughConductor, {
@@ -67,6 +53,7 @@ impl RoughConductor {
             micro_dist,
             eta: config.eta.into(),
             kappa: config.kappa.into(),
+            id : config.id,
         }
     }
 }
@@ -215,5 +202,9 @@ impl BsdfPlugin for RoughConductor {
     fn lobes(&self) -> BsdfLobe {
         // TODO : add anysotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
+    }
+
+    fn id(&self) -> TnkiConfigId{
+        self.id
     }
 }

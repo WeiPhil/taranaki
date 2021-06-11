@@ -335,7 +335,11 @@ impl ShapePlugin for Sphere {
         }
     }
 
-    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf(&self) -> &Arc<Bsdf> {
+        &self.bsdf
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         &mut self.bsdf
     }
 }

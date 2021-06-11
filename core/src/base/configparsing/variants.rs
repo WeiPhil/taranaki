@@ -1,10 +1,4 @@
-use crate::base::{
-    spectrum::rgb::RgbSpectrum,
-    transform::Matrix4f,
-    vector::Color3f,
-    vector::{Vector2f, Vector3f},
-    Float,
-};
+use crate::base::{Float, spectrum::rgb::RgbSpectrum, transform::Matrix4f, vector::Color3f, vector::{Vector2f, Vector3f}};
 use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use serde::de;
@@ -53,9 +47,7 @@ where
 
             match res {
                 Err(err) => Err(err),
-                Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig {
-                    value: RgbSpectrum::Reflectance { rgb },
-                })),
+                Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig::new(RgbSpectrum::Illuminant { rgb }))),
             }
         }
 
@@ -98,9 +90,7 @@ where
 
             match res {
                 Err(err) => Err(err),
-                Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig {
-                    value: RgbSpectrum::Illuminant { rgb },
-                })),
+                Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig::new(RgbSpectrum::Illuminant { rgb }))),
             }
         }
 

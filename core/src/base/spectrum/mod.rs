@@ -182,13 +182,11 @@ impl<const N: usize> AbsDiffEq for GenericSpectrum<N> {
     type Epsilon = Float;
 
     fn default_epsilon() -> Float {
-        todo!();
-        // SVector::default_epsilon()
+        OVector::<Float, Const<N>>::default_epsilon()
     }
 
-    fn abs_diff_eq(&self, _rhs: &GenericSpectrum<N>, _epsilon: Self::Epsilon) -> bool {
-        todo!();
-        // abs_diff_eq!(&self.0, &rhs.0, epsilon = epsilon)
+    fn abs_diff_eq(&self, rhs: &GenericSpectrum<N>, epsilon: Self::Epsilon) -> bool {
+        approx::abs_diff_eq!(&self.0, &rhs.0, epsilon = epsilon)
     }
 }
 

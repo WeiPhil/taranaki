@@ -4,6 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         bitmap::DataFormat,
+        configparsing::TnkiConfigId,
         frame::Frame,
         optics::reflect_around,
         records::ItsRecord,
@@ -30,6 +31,8 @@ pub struct NormalMap {
     bsdf: Arc<Bsdf>,
     /// Strategy used when handling the normal mapping
     strategy: NormalMapStrategy,
+    /// A unique id in sync with the associated configuration
+    id: TnkiConfigId,
 }
 
 #[derive(Copy, Clone, Debug, Serialize)]
@@ -74,6 +77,7 @@ impl NormalMap {
             bsdf,
             transform: config.transform.into(),
             strategy,
+            id: config.id,
         }
     }
 
@@ -226,6 +230,10 @@ impl BsdfPlugin for NormalMap {
 
     fn lobes(&self) -> BsdfLobe {
         self.bsdf.lobes()
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

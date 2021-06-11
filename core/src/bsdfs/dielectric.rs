@@ -1,4 +1,5 @@
 use super::BsdfPlugin;
+use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
 use crate::samplers::SamplerPlugin;
 use crate::{
@@ -19,6 +20,8 @@ pub struct Dielectric {
     eta: Float,
     /// Inverse of the relative index of refraction
     inv_eta: Float,
+    /// A unique id in sync with the associated configuration
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(DielectricConfig for Dielectric, {
@@ -35,6 +38,7 @@ impl Dielectric {
         Dielectric {
             eta,
             inv_eta: 1.0 / eta,
+            id: config.id,
         }
     }
 }
@@ -192,5 +196,9 @@ impl BsdfPlugin for Dielectric {
 
     fn lobes(&self) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }

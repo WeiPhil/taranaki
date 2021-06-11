@@ -1,7 +1,6 @@
 use super::BsdfPlugin;
 use crate::{
     base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
         frame::Frame,
@@ -13,6 +12,10 @@ use crate::{
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
+    },
+    base::{
+        configparsing::TnkiConfigId,
+        records::{BsdfLobe, BsdfRecord, Measure},
     },
     gen_struct_config,
     samplers::{Sampler, SamplerPlugin},
@@ -31,6 +34,8 @@ pub struct RoughPlastic {
     albedo: Texture,
     /// Specular normalization factor for energy conservation
     ks: Float,
+    /// A unique id in sync with the associated configuration
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
@@ -75,6 +80,7 @@ impl RoughPlastic {
             micro_dist,
             albedo,
             ks: 1.0 - mean.max(),
+            id: config.id,
         }
     }
 }
@@ -241,6 +247,10 @@ impl BsdfPlugin for RoughPlastic {
     fn lobes(&self) -> BsdfLobe {
         // TODO : add anysotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

@@ -109,8 +109,11 @@ pub trait ShapePlugin {
     /// Returns the probability of sampling the direct illumination on emitter shapes
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
 
-    /// Returns the underlying idxs ids
-    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf>;
+    /// Returns a reference to the bsdf
+    fn bsdf(&self) -> &Arc<Bsdf>;
+
+    /// Returns a mutable reference to the bsdf
+    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf>;
 }
 
 /** Shape **/
@@ -270,7 +273,17 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    fn get_bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf(&self) -> &Arc<Bsdf> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.bsdf(),
+            ShapeRef::Sphere(shape) => shape.bsdf(),
+            ShapeRef::Rectangle(shape) => shape.bsdf(),
+            ShapeRef::Cube(shape) => shape.bsdf(),
+            ShapeRef::Instance(shape) => shape.bsdf(),
+        }
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         panic!("No mutable access from a ShapeRef");
     }
 }

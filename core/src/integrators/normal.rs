@@ -11,14 +11,8 @@ pub struct NormalIntegrator;
 gen_struct_config!(NormalIntegratorConfig for NormalIntegrator);
 
 impl NormalIntegrator {
-    pub fn new() -> NormalIntegrator {
+    pub fn new(_config : NormalIntegratorConfig) -> NormalIntegrator {
         NormalIntegrator
-    }
-}
-
-impl Default for NormalIntegrator {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

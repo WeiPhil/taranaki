@@ -503,13 +503,13 @@ impl Gui {
                     });
             }
 
-            // ui.separator();
+            ui.separator();
 
-            // if ui.button("TEST").clicked() {
-            //     if let Some(render_job) = gui_config.render_jobs.first_mut() {
-            //         render_job.set_testing(2.0);
-            //     }
-            // }
+            if ui.button("TEST").clicked() {
+                if let Some(render_job) = gui_config.render_jobs.first_mut() {
+                    render_job.set_testing(2.0);
+                }
+            }
 
             ui.separator();
 

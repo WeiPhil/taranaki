@@ -33,11 +33,9 @@ gen_enum_config!(TextureConfig for Texture, {
 });
 
 impl From<RgbSpectrum> for TextureConfig {
-    /// Creates a constant texture config when only a color is specified
+    /// Creates a constant texture config when only a an rgb specturm is specified
     fn from(rgb_spectrum: RgbSpectrum) -> Self {
-        TextureConfig::Constant(ConstantTextureConfig {
-            value: rgb_spectrum,
-        })
+        TextureConfig::Constant(ConstantTextureConfig::new(rgb_spectrum))
     }
 }
 

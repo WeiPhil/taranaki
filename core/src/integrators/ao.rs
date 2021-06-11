@@ -17,14 +17,8 @@ pub struct AmbientOcclusionIntegrator;
 gen_struct_config!(AmbientOcclusionIntegratorConfig for AmbientOcclusionIntegrator);
 
 impl AmbientOcclusionIntegrator {
-    pub fn new() -> AmbientOcclusionIntegrator {
-        AmbientOcclusionIntegrator {}
-    }
-}
-
-impl Default for AmbientOcclusionIntegrator {
-    fn default() -> Self {
-        Self::new()
+    pub fn new(_config : AmbientOcclusionIntegratorConfig) -> AmbientOcclusionIntegrator {
+        AmbientOcclusionIntegrator
     }
 }
 

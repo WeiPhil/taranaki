@@ -1,10 +1,18 @@
-use crate::{base::ray::Ray, base::{bbox::Bbox3f, ray::ShadowRay, records::ItsRecord}, kdtree::KdTree, lighthierarchy::LightHierarchy, sceneparser::SceneParser};
+use crate::{
+    base::ray::Ray,
+    base::{bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord},
+    bsdfs::{BsdfConfig, BsdfPlugin},
+    kdtree::KdTree,
+    lighthierarchy::LightHierarchy,
+    sceneparser::SceneParser,
+    shapes::ShapePlugin,
+};
 use std::{fmt::Debug, sync::Arc};
 
 use crate::{
     emitters::{Emitter, EmitterConfig},
     integrators::{Integrator, SamplingIntegratorConfig},
-    samplers::{Sampler,SamplerConfig},
+    samplers::{Sampler, SamplerConfig},
     sensors::Sensor,
     sensors::SensorConfig,
     shapes::Shape,
@@ -43,9 +51,9 @@ pub struct Scene {
     /// A list of all the shapes
     emitters: Vec<Arc<Emitter>>,
 
-    config : SceneConfig,
+    config: SceneConfig,
 
-    initialised : bool,
+    initialised: bool,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -77,16 +85,15 @@ where
 }
 
 impl Scene {
-
     /// Creates a new scene from a scene configuration
-    pub fn new(config : SceneConfig) -> Scene{
+    pub fn new(config: SceneConfig) -> Scene {
         let config_clone = config.clone();
         let sensor: Sensor = config.sensor.into();
         let integrator = Integrator::Sampling(config.integrator.into());
         let sampler = config.sampler.into();
 
         let mut scene = Scene {
-            name : config.name,
+            name: config.name,
             sensor,
             integrator,
             sampler,
@@ -94,13 +101,13 @@ impl Scene {
             lighthierarchy: LightHierarchy::default(),
             shapes: Vec::new(),
             emitters: Vec::new(),
-            config : config_clone,
-            initialised : false,
+            config: config_clone,
+            initialised: false,
         };
 
         // Parse all shapes and associated instances
         for shape_config in config.shape {
-        let shapes_emitters = SceneParser::parse_shape_config(shape_config);
+            let shapes_emitters = SceneParser::parse_shape_config(shape_config);
 
             for (shape, optional_emitter) in shapes_emitters {
                 scene.add_shape(shape);
@@ -109,7 +116,7 @@ impl Scene {
                 }
             }
         }
-    
+
         // Parse all emitters (which are not associated with a shape)
         if let Some(emitter_configs) = config.emitter {
             for emitter_config in emitter_configs {
@@ -118,7 +125,7 @@ impl Scene {
         }
 
         scene.init();
-    
+
         scene
     }
 
@@ -132,6 +139,20 @@ impl Scene {
         }
         self.emitters = configured_emitters;
         self.initialised = true;
+    }
+
+    pub fn replace_bsdf(&mut self, id: TnkiConfigId, new_config: BsdfConfig) -> Result<(), &str> {
+        for shape in &mut self.shapes {
+            let shape = unsafe { Arc::get_mut_unchecked(shape) };
+            let bsdf = unsafe { Arc::get_mut_unchecked(shape.bsdf_mut()) };
+            println!("bsdf {:?}", bsdf);
+            if bsdf.id() == id {
+                println!("replacing!");
+                *bsdf = new_config.into();
+                return Ok(());
+            }
+        }
+        Err("Failed replacing bsdf")
     }
 
     ///Adds a shape to the scene and to the underlying acceleration datastructure

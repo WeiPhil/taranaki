@@ -1,12 +1,27 @@
 pub mod variants;
 
-/// TODO: niceer explanation, examples
-///
-/// Create a configuration structure for a given struct.
-/// The given struct must have a new constructor taking as a single argument the configuration structure  
+use serde::{Deserialize, Serialize};
+use std::cmp::PartialEq;
+use std::sync::atomic::{AtomicU32, Ordering};
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct TnkiConfigId(u32);
+
+impl TnkiConfigId {
+    pub fn gen() -> TnkiConfigId {
+        static ID_COUNTER: AtomicU32 = AtomicU32::new(0);
+        TnkiConfigId(ID_COUNTER.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+impl Default for TnkiConfigId {
+    fn default() -> Self {
+        TnkiConfigId::gen()
+    }
+}
+
+/// Generates a configuration structure for anonymous struct. This variant can't produce automatic TnkiConfigIds
 #[macro_export]
-macro_rules! gen_struct_config {
-    // Anonymous struct
+macro_rules! gen_anonymous_struct_config {
     ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname( $(#[$serdemetas])* $typename);
@@ -29,29 +44,45 @@ macro_rules! gen_struct_config {
                 $structname::new(config)
             }
         }
-
     };
-    // Struct without any member
+}
+
+/// TODO: nicer explanation, examples
+///
+/// Create a configuration structure for a given struct.
+/// The given struct must have a new constructor taking as a single argument the configuration structure.
+/// This also creates an id on the configuration structure that can be used if needed (e.g. to give unique handles while editting the scene)
+#[macro_export]
+macro_rules! gen_struct_config {
+    // Struct without any member (except the automatically generated id)
     ( $configstructname:ident for $structname:ident) => {
+
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub struct $configstructname;
+        pub struct $configstructname{
+            #[serde(skip)]
+            id : crate::base::configparsing::TnkiConfigId
+        }
 
         impl $configstructname {
             pub fn new() -> $configstructname {
-                $configstructname {}
+                $configstructname { id : crate::base::configparsing::TnkiConfigId::gen() }
+            }
+
+            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
             }
         }
 
         impl Default for $configstructname {
             fn default() -> $configstructname {
-                $configstructname {}
+                $configstructname { id : crate::base::configparsing::TnkiConfigId::gen() }
             }
         }
 
         impl From<$configstructname> for $structname {
             /// Create a new struct from a given configuration
-            fn from(_config: $configstructname) -> $structname {
-                $structname {}
+            fn from(config: $configstructname) -> $structname {
+                $structname::new(config)
             }
         }
 
@@ -74,20 +105,28 @@ macro_rules! gen_struct_config {
             #[serde(default = $paramliteral ) ]
             pub $param: $typename ,
             )*
+            #[serde(skip)]
+            id : crate::base::configparsing::TnkiConfigId
         }
 
         impl $configstructname {
             pub fn new( $( $param : $typename ),* ) -> Self {
                 $configstructname {
-                    $($param),*
+                    $($param),*,
+                    id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
-             }
+            }
+
+            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
+            }
         }
 
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname {
                     $($param: $defaultvalue,)*
+                    id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
             }
         }
@@ -117,20 +156,28 @@ macro_rules! gen_struct_config {
             #[serde(default = $paramliteral ) ]
             pub $param: $typename ,
             )*
+            #[serde(skip)]
+            id : crate::base::configparsing::TnkiConfigId
         }
 
         impl $configstructname {
             pub fn new( $( $param : $typename ),* ) -> Self {
                 $configstructname {
-                    $($param),*
+                    $($param),*,
+                    id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
-             }
+            }
+
+            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
+            }
         }
 
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname {
-                    $($param: $defaultvalue,)*
+                    $($param: $defaultvalue,)*,
+                    id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
             }
         }
@@ -150,41 +197,6 @@ macro_rules! gen_struct_config {
         }
     };
     // Variants without any associated struct
-    // Anonymous struct without associated struct
-    ( $configstructname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr }  ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub struct $configstructname( $(#[$serdemetas])* $typename);
-
-        impl $configstructname {
-            pub fn new() -> Self {
-                $configstructname( $defaultvalue)
-            }
-        }
-
-        impl Default for $configstructname {
-            fn default() -> Self {
-                $configstructname( $defaultvalue)
-            }
-        }
-
-    };
-    // Struct without any member and without associated struct
-    ( $configstructname:ident) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub struct $configstructname;
-
-        impl $configstructname {
-            pub fn new() -> Self {
-                $configstructname {}
-            }
-        }
-
-        impl Default for $configstructname {
-            fn default() -> Self {
-                $configstructname {}
-            }
-        }
-    };
     // General case without associated struct
     ( $configstructname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
 
@@ -203,21 +215,30 @@ macro_rules! gen_struct_config {
             #[serde(default = $paramliteral ) ]
             pub $param: $typename ,
             )*
+            #[serde(skip)]
+            id : crate::base::configparsing::TnkiConfigId
         }
 
         impl $configstructname {
             #[allow(dead_code)] // Not all config struct necesarly need this
             pub fn new( $( $param : $typename ),* ) -> Self {
                 $configstructname {
-                    $($param),*
+                    $($param),*,
+                    id : crate::base::configparsing::TnkiConfigId::gen()
                 }
-             }
+            }
+
+            #[allow(dead_code)]
+            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
+            }
         }
 
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname {
                     $($param: $defaultvalue,)*
+                    id : crate::base::configparsing::TnkiConfigId::gen()
                 }
             }
         }
@@ -364,91 +385,6 @@ macro_rules! gen_enum_config {
     ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
-        pub enum $enumnameconfig {
-            $(
-            #[serde(rename = $strname)]
-            $(#[$serdemetas])*
-            $enumattribute($configtypename),
-            )*
-        }
-
-        $(
-            impl From<$configtypename> for $enumnameconfig {
-                /// Create a new enum from a given configuration
-                fn from(config: $configtypename) -> $enumnameconfig {
-                    $enumnameconfig::$enumattribute(config)
-                }
-            }
-        )*
-    };
-}
-
-#[macro_export]
-macro_rules! gen_enum_config_untagged {
-    // For enumarated enums (not holding any inner type)
-    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub enum $enumnameconfig {
-            $(
-            #[serde(rename = $strname)]
-            $(#[$serdemetas])*
-            $enumattribute,
-            )*
-        }
-
-        impl From<$enumnameconfig> for $enumname {
-            /// Create a new enum from a given configuration
-            fn from(config: $enumnameconfig) -> $enumname {
-                match config{
-                    $($enumnameconfig::$enumattribute => $enumname::$enumattribute ,)*
-                }
-            }
-        }
-    };
-
-    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub enum $enumnameconfig {
-            $(
-            #[serde(rename = $strname)]
-            $(#[$serdemetas])*
-            $enumattribute($configtypename),
-            )*
-        }
-
-        $(
-            impl From<$configtypename> for $enumnameconfig {
-                /// Create a new enum from a given configuration
-                fn from(config: $configtypename) -> $enumnameconfig {
-                    $enumnameconfig::$enumattribute(config)
-                }
-            }
-        )*
-
-        impl From<$enumnameconfig> for $enumname {
-            /// Create a new enum from a given configuration
-            fn from(config: $enumnameconfig) -> $enumname {
-                match config{
-                    $($enumnameconfig::$enumattribute(enum_config) => $enumname::$enumattribute(<$configtypename>::from(enum_config).into()) ,)*
-                }
-            }
-        }
-    };
-    // Variants without an associated enum
-    // For enumarated enums (not holding any inner type) without an associated enum
-    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub enum $enumnameconfig {
-            $(
-            #[serde(rename = $strname)]
-            $(#[$serdemetas])*
-            $enumattribute,
-            )*
-        }
-    };
-    // without an associated enum
-    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub enum $enumnameconfig {
             $(
             #[serde(rename = $strname)]
