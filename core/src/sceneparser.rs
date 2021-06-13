@@ -11,11 +11,13 @@ use std::{fs, path::Path};
 
 pub struct SceneParser;
 
+#[derive(Debug)]
 pub struct EmitterShapeRef {
     pub shape_id: TnkiConfigId,
     pub emitter_id: TnkiConfigId,
 }
 
+#[derive(Debug)]
 pub struct InstanceShapeRef {
     pub shape_id: TnkiConfigId,
     pub instance_id: TnkiConfigId,
@@ -116,64 +118,6 @@ impl SceneParser {
         Vec<EmitterShapeRef>,
         Vec<InstanceShapeRef>,
     ) {
-        // macro_rules! parse_shapes_with_instances {
-        //     ($($shapevariant:ident),+) => {
-        //         {
-        //         match shape_config {
-        //             // $(ShapeConfig::$shapevariant(config) => {
-        //                 let mut shape : Shape = shape_config.into();
-
-        //                 if let Some(emitter_config) = config.emitter {
-        //                     match emitter_config {
-        //                         EmitterConfig::Area(mut area_config) =>{
-        //                             area_config.shape = ShapeRefPtr(&shape as *const Shape);
-        //                             let emitter = Emitter::Area(area_config.into());
-        //                             shape.set_emitter(EmitterRefPtr(&emitter as *const Emitter));
-        //                             println!("shape after creation {:?}",shape.get_shape_id());
-        //                             println!("shape after creation emit {:?}",shape.emitter());
-        //                             emitters.push(emitter);
-        //                             // match shape {
-        //                             //     Shape::$shapevariant(inner_shape) => {
-        //                             //         inner_shape.set_emitter(EmitterRefPtr(&emitter as *const Emitter));
-        //                             //         emitters.push(emitter);
-        //                             //     }
-        //                             //     _ => panic!("Can't set any emitter for this shape variant")
-        //                             // }
-        //                         },
-        //                         EmitterConfig::Collimated(mut collimated_config) =>{
-        //                             collimated_config.shape = ShapeRefPtr(&shape as *const Shape);
-        //                             let emitter = Emitter::Collimated(collimated_config.into());
-        //                             match &mut shape {
-        //                                 Shape::$shapevariant(inner_shape) => {
-        //                                     inner_shape.set_emitter(EmitterRefPtr(&emitter  as *const Emitter));
-        //                                     emitters.push(emitter);
-        //                                 }
-        //                                 _ => panic!("Can't set any emitter for this shape variant")
-        //                             }
-        //                         },
-        //                         _ => panic!("Only area emitters can be assigned to shapes")
-        //                     }
-        //                 }
-
-        //                 println!("shape after creation 2 : {:?}",shape.get_shape_id());
-        //                 println!("shape after creation 2 emit: {:?}",shape.emitter());
-
-        //                 if let Some(configs) = config.instances {
-        //                     for mut instance_config in configs {
-        //                         instance_config.shape = ShapeRefPtr(&shape as *const Shape);
-        //                         // Instances are emitters if they reference a shape that acts as emitter only
-        //                         shapes.push(Shape::Instance(instance_config.into()))
-        //                     }
-        //                 }
-        //                 shapes.push(shape);
-
-        //                 (shapes,emitters)
-        //             // }),+
-        //         }
-        //     }
-        //     };
-        // }
-
         let mut shapes = Vec::new();
         let mut emitters = Vec::new();
         let mut emitter_shape_refs = Vec::new();
@@ -185,6 +129,7 @@ impl SceneParser {
             ($($shapevariant:ident),+) => {
                 match shape_config {
                     $(ShapeConfig::$shapevariant(config) => {
+
                         if let Some(emitter_config) = config.emitter {
                             match emitter_config {
                                 EmitterConfig::Area(_) => (),

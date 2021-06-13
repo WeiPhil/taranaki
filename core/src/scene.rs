@@ -157,7 +157,6 @@ impl Scene {
 
                             shape.set_emitter(emitter_ptr);
                             emitter.set_shape(shape_ptr);
-                            println!("emitter_id {:?} shape_id : {:?}", emitter_id, shape_id);
                             break;
                         }
                     }
@@ -171,23 +170,25 @@ impl Scene {
             shape_id,
         } in instance_shape_refs
         {
-            let instance = self
-                .kdtree
-                .shapes()
-                .iter()
-                .find(|shape| shape.id() == instance_id)
-                .unwrap() as *const Shape as *mut Shape;
+            for shape_instance in self.kdtree.shapes() {
+                // This is necessary to allows us to take two mutable references
+                let instance_ptr = shape_instance as *const Shape as *mut Shape;
+                if shape_instance.id() == instance_id {
+                    for shape in self.kdtree.shapes() {
+                        if shape_id == shape.id() {
+                            unsafe {
+                                let shape_ptr = Ptr::new(shape as *const Shape as *mut Shape);
+                                match instance_ptr.as_mut() {
+                                    Some(Shape::Instance(instance)) => {
+                                        instance.set_shape(shape_ptr)
+                                    }
+                                    _ => (),
+                                }
+                            }
 
-            for shape in self.kdtree.shapes() {
-                if shape_id == shape.id() {
-                    let shape_ptr = unsafe { Ptr::new(shape as *const Shape as *mut Shape) };
-                    unsafe {
-                        match instance.as_mut().unwrap() {
-                            Shape::Instance(instance) => instance.set_shape(shape_ptr),
-                            _ => (),
+                            break;
                         }
                     }
-                    break;
                 }
             }
         }

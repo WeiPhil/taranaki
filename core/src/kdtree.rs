@@ -287,9 +287,6 @@ impl KdTree {
      *  Only thread-safe references to every shape are stored in the BVH
      */
     pub fn add_shape(&mut self, shape: Shape) {
-        let num_prim_before = *self.shape_offsets.last().unwrap();
-        let num_prim_after = num_prim_before + shape.get_num_primitives();
-        self.shape_offsets.push(num_prim_after);
         self.shapes.push(shape);
     }
 
@@ -325,11 +322,19 @@ impl KdTree {
     /// Builds the KdTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated
     pub fn build(&mut self) {
+        // Create adequate shape offsets for the registered shapes
+        for shape in &self.shapes {
+            let num_prim_before = *self.shape_offsets.last().unwrap();
+            let num_prim_after = num_prim_before + shape.get_num_primitives();
+            self.shape_offsets.push(num_prim_after);
+        }
+
         info!(
             "Building a KdTree containing {} primitives from {} shapes...",
             self.shape_offsets.last().unwrap(),
             self.shapes.len()
         );
+
         let build_time = Instant::now();
 
         let max_depth;
