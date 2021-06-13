@@ -8,7 +8,7 @@ use crate::{
 };
 use crate::{base::ray::Ray, base::records::ItsRecord, superslice::Ext};
 
-use std::{fmt::Debug, sync::Arc, time::Instant};
+use std::{fmt::Debug, time::Instant};
 
 const ITS_COST: Float = 80.0;
 const TRAVERSAL_COST: Float = 1.0;
@@ -23,7 +23,6 @@ pub type KdTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).
 /// The implementation in Taranaki is a simple port of PBRT's KD Tree.
-#[derive(Clone)]
 pub struct KdTree {
     /// List of indices to primitives created during kd-tree construction
     primitive_indices: Vec<KdTreePrimId>,
@@ -32,9 +31,10 @@ pub struct KdTree {
     /// Index of the next free node
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
-    shapes: Vec<Arc<Shape>>,
+    shapes: Vec<Shape>,
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
+    /// The bounding box of the entire kdtree
     bbox: Option<Bbox3f>,
 }
 
@@ -286,16 +286,26 @@ impl KdTree {
     /** Adds a shape to the kd tree. Note that this does not update the kdtree dynamically.
      *  Only thread-safe references to every shape are stored in the BVH
      */
-    pub fn add_shape(&mut self, shape: Arc<Shape>) {
+    pub fn add_shape(&mut self, shape: Shape) {
         let num_prim_before = *self.shape_offsets.last().unwrap();
         let num_prim_after = num_prim_before + shape.get_num_primitives();
         self.shape_offsets.push(num_prim_after);
         self.shapes.push(shape);
     }
 
+    /// Returns an immutable slice over the shapes in the kdtree
+    pub fn shapes(&self) -> &[Shape] {
+        &self.shapes
+    }
+
+    /// Returns an mutable slice over the shapes in the kdtree
+    pub fn shapes_mut(&mut self) -> &mut [Shape] {
+        &mut self.shapes
+    }
+
     /// Returns the bbox of the queried primitive id or None if non-existent
     pub fn bbox_prim_id(
-        shapes: &[Arc<Shape>],
+        shapes: &[Shape],
         shape_offsets: &[usize],
         prim_id: KdTreePrimId,
     ) -> Option<Bbox3f> {

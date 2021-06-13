@@ -6,7 +6,7 @@ pub mod point;
 
 use crate::{
     base::records::{DirectLightRecord, PositionRecord},
-    base::{ray::Ray, spectrum::Spectrum, vector::*, Float},
+    base::{configparsing::TnkiConfigId, ray::Ray, spectrum::Spectrum, vector::*, Float, Ptr},
     gen_enum_config,
     shapes::Shape,
 };
@@ -20,11 +20,10 @@ pub use environment::Environment as EnvironmentEmitter;
 pub use environment::EnvironmentConfig as EnvironmentEmitterConfig;
 pub use point::Point as PointEmitter;
 pub use point::PointConfig as PointEmitterConfig;
-use std::sync::Arc;
 
 /// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
 #[enum_dispatch(EmitterPlugin, ConfigureWithScene)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Emitter {
     Constant(ConstantEmitter),
     Point(PointEmitter),
@@ -81,12 +80,20 @@ pub trait EmitterPlugin {
     fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float;
 
     /// Returns the associated shape if any or None
-    fn shape(&self) -> Option<&Arc<Shape>> {
+    fn shape(&self) -> Option<&Shape> {
         None
+    }
+
+    /// Sets the associated emitter for this shape
+    fn set_shape(&mut self, _emitter: Ptr<Shape>) {
+        panic!("This emitter type does not support associated shapes");
     }
 
     /// Returns if the emitter is an environment emitter or not
     fn is_environment(&self) -> bool {
         false
     }
+
+    /// Returns the unique id of the configuration used to create the bsdf
+    fn id(&self) -> TnkiConfigId;
 }

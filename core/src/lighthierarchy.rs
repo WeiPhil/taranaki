@@ -1,12 +1,17 @@
 use core::panic;
-use std::sync::Arc;
+use std::ops::DerefMut;
 
 use crate::{
     base::ray::Ray,
     base::ray::ShadowRay,
     base::records::{DirectLightRecord, Measure},
-    base::spectrum::{Spectrum, Zero},
     base::Float,
+    base::{
+        bbox::Bbox3f,
+        spectrum::{Spectrum, Zero},
+        vector::Point3f,
+        Ptr,
+    },
     emitters::{Emitter, EmitterPlugin},
     samplers::Sampler,
     samplers::SamplerPlugin,
@@ -20,12 +25,12 @@ use crate::{
  *  in a scene, for example uniformly at random in the scene or based
  *  on the light's overall contribution to the scene.
  */
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct LightHierarchy {
     /// A list of references to the emitters (environment included if any)
-    emitters: Vec<Arc<Emitter>>,
+    emitters: Vec<Emitter>,
     /// An optional environment emitter
-    env_emitter: Option<Arc<Emitter>>,
+    env_emitter: Option<Ptr<Emitter>>,
 }
 
 // TODO: in the future we will both need to be able to sample positions and directions on lights
@@ -33,33 +38,51 @@ pub struct LightHierarchy {
 // Direction could also
 impl LightHierarchy {
     /// Constructs an empty light hierarchy
-    pub fn default() -> LightHierarchy {
+    pub fn new() -> LightHierarchy {
         LightHierarchy {
             emitters: Vec::new(),
             env_emitter: None,
         }
     }
 
-    /// Constructs a light hierarchy with the given list of emitters
-    pub fn new(emitters: Vec<Arc<Emitter>>, env_emitter: Option<Arc<Emitter>>) -> LightHierarchy {
-        LightHierarchy {
-            emitters,
-            env_emitter,
+    /// Adds an emitter to the light hierarchy
+    pub fn add_emitter(&mut self, emitter: Emitter) {
+        self.emitters.push(emitter);
+    }
+
+    /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
+    pub fn build(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
+        self.set_environment_emitter();
+        if let Some(env_emitter) = &mut self.env_emitter {
+            match env_emitter.deref_mut() {
+                Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
+                Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
+                _ => (),
+            }
         }
     }
 
-    /// Adds an emitter to the light hierarchy
-    pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
-        debug!("Adding emitter to light hierarchy: {:?}", emitter);
-        // If no shapes are associated the emitter is considered an environment emitter
-        if emitter.is_environment() {
-            if self.env_emitter.is_some() {
-                panic!("Only one environemnt emitter per scene can be specified!")
-            } else {
-                self.env_emitter = Some(emitter.clone())
+    fn set_environment_emitter(&mut self) {
+        for emitter in &mut self.emitters {
+            // If no shapes are associated the emitter is considered an environment emitter
+            if emitter.is_environment() {
+                if let Some(_) = self.env_emitter {
+                    panic!("Only one environemnt emitter per scene can be specified!")
+                } else {
+                    unsafe { self.env_emitter = Some(Ptr::new(emitter as *mut Emitter)) }
+                }
             }
         }
-        self.emitters.push(emitter);
+    }
+
+    /// Returns an immutable slice over the emitters in the lighthierarchy
+    pub fn emitters(&self) -> &[Emitter] {
+        &self.emitters
+    }
+
+    /// Returns an mutable slice over the emitters in the lighthierarchy
+    pub fn emitters_mut(&mut self) -> &mut [Emitter] {
+        &mut self.emitters
     }
 
     /**
@@ -108,11 +131,11 @@ impl LightHierarchy {
      *  This method evaluates any possible environment for a given direction pointing
      *  away from the reference point.
      */
-    pub fn eval_environment(&self, ray: &Ray) -> Option<(Spectrum, &Arc<Emitter>)> {
-        if let Some(env_emitter) = &self.env_emitter {
-            let emitter_value = env_emitter.emitted_radiance(&ray);
+    pub fn eval_environment(&self, ray: &Ray) -> Option<(Spectrum, &Emitter)> {
+        if let Some(env) = self.env_emitter.as_deref() {
+            let emitter_value = env.emitted_radiance(&ray);
             if !emitter_value.is_zero() {
-                Some((emitter_value, env_emitter))
+                Some((emitter_value, env))
             } else {
                 None
             }

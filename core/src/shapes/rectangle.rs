@@ -1,3 +1,5 @@
+use crate::base::configparsing::TnkiConfigId;
+use crate::base::Ptr;
 use crate::emitters::EmitterConfig;
 use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
@@ -13,18 +15,15 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     gen_struct_config,
-    shapes::instance::InstanceConfig,
+    shapes::{instance::InstanceConfig, PrimIdx, ShapePlugin, ShapeRef},
 };
 use std::{fmt::Debug, sync::Arc};
 
-use super::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
-
 /// A z axis aligned rectangle in [-1,1] x [-1,1]
+#[derive(Clone)]
 pub struct Rectangle {
-    /// Unique shape id added at creation (points to the parent if considered a primitive)
-    shape_id: ShapeId,
     bsdf: Arc<Bsdf>,
-    emitter: Option<Arc<Emitter>>,
+    emitter: Ptr<Emitter>,
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform3,
     world_to_object: Transform3,
@@ -38,6 +37,7 @@ pub struct Rectangle {
     dpdu: Vector3f,
     /// Partial derivative of the intersection point with respect to the v-parameterization of the surface
     dpdv: Vector3f,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
@@ -67,9 +67,8 @@ impl Rectangle {
         };
 
         Rectangle {
-            shape_id: Shape::gen_shape_id(),
             bsdf: Arc::new(config.bsdf.into()),
-            emitter: None,
+            emitter: Ptr::null(),
             object_to_world,
             world_to_object,
             area,
@@ -77,6 +76,7 @@ impl Rectangle {
             frame,
             dpdu,
             dpdv,
+            id: config.id,
         }
     }
 }
@@ -84,10 +84,6 @@ impl Rectangle {
 impl ShapePlugin for Rectangle {
     fn get_num_primitives(&self) -> usize {
         1
-    }
-
-    fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
@@ -174,15 +170,19 @@ impl ShapePlugin for Rectangle {
     }
 
     fn is_emitter(&self) -> bool {
-        self.emitter.is_some()
+        !self.emitter.as_pointer().is_null()
     }
 
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
-        self.emitter.as_ref()
+    fn emitter(&self) -> Option<&Emitter> {
+        if !self.emitter.as_pointer().is_null() {
+            Some(&self.emitter)
+        } else {
+            None
+        }
     }
 
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
+    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
+        self.emitter = emitter
     }
 
     fn inverse_area(&self) -> Float {
@@ -267,6 +267,10 @@ impl ShapePlugin for Rectangle {
 
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         &mut self.bsdf
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

@@ -1,68 +1,60 @@
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::TnkiConfigId,
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::Vector2f,
-        Float,
+        Float, Ptr,
     },
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
     {emitters::Emitter, shapes::Shape},
 };
-use std::{
-    fmt::Debug,
-    sync::{Arc, Weak},
-};
+use std::{fmt::Debug, sync::Arc};
 
-use super::{PrimIdx, ShapeId, ShapePlugin, ShapeRef};
+use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
 
 /// An instance of a shape
+#[derive(Clone)]
 pub struct Instance {
-    /// Unique shape id added at creation (independent of the instance)
-    shape_id: ShapeId,
-    shape: Arc<Shape>,
+    shape: Ptr<Shape>,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Arc<Bsdf>>,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
-    #[serde(skip)]
-    shape: Weak<Shape> where "default_shape" = Weak::new(),
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     bsdf: Option<BsdfConfig> where "default_bsdf" = None,
 });
 
 impl Instance {
     pub fn new(config: InstanceConfig) -> Instance {
-        if let Some(shape) = config.shape.upgrade() {
-            let mut opt_bsdf = None;
-            if let Some(bsdf) = config.bsdf {
-                opt_bsdf = Some(Arc::new(bsdf.into()))
-            }
-
-            Instance {
-                shape_id: Shape::gen_shape_id(),
-                shape,
-                object_to_world: config.to_world.into(),
-                opt_bsdf,
-            }
-        } else {
-            panic!("Incomplete InstanceConfig : Impossible to create an instance without a reference to a shape.")
+        let mut opt_bsdf = None;
+        if let Some(bsdf) = config.bsdf {
+            opt_bsdf = Some(Arc::new(bsdf.into()))
         }
+
+        Instance {
+            shape: Ptr::null(),
+            object_to_world: config.to_world.into(),
+            opt_bsdf,
+            id: config.id,
+        }
+    }
+
+    pub fn set_shape(&mut self, shape: Ptr<Shape>) {
+        self.shape = shape;
     }
 }
 
 impl ShapePlugin for Instance {
     fn get_num_primitives(&self) -> usize {
         self.shape.get_num_primitives()
-    }
-
-    fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
@@ -139,11 +131,11 @@ impl ShapePlugin for Instance {
         self.shape.is_emitter()
     }
 
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
+    fn emitter(&self) -> Option<&Emitter> {
         self.shape.emitter()
     }
 
-    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
+    fn set_emitter(&mut self, _emitter: Ptr<Emitter>) {
         panic!("`set_emitter` Not implemented for Instances")
     }
 
@@ -172,16 +164,28 @@ impl ShapePlugin for Instance {
     }
 
     fn bsdf(&self) -> &Arc<Bsdf> {
-        self.shape.bsdf()
+        if let Some(bsdf) = self.opt_bsdf.as_ref() {
+            bsdf
+        } else {
+            self.shape.bsdf()
+        }
     }
 
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
-        Arc::get_mut(&mut self.shape).unwrap().bsdf_mut()
+        if let Some(bsdf) = self.opt_bsdf.as_mut() {
+            bsdf
+        } else {
+            todo!("Can't modify through reference for now")
+        }
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 
 impl Debug for Instance {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "Instance of [ {:?} ]", self.shape,)
+        write!(fmt, "Instance of [ {:?} ]", &self.shape,)
     }
 }

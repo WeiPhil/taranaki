@@ -12,7 +12,7 @@ pub enum MipMapFilter {
 
 type MipLevel = Vec<Vec<Float>>;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Mipmap {
     mipmaps: Vec<MipLevel>,
 }

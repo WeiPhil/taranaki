@@ -5,7 +5,7 @@ use crate::{
     emitters::Emitter,
     shapes::{ShapePlugin, ShapeRef},
 };
-use std::{fmt::Debug, sync::Arc};
+use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use super::spectrum::Wavelengths;
@@ -332,7 +332,7 @@ pub struct DirectLightRecord<'its> {
     /// An optional pointer to the underlying emitter shape
     // pub emit_shape: Option<&'its ShapeRef<'its>>,
     /// An optional pointer to the underlying emitter
-    pub emitter: Option<&'its Arc<Emitter>>,
+    pub emitter: Option<&'its Emitter>,
 }
 
 impl<'its> DirectLightRecord<'its> {
@@ -380,11 +380,7 @@ impl<'its> DirectLightRecord<'its> {
     /**
      *  Fills am existing record from an environment emitter and a direction towards the emitter
      */
-    pub fn fill_with_env_emitter(
-        mut self,
-        env_emitter: &'its Arc<Emitter>,
-        dir: &Vector3f,
-    ) -> Self {
+    pub fn fill_with_env_emitter(mut self, env_emitter: &'its Emitter, dir: &Vector3f) -> Self {
         self.emit_pos_rec = None;
         self.dist = None;
         self.dir = Some(*dir);

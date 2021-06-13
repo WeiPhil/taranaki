@@ -1,7 +1,6 @@
 use std::fmt::Debug;
 
 use crate::{
-    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
         configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
@@ -9,9 +8,12 @@ use crate::{
         spectrum::{rgb::RgbSpectrum, Spectrum},
         vector::*,
     },
+    base::{
+        configparsing::TnkiConfigId,
+        records::{DirectLightRecord, Measure, PositionRecord},
+    },
     emitters::EmitterPlugin,
     gen_struct_config,
-    scene::ConfigureWithScene,
     textures::{ConstantTexture, TexturePlugin},
 };
 
@@ -20,6 +22,7 @@ pub struct Point {
     /// The intensity of the point light or equivalently its power / 4Pi
     intensity: ConstantTexture,
     position: Point3f,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(PointConfig for Point, {
@@ -34,11 +37,10 @@ impl Point {
         Point {
             intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
             position: config.position,
+            id: config.id,
         }
     }
 }
-
-impl ConfigureWithScene for Point {}
 
 impl EmitterPlugin for Point {
     #[allow(unused_variables)]
@@ -106,5 +108,9 @@ impl EmitterPlugin for Point {
         pos_sample.pdf = 1.0;
         pos_sample.measure = Measure::Dirac;
         1.0
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }

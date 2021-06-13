@@ -1,5 +1,6 @@
 use crate::base::{
-    configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
+    bbox::Bbox3f,
+    configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, TnkiConfigId},
     ray::Ray,
     records::{DirectLightRecord, Measure, PositionRecord},
     spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -9,7 +10,6 @@ use crate::base::{
 use crate::{
     emitters::EmitterPlugin,
     gen_struct_config,
-    scene::{ConfigureWithScene, Scene},
     textures::{ConstantTexture, TexturePlugin},
 };
 use std::fmt::Debug;
@@ -20,6 +20,7 @@ pub struct Constant {
     intensity: ConstantTexture,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
@@ -34,16 +35,13 @@ impl Constant {
             intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
             scene_center: None,
             scene_radius: None,
+            id: config.id,
         }
     }
-}
 
-impl ConfigureWithScene for Constant {
-    fn configure_with_scene(&mut self, scene: &mut Scene) {
-        let bbox = scene.bbox().unwrap();
-        let center = Point3f::from((bbox.min.coords + bbox.max.coords) * 0.5);
-        self.scene_center = Some(center);
-        self.scene_radius = Some((bbox.max - center).norm());
+    pub fn configure(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
+        self.scene_center = Some(scene_center);
+        self.scene_radius = Some((scene_bbox.max - scene_center).norm());
     }
 }
 
@@ -114,8 +112,13 @@ impl EmitterPlugin for Constant {
         pos_sample.measure = Measure::SolidAngle;
         pos_sample.pdf
     }
+
     fn is_environment(&self) -> bool {
         true
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

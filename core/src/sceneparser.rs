@@ -1,14 +1,25 @@
 use crate::{
+    base::configparsing::TnkiConfigId,
+    emitters::EmitterPlugin,
     emitters::{Emitter, EmitterConfig},
     scene::{MultiSceneConfig, Scene, SceneConfig},
-    shapes::Shape,
     shapes::ShapeConfig,
-    shapes::*,
+    shapes::{Shape, ShapePlugin},
 };
 
-use std::{fs, path::Path, sync::Arc};
+use std::{fs, path::Path};
 
 pub struct SceneParser;
+
+pub struct EmitterShapeRef {
+    pub shape_id: TnkiConfigId,
+    pub emitter_id: TnkiConfigId,
+}
+
+pub struct InstanceShapeRef {
+    pub shape_id: TnkiConfigId,
+    pub instance_id: TnkiConfigId,
+}
 
 impl SceneParser {
     /**
@@ -99,67 +110,112 @@ impl SceneParser {
 
     pub fn parse_shape_config(
         shape_config: ShapeConfig,
-    ) -> Vec<(Arc<Shape>, Option<Arc<Emitter>>)> {
+    ) -> (
+        Vec<Shape>,
+        Vec<Emitter>,
+        Vec<EmitterShapeRef>,
+        Vec<InstanceShapeRef>,
+    ) {
+        // macro_rules! parse_shapes_with_instances {
+        //     ($($shapevariant:ident),+) => {
+        //         {
+        //         match shape_config {
+        //             // $(ShapeConfig::$shapevariant(config) => {
+        //                 let mut shape : Shape = shape_config.into();
+
+        //                 if let Some(emitter_config) = config.emitter {
+        //                     match emitter_config {
+        //                         EmitterConfig::Area(mut area_config) =>{
+        //                             area_config.shape = ShapeRefPtr(&shape as *const Shape);
+        //                             let emitter = Emitter::Area(area_config.into());
+        //                             shape.set_emitter(EmitterRefPtr(&emitter as *const Emitter));
+        //                             println!("shape after creation {:?}",shape.get_shape_id());
+        //                             println!("shape after creation emit {:?}",shape.emitter());
+        //                             emitters.push(emitter);
+        //                             // match shape {
+        //                             //     Shape::$shapevariant(inner_shape) => {
+        //                             //         inner_shape.set_emitter(EmitterRefPtr(&emitter as *const Emitter));
+        //                             //         emitters.push(emitter);
+        //                             //     }
+        //                             //     _ => panic!("Can't set any emitter for this shape variant")
+        //                             // }
+        //                         },
+        //                         EmitterConfig::Collimated(mut collimated_config) =>{
+        //                             collimated_config.shape = ShapeRefPtr(&shape as *const Shape);
+        //                             let emitter = Emitter::Collimated(collimated_config.into());
+        //                             match &mut shape {
+        //                                 Shape::$shapevariant(inner_shape) => {
+        //                                     inner_shape.set_emitter(EmitterRefPtr(&emitter  as *const Emitter));
+        //                                     emitters.push(emitter);
+        //                                 }
+        //                                 _ => panic!("Can't set any emitter for this shape variant")
+        //                             }
+        //                         },
+        //                         _ => panic!("Only area emitters can be assigned to shapes")
+        //                     }
+        //                 }
+
+        //                 println!("shape after creation 2 : {:?}",shape.get_shape_id());
+        //                 println!("shape after creation 2 emit: {:?}",shape.emitter());
+
+        //                 if let Some(configs) = config.instances {
+        //                     for mut instance_config in configs {
+        //                         instance_config.shape = ShapeRefPtr(&shape as *const Shape);
+        //                         // Instances are emitters if they reference a shape that acts as emitter only
+        //                         shapes.push(Shape::Instance(instance_config.into()))
+        //                     }
+        //                 }
+        //                 shapes.push(shape);
+
+        //                 (shapes,emitters)
+        //             // }),+
+        //         }
+        //     }
+        //     };
+        // }
+
+        let mut shapes = Vec::new();
+        let mut emitters = Vec::new();
+        let mut emitter_shape_refs = Vec::new();
+        let mut instance_shape_refs = Vec::new();
+
+        let shape: Shape = shape_config.clone().into();
+
         macro_rules! parse_shapes_with_instances {
             ($($shapevariant:ident),+) => {
-                {
                 match shape_config {
                     $(ShapeConfig::$shapevariant(config) => {
-                        let mut shape = Arc::new(Shape::$shapevariant($shapevariant::new( config.clone() ).into()));
-
-                        let mut emitter: Option<Arc<Emitter>> = None;
                         if let Some(emitter_config) = config.emitter {
                             match emitter_config {
-                                EmitterConfig::Area(mut area_config) =>{
-                                    area_config.shape = Arc::downgrade(&shape);
-                                    let tmp_emitter: Arc<Emitter> = Arc::new(Emitter::Area(area_config.into()));
-                                    let mut_shape = unsafe { Arc::get_mut_unchecked(&mut shape) };
-                                    match mut_shape {
-                                        Shape::$shapevariant(inner_shape) => {
-                                            inner_shape.set_emitter(tmp_emitter.clone());
-                                        }
-                                        _ => panic!("Can't set any emitter for this shape variant")
-                                    }
-
-                                    // shape.assign_emitter();
-                                    emitter = Some(tmp_emitter);
-                                },
-                                EmitterConfig::Collimated(mut collimated_config) =>{
-                                    collimated_config.shape = Arc::downgrade(&shape);
-                                    let tmp_emitter: Arc<Emitter> = Arc::new(Emitter::Collimated(collimated_config.into()));
-                                    let mut_shape = unsafe { Arc::get_mut_unchecked(&mut shape) };
-                                    match mut_shape {
-                                        Shape::$shapevariant(inner_shape) => {
-                                            inner_shape.set_emitter(tmp_emitter.clone());
-                                        }
-                                        _ => panic!("Can't set any emitter for this shape variant")
-                                    }
-
-                                    // shape.assign_emitter();
-                                    emitter = Some(tmp_emitter);
-                                },
-                                _ => panic!("Only area emitters can be assigned to shapes")
+                                EmitterConfig::Area(_) => (),
+                                EmitterConfig::Collimated(_) => (),
+                                _ => panic!("Only area or collimated emitters can be associated to shapes"),
                             }
+                            let emitter: Emitter = emitter_config.into();
+                            emitter_shape_refs.push(EmitterShapeRef {
+                                emitter_id: emitter.id(),
+                                shape_id: shape.id(),
+                            });
+                            emitters.push(emitter);
                         }
 
-                        let mut shapes_emitters = Vec::new();
                         if let Some(configs) = config.instances {
-                            for mut instance_config in configs {
-                                instance_config.shape = Arc::downgrade(&shape);
-                                shapes_emitters.push((
-                                    Arc::new(Shape::Instance(instance_config.into())),
-                                    emitter.as_ref().cloned(),
-                                ))
+                            for instance_config in configs {
+                                let instance = Shape::Instance(instance_config.into());
+                                instance_shape_refs.push(InstanceShapeRef {
+                                    shape_id: shape.id(),
+                                    instance_id: instance.id(),
+                                });
+                                shapes.push(instance)
                             }
                         }
 
-                        // Add the main shape
-                        shapes_emitters.push((shape, emitter));
-                        shapes_emitters
+                        shapes.push(shape);
+
+                        (shapes, emitters, emitter_shape_refs, instance_shape_refs)
                     }),+
                 }
             }
-            };
         }
 
         parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)

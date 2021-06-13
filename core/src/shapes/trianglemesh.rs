@@ -1,6 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::TnkiConfigId,
         frame::Frame,
         pmf::Pmf,
         ray::RAY_EPSILON,
@@ -8,11 +9,10 @@ use crate::{
         records::{DirectLightRecord, Measure, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float,
+        Float, Ptr,
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
-    emitters::Emitter,
-    emitters::EmitterConfig,
+    emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     shapes::instance::InstanceConfig,
 };
@@ -21,13 +21,11 @@ use std::io::BufReader;
 use std::{collections::HashMap, fs::File};
 use std::{fmt::Debug, path::PathBuf, sync::Arc};
 
-use super::{ItsRecord, PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
+use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
 
 /// A Mesh composed of triangle shapes   
+#[derive(Clone)]
 pub struct TriangleMesh {
-    /// Unique shape id added at creation
-    shape_id: ShapeId,
-
     /// Indices for vertices of each triangle. (e.g. [1st_vertex_of_face_0,2nd_vertex_of_face_0,3rd_vertex_of_face_0,...,1st_vertex_of_face_m,2nd_vertex_of_face_m,3rd_vertex_of_face_m])
     triangles: Vec<Triangle>,
 
@@ -58,8 +56,8 @@ pub struct TriangleMesh {
      */
     vertex_tangents: Option<Vec<(Vector3f, Vector3f)>>,
 
-    /// If set the mesh will act as the specified emitter
-    emitter: Option<Arc<Emitter>>,
+    /// Set if the mesh should behave as an emitter
+    emitter: Ptr<Emitter>,
 
     /// The bsdf of the mesh
     bsdf: Arc<Bsdf>,
@@ -78,6 +76,9 @@ pub struct TriangleMesh {
 
     /// Should we use geometric normals instead of shading normals
     geometric_normals: bool,
+
+    /// A unique id in sync with the configuration
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -88,20 +89,6 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     geometric_normals : bool where "default_geometric_normals" = false,
 });
-
-impl Clone for TriangleMesh {
-    fn clone(&self) -> TriangleMesh {
-        TriangleMesh::construct(
-            self.vertex_positions.clone(),
-            self.triangles.clone(),
-            self.vertex_normals.clone(),
-            self.vertex_text_coords.clone(),
-            self.emitter.clone(),
-            self.bsdf.clone(),
-            self.geometric_normals,
-        )
-    }
-}
 
 impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
@@ -212,9 +199,10 @@ impl TriangleMesh {
             } else {
                 Some(vertex_text_coords)
             },
-            None,
+            Ptr::null(),
             bsdf,
             config.geometric_normals,
+            config.id,
         )
     }
 
@@ -273,9 +261,10 @@ impl TriangleMesh {
         triangles: Vec<Triangle>,
         vertex_normals: Option<Vec<Normal3f>>,
         vertex_text_coords: Option<Vec<Point2f>>,
-        emitter: Option<Arc<Emitter>>,
+        emitter: Ptr<Emitter>,
         bsdf: Arc<Bsdf>,
         geometric_normals: bool,
+        id: TnkiConfigId,
     ) -> TriangleMesh {
         let face_count = triangles.len();
         let vertex_count = vertex_positions.len();
@@ -303,7 +292,6 @@ impl TriangleMesh {
         };
 
         TriangleMesh {
-            shape_id: Shape::gen_shape_id(),
             triangles,
             vertex_count,
             face_count,
@@ -318,6 +306,7 @@ impl TriangleMesh {
             inv_area,
             area_dist,
             geometric_normals,
+            id,
         }
     }
 
@@ -395,10 +384,6 @@ impl ShapePlugin for TriangleMesh {
         self.face_count
     }
 
-    fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
-    }
-
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         let mut intersection = None;
@@ -445,15 +430,19 @@ impl ShapePlugin for TriangleMesh {
     }
 
     fn is_emitter(&self) -> bool {
-        self.emitter.is_some()
+        !self.emitter.as_pointer().is_null()
     }
 
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
-        self.emitter.as_ref()
+    fn emitter(&self) -> Option<&Emitter> {
+        if !self.emitter.as_pointer().is_null() {
+            Some(&self.emitter)
+        } else {
+            None
+        }
     }
 
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
+    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
+        self.emitter = emitter
     }
 
     fn inverse_area(&self) -> Float {
@@ -565,6 +554,10 @@ impl ShapePlugin for TriangleMesh {
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         &mut self.bsdf
     }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
+    }
 }
 
 impl Debug for TriangleMesh {
@@ -607,13 +600,13 @@ impl Debug for TriangleMesh {
             fmt,
             "Mesh [ vertices_count = {:?}
             faces_count = {:?} 
-            is_emitter = {:?} ,
+            emitter = {:?} ,
             area = {:?},
             inv_area = {:?},
             area_dist = {:?}]",
             self.vertex_count,
             self.face_count,
-            self.emitter.is_some(),
+            self.emitter,
             self.area,
             self.inv_area,
             self.area_dist

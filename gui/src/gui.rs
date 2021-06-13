@@ -195,11 +195,11 @@ impl Gui {
                             .map(|(_, handle)| handle.join());
                         let mut output_filename = filename.clone();
                         output_filename.set_extension("exr");
-                        gui_config.render_jobs[0] = RenderJob::new(
+                        gui_config.render_jobs.push(RenderJob::new(
                             filename,
                             output_filename,
-                            gui_config.render_jobs[0].single_threaded,
-                        );
+                            false,
+                        ));
                     }
                     TnkiEvent::TextureUpdate(render_texture_data) => {
                         if let Some(film) = gui_config.active_film() {
@@ -402,7 +402,7 @@ impl Gui {
 
                                     // TODO : We just take the first, make this dependent on the selected scene when we add this feature
                                     let active_render_job =
-                                        Arc::new(gui_config.render_jobs.first().unwrap().clone());
+                                        Arc::new(gui_config.render_jobs.pop().unwrap());
 
                                     // Clone the needed references
                                     let render_should_stop = render_should_stop.clone();

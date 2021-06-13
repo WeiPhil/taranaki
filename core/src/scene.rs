@@ -1,16 +1,20 @@
 use crate::{
     base::ray::Ray,
-    base::{bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord},
+    base::{
+        bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
+        vector::Point3f, Ptr,
+    },
     bsdfs::{BsdfConfig, BsdfPlugin},
+    emitters::{Emitter, EmitterPlugin},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
-    sceneparser::SceneParser,
+    sceneparser::{EmitterShapeRef, InstanceShapeRef, SceneParser},
     shapes::ShapePlugin,
 };
 use std::{fmt::Debug, sync::Arc};
 
 use crate::{
-    emitters::{Emitter, EmitterConfig},
+    emitters::EmitterConfig,
     integrators::{Integrator, SamplingIntegratorConfig},
     samplers::{Sampler, SamplerConfig},
     sensors::Sensor,
@@ -25,7 +29,6 @@ use serde::{Deserialize, Serialize};
     A datastructure containing both the geometry of the scene (with all its attached shaders)
     and a sensor type independent of the geometry involved in the scene.
 **/
-#[derive(Clone)]
 pub struct Scene {
     /// An indicative name for a scene
     pub name: String,
@@ -44,12 +47,6 @@ pub struct Scene {
 
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
-
-    /// A list of all the shapes present in the scene including instanced ones
-    shapes: Vec<Arc<Shape>>,
-
-    /// A list of all the shapes
-    emitters: Vec<Arc<Emitter>>,
 
     config: SceneConfig,
 
@@ -73,17 +70,6 @@ pub struct MultiSceneConfig {
     pub scene: Vec<SceneConfig>,
 }
 
-/// A trait that can be implemented by members of the scene.
-/// This is usefull when a plugin needs additional information about the scene
-/// after the acceleration datastructure has been set.
-#[enum_dispatch]
-pub trait ConfigureWithScene
-where
-    Self: Sized,
-{
-    fn configure_with_scene(&mut self, _scene: &mut Scene) {}
-}
-
 impl Scene {
     /// Creates a new scene from a scene configuration
     pub fn new(config: SceneConfig) -> Scene {
@@ -92,58 +78,136 @@ impl Scene {
         let integrator = Integrator::Sampling(config.integrator.into());
         let sampler = config.sampler.into();
 
+        let mut kdtree = KdTree::new();
+        let mut lighthierarchy = LightHierarchy::new();
+        // Parse all shapes and associated instances
+        let mut all_emitter_shape_refs = Vec::new();
+        let mut all_instance_shape_refs = Vec::new();
+        let mut all_shapes = Vec::new();
+        let mut all_emitters = Vec::new();
+
+        for shape_config in config.shape {
+            let (mut shapes, mut emitters, mut emitter_shape_refs, mut instance_shape_refs) =
+                SceneParser::parse_shape_config(shape_config);
+
+            all_emitter_shape_refs.append(&mut emitter_shape_refs);
+            all_instance_shape_refs.append(&mut instance_shape_refs);
+
+            all_shapes.append(&mut shapes);
+            all_emitters.append(&mut emitters);
+        }
+
+        // Add all shapes to the kdtree
+        for shape in all_shapes {
+            kdtree.add_shape(shape);
+        }
+
+        // Add all associated emitter to the lighthierarchy
+        for emitter in all_emitters {
+            lighthierarchy.add_emitter(emitter);
+        }
+
+        // Parse and add all emitters (which are not associated with a shape)
+        if let Some(emitter_configs) = config.emitter {
+            for emitter_config in emitter_configs {
+                lighthierarchy.add_emitter(emitter_config.into());
+            }
+        }
+
         let mut scene = Scene {
             name: config.name,
             sensor,
             integrator,
             sampler,
-            kdtree: KdTree::new(),
-            lighthierarchy: LightHierarchy::default(),
-            shapes: Vec::new(),
-            emitters: Vec::new(),
+            kdtree,
+            lighthierarchy,
             config: config_clone,
             initialised: false,
         };
 
-        // Parse all shapes and associated instances
-        for shape_config in config.shape {
-            let shapes_emitters = SceneParser::parse_shape_config(shape_config);
-
-            for (shape, optional_emitter) in shapes_emitters {
-                scene.add_shape(shape);
-                if let Some(emitter) = optional_emitter {
-                    scene.add_emitter(emitter);
-                }
-            }
-        }
-
-        // Parse all emitters (which are not associated with a shape)
-        if let Some(emitter_configs) = config.emitter {
-            for emitter_config in emitter_configs {
-                scene.add_emitter(Arc::new(emitter_config.into()));
-            }
-        }
-
+        // Once the scene both owns the kdtree and lighthierarchy we can create all
+        // the cyclic dependencies and setup the instances before the lighthierarchy and
+        // kdtree are built
+        scene.setup_references(all_emitter_shape_refs, all_instance_shape_refs);
         scene.init();
 
         scene
     }
 
-    /// Initializes the scene components and build the acceleration datastructure
+    /// Before the lighthierarchy and the kdtree are built we create
+    /// all the possible cyclic dependencies aswell as the link between instances
+    /// and their associated shapes
+    pub fn setup_references(
+        &mut self,
+        emitter_shape_refs: Vec<EmitterShapeRef>,
+        instance_shape_refs: Vec<InstanceShapeRef>,
+    ) {
+        // Create all cyclic dependencies
+        for EmitterShapeRef {
+            emitter_id,
+            shape_id,
+        } in emitter_shape_refs
+        {
+            for emitter in self.lighthierarchy.emitters_mut() {
+                if emitter.id() == emitter_id {
+                    for shape in self.kdtree.shapes_mut() {
+                        if shape.id() == shape_id {
+                            let shape_ptr = unsafe { Ptr::new(shape as *mut Shape) };
+                            let emitter_ptr = unsafe { Ptr::new(emitter as *mut Emitter) };
+
+                            shape.set_emitter(emitter_ptr);
+                            emitter.set_shape(shape_ptr);
+                            println!("emitter_id {:?} shape_id : {:?}", emitter_id, shape_id);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Setup references for the instances
+        for InstanceShapeRef {
+            instance_id,
+            shape_id,
+        } in instance_shape_refs
+        {
+            let instance = self
+                .kdtree
+                .shapes()
+                .iter()
+                .find(|shape| shape.id() == instance_id)
+                .unwrap() as *const Shape as *mut Shape;
+
+            for shape in self.kdtree.shapes() {
+                if shape_id == shape.id() {
+                    let shape_ptr = unsafe { Ptr::new(shape as *const Shape as *mut Shape) };
+                    unsafe {
+                        match instance.as_mut().unwrap() {
+                            Shape::Instance(instance) => instance.set_shape(shape_ptr),
+                            _ => (),
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Initializes the scene components, builds the acceleration datastructure
+    /// and makes sure all the cyclic dependencies are set up.
     pub fn init(&mut self) {
         self.kdtree.build();
-        // Configure all the plugins that implement ConfigureWithScene
-        let mut configured_emitters = self.emitters.clone();
-        for emitter in &mut configured_emitters {
-            unsafe { Arc::get_mut_unchecked(emitter).configure_with_scene(self) };
-        }
-        self.emitters = configured_emitters;
+
+        let scene_bbox = self.bbox().unwrap();
+        let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
+
+        self.lighthierarchy.build(scene_bbox, scene_center);
+
         self.initialised = true;
     }
 
     pub fn replace_bsdf(&mut self, id: TnkiConfigId, new_config: BsdfConfig) -> Result<(), &str> {
-        for shape in &mut self.shapes {
-            let shape = unsafe { Arc::get_mut_unchecked(shape) };
+        for shape in self.kdtree.shapes_mut() {
             let bsdf = unsafe { Arc::get_mut_unchecked(shape.bsdf_mut()) };
             println!("bsdf {:?}", bsdf);
             if bsdf.id() == id {
@@ -153,17 +217,6 @@ impl Scene {
             }
         }
         Err("Failed replacing bsdf")
-    }
-
-    ///Adds a shape to the scene and to the underlying acceleration datastructure
-    pub fn add_shape(&mut self, shape: Arc<Shape>) {
-        self.kdtree.add_shape(shape.clone());
-        self.shapes.push(shape);
-    }
-    ///Adds an emitter to the scene and to the underlying light hierarchy
-    pub fn add_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.lighthierarchy.add_emitter(emitter.clone());
-        self.emitters.push(emitter);
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
@@ -178,16 +231,12 @@ impl Scene {
         self.kdtree.bbox()
     }
 
-    pub fn shapes(&self) -> &Vec<Arc<Shape>> {
-        &self.shapes
+    pub fn shapes(&self) -> &[Shape] {
+        self.kdtree.shapes()
     }
 
-    pub fn shapes_mut(&mut self) -> &mut Vec<Arc<Shape>> {
-        &mut self.shapes
-    }
-
-    pub fn config(&mut self) -> &mut Vec<Arc<Shape>> {
-        &mut self.shapes
+    pub fn shapes_mut(&mut self) -> &mut [Shape] {
+        self.kdtree.shapes_mut()
     }
 }
 

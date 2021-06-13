@@ -1,21 +1,21 @@
-use std::{
-    fmt::Debug,
-    sync::{Arc, Weak},
-};
+use std::fmt::Debug;
 
 use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
-    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
         bitmap::DataFormat,
+        configparsing::TnkiConfigId,
         ray::Ray,
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
     },
+    base::{
+        records::{DirectLightRecord, Measure, PositionRecord},
+        Ptr,
+    },
     emitters::EmitterPlugin,
     gen_struct_config,
-    scene::ConfigureWithScene,
     shapes::{Shape, ShapePlugin},
     textures::Texture,
     textures::TextureConfig,
@@ -25,14 +25,13 @@ use crate::{
 #[derive(Clone)]
 pub struct Area {
     radiance: Texture,
-    shape: Arc<Shape>,
+    shape: Ptr<Shape>,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(AreaConfig for Area, {
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
-    #[serde(skip)]
-    shape: Weak<Shape> where "default_shape" = Weak::new(),
 });
 
 impl Area {
@@ -44,18 +43,13 @@ impl Area {
             }
         }
 
-        if let Some(shape) = config.shape.upgrade() {
-            Area {
-                radiance: config.radiance.into(),
-                shape,
-            }
-        } else {
-            panic!("Incomplete AreaConfig : Impossible to create an area emitter without a reference to a shape.")
+        Area {
+            radiance: config.radiance.into(),
+            shape: Ptr::null(),
+            id: config.id,
         }
     }
 }
-
-impl ConfigureWithScene for Area {}
 
 impl EmitterPlugin for Area {
     #[allow(unused_variables)]
@@ -138,8 +132,16 @@ impl EmitterPlugin for Area {
         self.shape.pdf_position(pos_sample)
     }
 
-    fn shape(&self) -> Option<&Arc<Shape>> {
+    fn shape(&self) -> Option<&Shape> {
         Some(&self.shape)
+    }
+
+    fn set_shape(&mut self, shape: Ptr<Shape>) {
+        self.shape = shape;
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 

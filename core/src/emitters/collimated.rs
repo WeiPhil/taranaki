@@ -1,21 +1,21 @@
-use std::{
-    fmt::Debug,
-    sync::{Arc, Weak},
-};
+use std::fmt::Debug;
 
 use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
-    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
         bitmap::DataFormat,
+        configparsing::TnkiConfigId,
         ray::Ray,
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
     },
+    base::{
+        records::{DirectLightRecord, Measure, PositionRecord},
+        Ptr,
+    },
     emitters::EmitterPlugin,
     gen_struct_config,
-    scene::ConfigureWithScene,
     shapes::{Shape, ShapePlugin},
     textures::Texture,
     textures::TextureConfig,
@@ -26,15 +26,14 @@ use crate::{
 pub struct Collimated {
     radiance: Texture,
     exponent: Float,
-    shape: Arc<Shape>,
+    shape: Ptr<Shape>,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(CollimatedConfig for Collimated, {
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
     exponent: Float where "default_exponent" = 2.0,
-    #[serde(skip)]
-    shape: Weak<Shape> where "default_shape" = Weak::new(),
 });
 
 impl Collimated {
@@ -46,19 +45,14 @@ impl Collimated {
             }
         }
 
-        if let Some(shape) = config.shape.upgrade() {
-            Collimated {
-                radiance: config.radiance.into(),
-                shape,
-                exponent: config.exponent,
-            }
-        } else {
-            panic!("Incomplete CollimatedConfig : Impossible to create an area emitter without a reference to a shape.")
+        Collimated {
+            radiance: config.radiance.into(),
+            shape: Ptr::null(),
+            exponent: config.exponent,
+            id: config.id,
         }
     }
 }
-
-impl ConfigureWithScene for Collimated {}
 
 impl EmitterPlugin for Collimated {
     #[allow(unused_variables)]
@@ -149,8 +143,12 @@ impl EmitterPlugin for Collimated {
         self.shape.pdf_position(pos_sample)
     }
 
-    fn shape(&self) -> Option<&Arc<Shape>> {
+    fn shape(&self) -> Option<&Shape> {
         Some(&self.shape)
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }
 
@@ -160,7 +158,7 @@ impl Debug for Collimated {
             fmt,
             "CollimatedEmitter [ radiance = {:?}  
             shape = {:?}]",
-            self.radiance, self.shape
+            self.radiance, &self.shape
         )
     }
 }

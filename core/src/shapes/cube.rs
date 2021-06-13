@@ -1,11 +1,12 @@
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::TnkiConfigId,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float,
+        Float, Ptr,
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -18,9 +19,10 @@ use std::{
     sync::Arc,
 };
 
-use super::{PrimIdx, ShapeId, ShapePlugin, Triangle, TriangleMesh};
+use super::{PrimIdx, ShapePlugin, Triangle, TriangleMesh};
 
 /// A cube defined to be initially in [-1,1] x [-1,1] x [-1,1]
+#[derive(Clone)]
 pub struct Cube(TriangleMesh);
 
 /// A cube can be entirely seen as a TriangleMesh and we thus implement the deref operator for it
@@ -91,9 +93,10 @@ impl Cube {
             triangles,
             Some(vertex_normals),
             Some(vertex_text_coords),
-            None,
+            Ptr::null(),
             Arc::new(config.bsdf.into()),
             false,
+            config.id,
         );
 
         Cube(mesh)
@@ -110,12 +113,7 @@ impl ShapePlugin for Cube {
         self.0.get_num_primitives()
     }
 
-    fn get_shape_id(&self) -> ShapeId {
-        self.0.get_shape_id()
-    }
-
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
         self.0.ray_intersect_shape(ray)
     }
@@ -136,11 +134,11 @@ impl ShapePlugin for Cube {
         self.0.is_emitter()
     }
 
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
+    fn emitter(&self) -> Option<&Emitter> {
         self.0.emitter()
     }
 
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
+    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
         self.0.set_emitter(emitter)
     }
 
@@ -174,6 +172,10 @@ impl ShapePlugin for Cube {
 
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         self.0.bsdf_mut()
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.0.id()
     }
 }
 

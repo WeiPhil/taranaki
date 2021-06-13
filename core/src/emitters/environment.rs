@@ -2,9 +2,9 @@ use std::{fmt::Debug, path::PathBuf};
 
 use crate::{
     base::records::DirectLightRecord,
-    base::records::PositionRecord,
     base::Float,
     base::{
+        bbox::Bbox3f,
         bitmap::{from_data_format, DataFormat},
         mipmap::Mipmap,
         ray::Ray,
@@ -14,9 +14,9 @@ use crate::{
         vector::*,
         warp, INV_2PI, INV_PI, PI,
     },
+    base::{configparsing::TnkiConfigId, records::PositionRecord},
     emitters::EmitterPlugin,
     gen_struct_config,
-    scene::{ConfigureWithScene, Scene},
     textures::BitmapTexture,
     textures::{BitmapTextureConfig, TexturePlugin},
 };
@@ -28,7 +28,7 @@ use warp::HierarchicalWarp;
  *  The IBL simulates the emitted radiance from an infinite distance for all
  *  incoming direction.
 */
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Environment {
     /// A texture representing the environment map
     env_map: BitmapTexture,
@@ -37,6 +37,7 @@ pub struct Environment {
     hierarchical: HierarchicalWarp,
     env_to_world: Transform3,
     world_to_env: Transform3,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(EnvironmentConfig for Environment, {
@@ -74,16 +75,13 @@ impl Environment {
             hierarchical,
             env_to_world,
             world_to_env,
+            id: config.id,
         }
     }
-}
 
-impl ConfigureWithScene for Environment {
-    fn configure_with_scene(&mut self, scene: &mut Scene) {
-        let bbox = scene.bbox().unwrap();
-        let center = Point3f::from((bbox.min.coords + bbox.max.coords) * 0.5);
-        self.scene_center = Some(center);
-        self.scene_radius = Some((bbox.max - center).norm());
+    pub fn configure(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
+        self.scene_center = Some(scene_center);
+        self.scene_radius = Some((scene_bbox.max - scene_center).norm());
     }
 }
 
@@ -199,5 +197,9 @@ impl EmitterPlugin for Environment {
 
     fn is_environment(&self) -> bool {
         true
+    }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
     }
 }

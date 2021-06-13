@@ -1,3 +1,4 @@
+use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
 use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
 use crate::{
@@ -13,13 +14,11 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     shapes::instance::InstanceConfig,
+    shapes::{PrimIdx, ShapePlugin, ShapeRef},
 };
 use std::{fmt::Debug, sync::Arc};
-
-use super::{PrimIdx, Shape, ShapeId, ShapePlugin, ShapeRef};
+#[derive(Clone)]
 pub struct Sphere {
-    /// Unique shape id added at creation
-    shape_id: ShapeId,
     /// Center of the sphere after applying transformations
     center: Point3f,
     /// Radius of the sphere after applying transformations
@@ -27,7 +26,7 @@ pub struct Sphere {
     /// Bsdf used by the shape
     bsdf: Arc<Bsdf>,
     /// Optional associated emitter
-    emitter: Option<Arc<Emitter>>,
+    emitter: Ptr<Emitter>,
     /// Non-uniform scales not allowed TODO: check for nonuniform scales
     world_to_object: Transform3,
     /// Object to world transform
@@ -36,6 +35,7 @@ pub struct Sphere {
     area: Float,
     /// The inverse of the surface area of the sphere
     inv_area: Float,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
@@ -64,15 +64,15 @@ impl Sphere {
         let area = 4.0 * PI * radius * radius;
 
         Sphere {
-            shape_id: Shape::gen_shape_id(),
             center: object_to_world * Point3f::new(0.0, 0.0, 0.0),
             radius,
             bsdf: Arc::new(config.bsdf.into()),
-            emitter: None,
+            emitter: Ptr::null(),
             world_to_object,
             object_to_world,
             area,
             inv_area: 1.0 / area,
+            id: config.id,
         }
     }
 }
@@ -80,10 +80,6 @@ impl Sphere {
 impl ShapePlugin for Sphere {
     fn get_num_primitives(&self) -> usize {
         1
-    }
-
-    fn get_shape_id(&self) -> ShapeId {
-        self.shape_id
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
@@ -240,15 +236,19 @@ impl ShapePlugin for Sphere {
     }
 
     fn is_emitter(&self) -> bool {
-        self.emitter.is_some()
+        !self.emitter.as_pointer().is_null()
     }
 
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
-        self.emitter.as_ref()
+    fn emitter(&self) -> Option<&Emitter> {
+        if !self.emitter.as_pointer().is_null() {
+            Some(&self.emitter)
+        } else {
+            None
+        }
     }
 
-    fn set_emitter(&mut self, emitter: Arc<Emitter>) {
-        self.emitter = Some(emitter)
+    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
+        self.emitter = emitter
     }
 
     fn inverse_area(&self) -> Float {
@@ -342,24 +342,21 @@ impl ShapePlugin for Sphere {
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         &mut self.bsdf
     }
+
+    fn id(&self) -> TnkiConfigId {
+        self.id
+    }
 }
 
 impl Debug for Sphere {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "Sphere [ center = {:?},
-            radius = {:?},
-            area = {:?},
-            inv_area = {:?},
-            bsdf = {:?},
-            bbox = {:?} ]",
-            self.center.coords.as_slice(),
-            self.radius,
-            self.area,
-            self.inv_area,
-            self.bsdf,
-            self.bbox(0, 0.0, 0.0).unwrap(),
-        )
+        fmt.debug_struct("Sphere")
+            .field("center", &self.center)
+            .field("radius", &self.radius)
+            .field("area", &self.area)
+            .field("inv_area", &self.inv_area)
+            .field("bsdf", &self.bsdf)
+            .field("bbox", &self.bbox(0, 0.0, 0.0))
+            .finish()
     }
 }

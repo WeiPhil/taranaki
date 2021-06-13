@@ -41,7 +41,7 @@ pub enum TnkiEvent {
     EndRenderJob,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct RenderJob {
     /// Scene filename
     pub scene_filename: PathBuf,
@@ -84,18 +84,18 @@ impl RenderJob {
     }
 
     /// Clones a RenderJob with a cleared film
-    pub fn clone_and_clear_film(&self) -> RenderJob {
-        let mut scene = self.scene.clone();
-        scene.sensor.film_mut().clear();
+    // pub fn clone_and_clear_film(&self) -> RenderJob {
+    //     let mut scene = self.scene.clone();
+    //     scene.sensor.film_mut().clear();
 
-        RenderJob {
-            scene_filename: self.scene_filename.clone(),
-            output_filename: self.output_filename.clone(),
-            scene: scene,
-            single_threaded: self.single_threaded,
-            num_blocks_samples: self.num_blocks_samples,
-        }
-    }
+    //     RenderJob {
+    //         scene_filename: self.scene_filename.clone(),
+    //         output_filename: self.output_filename.clone(),
+    //         scene: scene,
+    //         single_threaded: self.single_threaded,
+    //         num_blocks_samples: self.num_blocks_samples,
+    //     }
+    // }
 
     pub fn set_testing(&mut self, _test_value: Float) -> Result<(), &str> {
         let new_bsdf = BsdfConfig::Diffuse(DiffuseConfig::default());

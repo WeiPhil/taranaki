@@ -10,23 +10,20 @@ use crate::{
     base::bbox::Bbox3f,
     base::ray::{Ray, ShadowRay},
     base::records::{DirectLightRecord, ItsRecord, PositionRecord},
-    base::{vector::Vector2f, Float, UInt},
+    base::{configparsing::TnkiConfigId, vector::Vector2f, Float, Ptr},
     bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
 };
 
-use std::sync::atomic::AtomicU32;
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::Arc;
 
-/// Unique shape id
-pub type ShapeId = UInt;
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
 
 /// A generic shape enum to store concrete types that implement the ShapePlugin trait
 #[enum_dispatch(ShapePlugin)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Shape {
     TriangleMesh(TriangleMesh),
     Sphere(Sphere),
@@ -58,9 +55,6 @@ pub trait ShapePlugin {
     /// Returns the underlying idxs ids
     fn get_num_primitives(&self) -> usize;
 
-    /// Returns the unique shape id
-    fn get_shape_id(&self) -> ShapeId;
-
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord>;
 
@@ -82,10 +76,10 @@ pub trait ShapePlugin {
     fn is_emitter(&self) -> bool;
 
     /// Returns a reference to the associated emitter or None if none are associated
-    fn emitter(&self) -> Option<&Arc<Emitter>>;
+    fn emitter(&self) -> Option<&Emitter>;
 
     /// Sets the associated emitter for this shape
-    fn set_emitter(&mut self, emitter: Arc<Emitter>);
+    fn set_emitter(&mut self, emitter: Ptr<Emitter>);
 
     /// Returns the inverse of the total surface area of the shape
     fn inverse_area(&self) -> Float;
@@ -114,17 +108,12 @@ pub trait ShapePlugin {
 
     /// Returns a mutable reference to the bsdf
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf>;
+
+    /// Returns the unique id of the configuration used to create this shape
+    fn id(&self) -> TnkiConfigId;
 }
 
 /** Shape **/
-
-impl Shape {
-    /// Returns a unique shape id starting from 0
-    pub fn gen_shape_id() -> ShapeId {
-        static COUNTER: AtomicU32 = AtomicU32::new(0);
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    }
-}
 
 /// Manual dispatching of ShapeRefs to avoid the reimplementation of all the reference variants of the shapes
 impl ShapePlugin for ShapeRef<'_> {
@@ -135,16 +124,6 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.get_num_primitives(),
             ShapeRef::Cube(shape) => shape.get_num_primitives(),
             ShapeRef::Instance(shape) => shape.get_num_primitives(),
-        }
-    }
-
-    fn get_shape_id(&self) -> ShapeId {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.get_shape_id(),
-            ShapeRef::Sphere(shape) => shape.get_shape_id(),
-            ShapeRef::Rectangle(shape) => shape.get_shape_id(),
-            ShapeRef::Cube(shape) => shape.get_shape_id(),
-            ShapeRef::Instance(shape) => shape.get_shape_id(),
         }
     }
 
@@ -199,7 +178,7 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    fn emitter(&self) -> Option<&Arc<Emitter>> {
+    fn emitter(&self) -> Option<&Emitter> {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.emitter(),
             ShapeRef::Sphere(shape) => shape.emitter(),
@@ -209,7 +188,7 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    fn set_emitter(&mut self, _emitter: Arc<Emitter>) {
+    fn set_emitter(&mut self, _emitter: Ptr<Emitter>) {
         panic!("Emitters can't be associated through a ShapeRef")
     }
 
@@ -285,5 +264,16 @@ impl ShapePlugin for ShapeRef<'_> {
 
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
         panic!("No mutable access from a ShapeRef");
+    }
+
+    /// Returns the unique id of the configuration used to create the bsdf
+    fn id(&self) -> TnkiConfigId {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.id(),
+            ShapeRef::Sphere(shape) => shape.id(),
+            ShapeRef::Rectangle(shape) => shape.id(),
+            ShapeRef::Cube(shape) => shape.id(),
+            ShapeRef::Instance(shape) => shape.id(),
+        }
     }
 }
