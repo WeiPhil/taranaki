@@ -15,6 +15,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     gen_struct_config,
+    scene::{EmitterKey, Scene},
     shapes::{instance::InstanceConfig, PrimIdx, ShapePlugin, ShapeRef},
 };
 use std::{fmt::Debug, sync::Arc};
@@ -23,7 +24,7 @@ use std::{fmt::Debug, sync::Arc};
 #[derive(Clone)]
 pub struct Rectangle {
     bsdf: Arc<Bsdf>,
-    emitter: Ptr<Emitter>,
+    emitter: Option<EmitterKey>,
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform3,
     world_to_object: Transform3,
@@ -68,7 +69,7 @@ impl Rectangle {
 
         Rectangle {
             bsdf: Arc::new(config.bsdf.into()),
-            emitter: Ptr::null(),
+            emitter: None,
             object_to_world,
             world_to_object,
             area,
@@ -170,19 +171,15 @@ impl ShapePlugin for Rectangle {
     }
 
     fn is_emitter(&self) -> bool {
-        !self.emitter.as_pointer().is_null()
+        self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
-        if !self.emitter.as_pointer().is_null() {
-            Some(&self.emitter)
-        } else {
-            None
-        }
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
+        self.emitter.and_then(|key| Some(scene.emitter(key)))
     }
 
-    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
-        self.emitter = emitter
+    fn set_emitter(&mut self, emitter: EmitterKey) {
+        self.emitter = Some(emitter)
     }
 
     fn inverse_area(&self) -> Float {

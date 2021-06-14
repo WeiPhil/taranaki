@@ -1,27 +1,14 @@
+use std::{fs, path::Path};
+
 use crate::{
-    base::configparsing::TnkiConfigId,
     emitters::EmitterPlugin,
     emitters::{Emitter, EmitterConfig},
-    scene::{MultiSceneConfig, Scene, SceneConfig},
+    scene::{EmitterKey, EmitterMap, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeMap},
     shapes::ShapeConfig,
     shapes::{Shape, ShapePlugin},
 };
 
-use std::{fs, path::Path};
-
 pub struct SceneParser;
-
-#[derive(Debug)]
-pub struct EmitterShapeRef {
-    pub shape_id: TnkiConfigId,
-    pub emitter_id: TnkiConfigId,
-}
-
-#[derive(Debug)]
-pub struct InstanceShapeRef {
-    pub shape_id: TnkiConfigId,
-    pub instance_id: TnkiConfigId,
-}
 
 impl SceneParser {
     /**
@@ -112,57 +99,58 @@ impl SceneParser {
 
     pub fn parse_shape_config(
         shape_config: ShapeConfig,
-    ) -> (
-        Vec<Shape>,
-        Vec<Emitter>,
-        Vec<EmitterShapeRef>,
-        Vec<InstanceShapeRef>,
+        shapes: &mut ShapeMap,
+        emitters: &mut EmitterMap,
+        shape_keys: &mut Vec<ShapeKey>,
+        emitter_keys: &mut Vec<EmitterKey>,
     ) {
-        let mut shapes = Vec::new();
-        let mut emitters = Vec::new();
-        let mut emitter_shape_refs = Vec::new();
-        let mut instance_shape_refs = Vec::new();
-
         let shape: Shape = shape_config.clone().into();
+        let shape_key = shapes.insert(shape);
 
-        macro_rules! parse_shapes_with_instances {
-            ($($shapevariant:ident),+) => {
-                match shape_config {
-                    $(ShapeConfig::$shapevariant(config) => {
-
-                        if let Some(emitter_config) = config.emitter {
-                            match emitter_config {
-                                EmitterConfig::Area(_) => (),
-                                EmitterConfig::Collimated(_) => (),
-                                _ => panic!("Only area or collimated emitters can be associated to shapes"),
-                            }
-                            let emitter: Emitter = emitter_config.into();
-                            emitter_shape_refs.push(EmitterShapeRef {
-                                emitter_id: emitter.id(),
-                                shape_id: shape.id(),
-                            });
-                            emitters.push(emitter);
+        // macro_rules! parse_shapes_with_instances {
+        //     ($($shapevariant:ident),+) => {
+        match shape_config {
+            ShapeConfig::TriangleMesh(config) => {
+                if let Some(emitter_config) = config.emitter {
+                    let emitter_key = match emitter_config {
+                        EmitterConfig::Area(mut area_config) => {
+                            area_config.shape = shape_key;
+                            emitters.insert(Emitter::Area(area_config.into()))
                         }
-
-                        if let Some(configs) = config.instances {
-                            for instance_config in configs {
-                                let instance = Shape::Instance(instance_config.into());
-                                instance_shape_refs.push(InstanceShapeRef {
-                                    shape_id: shape.id(),
-                                    instance_id: instance.id(),
-                                });
-                                shapes.push(instance)
-                            }
+                        EmitterConfig::Collimated(mut collimated_config) => {
+                            collimated_config.shape = shape_key;
+                            emitters.insert(Emitter::Collimated(collimated_config.into()))
                         }
+                        _ => panic!("Only area or collimated emitters can be associated to shapes"),
+                    };
 
-                        shapes.push(shape);
-
-                        (shapes, emitters, emitter_shape_refs, instance_shape_refs)
-                    }),+
+                    unsafe {
+                        shapes.get_unchecked_mut(shape_key).set_emitter(emitter_key);
+                    }
+                    emitter_keys.push(emitter_key);
                 }
+
+                // if let Some(configs) = config.instances {
+                //     for instance_config in configs {
+                //         let instance = Shape::Instance(instance_config.into());
+                //         instance_shape_refs.push(InstanceShapeRef {
+                //             shape_id: shape.id(),
+                //             instance_id: instance.id(),
+                //         });
+                //         shapes.push(instance)
+                //     }
+                // }
+
+                shape_keys.push(shape_key);
             }
+            _ => todo!(),
         }
 
-        parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)
+        //         ),+
+        //         }
+        //     }
+        // }
     }
+    // parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)
+    // }
 }

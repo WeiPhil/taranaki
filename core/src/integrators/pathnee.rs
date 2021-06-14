@@ -70,7 +70,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
              */
             if query_emitted_radiance {
                 // if we hit an emissive shape, add it's contribution
-                if let Some(emitter) = its.shape.emitter() {
+                if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
                     incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);
                 }

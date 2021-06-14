@@ -2,6 +2,7 @@ use std::fmt::Debug;
 
 use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
+    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
         bitmap::DataFormat,
@@ -10,12 +11,9 @@ use crate::{
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
     },
-    base::{
-        records::{DirectLightRecord, Measure, PositionRecord},
-        Ptr,
-    },
     emitters::EmitterPlugin,
     gen_struct_config,
+    scene::{Scene, ShapeKey},
     shapes::{Shape, ShapePlugin},
     textures::Texture,
     textures::TextureConfig,
@@ -26,7 +24,7 @@ use crate::{
 pub struct Collimated {
     radiance: Texture,
     exponent: Float,
-    shape: Ptr<Shape>,
+    shape: ShapeKey,
     id: TnkiConfigId,
 }
 
@@ -34,6 +32,8 @@ gen_struct_config!(CollimatedConfig for Collimated, {
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
     exponent: Float where "default_exponent" = 2.0,
+    #[serde(skip)]
+    shape: ShapeKey where "default_shape" = ShapeKey::default(),
 });
 
 impl Collimated {
@@ -47,10 +47,14 @@ impl Collimated {
 
         Collimated {
             radiance: config.radiance.into(),
-            shape: Ptr::null(),
+            shape: config.shape,
             exponent: config.exponent,
             id: config.id,
         }
+    }
+
+    fn shape_unchecked<'a, 'b>(&'a self, scene: &'b Scene) -> &'b Shape {
+        scene.shape(self.shape.clone())
     }
 }
 
@@ -91,8 +95,13 @@ impl EmitterPlugin for Collimated {
      *  When sampling an area light we sample a position on the shape and
      *  converts from Collimated Measure to Solid Angle measure when neeeded.
      */
-    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
-        self.shape.sample_direct(rec, sample);
+    fn sample_direct(
+        &self,
+        rec: &mut DirectLightRecord,
+        sample: Vector2f,
+        scene: &Scene,
+    ) -> Spectrum {
+        self.shape_unchecked(scene).sample_direct(rec, sample);
 
         assert_eq!(rec.measure, Measure::SolidAngle);
 
@@ -124,27 +133,27 @@ impl EmitterPlugin for Collimated {
         }
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord, scene: &Scene) -> Float {
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
         if dir.dot(&emit_n) < 0.0 && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0) {
-            self.shape.pdf_direct(rec)
+            self.shape_unchecked(scene).pdf_direct(rec)
         } else {
             0.0
         }
     }
 
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
-        self.shape.sample_position(sample)
+    fn sample_position(&self, sample: Vector2f, scene: &Scene) -> PositionRecord {
+        self.shape_unchecked(scene).sample_position(sample)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
-        self.shape.pdf_position(pos_sample)
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> Float {
+        self.shape_unchecked(scene).pdf_position(pos_sample)
     }
 
-    fn shape(&self) -> Option<&Shape> {
-        Some(&self.shape)
+    fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {
+        Some(scene.shape(self.shape.clone()))
     }
 
     fn id(&self) -> TnkiConfigId {

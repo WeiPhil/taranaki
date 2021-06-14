@@ -7,10 +7,11 @@ use crate::{
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::Vector2f,
-        Float, Ptr,
+        Float,
     },
     bsdfs::{Bsdf, BsdfConfig},
     gen_struct_config,
+    scene::{EmitterKey, Scene, ShapeKey},
     {emitters::Emitter, shapes::Shape},
 };
 use std::{fmt::Debug, sync::Arc};
@@ -20,7 +21,7 @@ use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
 /// An instance of a shape
 #[derive(Clone)]
 pub struct Instance {
-    shape: Ptr<Shape>,
+    shape: ShapeKey,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Arc<Bsdf>>,
@@ -30,6 +31,8 @@ pub struct Instance {
 gen_struct_config!(InstanceConfig for Instance, {
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     bsdf: Option<BsdfConfig> where "default_bsdf" = None,
+    #[serde(skip)]
+    shape : ShapeKey where "default_shape" = ShapeKey::default(),
 });
 
 impl Instance {
@@ -40,143 +43,160 @@ impl Instance {
         }
 
         Instance {
-            shape: Ptr::null(),
+            shape: config.shape,
             object_to_world: config.to_world.into(),
             opt_bsdf,
             id: config.id,
         }
     }
 
-    pub fn set_shape(&mut self, shape: Ptr<Shape>) {
-        self.shape = shape;
+    pub fn shape_unchecked(&mut self, _scene: &Scene) {
+        // self.shape = shape;
+        todo!()
     }
 }
 
 impl ShapePlugin for Instance {
     fn get_num_primitives(&self) -> usize {
-        self.shape.get_num_primitives()
+        todo!();
+        // self.shape.get_num_primitives()
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
     fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
-        let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = self.shape.ray_intersect_shape(&transformed_ray);
+        // let transformed_ray = self.object_to_world.inverse() * ray;
+        // let mut hit = self.shape.ray_intersect_shape(&transformed_ray);
 
-        if let Some(rec) = &mut hit {
-            // change reference to current instance
-            rec.shape = ShapeRef::Instance(self);
-            rec.pos = self.object_to_world * rec.pos;
+        // if let Some(rec) = &mut hit {
+        //     // change reference to current instance
+        //     rec.shape = ShapeRef::Instance(self);
+        //     rec.pos = self.object_to_world * rec.pos;
 
-            rec.dpdu = self.object_to_world * rec.dpdu;
-            rec.dpdv = self.object_to_world * rec.dpdv;
-            let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
-            rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
+        //     rec.dpdu = self.object_to_world * rec.dpdu;
+        //     rec.dpdv = self.object_to_world * rec.dpdv;
+        //     let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
+        //     rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
 
-            let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
-            rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
+        //     let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
+        //     rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
 
-            rec.wi = self.object_to_world * rec.wi;
+        //     rec.wi = self.object_to_world * rec.wi;
 
-            if let Some(bsdf) = self.opt_bsdf.as_ref() {
-                rec.bsdf = &bsdf;
-            }
-        }
-        hit
+        //     if let Some(bsdf) = self.opt_bsdf.as_ref() {
+        //         rec.bsdf = &bsdf;
+        //     }
+        // }
+        // hit
+        todo!()
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = self.shape.ray_intersect(idx, &transformed_ray);
+        // let transformed_ray = self.object_to_world.inverse() * ray;
+        // let mut hit = self.shape.ray_intersect(idx, &transformed_ray);
 
-        if let Some(rec) = &mut hit {
-            rec.pos = self.object_to_world * rec.pos;
+        // if let Some(rec) = &mut hit {
+        //     rec.pos = self.object_to_world * rec.pos;
 
-            rec.wi = self.object_to_world * rec.wi;
+        //     rec.wi = self.object_to_world * rec.wi;
 
-            rec.dpdu = self.object_to_world * rec.dpdu;
-            rec.dpdv = self.object_to_world * rec.dpdv;
-            let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
-            rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
+        //     rec.dpdu = self.object_to_world * rec.dpdu;
+        //     rec.dpdv = self.object_to_world * rec.dpdv;
+        //     let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
+        //     rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
 
-            let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
-            rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
+        //     let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
+        //     rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
 
-            if let Some(bsdf) = self.opt_bsdf.as_ref() {
-                rec.bsdf = &bsdf;
-            }
-        }
-        hit
+        //     if let Some(bsdf) = self.opt_bsdf.as_ref() {
+        //         rec.bsdf = &bsdf;
+        //     }
+        // }
+        // hit
+        todo!()
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
-        let transformed_ray = self.object_to_world.inverse() * ray;
-        self.shape.shadow_ray_intersect(idx, &transformed_ray)
+        // let transformed_ray = self.object_to_world.inverse() * ray;
+        // self.shape.shadow_ray_intersect(idx, &transformed_ray)
+        todo!()
     }
 
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
-        if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
-            // To compute the transformed bounding box we need to transform each point of the bbox
-            let mut transformed_bbox: Bbox3f =
-                Bbox3f::new_collapsed(self.object_to_world * bbox.corner(0));
-            for i in 1..8 {
-                transformed_bbox.expand_with(&(self.object_to_world * bbox.corner(i)));
-            }
+        // if let Some(bbox) = &mut self.shape.bbox(idx, time_start, time_end) {
+        //     // To compute the transformed bounding box we need to transform each point of the bbox
+        //     let mut transformed_bbox: Bbox3f =
+        //         Bbox3f::new_collapsed(self.object_to_world * bbox.corner(0));
+        //     for i in 1..8 {
+        //         transformed_bbox.expand_with(&(self.object_to_world * bbox.corner(i)));
+        //     }
 
-            return Some(transformed_bbox);
-        }
-        None
+        //     return Some(transformed_bbox);
+        // }
+        // None
+        todo!()
     }
 
     fn is_emitter(&self) -> bool {
-        self.shape.is_emitter()
+        // self.shape.is_emitter()
+        todo!()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
-        self.shape.emitter()
+    fn emitter<'a, 'b>(&'a self, _scene: &'b Scene) -> Option<&'b Emitter> {
+        // self.shape.emitter(scene)
+        todo!()
     }
 
-    fn set_emitter(&mut self, _emitter: Ptr<Emitter>) {
-        panic!("`set_emitter` Not implemented for Instances")
+    fn set_emitter(&mut self, _key: EmitterKey) {
+        // panic!("Cannot `set_emitter` through instances")
+        todo!()
     }
 
     fn inverse_area(&self) -> Float {
-        self.shape.inverse_area()
+        // self.shape.inverse_area()
+        todo!()
     }
 
     fn area(&self) -> Float {
-        self.shape.area()
+        // self.shape.area()
+        todo!()
     }
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
-        self.shape.sample_position(sample)
+        // self.shape.sample_position(sample)
+        todo!()
     }
 
     fn pdf_position(&self, pos_rec: &mut PositionRecord) -> Float {
-        self.shape.pdf_position(pos_rec)
+        // self.shape.pdf_position(pos_rec)
+        todo!()
     }
 
     fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
-        self.shape.sample_direct(direct_light_rec, sample)
+        // self.shape.sample_direct(direct_light_rec, sample)
+        todo!()
     }
 
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
-        self.shape.pdf_direct(direct_light_rec)
+        // self.shape.pdf_direct(direct_light_rec)
+        todo!()
     }
 
     fn bsdf(&self) -> &Arc<Bsdf> {
-        if let Some(bsdf) = self.opt_bsdf.as_ref() {
-            bsdf
-        } else {
-            self.shape.bsdf()
-        }
+        // if let Some(bsdf) = self.opt_bsdf.as_ref() {
+        //     bsdf
+        // } else {
+        //     self.shape.bsdf()
+        // }
+        todo!()
     }
 
     fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
-        if let Some(bsdf) = self.opt_bsdf.as_mut() {
-            bsdf
-        } else {
-            todo!("Can't modify through reference for now")
-        }
+        // if let Some(bsdf) = self.opt_bsdf.as_mut() {
+        //     bsdf
+        // } else {
+        //     todo!("Can't modify through reference for now")
+        // }
+        todo!()
     }
 
     fn id(&self) -> TnkiConfigId {

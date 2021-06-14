@@ -14,6 +14,7 @@ use crate::{
     },
     emitters::EmitterPlugin,
     gen_struct_config,
+    scene::Scene,
     textures::{ConstantTexture, TexturePlugin},
 };
 
@@ -67,7 +68,12 @@ impl EmitterPlugin for Point {
         }
     }
 
-    fn sample_direct(&self, rec: &mut DirectLightRecord, _sample: Vector2f) -> Spectrum {
+    fn sample_direct(
+        &self,
+        rec: &mut DirectLightRecord,
+        _sample: Vector2f,
+        _scene: &Scene,
+    ) -> Spectrum {
         let dir = self.position - rec.ref_its.pos;
         let dir_norm = dir.norm();
         let inv_dist = 1.0 / dir_norm;
@@ -94,17 +100,17 @@ impl EmitterPlugin for Point {
         }
     }
 
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> Float {
         todo!()
     }
 
-    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
+    fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {
         PositionRecord::new(self.position, Normal3f::zeros())
             .with_measure(Measure::Dirac)
             .with_pdf(1.0)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> Float {
         pos_sample.pdf = 1.0;
         pos_sample.measure = Measure::Dirac;
         1.0

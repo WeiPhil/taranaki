@@ -10,10 +10,11 @@ use crate::{
     base::bbox::Bbox3f,
     base::ray::{Ray, ShadowRay},
     base::records::{DirectLightRecord, ItsRecord, PositionRecord},
-    base::{configparsing::TnkiConfigId, vector::Vector2f, Float, Ptr},
+    base::{configparsing::TnkiConfigId, vector::Vector2f, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
+    scene::{EmitterKey, Scene},
 };
 
 use std::sync::Arc;
@@ -76,10 +77,10 @@ pub trait ShapePlugin {
     fn is_emitter(&self) -> bool;
 
     /// Returns a reference to the associated emitter or None if none are associated
-    fn emitter(&self) -> Option<&Emitter>;
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter>;
 
     /// Sets the associated emitter for this shape
-    fn set_emitter(&mut self, emitter: Ptr<Emitter>);
+    fn set_emitter(&mut self, emitter: EmitterKey);
 
     /// Returns the inverse of the total surface area of the shape
     fn inverse_area(&self) -> Float;
@@ -178,17 +179,17 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.emitter(),
-            ShapeRef::Sphere(shape) => shape.emitter(),
-            ShapeRef::Rectangle(shape) => shape.emitter(),
-            ShapeRef::Cube(shape) => shape.emitter(),
-            ShapeRef::Instance(shape) => shape.emitter(),
+            ShapeRef::TriangleMesh(shape) => shape.emitter(scene),
+            ShapeRef::Sphere(shape) => shape.emitter(scene),
+            ShapeRef::Rectangle(shape) => shape.emitter(scene),
+            ShapeRef::Cube(shape) => shape.emitter(scene),
+            ShapeRef::Instance(shape) => shape.emitter(scene),
         }
     }
 
-    fn set_emitter(&mut self, _emitter: Ptr<Emitter>) {
+    fn set_emitter(&mut self, _emitter: EmitterKey) {
         panic!("Emitters can't be associated through a ShapeRef")
     }
 

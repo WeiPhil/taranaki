@@ -2,7 +2,7 @@ use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
     base::{bbox::Bbox2i, bitmap::DataFormat, spectrum::Spectrum, vector::*, Float, UInt},
-    bsdfs::{BsdfConfig, BsdfPlugin, DiffuseConfig},
+    bsdfs::BsdfPlugin,
     film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
@@ -12,10 +12,10 @@ use crate::{
     shapes::ShapePlugin,
 };
 
+use glutin::event_loop::EventLoopProxy;
 use log::info;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
-use winit::event_loop::EventLoopProxy;
 
 pub struct Renderer {
     /// The render job to execute.
@@ -98,10 +98,11 @@ impl RenderJob {
     // }
 
     pub fn set_testing(&mut self, _test_value: Float) -> Result<(), &str> {
-        let new_bsdf = BsdfConfig::Diffuse(DiffuseConfig::default());
-        let previous_bsdf_id = self.scene.shapes()[0].bsdf().id();
-        println!("prev {:?}", self.scene.shapes()[0].bsdf());
-        self.scene.replace_bsdf(previous_bsdf_id, new_bsdf)
+        // let new_bsdf = BsdfConfig::Diffuse(DiffuseConfig::default());
+        // let previous_bsdf_id = self.scene.shapes()[0].bsdf().id();
+        // println!("prev {:?}", self.scene.shapes()[0].bsdf());
+        // self.scene.replace_bsdf(previous_bsdf_id, new_bsdf)
+        Ok(())
     }
 
     pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {

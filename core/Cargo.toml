@@ -27,7 +27,8 @@ bitflags = "1.2.1"
 statrs = "0.13.0"
 lazy_static = "1.4.0"
 approx = "*"
-winit = "*"
+glutin = "0.26.0"
+slotmap = "1.0.3"
 
 [dev-dependencies]
 hypothesis = { path = "../hypothesis" }

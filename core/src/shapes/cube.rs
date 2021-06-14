@@ -11,6 +11,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
+    scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
 };
 use std::{
@@ -93,7 +94,7 @@ impl Cube {
             triangles,
             Some(vertex_normals),
             Some(vertex_text_coords),
-            Ptr::null(),
+            None,
             Arc::new(config.bsdf.into()),
             false,
             config.id,
@@ -134,11 +135,11 @@ impl ShapePlugin for Cube {
         self.0.is_emitter()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
-        self.0.emitter()
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
+        self.0.emitter(scene)
     }
 
-    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
+    fn set_emitter(&mut self, emitter: EmitterKey) {
         self.0.set_emitter(emitter)
     }
 

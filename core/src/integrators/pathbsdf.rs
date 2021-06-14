@@ -44,7 +44,7 @@ impl SamplingIntegratorPlugin for PathBsdfIntegrator {
 
         loop {
             if let Some(its) = scene.ray_intersect(&ray) {
-                if let Some(emitter) = its.shape.emitter() {
+                if let Some(emitter) = its.shape.emitter(scene) {
                     // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
                     incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);

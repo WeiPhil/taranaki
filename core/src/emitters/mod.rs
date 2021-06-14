@@ -6,8 +6,9 @@ pub mod point;
 
 use crate::{
     base::records::{DirectLightRecord, PositionRecord},
-    base::{configparsing::TnkiConfigId, ray::Ray, spectrum::Spectrum, vector::*, Float, Ptr},
+    base::{configparsing::TnkiConfigId, ray::Ray, spectrum::Spectrum, vector::*, Float},
     gen_enum_config,
+    scene::Scene,
     shapes::Shape,
 };
 pub use area::Area as AreaEmitter;
@@ -61,32 +62,31 @@ pub trait EmitterPlugin {
      *
      *  The function returns eval/pdf
      */
-    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f)
-        -> Spectrum;
+    fn sample_direct(
+        &self,
+        direct_light_rec: &mut DirectLightRecord,
+        sample: Vector2f,
+        scene: &Scene,
+    ) -> Spectrum;
 
     /**
      *  Returns the probability of sampling the filled in direction using the current
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> Float;
 
     /**
      *  Uniformly samples a position on the shape and returns the sampled position,
      *  the associated shading normal and the probability of sampling that position.
      */
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord;
+    fn sample_position(&self, sample: Vector2f, scene: &Scene) -> PositionRecord;
 
     /// Returns the probability of sampling the position given by the PositionRecord, fills it and returns the pdf
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float;
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> Float;
 
     /// Returns the associated shape if any or None
-    fn shape(&self) -> Option<&Shape> {
+    fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {
         None
-    }
-
-    /// Sets the associated emitter for this shape
-    fn set_shape(&mut self, _emitter: Ptr<Shape>) {
-        panic!("This emitter type does not support associated shapes");
     }
 
     /// Returns if the emitter is an environment emitter or not

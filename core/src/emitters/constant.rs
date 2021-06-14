@@ -1,11 +1,14 @@
-use crate::base::{
-    bbox::Bbox3f,
-    configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, TnkiConfigId},
-    ray::Ray,
-    records::{DirectLightRecord, Measure, PositionRecord},
-    spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
-    vector::*,
-    warp, Float,
+use crate::{
+    base::{
+        bbox::Bbox3f,
+        configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, TnkiConfigId},
+        ray::Ray,
+        records::{DirectLightRecord, Measure, PositionRecord},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        vector::*,
+        warp, Float,
+    },
+    scene::Scene,
 };
 use crate::{
     emitters::EmitterPlugin,
@@ -70,7 +73,12 @@ impl EmitterPlugin for Constant {
         }
     }
 
-    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
+    fn sample_direct(
+        &self,
+        rec: &mut DirectLightRecord,
+        sample: Vector2f,
+        _scene: &Scene,
+    ) -> Spectrum {
         rec.dir = Some(warp::square_to_uniform_sphere(sample));
         rec.dist = self.scene_radius;
         rec.measure = Measure::SolidAngle;
@@ -92,11 +100,11 @@ impl EmitterPlugin for Constant {
         }
     }
 
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> Float {
         warp::square_to_uniform_sphere_pdf()
     }
 
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
+    fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
         let dir = warp::square_to_uniform_sphere(sample);
 
         PositionRecord {
@@ -107,7 +115,7 @@ impl EmitterPlugin for Constant {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> Float {
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
         pos_sample.measure = Measure::SolidAngle;
         pos_sample.pdf

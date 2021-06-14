@@ -91,7 +91,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // Handle the special case for the first bounce when we need to add the intersected emitter's contribution
             if depth == 1 {
                 // if we hit an emissive shape, add it's contribution
-                if let Some(emitter) = its.shape.emitter() {
+                if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
                     incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);
                 }
@@ -177,10 +177,10 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             let mut emitter_value = Spectrum::zero();
             // Fill the direct light record and the value associated to it
             if let Some(emit_its) = next_its.as_ref() {
-                if let Some(emitter) = emit_its.shape.emitter() {
+                if let Some(emitter) = emit_its.shape.emitter(scene) {
                     // Fill in the direct light record to later get the pdf from the light hierarchy
                     direct_light_rec = direct_light_rec
-                        .fill_with_emit_its(&emit_its)
+                        .fill_with_emit_its(&emit_its, scene)
                         .with_measure(Measure::SolidAngle);
 
                     emitter_value =
@@ -204,7 +204,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 let emitter_pdf = if !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty() {
                     0.0
                 } else {
-                    scene.lighthierarchy.pdf_direct(&direct_light_rec)
+                    scene.lighthierarchy.pdf_direct(&direct_light_rec, scene)
                 };
                 let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
                 incident_rad += mis_weight * throughput * emitter_value;

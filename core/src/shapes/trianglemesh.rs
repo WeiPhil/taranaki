@@ -14,6 +14,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
+    scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
 };
 use core::panic;
@@ -57,7 +58,7 @@ pub struct TriangleMesh {
     vertex_tangents: Option<Vec<(Vector3f, Vector3f)>>,
 
     /// Set if the mesh should behave as an emitter
-    emitter: Ptr<Emitter>,
+    emitter: Option<EmitterKey>,
 
     /// The bsdf of the mesh
     bsdf: Arc<Bsdf>,
@@ -199,7 +200,7 @@ impl TriangleMesh {
             } else {
                 Some(vertex_text_coords)
             },
-            Ptr::null(),
+            None,
             bsdf,
             config.geometric_normals,
             config.id,
@@ -261,7 +262,7 @@ impl TriangleMesh {
         triangles: Vec<Triangle>,
         vertex_normals: Option<Vec<Normal3f>>,
         vertex_text_coords: Option<Vec<Point2f>>,
-        emitter: Ptr<Emitter>,
+        emitter: Option<EmitterKey>,
         bsdf: Arc<Bsdf>,
         geometric_normals: bool,
         id: TnkiConfigId,
@@ -430,19 +431,15 @@ impl ShapePlugin for TriangleMesh {
     }
 
     fn is_emitter(&self) -> bool {
-        !self.emitter.as_pointer().is_null()
+        self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
-        if !self.emitter.as_pointer().is_null() {
-            Some(&self.emitter)
-        } else {
-            None
-        }
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
+        self.emitter.and_then(|key| Some(scene.emitter(key)))
     }
 
-    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
-        self.emitter = emitter
+    fn set_emitter(&mut self, emitter: EmitterKey) {
+        self.emitter = Some(emitter)
     }
 
     fn inverse_area(&self) -> Float {

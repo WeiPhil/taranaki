@@ -1,4 +1,5 @@
 use crate::bsdfs::BsdfPlugin;
+use crate::scene::Scene;
 use crate::{
     base::{frame::Frame, vector::*, Float},
     bsdfs::Bsdf,
@@ -368,12 +369,16 @@ impl<'its> DirectLightRecord<'its> {
      *  Fills am existing record with an emitter position record to evaluate the direct illumination
      *  on a reference position. The measure is NOT copied from the emitter position record.
      */
-    pub fn fill_with_emit_its(mut self, emit_its: &'its ItsRecord<'its>) -> Self {
+    pub fn fill_with_emit_its(
+        mut self,
+        emit_its: &'its ItsRecord<'its>,
+        scene: &'its Scene,
+    ) -> Self {
         let dir = emit_its.pos - self.ref_its.pos;
         self.emit_pos_rec = Some(PositionRecord::from_its(&emit_its));
         self.dist = Some(dir.norm());
         self.dir = Some(dir.normalize());
-        self.emitter = emit_its.shape.emitter();
+        self.emitter = emit_its.shape.emitter(scene);
         self
     }
 

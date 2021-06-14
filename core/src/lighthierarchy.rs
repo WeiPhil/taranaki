@@ -1,5 +1,4 @@
 use core::panic;
-use std::ops::DerefMut;
 
 use crate::{
     base::ray::Ray,
@@ -10,12 +9,11 @@ use crate::{
         bbox::Bbox3f,
         spectrum::{Spectrum, Zero},
         vector::Point3f,
-        Ptr,
     },
     emitters::{Emitter, EmitterPlugin},
     samplers::Sampler,
     samplers::SamplerPlugin,
-    scene::Scene,
+    scene::{EmitterKey, EmitterMap, Scene},
 };
 
 /**
@@ -27,10 +25,12 @@ use crate::{
  */
 #[derive(Debug)]
 pub struct LightHierarchy {
-    /// A list of references to the emitters (environment included if any)
-    emitters: Vec<Emitter>,
+    /// The map containing all emitters
+    emitters: EmitterMap,
+    /// The list of keys to the emitters (environment included if any)
+    emitter_keys: Vec<EmitterKey>,
     /// An optional environment emitter
-    env_emitter: Option<Ptr<Emitter>>,
+    env_emitter: Option<EmitterKey>,
 }
 
 // TODO: in the future we will both need to be able to sample positions and directions on lights
@@ -38,23 +38,41 @@ pub struct LightHierarchy {
 // Direction could also
 impl LightHierarchy {
     /// Constructs an empty light hierarchy
-    pub fn new() -> LightHierarchy {
+    pub fn new(emitters: EmitterMap, emitter_keys: Vec<EmitterKey>) -> LightHierarchy {
         LightHierarchy {
-            emitters: Vec::new(),
+            emitters,
+            emitter_keys,
             env_emitter: None,
         }
     }
 
+    /// Returns an emitter from a key
+    pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
+        unsafe { self.emitters.get_unchecked(emitter_key) }
+    }
+
     /// Adds an emitter to the light hierarchy
-    pub fn add_emitter(&mut self, emitter: Emitter) {
-        self.emitters.push(emitter);
+    pub fn add_emitter(&mut self, emitter: Emitter) -> EmitterKey {
+        let emitter_key = self.emitters.insert(emitter);
+        if unsafe {
+            self.emitters
+                .get_unchecked_mut(emitter_key)
+                .is_environment()
+        } {
+            if let Some(_) = self.env_emitter {
+                panic!("Only one environemnt emitter per scene can be specified!")
+            } else {
+                self.env_emitter = Some(emitter_key);
+            }
+        }
+        emitter_key
     }
 
     /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
     pub fn build(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
         self.set_environment_emitter();
-        if let Some(env_emitter) = &mut self.env_emitter {
-            match env_emitter.deref_mut() {
+        if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
+            match env_emitter {
                 Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
                 Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
                 _ => (),
@@ -63,26 +81,16 @@ impl LightHierarchy {
     }
 
     fn set_environment_emitter(&mut self) {
-        for emitter in &mut self.emitters {
+        for (emitter_key, emitter) in &self.emitters {
             // If no shapes are associated the emitter is considered an environment emitter
             if emitter.is_environment() {
                 if let Some(_) = self.env_emitter {
                     panic!("Only one environemnt emitter per scene can be specified!")
                 } else {
-                    unsafe { self.env_emitter = Some(Ptr::new(emitter as *mut Emitter)) }
+                    self.env_emitter = Some(emitter_key);
                 }
             }
         }
-    }
-
-    /// Returns an immutable slice over the emitters in the lighthierarchy
-    pub fn emitters(&self) -> &[Emitter] {
-        &self.emitters
-    }
-
-    /// Returns an mutable slice over the emitters in the lighthierarchy
-    pub fn emitters_mut(&mut self) -> &mut [Emitter] {
-        &mut self.emitters
     }
 
     /**
@@ -91,7 +99,10 @@ impl LightHierarchy {
      */
     fn uniform_emitter_pdf(&self, sampler: &mut Sampler) -> (&Emitter, Float) {
         let idx = sampler.in_range(0..self.emitters.len());
-        (&self.emitters[idx], 1.0 / self.emitters.len() as Float)
+        (
+            unsafe { &self.emitters.get_unchecked(self.emitter_keys[idx]) },
+            1.0 / self.emitters.len() as Float,
+        )
     }
 
     /**
@@ -108,7 +119,7 @@ impl LightHierarchy {
     ) -> Spectrum {
         let (emitter, emitter_pdf) = self.uniform_emitter_pdf(sampler);
         // The value is eval/pdf in solid angle measure (the geometric term has been accounted for)
-        let value = emitter.sample_direct(rec, sampler.next_2d());
+        let value = emitter.sample_direct(rec, sampler.next_2d(), scene);
 
         assert!(rec.measure == Measure::SolidAngle || rec.measure == Measure::Dirac);
 
@@ -132,7 +143,7 @@ impl LightHierarchy {
      *  away from the reference point.
      */
     pub fn eval_environment(&self, ray: &Ray) -> Option<(Spectrum, &Emitter)> {
-        if let Some(env) = self.env_emitter.as_deref() {
+        if let Some(env) = self.env_emitter.and_then(|key| self.emitters.get(key)) {
             let emitter_value = env.emitted_radiance(&ray);
             if !emitter_value.is_zero() {
                 Some((emitter_value, env))
@@ -147,11 +158,11 @@ impl LightHierarchy {
     /**
      *  Returns the probability of sampling an emitter given the filled DirectLightRecord.
      */
-    pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+    pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> Float {
         let sampled_emitter_pdf = direct_light_rec
             .emitter
             .unwrap()
-            .pdf_direct(&direct_light_rec);
+            .pdf_direct(&direct_light_rec, scene);
 
         assert!(sampled_emitter_pdf.is_finite());
 

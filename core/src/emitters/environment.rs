@@ -17,6 +17,7 @@ use crate::{
     base::{configparsing::TnkiConfigId, records::PositionRecord},
     emitters::EmitterPlugin,
     gen_struct_config,
+    scene::Scene,
     textures::BitmapTexture,
     textures::{BitmapTextureConfig, TexturePlugin},
 };
@@ -112,7 +113,12 @@ impl EmitterPlugin for Environment {
         Spectrum::zero()
     }
 
-    fn sample_direct(&self, rec: &mut DirectLightRecord, sample: Vector2f) -> Spectrum {
+    fn sample_direct(
+        &self,
+        rec: &mut DirectLightRecord,
+        sample: Vector2f,
+        _scene: &Scene,
+    ) -> Spectrum {
         rec.measure = Measure::SolidAngle;
 
         let (sampled_pos, pdf) = self.hierarchical.sample(sample);
@@ -156,7 +162,7 @@ impl EmitterPlugin for Environment {
         }
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord, _scene: &Scene) -> Float {
         assert_eq!(rec.measure, Measure::SolidAngle);
         let dir = self.world_to_env * rec.dir.unwrap();
         // Compute theta and phi in spherical coordinates from
@@ -178,7 +184,7 @@ impl EmitterPlugin for Environment {
         }
     }
 
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
+    fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
         let dir = warp::square_to_uniform_sphere(sample);
 
         PositionRecord {
@@ -189,7 +195,7 @@ impl EmitterPlugin for Environment {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> Float {
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
         pos_sample.measure = Measure::SolidAngle;
         pos_sample.pdf

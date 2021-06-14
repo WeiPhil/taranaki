@@ -13,6 +13,7 @@ use crate::{
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
+    scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
     shapes::{PrimIdx, ShapePlugin, ShapeRef},
 };
@@ -26,7 +27,7 @@ pub struct Sphere {
     /// Bsdf used by the shape
     bsdf: Arc<Bsdf>,
     /// Optional associated emitter
-    emitter: Ptr<Emitter>,
+    emitter: Option<EmitterKey>,
     /// Non-uniform scales not allowed TODO: check for nonuniform scales
     world_to_object: Transform3,
     /// Object to world transform
@@ -67,7 +68,7 @@ impl Sphere {
             center: object_to_world * Point3f::new(0.0, 0.0, 0.0),
             radius,
             bsdf: Arc::new(config.bsdf.into()),
-            emitter: Ptr::null(),
+            emitter: None,
             world_to_object,
             object_to_world,
             area,
@@ -236,19 +237,15 @@ impl ShapePlugin for Sphere {
     }
 
     fn is_emitter(&self) -> bool {
-        !self.emitter.as_pointer().is_null()
+        self.emitter.is_some()
     }
 
-    fn emitter(&self) -> Option<&Emitter> {
-        if !self.emitter.as_pointer().is_null() {
-            Some(&self.emitter)
-        } else {
-            None
-        }
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
+        self.emitter.and_then(|key| Some(scene.emitter(key)))
     }
 
-    fn set_emitter(&mut self, emitter: Ptr<Emitter>) {
-        self.emitter = emitter
+    fn set_emitter(&mut self, emitter: EmitterKey) {
+        self.emitter = Some(emitter)
     }
 
     fn inverse_area(&self) -> Float {

@@ -3,6 +3,7 @@ use rayon::slice::ParallelSliceMut;
 use crate::{
     base::bbox::Bbox3f,
     base::{ray::ShadowRay, Float, Int},
+    scene::{ShapeKey, ShapeMap},
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapePlugin},
 };
@@ -31,7 +32,9 @@ pub struct KdTree {
     /// Index of the next free node
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
-    shapes: Vec<Shape>,
+    shapes: ShapeMap,
+    /// List of all the keys
+    shape_keys: Vec<ShapeKey>,
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
     /// The bounding box of the entire kdtree
@@ -261,21 +264,44 @@ struct QueuedNode<'kdtree> {
 
 impl Default for KdTree {
     fn default() -> Self {
-        Self::new()
+        KdTree {
+            nodes: vec![Default::default(); 512],
+            next_free_node: 0,
+            primitive_indices: Vec::new(),
+            shapes: ShapeMap::with_key(),
+            shape_keys: Vec::new(),
+            shape_offsets: vec![0], // This will have length shape.len()+1
+            bbox: None,
+        }
     }
 }
 
 impl KdTree {
     /// Create a new uninitialised KdTree
-    pub fn new() -> KdTree {
+    pub fn new(shapes: ShapeMap, shape_keys: Vec<ShapeKey>) -> KdTree {
+        let mut shape_offsets = vec![0];
+
+        // Create adequate shape offsets for the registered shapes
+        for (shape_key, shape) in &shapes {
+            let num_prim_before = *shape_offsets.last().unwrap();
+            let num_prim_after = num_prim_before + shape.get_num_primitives();
+            shape_offsets.push(num_prim_after);
+        }
+
         KdTree {
             nodes: vec![Default::default(); 512],
             next_free_node: 0,
             primitive_indices: Vec::new(),
-            shapes: Vec::new(),
-            shape_offsets: vec![0], // This will have length shape.len()+1
+            shapes,
+            shape_keys,
+            shape_offsets,
             bbox: None,
         }
+    }
+
+    /// Returns a shape from a key
+    pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
+        unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
     /// Returns the bbox of the top node, i.e. the boundaries of the scene
@@ -283,33 +309,12 @@ impl KdTree {
         self.bbox.clone()
     }
 
-    /** Adds a shape to the kd tree. Note that this does not update the kdtree dynamically.
-     *  Only thread-safe references to every shape are stored in the BVH
-     */
-    pub fn add_shape(&mut self, shape: Shape) {
-        self.shapes.push(shape);
-    }
-
-    /// Returns an immutable slice over the shapes in the kdtree
-    pub fn shapes(&self) -> &[Shape] {
-        &self.shapes
-    }
-
-    /// Returns an mutable slice over the shapes in the kdtree
-    pub fn shapes_mut(&mut self) -> &mut [Shape] {
-        &mut self.shapes
-    }
-
     /// Returns the bbox of the queried primitive id or None if non-existent
-    pub fn bbox_prim_id(
-        shapes: &[Shape],
-        shape_offsets: &[usize],
-        prim_id: KdTreePrimId,
-    ) -> Option<Bbox3f> {
-        let shape_idx = shape_offsets.lower_bound(&(prim_id + 1)) - 1;
-        let prim_idx = prim_id - shape_offsets[shape_idx];
+    pub fn bbox_prim_id(&self, prim_id: KdTreePrimId) -> Option<Bbox3f> {
+        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
+        let prim_idx = prim_id - self.shape_offsets[shape_idx];
         // We don't support motion blur yet
-        shapes[shape_idx].bbox(prim_idx, 0.0, 0.0)
+        self.shapes[self.shape_keys[shape_idx]].bbox(prim_idx, 0.0, 0.0)
     }
 
     /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
@@ -322,13 +327,6 @@ impl KdTree {
     /// Builds the KdTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated
     pub fn build(&mut self) {
-        // Create adequate shape offsets for the registered shapes
-        for shape in &self.shapes {
-            let num_prim_before = *self.shape_offsets.last().unwrap();
-            let num_prim_after = num_prim_before + shape.get_num_primitives();
-            self.shape_offsets.push(num_prim_after);
-        }
-
         info!(
             "Building a KdTree containing {} primitives from {} shapes...",
             self.shape_offsets.last().unwrap(),
@@ -357,7 +355,7 @@ impl KdTree {
 
         // Compute bbox for kd-tree construction
         for &prim_id in prim_nums.iter() {
-            let bbox = KdTree::bbox_prim_id(&self.shapes, &self.shape_offsets, prim_id).unwrap();
+            let bbox = self.bbox_prim_id(prim_id).unwrap();
             if let Some(kdtree_bbox) = &mut self.bbox {
                 kdtree_bbox.expand_mut(&bbox);
             } else {
@@ -675,7 +673,9 @@ impl KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if let Some(its) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray) {
+                        if let Some(its) =
+                            self.shapes[self.shape_keys[shape_idx]].ray_intersect(prim_idx, &ray)
+                        {
                             ray.max_t = its.t;
                             some_its = Some(its);
                         }
@@ -686,7 +686,8 @@ impl KdTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if let Some(its) = self.shapes[shape_idx].ray_intersect(prim_idx, &ray)
+                            if let Some(its) = self.shapes[self.shape_keys[shape_idx]]
+                                .ray_intersect(prim_idx, &ray)
                             {
                                 ray.max_t = its.t;
                                 some_its = Some(its);
@@ -773,7 +774,9 @@ impl KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if self.shapes[shape_idx].shadow_ray_intersect(prim_idx, &ray) {
+                        if self.shapes[self.shape_keys[shape_idx]]
+                            .shadow_ray_intersect(prim_idx, &ray)
+                        {
                             return true;
                         }
                     } else {
@@ -783,7 +786,9 @@ impl KdTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if self.shapes[shape_idx].shadow_ray_intersect(prim_idx, &ray) {
+                            if self.shapes[self.shape_keys[shape_idx]]
+                                .shadow_ray_intersect(prim_idx, &ray)
+                            {
                                 return true;
                             }
                         }
