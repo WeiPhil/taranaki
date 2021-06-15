@@ -31,7 +31,7 @@ gen_struct_config!(AreaConfig for Area, {
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
     #[serde(skip)]
-    shape: ShapeKey where "default_shape" = ShapeKey::default(),
+    shape: ShapeKey where "default_shape" = std::usize::MAX,
 });
 
 impl Area {
@@ -48,10 +48,6 @@ impl Area {
             shape: config.shape,
             id: config.id,
         }
-    }
-
-    fn shape_unchecked<'a, 'b>(&'a self, scene: &'b Scene) -> &'b Shape {
-        scene.shape(self.shape)
     }
 }
 
@@ -94,7 +90,7 @@ impl EmitterPlugin for Area {
         sample: Vector2f,
         scene: &Scene,
     ) -> Spectrum {
-        self.shape_unchecked(scene).sample_direct(rec, sample);
+        scene.shape(self.shape).sample_direct(rec, sample);
 
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
@@ -127,22 +123,22 @@ impl EmitterPlugin for Area {
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
         if dir.dot(&emit_n) < 0.0 && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0) {
-            self.shape_unchecked(scene).pdf_direct(rec)
+            scene.shape(self.shape).pdf_direct(rec)
         } else {
             0.0
         }
     }
 
     fn sample_position(&self, sample: Vector2f, scene: &Scene) -> PositionRecord {
-        self.shape_unchecked(scene).sample_position(sample)
+        scene.shape(self.shape).sample_position(sample)
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> Float {
-        self.shape_unchecked(scene).pdf_position(pos_sample)
+        scene.shape(self.shape).pdf_position(pos_sample)
     }
 
     fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {
-        Some(scene.shape(self.shape.clone()))
+        Some(scene.shape(self.shape))
     }
 
     fn id(&self) -> TnkiConfigId {

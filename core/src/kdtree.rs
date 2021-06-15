@@ -3,7 +3,7 @@ use rayon::slice::ParallelSliceMut;
 use crate::{
     base::bbox::Bbox3f,
     base::{ray::ShadowRay, Float, Int},
-    scene::{ShapeKey, ShapeMap},
+    scene::{ShapeKey, ShapeSlab},
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapePlugin},
 };
@@ -32,7 +32,7 @@ pub struct KdTree {
     /// Index of the next free node
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
-    shapes: ShapeMap,
+    shapes: ShapeSlab,
     /// List of all the keys
     shape_keys: Vec<ShapeKey>,
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
@@ -268,7 +268,7 @@ impl Default for KdTree {
             nodes: vec![Default::default(); 512],
             next_free_node: 0,
             primitive_indices: Vec::new(),
-            shapes: ShapeMap::with_key(),
+            shapes: ShapeSlab::new(),
             shape_keys: Vec::new(),
             shape_offsets: vec![0], // This will have length shape.len()+1
             bbox: None,
@@ -278,7 +278,7 @@ impl Default for KdTree {
 
 impl KdTree {
     /// Create a new uninitialised KdTree
-    pub fn new(shapes: ShapeMap, shape_keys: Vec<ShapeKey>) -> KdTree {
+    pub fn new(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> KdTree {
         let mut shape_offsets = vec![0];
 
         // Create adequate shape offsets for the registered shapes
@@ -301,7 +301,7 @@ impl KdTree {
 
     /// Returns a shape from a key
     pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        unsafe { self.shapes.get_unchecked(shape_key) }
+        &self.shapes[shape_key]
     }
 
     /// Returns the bbox of the top node, i.e. the boundaries of the scene
@@ -606,7 +606,39 @@ impl KdTree {
 
     /* Intersection Methods */
 
-    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
+    /// Helper function to intersect instances transparently
+    fn shape_shadow_ray_intersect(
+        &self,
+        shape_idx: usize,
+        prim_idx: usize,
+        ray: &ShadowRay,
+    ) -> bool {
+        let shape = &self.shapes[self.shape_keys[shape_idx]];
+        match shape {
+            Shape::Instance(instance) => {
+                instance.shadow_ray_intersect_instance(prim_idx, ray, &self.shapes)
+            }
+            _ => shape.shadow_ray_intersect(prim_idx, ray),
+        }
+    }
+
+    /// Helper function to intersect instances transparently
+    fn shape_ray_intersect<'its>(
+        &'its self,
+        shape_idx: usize,
+        prim_idx: usize,
+        ray: &'its Ray,
+    ) -> Option<ItsRecord<'its>> {
+        let shape = &self.shapes[self.shape_keys[shape_idx]];
+        match shape {
+            Shape::Instance(instance) => {
+                instance.ray_intersect_instance(prim_idx, ray, &self.shapes)
+            }
+            _ => shape.ray_intersect(prim_idx, ray),
+        }
+    }
+
+    pub fn ray_intersect<'its>(&'its self, ray: &'its Ray) -> Option<ItsRecord<'its>> {
         if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
             let mut ray = ray.clone();
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough
@@ -673,9 +705,7 @@ impl KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if let Some(its) =
-                            self.shapes[self.shape_keys[shape_idx]].ray_intersect(prim_idx, &ray)
-                        {
+                        if let Some(its) = self.shape_ray_intersect(shape_idx, prim_idx, &ray) {
                             ray.max_t = its.t;
                             some_its = Some(its);
                         }
@@ -686,9 +716,7 @@ impl KdTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if let Some(its) = self.shapes[self.shape_keys[shape_idx]]
-                                .ray_intersect(prim_idx, &ray)
-                            {
+                            if let Some(its) = self.shape_ray_intersect(shape_idx, prim_idx, &ray) {
                                 ray.max_t = its.t;
                                 some_its = Some(its);
                             }
@@ -774,21 +802,16 @@ impl KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if self.shapes[self.shape_keys[shape_idx]]
-                            .shadow_ray_intersect(prim_idx, &ray)
-                        {
+                        if self.shape_shadow_ray_intersect(shape_idx, prim_idx, &ray) {
                             return true;
                         }
                     } else {
                         // Check for closest hit by updating the ray
                         for i in 0..num_primitives as usize {
-                            // assert!(false);
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if self.shapes[self.shape_keys[shape_idx]]
-                                .shadow_ray_intersect(prim_idx, &ray)
-                            {
+                            if self.shape_shadow_ray_intersect(shape_idx, prim_idx, &ray) {
                                 return true;
                             }
                         }

@@ -13,7 +13,7 @@ use crate::{
     emitters::{Emitter, EmitterPlugin},
     samplers::Sampler,
     samplers::SamplerPlugin,
-    scene::{EmitterKey, EmitterMap, Scene},
+    scene::{EmitterKey, EmitterSlab, Scene},
 };
 
 /**
@@ -26,7 +26,7 @@ use crate::{
 #[derive(Debug)]
 pub struct LightHierarchy {
     /// The map containing all emitters
-    emitters: EmitterMap,
+    emitters: EmitterSlab,
     /// The list of keys to the emitters (environment included if any)
     emitter_keys: Vec<EmitterKey>,
     /// An optional environment emitter
@@ -38,7 +38,7 @@ pub struct LightHierarchy {
 // Direction could also
 impl LightHierarchy {
     /// Constructs an empty light hierarchy
-    pub fn new(emitters: EmitterMap, emitter_keys: Vec<EmitterKey>) -> LightHierarchy {
+    pub fn new(emitters: EmitterSlab, emitter_keys: Vec<EmitterKey>) -> LightHierarchy {
         LightHierarchy {
             emitters,
             emitter_keys,
@@ -48,7 +48,7 @@ impl LightHierarchy {
 
     /// Returns an emitter from a key
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
-        unsafe { self.emitters.get_unchecked(emitter_key) }
+        &self.emitters[emitter_key]
     }
 
     /// Adds an emitter to the light hierarchy

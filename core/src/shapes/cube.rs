@@ -6,7 +6,7 @@ use crate::{
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float, Ptr,
+        Float,
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},

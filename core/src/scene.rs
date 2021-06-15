@@ -20,18 +20,13 @@ use crate::{
 
 use serde::{Deserialize, Serialize};
 
-use slotmap::{new_key_type, SlotMap};
+use slab::Slab;
 
-new_key_type! {
-    pub struct ShapeKey;
-}
+pub type ShapeSlab = Slab<Shape>;
+pub type EmitterSlab = Slab<Emitter>;
 
-new_key_type! {
-    pub struct EmitterKey;
-}
-
-pub type ShapeMap = SlotMap<ShapeKey, Shape>;
-pub type EmitterMap = SlotMap<EmitterKey, Emitter>;
+pub type ShapeKey = usize;
+pub type EmitterKey = usize;
 
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
@@ -87,8 +82,8 @@ impl Scene {
         let sampler = config.sampler.into();
 
         // Parse all shapes and associated instances
-        let mut shapes = ShapeMap::with_key();
-        let mut emitters = EmitterMap::with_key();
+        let mut shapes = ShapeSlab::new();
+        let mut emitters = EmitterSlab::new();
         let mut shape_keys = Vec::new();
         let mut emitter_keys = Vec::new();
 
@@ -155,7 +150,7 @@ impl Scene {
     //     Err("Failed replacing bsdf")
     // }
 
-    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
+    pub fn ray_intersect<'its>(&'its self, ray: &'its Ray) -> Option<ItsRecord> {
         self.kdtree.ray_intersect(ray)
     }
 

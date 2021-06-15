@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use crate::{
     emitters::EmitterPlugin,
     emitters::{Emitter, EmitterConfig},
-    scene::{EmitterKey, EmitterMap, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeMap},
+    scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
     shapes::ShapeConfig,
     shapes::{Shape, ShapePlugin},
 };
@@ -99,8 +99,8 @@ impl SceneParser {
 
     pub fn parse_shape_config(
         shape_config: ShapeConfig,
-        shapes: &mut ShapeMap,
-        emitters: &mut EmitterMap,
+        shapes: &mut ShapeSlab,
+        emitters: &mut EmitterSlab,
         shape_keys: &mut Vec<ShapeKey>,
         emitter_keys: &mut Vec<EmitterKey>,
     ) {

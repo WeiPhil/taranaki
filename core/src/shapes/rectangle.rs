@@ -1,5 +1,4 @@
 use crate::base::configparsing::TnkiConfigId;
-use crate::base::Ptr;
 use crate::emitters::EmitterConfig;
 use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
