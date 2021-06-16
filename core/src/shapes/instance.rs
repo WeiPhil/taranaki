@@ -10,9 +10,9 @@ use crate::{
         Float,
     },
     bsdfs::{Bsdf, BsdfConfig},
+    emitters::Emitter,
     gen_struct_config,
     scene::{EmitterKey, Scene, ShapeKey, ShapeSlab},
-    {emitters::Emitter, shapes::Shape},
 };
 use std::{fmt::Debug, sync::Arc};
 
@@ -21,7 +21,8 @@ use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
 /// An instance of a shape
 #[derive(Clone)]
 pub struct Instance {
-    shape: ShapeKey,
+    pub shape: ShapeKey,
+    emitter: Option<EmitterKey>,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Arc<Bsdf>>,
@@ -33,6 +34,8 @@ gen_struct_config!(InstanceConfig for Instance, {
     bsdf: Option<BsdfConfig> where "default_bsdf" = None,
     #[serde(skip)]
     shape : ShapeKey where "default_shape" = std::usize::MAX,
+    #[serde(skip)]
+    emitter : Option<EmitterKey> where "default_emitter" = None,
 });
 
 impl Instance {
@@ -44,6 +47,7 @@ impl Instance {
 
         Instance {
             shape: config.shape,
+            emitter: config.emitter,
             object_to_world: config.to_world.into(),
             opt_bsdf,
             id: config.id,
@@ -52,9 +56,9 @@ impl Instance {
 
     pub fn ray_intersect_shape_instance<'a, 'b>(
         &'a self,
-        ray: &'a Ray,
-        shapes: &'b ShapeSlab,
-    ) -> Option<ItsRecord<'b>> {
+        ray: &'b Ray,
+        shapes: &'a ShapeSlab,
+    ) -> Option<ItsRecord> {
         let transformed_ray = self.object_to_world.inverse() * ray;
         let mut hit = shapes[self.shape].ray_intersect_shape(&transformed_ray);
 
@@ -73,21 +77,21 @@ impl Instance {
 
             rec.wi = self.object_to_world * rec.wi;
 
-            // if let Some(bsdf) = &self.opt_bsdf {
-            //     rec.bsdf = &bsdf;
-            // }
+            if let Some(bsdf) = &self.opt_bsdf {
+                rec.bsdf = &bsdf;
+            }
         }
         hit
     }
 
-    pub fn ray_intersect_instance<'a>(
+    pub fn ray_intersect_instance<'a, 'b>(
         &'a self,
         idx: PrimIdx,
-        ray: &'a Ray,
+        ray: &'b Ray,
         shapes: &'a ShapeSlab,
     ) -> Option<ItsRecord<'a>> {
         let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit: Option<ItsRecord> = shapes[self.shape].ray_intersect(idx, &transformed_ray);
+        let mut hit = shapes[self.shape].ray_intersect(idx, &transformed_ray);
 
         if let Some(rec) = &mut hit {
             rec.pos = self.object_to_world * rec.pos;
@@ -163,13 +167,11 @@ impl ShapePlugin for Instance {
     }
 
     fn is_emitter(&self) -> bool {
-        // self.shape.is_emitter()
-        todo!()
+        self.emitter.is_some()
     }
 
-    fn emitter<'a, 'b>(&'a self, _scene: &'b Scene) -> Option<&'b Emitter> {
-        // self.shape.emitter(scene)
-        todo!()
+    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
+        self.emitter.and_then(|key| Some(scene.emitter(key)))
     }
 
     fn set_emitter(&mut self, _key: EmitterKey) {

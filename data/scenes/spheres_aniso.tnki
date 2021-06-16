@@ -3,10 +3,10 @@ name = "Environment map test"
 
 [sampler]
 type = "independent"
-sample_count = 2048
+sample_count = 1024
 
 [integrator]
-type = "pathbsdf"
+type = "path"
 max_depth = 3
 
 [sensor]

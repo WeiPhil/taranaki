@@ -2,14 +2,12 @@ use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
     base::{bbox::Bbox2i, bitmap::DataFormat, spectrum::Spectrum, vector::*, Float, UInt},
-    bsdfs::BsdfPlugin,
     film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     sceneparser::SceneParser,
     sensors::SensorPlugin,
-    shapes::ShapePlugin,
 };
 
 use glutin::event_loop::EventLoopProxy;

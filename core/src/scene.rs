@@ -150,7 +150,7 @@ impl Scene {
     //     Err("Failed replacing bsdf")
     // }
 
-    pub fn ray_intersect<'its>(&'its self, ray: &'its Ray) -> Option<ItsRecord> {
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         self.kdtree.ray_intersect(ray)
     }
 

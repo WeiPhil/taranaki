@@ -282,9 +282,13 @@ impl KdTree {
         let mut shape_offsets = vec![0];
 
         // Create adequate shape offsets for the registered shapes
-        for (shape_key, shape) in &shapes {
+        for (_, shape) in &shapes {
             let num_prim_before = *shape_offsets.last().unwrap();
-            let num_prim_after = num_prim_before + shape.get_num_primitives();
+            let num_prim_after = num_prim_before
+                + match &shape {
+                    Shape::Instance(instance) => shapes[instance.shape].get_num_primitives(),
+                    _ => shape.get_num_primitives(),
+                };
             shape_offsets.push(num_prim_after);
         }
 
@@ -623,22 +627,22 @@ impl KdTree {
     }
 
     /// Helper function to intersect instances transparently
-    fn shape_ray_intersect<'its>(
-        &'its self,
+    fn shape_ray_intersect<'a, 'b>(
+        &'a self,
         shape_idx: usize,
         prim_idx: usize,
-        ray: &'its Ray,
-    ) -> Option<ItsRecord<'its>> {
+        ray: &'b Ray,
+    ) -> Option<ItsRecord<'a>> {
         let shape = &self.shapes[self.shape_keys[shape_idx]];
         match shape {
             Shape::Instance(instance) => {
-                instance.ray_intersect_instance(prim_idx, ray, &self.shapes)
+                instance.ray_intersect_instance(prim_idx, &ray, &self.shapes)
             }
-            _ => shape.ray_intersect(prim_idx, ray),
+            _ => shape.ray_intersect(prim_idx, &ray),
         }
     }
 
-    pub fn ray_intersect<'its>(&'its self, ray: &'its Ray) -> Option<ItsRecord<'its>> {
+    pub fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
         if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
             let mut ray = ray.clone();
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough

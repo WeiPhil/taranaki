@@ -32,7 +32,6 @@ use std::f32::consts;
 use std::f64;
 #[cfg(feature = "double_precision")]
 use std::f64::consts;
-use std::fmt::Debug;
 
 pub type Int = i32;
 pub type UInt = u32;

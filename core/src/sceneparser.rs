@@ -107,50 +107,45 @@ impl SceneParser {
         let shape: Shape = shape_config.clone().into();
         let shape_key = shapes.insert(shape);
 
-        // macro_rules! parse_shapes_with_instances {
-        //     ($($shapevariant:ident),+) => {
-        match shape_config {
-            ShapeConfig::TriangleMesh(config) => {
-                if let Some(emitter_config) = config.emitter {
-                    let emitter_key = match emitter_config {
-                        EmitterConfig::Area(mut area_config) => {
-                            area_config.shape = shape_key;
-                            emitters.insert(Emitter::Area(area_config.into()))
-                        }
-                        EmitterConfig::Collimated(mut collimated_config) => {
-                            collimated_config.shape = shape_key;
-                            emitters.insert(Emitter::Collimated(collimated_config.into()))
-                        }
-                        _ => panic!("Only area or collimated emitters can be associated to shapes"),
-                    };
+        macro_rules! parse_shapes_with_instances {
+            ($($shapevariant:ident),+) => {
+                match shape_config {
+                    $(ShapeConfig::$shapevariant(config) => {
+                        let mut emitter_key = None;
+                        if let Some(emitter_config) = config.emitter {
+                            let key = match emitter_config {
+                                EmitterConfig::Area(mut area_config) => {
+                                    area_config.shape = shape_key;
+                                    emitters.insert(Emitter::Area(area_config.into()))
+                                }
+                                EmitterConfig::Collimated(mut collimated_config) => {
+                                    collimated_config.shape = shape_key;
+                                    emitters.insert(Emitter::Collimated(collimated_config.into()))
+                                }
+                                _ => panic!("Only area or collimated emitters can be associated to shapes"),
+                            };
 
-                    unsafe {
-                        shapes.get_unchecked_mut(shape_key).set_emitter(emitter_key);
-                    }
-                    emitter_keys.push(emitter_key);
+                            shapes[shape_key].set_emitter(key);
+
+                            emitter_keys.push(key);
+                            emitter_key = Some(key)
+                        };
+
+                        if let Some(configs) = config.instances {
+                            for mut instance_config in configs {
+                                instance_config.shape = shape_key;
+                                instance_config.emitter = emitter_key;
+                                let instance_key = shapes.insert(Shape::Instance(instance_config.into()));
+                                shape_keys.push(instance_key);
+                            }
+                        }
+
+                        shape_keys.push(shape_key);
+                    }),+
+
                 }
-
-                // if let Some(configs) = config.instances {
-                //     for instance_config in configs {
-                //         let instance = Shape::Instance(instance_config.into());
-                //         instance_shape_refs.push(InstanceShapeRef {
-                //             shape_id: shape.id(),
-                //             instance_id: instance.id(),
-                //         });
-                //         shapes.push(instance)
-                //     }
-                // }
-
-                shape_keys.push(shape_key);
             }
-            _ => todo!(),
         }
-
-        //         ),+
-        //         }
-        //     }
-        // }
+        parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)
     }
-    // parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)
-    // }
 }
