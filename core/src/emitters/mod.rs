@@ -85,7 +85,7 @@ pub trait EmitterPlugin {
     fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> Float;
 
     /// Returns the associated shape if any or None
-    fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {
+    fn shape<'a, 'b>(&'a self, _scene: &'b Scene) -> Option<&'b Shape> {
         None
     }
 

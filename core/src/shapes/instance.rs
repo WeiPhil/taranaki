@@ -60,7 +60,11 @@ impl Instance {
         shapes: &'a ShapeSlab,
     ) -> Option<ItsRecord> {
         let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = shapes[self.shape].ray_intersect_shape(&transformed_ray);
+        let mut hit = unsafe {
+            shapes
+                .get_unchecked(self.shape)
+                .ray_intersect_shape(&transformed_ray)
+        };
 
         if let Some(rec) = &mut hit {
             // change reference to current instance
@@ -91,7 +95,11 @@ impl Instance {
         shapes: &'a ShapeSlab,
     ) -> Option<ItsRecord<'a>> {
         let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = shapes[self.shape].ray_intersect(idx, &transformed_ray);
+        let mut hit = unsafe {
+            shapes
+                .get_unchecked(self.shape)
+                .ray_intersect(idx, &transformed_ray)
+        };
 
         if let Some(rec) = &mut hit {
             rec.pos = self.object_to_world * rec.pos;
@@ -150,7 +158,7 @@ impl ShapePlugin for Instance {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+    fn ray_intersect_shape(&self, _ray: &Ray) -> Option<ItsRecord> {
         panic!("ray_intersect_shape not available for instances use ray_intersect_shape_instance instead");
     }
 
@@ -175,37 +183,31 @@ impl ShapePlugin for Instance {
     }
 
     fn set_emitter(&mut self, _key: EmitterKey) {
-        panic!("Cannot `set_emitter` through instances")
+        panic!("Cannot use `set_emitter` through instances")
     }
 
     fn inverse_area(&self) -> Float {
-        // self.shape.inverse_area()
-        todo!()
+        panic!("Cannot use `inverse_area` through instances")
     }
 
     fn area(&self) -> Float {
-        // self.shape.area()
-        todo!()
+        panic!("Cannot use `area` through instances")
     }
 
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
-        // self.shape.sample_position(sample)
-        todo!()
+    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
+        panic!("Cannot use `sample_position` through instances")
     }
 
-    fn pdf_position(&self, pos_rec: &mut PositionRecord) -> Float {
-        // self.shape.pdf_position(pos_rec)
-        todo!()
+    fn pdf_position(&self, _pos_rec: &mut PositionRecord) -> Float {
+        panic!("Cannot use `pdf_position` through instances")
     }
 
-    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
-        // self.shape.sample_direct(direct_light_rec, sample)
-        todo!()
+    fn sample_direct(&self, _direct_light_rec: &mut DirectLightRecord, _sample: Vector2f) {
+        panic!("Cannot use `sample_direct` through instances")
     }
 
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
-        // self.shape.pdf_direct(direct_light_rec)
-        todo!()
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
+        panic!("Cannot use `pdf_direct` through instances")
     }
 
     fn bsdf(&self) -> &Arc<Bsdf> {

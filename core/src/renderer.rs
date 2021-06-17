@@ -123,6 +123,11 @@ impl RenderJob {
     pub fn film(&self) -> &Film {
         self.scene.sensor.film()
     }
+
+    /// Mutable reference to the scene's film
+    pub fn film_mut(&mut self) -> &mut Film {
+        self.scene.sensor.film_mut()
+    }
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui

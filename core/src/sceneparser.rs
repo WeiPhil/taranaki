@@ -1,7 +1,6 @@
 use std::{fs, path::Path};
 
 use crate::{
-    emitters::EmitterPlugin,
     emitters::{Emitter, EmitterConfig},
     scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
     shapes::ShapeConfig,

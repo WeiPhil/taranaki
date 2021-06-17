@@ -51,9 +51,7 @@ pub struct Scene {
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
-    config: SceneConfig,
-
-    initialised: bool,
+    _config: SceneConfig,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -115,8 +113,7 @@ impl Scene {
             sampler,
             kdtree,
             lighthierarchy,
-            config: config_clone,
-            initialised: false,
+            _config: config_clone,
         };
 
         scene.init();
@@ -133,8 +130,6 @@ impl Scene {
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
         self.lighthierarchy.build(scene_bbox, scene_center);
-
-        self.initialised = true;
     }
 
     // pub fn replace_bsdf(&mut self, id: TnkiConfigId, new_config: BsdfConfig) -> Result<(), &str> {

@@ -1,0 +1,91 @@
+# Configuration file for Taranaki
+name = "Rice Bowl"
+
+[sampler]
+type = "independent"
+sample_count = 256
+
+[integrator]
+type = "path"
+max_depth = 8
+
+[sensor]
+to_world = [
+  { type="lookat", origin=[-0.292797, 0.210244, 0.377453], target=[0, 0.0711315, -0.024541], up=[0, 1, 0] },
+  { type="rotation", axis=[0, 1, 0], angle=25.6 },
+  { type="translation", translate=[0.015, 0, 0] },
+]
+type = "thinlens"
+aperture = 0.005
+focus_dist = 0.545
+fov = 35
+
+  [sensor.film]
+  height = 540
+  width = 960
+
+[[shape]]
+type = "obj"
+filename = "meshes/chopsticks.obj"
+  [shape.bsdf]
+  type = "roughplastic"
+  alpha = 0.1
+  albedo = [0.5509, 0.316, 0.0817]
+
+
+  # [[shape]]          
+# to_world = [          
+#   { type = "rotation", axis = [0, 1, 0], angle = 180 },          
+#   { type = "translation", translate = [-0.015, 0, -0.05] },          
+# ]          
+# type = "obj"          
+# filename = "meshes/rice_2.obj"          
+#   [shape.bsdf]          
+#   type = "roughplastic"          
+#   alpha = 0.3          
+#   albedo = [0.5, 0.5, 0.5]
+
+
+[[shape]]
+type = "obj"
+filename = "meshes/tissue.obj"
+  [shape.bsdf]
+  type = "normalmap"
+  texture = { type="bitmap", filename="textures/tissue_normal.png" }
+    [shape.bsdf.bsdf]
+    type = "bumpmap"
+    epsilon = 0.00005
+    texture = { type="bitmap", filename="textures/tissue_albedo.png" }
+      [shape.bsdf.bsdf.bsdf]
+      type = "doublesided"
+      bsdf = { type="diffuse", albedo={ type="bitmap", filename="textures/tissue_albedo.png" } }
+
+
+[[shape]]
+type = "obj"
+filename = "meshes/bowl.obj"
+  [shape.bsdf]
+  type = "roughplastic"
+  alpha = 0.1
+  albedo = [0.01, 0.01, 0.01]
+
+
+[[shape]]
+type = "obj"
+filename = "meshes/plane.obj"
+  [shape.bsdf]
+  type = "bumpmap"
+  epsilon = 0.00015
+  bsdf = { type="diffuse", albedo={ type="bitmap", filename="textures/planks.jpg", transform=[
+    { type="rotation", angle=-30 },
+    { type="scaling", scale=[3, 3] },
+  ] } }
+
+    [shape.bsdf.texture]
+    type = "bitmap"
+    filename = "textures/planks.jpg"
+    transform = [{ type="rotation", angle=-30 }, { type="scaling", scale=[3, 3] }]
+
+[[emitter]]
+type = "environment"
+filename = "textures/chinese_garden_1k.hdr"

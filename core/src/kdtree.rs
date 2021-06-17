@@ -305,7 +305,7 @@ impl KdTree {
 
     /// Returns a shape from a key
     pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        &self.shapes[shape_key]
+        unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
     /// Returns the bbox of the top node, i.e. the boundaries of the scene
@@ -318,7 +318,11 @@ impl KdTree {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         // We don't support motion blur yet
-        self.shapes[self.shape_keys[shape_idx]].bbox(prim_idx, 0.0, 0.0)
+        let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
+        match shape {
+            Shape::Instance(instance) => instance.bbox_instance(prim_idx, 0.0, 0.0, &self.shapes),
+            _ => shape.bbox(prim_idx, 0.0, 0.0),
+        }
     }
 
     /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
@@ -617,7 +621,7 @@ impl KdTree {
         prim_idx: usize,
         ray: &ShadowRay,
     ) -> bool {
-        let shape = &self.shapes[self.shape_keys[shape_idx]];
+        let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
         match shape {
             Shape::Instance(instance) => {
                 instance.shadow_ray_intersect_instance(prim_idx, ray, &self.shapes)
@@ -633,7 +637,7 @@ impl KdTree {
         prim_idx: usize,
         ray: &'b Ray,
     ) -> Option<ItsRecord<'a>> {
-        let shape = &self.shapes[self.shape_keys[shape_idx]];
+        let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
         match shape {
             Shape::Instance(instance) => {
                 instance.ray_intersect_instance(prim_idx, &ray, &self.shapes)

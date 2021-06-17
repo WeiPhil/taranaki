@@ -40,7 +40,8 @@ pub struct GuiConfig {
     pub should_quit: bool,
     pub render_jobs: Vec<RenderJob>,
     pub active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
-    pub last_completed_job: Option<Arc<RenderJob>>,
+    pub last_film: Option<Film>,
+    pub progress_num_blocks_samples: Option<usize>,
 }
 
 impl GuiConfig {
@@ -49,14 +50,17 @@ impl GuiConfig {
             should_quit: false,
             render_jobs: render_jobs,
             active_render_job: None,
-            last_completed_job: None,
+            last_film: None,
+            progress_num_blocks_samples: None,
         }
     }
 
-    /// Returns a reference to current render job's film if any
+    /// Returns a reference to current render job's film if any or the last completed one
     pub fn active_film(&self) -> Option<&Film> {
         if let Some((active_job, _)) = self.active_render_job.as_ref() {
             Some(active_job.film())
+        } else if let Some(film) = &self.last_film {
+            Some(film)
         } else {
             None
         }
@@ -146,17 +150,11 @@ impl Gui {
                     &executor,
                 );
 
-                // Either the current job or the last processed one is displayed
-                let active_film = gui_config.active_film().or(gui_config
-                    .last_completed_job
-                    .as_ref()
-                    .and_then(|job| Some(job.film())));
-
                 Self::draw_frame(
                     &display,
                     &mut egui,
                     shapes,
-                    active_film,
+                    gui_config.active_film(),
                     &mut render_texture,
                     &render_texture_padding,
                     &render_texture_draw_data,
@@ -322,13 +320,25 @@ impl Gui {
                         }
                         progress_quads_transforms.clear();
                         if let Some((ended_job, job_handle)) = gui_config.active_render_job.take() {
-                            gui_config.last_completed_job = Some(ended_job);
                             if let Err(err) = job_handle.join() {
                                 error!(
                                     "Something went wrong while ending the render job {:?}",
                                     err
                                 );
                             }
+                            // Clone the film of the ended job and keep for further saving/editting as needed
+                            match Arc::try_unwrap(ended_job) {
+                                Ok(mut render_job) =>{
+                                    gui_config.last_film = Some((*render_job.film()).clone_with_data());
+                                    render_job.film_mut().clear();
+                                    gui_config.render_jobs.push(render_job);
+                                },
+                                Err(render_job) =>{
+                                    warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the completed render job");
+                                    gui_config.last_film = Some((*render_job.film()).clone());
+                                }
+                            }
+
                         }
                     }
                     _ => {}
@@ -403,7 +413,9 @@ impl Gui {
                                     // TODO : We just take the first, make this dependent on the selected scene when we add this feature
                                     let active_render_job =
                                         Arc::new(gui_config.render_jobs.pop().unwrap());
-
+                                    // We only update this when we start a render to keep the last progress on screen
+                                    gui_config.progress_num_blocks_samples =
+                                        Some(active_render_job.num_blocks_samples());
                                     // Clone the needed references
                                     let render_should_stop = render_should_stop.clone();
                                     let event_loop_proxy = event_loop_proxy.clone();
@@ -435,13 +447,7 @@ impl Gui {
                 });
 
                 ui.vertical_centered_justified(|ui| {
-                    if let Some(render_job) = gui_config
-                        .active_render_job
-                        .as_ref()
-                        .and_then(|pair| Some(&pair.0))
-                        .or(gui_config.last_completed_job.as_ref())
-                    {
-                        let num_blocks_samples = render_job.num_blocks_samples();
+                    if let Some(num_blocks_samples) = gui_config.progress_num_blocks_samples {
                         let percentage = 100.0 * *progress as f32 / num_blocks_samples as f32;
 
                         let (mut rect, _response) =
@@ -482,13 +488,15 @@ impl Gui {
 
             ui.separator();
 
-            if let Some(render_job) = gui_config.render_jobs.first_mut() {
-                let mut samples_per_progression =
-                    render_job.scene.sampler.samples_per_progression();
-                let sample_count = render_job.scene.sampler.sample_count();
-                egui::CollapsingHeader::new("Render Configuration")
-                    .default_open(true)
-                    .show(ui, |ui| {
+            egui::CollapsingHeader::new("Render Configuration")
+                .default_open(true)
+                .show(ui, |ui| {
+                    if let Some(render_job) = gui_config.render_jobs.first_mut() {
+                        ui.set_enabled(true);
+                        let mut samples_per_progression =
+                            render_job.scene.sampler.samples_per_progression();
+                        let sample_count = render_job.scene.sampler.sample_count();
+
                         ui.horizontal(|ui| {
                             ui.label("Samples per progression: ").on_hover_text(
                                 "Changes the number of samples per pixel used per iteration.",
@@ -500,16 +508,26 @@ impl Gui {
                             );
                             render_job.set_samples_per_progression(samples_per_progression);
                         });
-                    });
-            }
+                    } else if let Some((active_job, _)) = &gui_config.active_render_job {
+                        ui.set_enabled(false);
+                        let mut samples_per_progression =
+                            active_job.scene.sampler.samples_per_progression();
+                        ui.horizontal(|ui| {
+                            ui.label("Samples per progression: ");
+                            ui.add(egui::DragValue::new(&mut samples_per_progression).speed(0.5));
+                        });
+                    } else {
+                        ui.set_enabled(false);
+                    }
+                });
 
             ui.separator();
 
-            if ui.button("TEST").clicked() {
-                if let Some(render_job) = gui_config.render_jobs.first_mut() {
-                    render_job.set_testing(2.0);
-                }
-            }
+            // if ui.button("TEST").clicked() {
+            //     if let Some(render_job) = gui_config.render_jobs.first_mut() {
+            //         render_job.set_testing(2.0);
+            //     }
+            // }
 
             ui.separator();
 

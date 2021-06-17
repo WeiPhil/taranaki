@@ -48,7 +48,7 @@ impl LightHierarchy {
 
     /// Returns an emitter from a key
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
-        &self.emitters[emitter_key]
+        unsafe { self.emitters.get_unchecked(emitter_key) }
     }
 
     /// Adds an emitter to the light hierarchy
