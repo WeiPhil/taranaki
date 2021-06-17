@@ -20,7 +20,7 @@ use crate::{
 use core::panic;
 use std::io::BufReader;
 use std::{collections::HashMap, fs::File};
-use std::{fmt::Debug, path::PathBuf, sync::Arc};
+use std::{fmt::Debug, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
 
@@ -61,7 +61,7 @@ pub struct TriangleMesh {
     emitter: Option<EmitterKey>,
 
     /// The bsdf of the mesh
-    bsdf: Arc<Bsdf>,
+    bsdf: Bsdf,
 
     /// The bounding box of the entire mesh
     bbox: Bbox3f,
@@ -113,7 +113,7 @@ impl TriangleMesh {
             Err(load_error) => panic!("{}", load_error),
         };
 
-        let bsdf: Arc<Bsdf> = Arc::new(config.bsdf.into());
+        let bsdf: Bsdf = config.bsdf.into();
 
         let mut vertex_positions = Vec::new();
         let mut triangles = Vec::new();
@@ -263,7 +263,7 @@ impl TriangleMesh {
         vertex_normals: Option<Vec<Normal3f>>,
         vertex_text_coords: Option<Vec<Point2f>>,
         emitter: Option<EmitterKey>,
-        bsdf: Arc<Bsdf>,
+        bsdf: Bsdf,
         geometric_normals: bool,
         id: TnkiConfigId,
     ) -> TriangleMesh {
@@ -544,11 +544,11 @@ impl ShapePlugin for TriangleMesh {
         }
     }
 
-    fn bsdf(&self) -> &Arc<Bsdf> {
+    fn bsdf(&self) -> &Bsdf {
         &self.bsdf
     }
 
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
         &mut self.bsdf
     }
 

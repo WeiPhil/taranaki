@@ -7,7 +7,7 @@ use super::{
 use statrs::function::erf::*;
 
 #[enum_dispatch(MicrofacetDistributionPlugin)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum MicrofacetDistribution {
     Beckmann(BeckmannDistribtion),
     Ggx(GgxDistribution),
@@ -81,12 +81,12 @@ pub trait MicrofacetDistributionPlugin {
     fn roughness(&self) -> Vector2f;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct BeckmannDistribtion {
     alpha_x: Float,
     alpha_y: Float,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GgxDistribution {
     alpha_x: Float,
     alpha_y: Float,

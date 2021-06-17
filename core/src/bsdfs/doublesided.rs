@@ -6,15 +6,16 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
 };
-use std::{fmt::Debug, sync::Arc};
+use std::fmt::Debug;
 
 /// The bumpmap bsdf does no
+#[derive(Clone)]
 pub struct DoubleSided {
     /// The nested bsdf that will be evaluated when hitting the front
-    bsdf: Arc<Bsdf>,
+    bsdf: Box<Bsdf>,
     /// The nested bsdf that will be evaluated when hitting the back
     /// If none specified it will use the front one by default
-    bsdf_back: Arc<Bsdf>,
+    bsdf_back: Box<Bsdf>,
     /// A unique id in sync with the associated configuration
     id: TnkiConfigId,
 }
@@ -28,9 +29,9 @@ impl DoubleSided {
     /// Create a new constant texture with the given color
     pub fn new(config: DoubleSidedConfig) -> DoubleSided {
         // TODO : check no transmission in materials
-        let bsdf = Arc::new(Bsdf::from(*config.bsdf));
+        let bsdf = Box::new(Bsdf::from(*config.bsdf));
         let bsdf_back = if let Some(config_bsdf_back) = config.bsdf_back {
-            Arc::new(Bsdf::from(*config_bsdf_back))
+            Box::new(Bsdf::from(*config_bsdf_back))
         } else {
             bsdf.clone()
         };

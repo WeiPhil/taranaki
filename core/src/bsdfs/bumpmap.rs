@@ -20,6 +20,7 @@ use std::{fmt::Debug, sync::Arc};
 
 /// Bump mapping can be applied to bsdfs to increases the details without
 /// the use of more complex geometry.
+#[derive(Clone)]
 pub struct BumpMap {
     /// The underlying texture used for displacement
     texture: Texture,
@@ -32,7 +33,7 @@ pub struct BumpMap {
     /// The inverse of the displacement delta used TODO: use screen-space displacement
     inv_epsilon: Float,
     /// A unique id in sync with the associated configuration
-    id : TnkiConfigId,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
@@ -51,7 +52,7 @@ impl BumpMap {
             transform: config.transform.into(),
             epsilon: config.epsilon,
             inv_epsilon: 1.0 / config.epsilon,
-            id : config.id,
+            id: config.id,
         }
     }
 

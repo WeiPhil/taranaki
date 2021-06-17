@@ -16,7 +16,7 @@ use crate::gen_struct_config;
 use crate::measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material};
 use std::fmt::Debug;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Sellmeier {
     /// The relative index of refraction
     coeffs: SellmeierCoeffs,

@@ -17,7 +17,6 @@ use crate::{
 use std::{
     fmt::Debug,
     ops::{Deref, DerefMut},
-    sync::Arc,
 };
 
 use super::{PrimIdx, ShapePlugin, Triangle, TriangleMesh};
@@ -95,7 +94,7 @@ impl Cube {
             Some(vertex_normals),
             Some(vertex_text_coords),
             None,
-            Arc::new(config.bsdf.into()),
+            config.bsdf.into(),
             false,
             config.id,
         );
@@ -167,11 +166,11 @@ impl ShapePlugin for Cube {
         self.0.pdf_direct(direct_light_rec)
     }
 
-    fn bsdf(&self) -> &Arc<Bsdf> {
+    fn bsdf(&self) -> &Bsdf {
         self.0.bsdf()
     }
 
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
         self.0.bsdf_mut()
     }
 

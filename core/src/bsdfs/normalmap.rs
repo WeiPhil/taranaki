@@ -18,17 +18,18 @@ use crate::{
     textures::{CheckerboardTextureConfig, Texture, TextureConfig, TexturePlugin},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
-use std::{fmt::Debug, sync::Arc};
+use std::fmt::Debug;
 
 /// Normal mapping can be applied to bsdfs to increases the details without
 /// the use of more complex geometry.
+#[derive(Clone)]
 pub struct NormalMap {
     /// The underlying texture used for displacement
     texture: Texture,
     /// An optional transform to apply to the uv coordinates
     transform: Transform2,
     /// The nested bsdf that will be evaluated
-    bsdf: Arc<Bsdf>,
+    bsdf: Box<Bsdf>,
     /// Strategy used when handling the normal mapping
     strategy: NormalMapStrategy,
     /// A unique id in sync with the associated configuration
@@ -53,7 +54,7 @@ gen_struct_config!(NormalMapConfig for NormalMap, {
 impl NormalMap {
     /// Create a new constant texture with the given color
     pub fn new(mut config: NormalMapConfig) -> NormalMap {
-        let bsdf = Arc::new(Bsdf::from(*config.bsdf));
+        let bsdf = Box::new(Bsdf::from(*config.bsdf));
         // Normal maps are usually authored in linear space, change the source to be
         // assumed linear if the user didn't specified a specific source
         if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {

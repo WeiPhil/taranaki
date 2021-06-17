@@ -17,8 +17,6 @@ use crate::{
     scene::{EmitterKey, Scene},
 };
 
-use std::sync::Arc;
-
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
 
@@ -105,10 +103,10 @@ pub trait ShapePlugin {
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
 
     /// Returns a reference to the bsdf
-    fn bsdf(&self) -> &Arc<Bsdf>;
+    fn bsdf(&self) -> &Bsdf;
 
     /// Returns a mutable reference to the bsdf
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf>;
+    fn bsdf_mut(&mut self) -> &mut Bsdf;
 
     /// Returns the unique id of the configuration used to create this shape
     fn id(&self) -> TnkiConfigId;
@@ -253,7 +251,7 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    fn bsdf(&self) -> &Arc<Bsdf> {
+    fn bsdf(&self) -> &Bsdf {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.bsdf(),
             ShapeRef::Sphere(shape) => shape.bsdf(),
@@ -263,7 +261,7 @@ impl ShapePlugin for ShapeRef<'_> {
         }
     }
 
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
         panic!("No mutable access from a ShapeRef");
     }
 

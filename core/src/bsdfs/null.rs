@@ -1,20 +1,30 @@
 use super::BsdfPlugin;
 
-use crate::{base::Float, base::records::{BsdfLobe, BsdfRecord, Measure}, base::{configparsing::TnkiConfigId, spectrum::{Spectrum, Zero}}, gen_struct_config, samplers::Sampler};
+use crate::{
+    base::records::{BsdfLobe, BsdfRecord, Measure},
+    base::Float,
+    base::{
+        configparsing::TnkiConfigId,
+        spectrum::{Spectrum, Zero},
+    },
+    gen_struct_config,
+    samplers::Sampler,
+};
 use std::fmt::Debug;
 
 /// A null BSDF which acts as noop on the incoming ray.
 /// This can be usefull in some situations where boundaries have no interaction effect
-pub struct Null{
+#[derive(Clone)]
+pub struct Null {
     /// A unique id in sync with the associated configuration
-    id : TnkiConfigId,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(NullConfig for Null);
 
-impl Null{
-    fn new(config : NullConfig) -> Null{
-        Null{ id: config.id}
+impl Null {
+    fn new(config: NullConfig) -> Null {
+        Null { id: config.id }
     }
 }
 
@@ -56,7 +66,7 @@ impl BsdfPlugin for Null {
         BsdfLobe::NULL
     }
 
-    fn id(&self) -> TnkiConfigId{
+    fn id(&self) -> TnkiConfigId {
         self.id
     }
 }

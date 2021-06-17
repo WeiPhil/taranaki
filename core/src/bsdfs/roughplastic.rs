@@ -23,6 +23,7 @@ use crate::{
 };
 
 use std::fmt::Debug;
+#[derive(Clone)]
 pub struct RoughPlastic {
     /// The relative index of refraction
     eta: Float,

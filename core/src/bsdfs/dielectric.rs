@@ -14,7 +14,7 @@ use crate::{
 };
 use std::fmt::Debug;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Dielectric {
     /// The relative index of refraction
     eta: Float,

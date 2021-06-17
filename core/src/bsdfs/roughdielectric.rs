@@ -17,7 +17,7 @@ use crate::{
     gen_struct_config,
 };
 use std::fmt::Debug;
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RoughDielectric {
     /// The relative index of refraction
     eta: Float,
@@ -26,7 +26,7 @@ pub struct RoughDielectric {
     /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
     /// A unique id in sync with the associated configuration
-    id : TnkiConfigId,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
@@ -330,7 +330,7 @@ impl BsdfPlugin for RoughDielectric {
             | BsdfLobe::BACK_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId{
+    fn id(&self) -> TnkiConfigId {
         self.id
     }
 }

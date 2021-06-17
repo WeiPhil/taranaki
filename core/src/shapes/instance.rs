@@ -14,7 +14,7 @@ use crate::{
     gen_struct_config,
     scene::{EmitterKey, Scene, ShapeKey, ShapeSlab},
 };
-use std::{fmt::Debug, sync::Arc};
+use std::fmt::Debug;
 
 use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
 
@@ -25,7 +25,7 @@ pub struct Instance {
     emitter: Option<EmitterKey>,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
-    opt_bsdf: Option<Arc<Bsdf>>,
+    opt_bsdf: Option<Bsdf>,
     id: TnkiConfigId,
 }
 
@@ -42,7 +42,7 @@ impl Instance {
     pub fn new(config: InstanceConfig) -> Instance {
         let mut opt_bsdf = None;
         if let Some(bsdf) = config.bsdf {
-            opt_bsdf = Some(Arc::new(bsdf.into()))
+            opt_bsdf = Some(bsdf.into())
         }
 
         Instance {
@@ -210,7 +210,7 @@ impl ShapePlugin for Instance {
         panic!("Cannot use `pdf_direct` through instances")
     }
 
-    fn bsdf(&self) -> &Arc<Bsdf> {
+    fn bsdf(&self) -> &Bsdf {
         // if let Some(bsdf) = self.opt_bsdf.as_ref() {
         //     bsdf
         // } else {
@@ -219,7 +219,7 @@ impl ShapePlugin for Instance {
         todo!()
     }
 
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
         // if let Some(bsdf) = self.opt_bsdf.as_mut() {
         //     bsdf
         // } else {

@@ -17,7 +17,7 @@ use crate::{
     shapes::instance::InstanceConfig,
     shapes::{PrimIdx, ShapePlugin, ShapeRef},
 };
-use std::{fmt::Debug, sync::Arc};
+use std::fmt::Debug;
 #[derive(Clone)]
 pub struct Sphere {
     /// Center of the sphere after applying transformations
@@ -25,7 +25,7 @@ pub struct Sphere {
     /// Radius of the sphere after applying transformations
     radius: Float,
     /// Bsdf used by the shape
-    bsdf: Arc<Bsdf>,
+    bsdf: Bsdf,
     /// Optional associated emitter
     emitter: Option<EmitterKey>,
     /// Non-uniform scales not allowed TODO: check for nonuniform scales
@@ -67,7 +67,7 @@ impl Sphere {
         Sphere {
             center: object_to_world * Point3f::new(0.0, 0.0, 0.0),
             radius,
-            bsdf: Arc::new(config.bsdf.into()),
+            bsdf: config.bsdf.into(),
             emitter: None,
             world_to_object,
             object_to_world,
@@ -332,11 +332,11 @@ impl ShapePlugin for Sphere {
         }
     }
 
-    fn bsdf(&self) -> &Arc<Bsdf> {
+    fn bsdf(&self) -> &Bsdf {
         &self.bsdf
     }
 
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
         &mut self.bsdf
     }
 

@@ -17,12 +17,12 @@ use crate::{
     scene::{EmitterKey, Scene},
     shapes::{instance::InstanceConfig, PrimIdx, ShapePlugin, ShapeRef},
 };
-use std::{fmt::Debug, sync::Arc};
+use std::fmt::Debug;
 
 /// A z axis aligned rectangle in [-1,1] x [-1,1]
 #[derive(Clone)]
 pub struct Rectangle {
-    bsdf: Arc<Bsdf>,
+    bsdf: Bsdf,
     emitter: Option<EmitterKey>,
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform3,
@@ -67,7 +67,7 @@ impl Rectangle {
         };
 
         Rectangle {
-            bsdf: Arc::new(config.bsdf.into()),
+            bsdf: config.bsdf.into(),
             emitter: None,
             object_to_world,
             world_to_object,
@@ -257,11 +257,11 @@ impl ShapePlugin for Rectangle {
         }
     }
 
-    fn bsdf(&self) -> &Arc<Bsdf> {
+    fn bsdf(&self) -> &Bsdf {
         &self.bsdf
     }
 
-    fn bsdf_mut(&mut self) -> &mut Arc<Bsdf> {
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
         &mut self.bsdf
     }
 

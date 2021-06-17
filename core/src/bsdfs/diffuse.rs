@@ -1,5 +1,16 @@
 use super::BsdfPlugin;
-use crate::{base::{Float, INV_PI, bitmap::DataFormat, configparsing::{TnkiConfigId, variants::texture_or_reflectance_spectrum}, frame::Frame, records::{BsdfLobe, BsdfRecord, Measure}, spectrum::{rgb::RgbSpectrum, Spectrum, Zero}, vector::*, warp}, samplers::{Sampler, SamplerPlugin}};
+use crate::{
+    base::{
+        bitmap::DataFormat,
+        configparsing::{variants::texture_or_reflectance_spectrum, TnkiConfigId},
+        frame::Frame,
+        records::{BsdfLobe, BsdfRecord, Measure},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        vector::*,
+        warp, Float, INV_PI,
+    },
+    samplers::{Sampler, SamplerPlugin},
+};
 use crate::{
     gen_struct_config,
     textures::TextureConfig,
@@ -9,12 +20,12 @@ use core::fmt::Debug;
 
 /// A lambertian diffuse BSDF with a given reflectance albedo
 /// If created with a color sets a constant texture
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Diffuse {
     /// The albedo of the diffuse bsdf
     albedo: Texture,
     /// A unique id in sync with the associated configuration
-    id : TnkiConfigId,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
@@ -33,7 +44,7 @@ impl Diffuse {
 
         Diffuse {
             albedo: config.albedo.into(),
-            id : config.id,
+            id: config.id,
         }
     }
 }
@@ -102,7 +113,7 @@ impl BsdfPlugin for Diffuse {
         BsdfLobe::DIFFUSE_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId{
+    fn id(&self) -> TnkiConfigId {
         self.id
     }
 }

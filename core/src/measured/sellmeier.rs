@@ -2,7 +2,7 @@ use super::{from_material, Material};
 use crate::{base::vector::Vector3f, gen_struct_config};
 use serde::{Deserialize, Serialize};
 /// Represents a material with Sellmeier coefficients for dispersion
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SellmeierCoeffs {
     // B1 B2 and B3 coefficients in micrometers
     pub b: Vector3f,

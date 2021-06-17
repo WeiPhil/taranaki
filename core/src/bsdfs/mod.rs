@@ -25,7 +25,7 @@ use std::fmt::Debug;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Bsdf {
     Dielectric(Dielectric),
     RoughDielectric(RoughDielectric),

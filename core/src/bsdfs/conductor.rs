@@ -1,15 +1,28 @@
 use super::BsdfPlugin;
 
-use crate::{base::records::{BsdfLobe, BsdfRecord, Measure}, base::{Float, configparsing::{TnkiConfigId, variants::texture_or_reflectance_spectrum}, frame::Frame, optics::{fresnel_complex_exact, reflect}, spectrum::{rgb::RgbSpectrum, Spectrum, Zero}, vector::*}, gen_struct_config, samplers::Sampler, textures::{Texture, TextureConfig, TexturePlugin}};
+use crate::{
+    base::records::{BsdfLobe, BsdfRecord, Measure},
+    base::{
+        configparsing::{variants::texture_or_reflectance_spectrum, TnkiConfigId},
+        frame::Frame,
+        optics::{fresnel_complex_exact, reflect},
+        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        vector::*,
+        Float,
+    },
+    gen_struct_config,
+    samplers::Sampler,
+    textures::{Texture, TextureConfig, TexturePlugin},
+};
 use std::fmt::Debug;
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Conductor {
     /// Relative index of refraction eta = n_t / n_i
     eta: Texture,
     /// Extinction coefficient kappa = k_t / n_i
     kappa: Texture,
     /// A unique id in sync with the associated configuration
-    id : TnkiConfigId,
+    id: TnkiConfigId,
 }
 
 gen_struct_config!(ConductorConfig for Conductor, {
@@ -25,7 +38,7 @@ impl Conductor {
         Conductor {
             eta: config.eta.into(),
             kappa: config.kappa.into(),
-            id : config.id,
+            id: config.id,
         }
     }
 }
@@ -112,7 +125,7 @@ impl BsdfPlugin for Conductor {
         BsdfLobe::DIRAC_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId{
+    fn id(&self) -> TnkiConfigId {
         self.id
     }
 }
