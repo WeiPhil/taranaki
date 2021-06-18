@@ -1,22 +1,20 @@
 use crate::{
     base::ray::Ray,
-    base::{bbox::Bbox3f, ray::ShadowRay, records::ItsRecord, vector::Point3f},
-    emitters::Emitter,
+    base::{
+        bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
+        vector::Point3f,
+    },
+    bsdfs::{BsdfConfig, BsdfPlugin},
+    emitters::{Emitter, EmitterConfig},
+    integrators::{Integrator, SamplingIntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
+    samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
+    sensors::{Sensor, SensorConfig},
+    shapes::{Shape, ShapeConfig, ShapePlugin},
 };
 use std::fmt::Debug;
-
-use crate::{
-    emitters::EmitterConfig,
-    integrators::{Integrator, SamplingIntegratorConfig},
-    samplers::{Sampler, SamplerConfig},
-    sensors::Sensor,
-    sensors::SensorConfig,
-    shapes::Shape,
-    shapes::ShapeConfig,
-};
 
 use serde::{Deserialize, Serialize};
 
@@ -132,18 +130,18 @@ impl Scene {
         self.lighthierarchy.build(scene_bbox, scene_center);
     }
 
-    // pub fn replace_bsdf(&mut self, id: TnkiConfigId, new_config: BsdfConfig) -> Result<(), &str> {
-    //     for shape in self.kdtree.shapes_mut() {
-    //         let bsdf = unsafe { Arc::get_mut_unchecked(shape.bsdf_mut()) };
-    //         println!("bsdf {:?}", bsdf);
-    //         if bsdf.id() == id {
-    //             println!("replacing!");
-    //             *bsdf = new_config.into();
-    //             return Ok(());
-    //         }
-    //     }
-    //     Err("Failed replacing bsdf")
-    // }
+    pub fn replace_bsdf(&mut self, id: TnkiConfigId, new_config: BsdfConfig) -> Result<(), &str> {
+        for (shape_key, shape) in self.kdtree.shapes() {
+            let bsdf = shape.bsdf();
+            println!("bsdf {:?}", bsdf);
+            if bsdf.id() == id {
+                *self.kdtree.shape_mut(shape_key).bsdf_mut() = new_config.into();
+                println!("replacing!");
+                return Ok(());
+            }
+        }
+        Err("Failed replacing bsdf")
+    }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         self.kdtree.ray_intersect(ray)
@@ -165,13 +163,9 @@ impl Scene {
         self.lighthierarchy.emitter(emitter_key)
     }
 
-    // pub fn shapes(&self) -> &[Shape] {
-    //     self.kdtree.shapes()
-    // }
-
-    // pub fn shapes_mut(&mut self) -> &mut [Shape] {
-    //     self.kdtree.shapes_mut()
-    // }
+    pub fn shapes(&self) -> &ShapeSlab {
+        self.kdtree.shapes()
+    }
 }
 
 impl Debug for Scene {

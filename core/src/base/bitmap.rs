@@ -457,10 +457,10 @@ impl BitmapStorage {
             }
             DataFormat::Xyz => {
                 self.data = self
-                .data
-                .chunks_exact(3)
-                .flat_map(|xyz| color::xyz_slice_to_rgb(&xyz).data.0[0])
-                .collect();
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|xyz| color::xyz_slice_to_rgb(&xyz).as_slice().to_vec())
+                    .collect();
                 self.data_format = DataFormat::Rgb;
             }
             _ => panic!(

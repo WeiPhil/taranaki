@@ -46,9 +46,24 @@ impl LightHierarchy {
         }
     }
 
-    /// Returns an emitter from a key
+    /// Returns a reference to a shape from a key without any check (unsafe)
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
         unsafe { self.emitters.get_unchecked(emitter_key) }
+    }
+
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    pub fn emitter_mut(&mut self, emitter_key: EmitterKey) -> &mut Emitter {
+        unsafe { self.emitters.get_unchecked_mut(emitter_key) }
+    }
+
+    /// Returns a mutable reference to a shape from a key if it exists
+    pub fn emitter_mut_checked(&mut self, emitter_key: EmitterKey) -> Option<&mut Emitter> {
+        self.emitters.get_mut(emitter_key)
+    }
+
+    /// Returns a reference to a shape from a key if it exists
+    pub fn emitter_checked(&self, emitter_key: EmitterKey) -> Option<&Emitter> {
+        self.emitters.get(emitter_key)
     }
 
     /// Adds an emitter to the light hierarchy

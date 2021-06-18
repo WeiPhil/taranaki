@@ -1,5 +1,3 @@
-#![feature(get_mut_unchecked)]
-
 #[macro_use]
 extern crate log;
 #[macro_use]
@@ -33,11 +31,11 @@ pub mod kdtree;
 pub mod lighthierarchy;
 pub mod measured;
 pub mod mediums;
-pub mod sceneparser;
 pub mod phases;
 pub mod renderer;
 pub mod samplers;
 pub mod scene;
+pub mod sceneparser;
 pub mod sensors;
 pub mod shapes;
 pub mod textures;

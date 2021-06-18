@@ -303,9 +303,29 @@ impl KdTree {
         }
     }
 
-    /// Returns a shape from a key
+    /// Returns a reference to a shape from a key without any check (unsafe)
     pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
         unsafe { self.shapes.get_unchecked(shape_key) }
+    }
+
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    pub fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+        unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    }
+
+    /// Returns a mutable reference to a shape from a key if it exists
+    pub fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
+        self.shapes.get_mut(shape_key)
+    }
+
+    /// Returns a reference to a shape from a key if it exists
+    pub fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
+        self.shapes.get(shape_key)
+    }
+
+    /// Returns a reference to the shapes
+    pub fn shapes(&self) -> &ShapeSlab {
+        &self.shapes
     }
 
     /// Returns the bbox of the top node, i.e. the boundaries of the scene
