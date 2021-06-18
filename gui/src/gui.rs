@@ -52,6 +52,14 @@ impl StateConfig {
             None
         }
     }
+
+    pub fn active_or_current_job(&self) -> Option<&RenderJob> {
+        if let Some((active_job, _)) = self.active_render_job.as_ref() {
+            Some(active_job)
+        } else {
+            self.render_jobs.get(self.current_render_job_idx)
+        }
+    }
 }
 
 pub struct Gui;
@@ -87,10 +95,7 @@ impl Gui {
                     }
                     ui.add_space(2.0);
                 });
-                if let Some(render_job) = gui_config
-                    .render_jobs
-                    .get(gui_config.current_render_job_idx)
-                {
+                if let Some(render_job) = gui_config.active_or_current_job() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
@@ -111,17 +116,9 @@ impl Gui {
                 ui.label("Select a scene :");
                 egui::ComboBox::from_id_source(0)
                     .width(ui.available_width())
-                    .selected_text(
-                        gui_config.active_render_job.as_ref().map_or(
-                            gui_config
-                                .render_jobs
-                                .get(gui_config.current_render_job_idx)
-                                .map_or("None", |job| {
-                                    &job.scene_filename.file_name().unwrap().to_str().unwrap()
-                                }),
-                            |(job, _)| job.scene_filename.file_name().unwrap().to_str().unwrap(),
-                        ),
-                    )
+                    .selected_text(gui_config.active_or_current_job().map_or("None", |job| {
+                        &job.scene_filename.file_name().unwrap().to_str().unwrap()
+                    }))
                     .show_ui(ui, |ui| {
                         for (job_idx, job) in gui_config.render_jobs.iter().enumerate() {
                             ui.selectable_value(
