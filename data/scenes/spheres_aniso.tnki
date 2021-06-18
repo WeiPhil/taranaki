@@ -50,4 +50,4 @@ bsdf = { type = "diffuse", albedo = { type = "checkerboard", color0 = [0.6, 0.6,
 
 [[emitter]]
 type = "environment"
-filename = "../textures/lilienstein_1k.hdr"
+filename = "../textures/solitude_night_2k.hdr"

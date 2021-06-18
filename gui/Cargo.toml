@@ -15,14 +15,13 @@ path = "src/main.rs"
 required-features = ["spectral"]
 
 [dependencies]
-taranaki-core = { path = "../core" }
-taranaki-cli = { path = "../cli" } # While we still process parameters in the command-line
-log = "0.4"
+taranaki-core = { path="../core" }
+taranaki-cli = { path="../cli" } # While we still process parameters in the command-line
 glium = "0.29.1"
 ctrlc = "3.1.7"
 egui = "0.12.0"
 egui_glium = "*"
-futures = { version = "0.3.15", features = ["thread-pool"] }
+futures = { version="0.3.15", features=["thread-pool"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 native-dialog = "0.5.5"
