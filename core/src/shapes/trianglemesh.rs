@@ -84,11 +84,11 @@ pub struct TriangleMesh {
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
+    geometric_normals : bool where "default_geometric_normals" = false,
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    geometric_normals : bool where "default_geometric_normals" = false,
 });
 
 impl TriangleMesh {

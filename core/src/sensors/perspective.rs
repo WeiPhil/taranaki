@@ -10,7 +10,7 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
 };
-use std::{fmt::Debug};
+use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
@@ -30,9 +30,9 @@ pub struct Perspective {
 }
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
+    fov : Float where "default_fov" = 30.0,
     film : FilmConfig where "default_film" = FilmConfig::default(),
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    fov : Float where "default_fov" = 30.0,
 });
 
 impl Perspective {

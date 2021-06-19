@@ -49,18 +49,18 @@ pub struct Scene {
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
-    _config: SceneConfig,
+    pub config: SceneConfig,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct SceneConfig {
     pub name: String,
+    pub shape: Vec<ShapeConfig>,
+    pub emitter: Option<Vec<EmitterConfig>>,
     pub sampler: SamplerConfig,
     pub integrator: SamplingIntegratorConfig,
     pub sensor: SensorConfig,
-    pub shape: Vec<ShapeConfig>,
-    pub emitter: Option<Vec<EmitterConfig>>,
 }
 
 /// Structure used to parse multiples scenes in a single file
@@ -111,7 +111,7 @@ impl Scene {
             sampler,
             kdtree,
             lighthierarchy,
-            _config: config_clone,
+            config: config_clone,
         };
 
         scene.init();

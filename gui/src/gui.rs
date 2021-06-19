@@ -15,11 +15,26 @@ use taranaki_core::{
     film::Film,
     renderer::{render, RenderJob, TnkiEvent},
     samplers::SamplerPlugin,
+    scene::Scene,
 };
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
 pub const LEFT_PANEL_MAX_WIDTH: f32 = 300.0;
 pub const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
+
+pub struct EditorConfig {
+    pub editor_visible: bool,
+    pub scene_config_text: String,
+}
+
+impl EditorConfig {
+    pub fn new(scene: &Scene) -> EditorConfig {
+        EditorConfig {
+            editor_visible: false,
+            scene_config_text: toml::to_string_pretty(&scene.config).unwrap(),
+        }
+    }
+}
 
 pub struct StateConfig {
     pub should_quit: bool,
@@ -28,10 +43,12 @@ pub struct StateConfig {
     pub active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
     pub last_film: Option<Film>,
     pub progress_num_blocks_samples: Option<usize>,
+    pub editor_config: EditorConfig,
 }
 
 impl StateConfig {
     pub fn new(render_jobs: Vec<RenderJob>) -> Self {
+        let editor_config = EditorConfig::new(&render_jobs[0].scene);
         StateConfig {
             should_quit: false,
             render_jobs: render_jobs,
@@ -39,6 +56,7 @@ impl StateConfig {
             active_render_job: None,
             last_film: None,
             progress_num_blocks_samples: None,
+            editor_config,
         }
     }
 
@@ -60,6 +78,10 @@ impl StateConfig {
             self.render_jobs.get(self.current_render_job_idx)
         }
     }
+
+    pub fn current_job(&self) -> Option<&RenderJob> {
+        self.render_jobs.get(self.current_render_job_idx)
+    }
 }
 
 pub struct Gui;
@@ -68,7 +90,7 @@ impl Gui {
     pub fn update(
         display: &glium::Display,
         egui: &mut EguiGlium,
-        gui_config: &mut StateConfig,
+        state_config: &mut StateConfig,
         render_texture_padding: &mut Vector2f,
         update_render_texture: &mut bool,
         render_should_stop: Arc<AtomicBool>,
@@ -78,12 +100,28 @@ impl Gui {
     ) -> (bool, Vec<egui::epaint::ClippedShape>) {
         egui.begin_frame(&display);
 
+        let editor_text = &mut state_config.editor_config.scene_config_text;
+        let editor_visible = &mut state_config.editor_config.editor_visible;
+        egui::Window::new("Scene Editor")
+            .open(editor_visible)
+            .resizable(true)
+            .scroll(true)
+            .show(egui.ctx(), |ui| {
+                ui.vertical_centered_justified(|ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(editor_text)
+                            .code_editor()
+                            .lock_focus(true),
+                    );
+                });
+            });
+
         egui::TopPanel::top("Menu and info").show(egui.ctx(), |ui| {
             ui.set_max_height(MENU_BAR_MAX_HEIGHT);
             egui::menu::bar(ui, |ui| {
+                ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
                 egui::menu::menu(ui, "File", |ui| {
                     ui.add_space(4.0);
-                    ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
 
                     if ui.button(" 🗁 Open Scene ").clicked() {
                         let event_loop_proxy = event_loop_proxy.clone();
@@ -95,7 +133,14 @@ impl Gui {
                     }
                     ui.add_space(2.0);
                 });
-                if let Some(render_job) = gui_config.active_or_current_job() {
+                egui::menu::menu(ui, "Tools", |ui| {
+                    ui.add_space(4.0);
+                    if ui.button(" ✏ Scene Editor ").clicked() {
+                        state_config.editor_config.editor_visible = true;
+                    }
+                    ui.add_space(2.0);
+                });
+                if let Some(render_job) = state_config.active_or_current_job() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
@@ -112,17 +157,17 @@ impl Gui {
             ui.add_space(2.0);
 
             ui.horizontal(|ui| {
-                ui.set_enabled(gui_config.active_render_job.is_none());
+                ui.set_enabled(state_config.active_render_job.is_none());
                 ui.label("Select a scene :");
-                egui::ComboBox::from_id_source(0)
+                egui::ComboBox::from_id_source("Scene Selector")
                     .width(ui.available_width())
-                    .selected_text(gui_config.active_or_current_job().map_or("None", |job| {
+                    .selected_text(state_config.active_or_current_job().map_or("None", |job| {
                         &job.scene_filename.file_name().unwrap().to_str().unwrap()
                     }))
                     .show_ui(ui, |ui| {
-                        for (job_idx, job) in gui_config.render_jobs.iter().enumerate() {
+                        for (job_idx, job) in state_config.render_jobs.iter().enumerate() {
                             ui.selectable_value(
-                                &mut gui_config.current_render_job_idx,
+                                &mut state_config.current_render_job_idx,
                                 job_idx,
                                 job.scene_filename.file_name().unwrap().to_str().unwrap(),
                             )
@@ -137,21 +182,21 @@ impl Gui {
 
                     ui.vertical_centered_justified(|ui| {
                         ui.vertical_centered_justified(|ui| {
-                            ui.set_enabled(gui_config.active_render_job.is_none());
+                            ui.set_enabled(state_config.active_render_job.is_none());
                             if ui.button("▶ Start").clicked() {
-                                if gui_config.active_render_job.is_none()
-                                    && !gui_config.render_jobs.is_empty()
+                                if state_config.active_render_job.is_none()
+                                    && !state_config.render_jobs.is_empty()
                                 {
                                     // Make sure we reset the stop flag
                                     render_should_stop.store(false, AtomicOrdering::Relaxed);
 
                                     let active_render_job = Arc::new(
-                                        gui_config
+                                        state_config
                                             .render_jobs
-                                            .remove(gui_config.current_render_job_idx),
+                                            .remove(state_config.current_render_job_idx),
                                     );
                                     // We only update this when we start a render to keep the last progress on screen
-                                    gui_config.progress_num_blocks_samples =
+                                    state_config.progress_num_blocks_samples =
                                         Some(active_render_job.num_blocks_samples());
                                     // Clone the needed references
                                     let render_should_stop = render_should_stop.clone();
@@ -165,7 +210,7 @@ impl Gui {
                                             Some(event_loop_proxy),
                                         );
                                     });
-                                    gui_config.active_render_job =
+                                    state_config.active_render_job =
                                         Some((active_render_job, render_job_handle));
                                     *update_render_texture = true;
                                     *progress = 0;
@@ -173,9 +218,9 @@ impl Gui {
                             }
                         });
                         ui.vertical_centered_justified(|ui| {
-                            ui.set_enabled(gui_config.active_render_job.is_some());
+                            ui.set_enabled(state_config.active_render_job.is_some());
                             if ui.button("⏹ Stop").clicked() {
-                                if gui_config.active_render_job.is_some() {
+                                if state_config.active_render_job.is_some() {
                                     event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
                                 }
                             }
@@ -184,7 +229,7 @@ impl Gui {
                 });
 
                 ui.vertical_centered_justified(|ui| {
-                    if let Some(num_blocks_samples) = gui_config.progress_num_blocks_samples {
+                    if let Some(num_blocks_samples) = state_config.progress_num_blocks_samples {
                         let percentage = 100.0 * *progress as f32 / num_blocks_samples as f32;
 
                         let (mut rect, _response) =
@@ -228,9 +273,9 @@ impl Gui {
             egui::CollapsingHeader::new("Render Configuration")
                 .default_open(true)
                 .show(ui, |ui| {
-                    if let Some(render_job) = gui_config
+                    if let Some(render_job) = state_config
                         .render_jobs
-                        .get_mut(gui_config.current_render_job_idx)
+                        .get_mut(state_config.current_render_job_idx)
                     {
                         ui.set_enabled(true);
                         let mut samples_per_progression =
@@ -248,7 +293,7 @@ impl Gui {
                             );
                             render_job.set_samples_per_progression(samples_per_progression);
                         });
-                    } else if let Some((active_job, _)) = &gui_config.active_render_job {
+                    } else if let Some((active_job, _)) = &state_config.active_render_job {
                         ui.set_enabled(false);
                         let mut samples_per_progression =
                             active_job.scene.sampler.samples_per_progression();
@@ -264,9 +309,9 @@ impl Gui {
             ui.separator();
 
             if ui.button("Replace with Diffuse").clicked() {
-                if let Some(render_job) = gui_config
+                if let Some(render_job) = state_config
                     .render_jobs
-                    .get_mut(gui_config.current_render_job_idx)
+                    .get_mut(state_config.current_render_job_idx)
                 {
                     render_job.set_testing(2.0).unwrap();
                 }
@@ -277,11 +322,11 @@ impl Gui {
             ui.vertical_centered_justified(|ui| {
                 if ui.button("❌ Quit").clicked() {
                     render_should_stop.store(true, AtomicOrdering::Relaxed);
-                    gui_config
+                    state_config
                         .active_render_job
                         .take()
                         .map(|(_, handle)| handle.join());
-                    gui_config.should_quit = true;
+                    state_config.should_quit = true;
                 }
             });
             render_texture_padding.x = ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
