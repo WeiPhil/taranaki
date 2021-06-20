@@ -3,6 +3,7 @@ use crate::{
     base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::{
         bitmap::DataFormat,
+        configparsing::ConfigStruct,
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
@@ -36,7 +37,7 @@ pub struct RoughPlastic {
     /// Specular normalization factor for energy conservation
     ks: Float,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
@@ -54,6 +55,7 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
 
 impl RoughPlastic {
     pub fn new(mut config: RoughPlasticConfig) -> RoughPlastic {
+        let config_id = config.id();
         let eta = config.int_ior / config.ext_ior;
         let alpha = config.alpha;
 
@@ -81,7 +83,7 @@ impl RoughPlastic {
             micro_dist,
             albedo,
             ks: 1.0 - mean.max(),
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -250,8 +252,8 @@ impl BsdfPlugin for RoughPlastic {
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 
@@ -262,6 +264,7 @@ impl Debug for RoughPlastic {
             .field("ks", &self.ks)
             .field("eta", &self.eta)
             .field("micro_dist", &self.micro_dist)
+            .field("config_id", &self.config_id)
             .finish()
     }
 }

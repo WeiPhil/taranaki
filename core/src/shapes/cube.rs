@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
@@ -63,6 +63,7 @@ impl Cube {
         let mut triangles = Vec::with_capacity(CUBE_FACES.len());
         let mut vertex_normals = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
         let mut vertex_text_coords = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
+        let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 
         for i in 0..CUBE_VERTEX_POSITIONS.len() {
@@ -96,7 +97,7 @@ impl Cube {
             None,
             config.bsdf.into(),
             false,
-            config.id,
+            config_id,
         );
 
         Cube(mesh)
@@ -174,8 +175,8 @@ impl ShapePlugin for Cube {
         self.0.bsdf_mut()
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.0.id()
+    fn config_id(&self) -> TnkiConfigId {
+        self.0.config_id()
     }
 }
 

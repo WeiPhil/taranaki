@@ -95,7 +95,7 @@ pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Spectrum, kappa: &Spectru
     let eta_sqr = eta * eta;
     let kappa_sqr = kappa * kappa;
 
-    let t0: Spectrum = &eta_sqr - &kappa_sqr - Spectrum::repeat(sin_theta_i_sqr);
+    let t0: Spectrum = eta_sqr - kappa_sqr - Spectrum::repeat(sin_theta_i_sqr);
     let a_sqr_plus_b_sqr: Spectrum = (t0 * t0 + 4.0 * eta_sqr * kappa_sqr).sqrt();
 
     let t1: Spectrum = a_sqr_plus_b_sqr + Spectrum::repeat(cos_theta_i_sqr);

@@ -27,14 +27,15 @@ bitflags = "1.2.1"
 statrs = "0.13.0"
 lazy_static = "1.4.0"
 approx = "*"
-glutin = "0.26.0"
+glutin = "0.26.0" #Todo add only for gui feature! (needs some changes in renderer.rs)
 slab = "0.4.3"
 
 [dev-dependencies]
 hypothesis = { path="../hypothesis" }
 
 [features]
-default = ["rgb"]
+default = ["rgb", "gui"]
 double_precision = []
-spectral = []
 rgb = []
+spectral = []
+gui = []

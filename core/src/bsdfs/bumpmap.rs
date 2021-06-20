@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         color,
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         frame::Frame,
         records::ItsRecord,
         spectrum::{Spectrum, Zero},
@@ -33,26 +33,27 @@ pub struct BumpMap {
     /// The inverse of the displacement delta used TODO: use screen-space displacement
     inv_epsilon: Float,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
+    epsilon : Float where "default_epsilon" = 0.001,
     texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
     bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
-    epsilon : Float where "default_epsilon" = 0.001,
 });
 
 impl BumpMap {
     /// Create a new constant texture with the given color
     pub fn new(config: BumpMapConfig) -> BumpMap {
+        let config_id = config.id();
         BumpMap {
             texture: config.texture.into(),
             bsdf: Arc::new(Bsdf::from(*config.bsdf)),
             transform: config.transform.into(),
             epsilon: config.epsilon,
             inv_epsilon: 1.0 / config.epsilon,
-            id: config.id,
+            config_id,
         }
     }
 
@@ -218,8 +219,8 @@ impl BsdfPlugin for BumpMap {
         self.bsdf.lobes()
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

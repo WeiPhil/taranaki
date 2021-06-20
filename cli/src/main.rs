@@ -11,7 +11,7 @@ use std::{
 };
 
 fn main() {
-    let render_job = parse_command_line();
+    let render_job = parse_command_line(true).unwrap();
 
     logger::init();
 

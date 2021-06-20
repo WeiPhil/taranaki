@@ -3,7 +3,9 @@ use super::BsdfPlugin;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{variants::texture_or_reflectance_spectrum, TnkiConfigId},
+        configparsing::{
+            variants::texture_or_reflectance_spectrum, ConfigStruct, TnkiConfigId,
+        },
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -22,7 +24,7 @@ pub struct Conductor {
     /// Extinction coefficient kappa = k_t / n_i
     kappa: Texture,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(ConductorConfig for Conductor, {
@@ -35,10 +37,11 @@ gen_struct_config!(ConductorConfig for Conductor, {
 
 impl Conductor {
     pub fn new(config: ConductorConfig) -> Conductor {
+        let config_id = config.id();
         Conductor {
             eta: config.eta.into(),
             kappa: config.kappa.into(),
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -125,7 +128,7 @@ impl BsdfPlugin for Conductor {
         BsdfLobe::DIRAC_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }

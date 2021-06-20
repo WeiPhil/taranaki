@@ -1,7 +1,10 @@
 use crate::{
     base::ray::Ray,
     base::{
-        bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
+        bbox::Bbox3f,
+        configparsing::{ConfigStruct, TnkiConfigId},
+        ray::ShadowRay,
+        records::ItsRecord,
         vector::Point3f,
     },
     bsdfs::{BsdfConfig, BsdfPlugin},
@@ -130,13 +133,22 @@ impl Scene {
         self.lighthierarchy.build(scene_bbox, scene_center);
     }
 
-    pub fn replace_bsdf(&mut self, id: TnkiConfigId, new_config: BsdfConfig) -> Result<(), &str> {
+    pub fn replace_bsdf(
+        &mut self,
+        config_id: TnkiConfigId,
+        new_config: BsdfConfig,
+    ) -> Result<(), &str> {
         for (shape_key, shape) in self.kdtree.shapes() {
             let bsdf = shape.bsdf();
             println!("bsdf {:?}", bsdf);
-            if bsdf.id() == id {
+            if bsdf.config_id() == config_id {
+                println!("new_config : {:?}", new_config.id());
                 *self.kdtree.shape_mut(shape_key).bsdf_mut() = new_config.into();
                 println!("replacing!");
+                println!(
+                    "after : {:?}",
+                    self.kdtree.shape_mut(shape_key).bsdf().config_id()
+                );
                 return Ok(());
             }
         }

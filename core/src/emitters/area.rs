@@ -2,7 +2,6 @@ use std::fmt::Debug;
 
 use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
-    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
         bitmap::DataFormat,
@@ -10,6 +9,10 @@ use crate::{
         ray::Ray,
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
+    },
+    base::{
+        configparsing::ConfigStruct,
+        records::{DirectLightRecord, Measure, PositionRecord},
     },
     emitters::EmitterPlugin,
     gen_struct_config,
@@ -24,7 +27,7 @@ use crate::{
 pub struct Area {
     radiance: Texture,
     shape: ShapeKey,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(AreaConfig for Area, {
@@ -37,6 +40,7 @@ gen_struct_config!(AreaConfig for Area, {
 impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(mut config: AreaConfig) -> Area {
+        let config_id = config.id();
         if let TextureConfig::Bitmap(config) = &mut config.radiance {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::IlluminantRgb;
@@ -46,7 +50,7 @@ impl Area {
         Area {
             radiance: config.radiance.into(),
             shape: config.shape,
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -141,8 +145,8 @@ impl EmitterPlugin for Area {
         Some(scene.shape(self.shape))
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

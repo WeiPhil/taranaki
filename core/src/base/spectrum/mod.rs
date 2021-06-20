@@ -285,8 +285,8 @@ macro_rules! impl_generic_spectrum_variant_assign {
 /******* Generic Spectrum operations *******/
 
 impl_generic_spectrum_variant!(Add, add, GenericSpectrum<N>; self, other =>
-    {GenericSpectrum(&self.0 + &other.0)},
-    {GenericSpectrum(&self.0 + other.0)}
+    {GenericSpectrum(self.0 + other.0)},
+    {GenericSpectrum(self.0 + other.0)}
 );
 
 impl_generic_spectrum_variant_assign!(AddAssign, add_assign, GenericSpectrum<N>;self, other =>
@@ -315,8 +315,8 @@ impl_generic_spectrum_variant_assign!(DivAssign, div_assign, GenericSpectrum<N>;
 );
 
 impl_generic_spectrum_variant!(Sub, sub, GenericSpectrum<N>; self, other =>
-    {GenericSpectrum(&self.0 - &other.0)},
-    {GenericSpectrum(&self.0 - other.0)}
+    {GenericSpectrum(self.0 - other.0)},
+    {GenericSpectrum(self.0 - other.0)}
 );
 
 impl_generic_spectrum_variant_assign!(SubAssign, sub_assign, GenericSpectrum<N>;self, other =>
@@ -327,13 +327,13 @@ impl_generic_spectrum_variant_assign!(SubAssign, sub_assign, GenericSpectrum<N>;
 /******* Float related operations *******/
 
 impl_generic_spectrum_variant!(Mul, mul, Float; self, other =>
-    {GenericSpectrum(&self.0 * *other)},
-    {GenericSpectrum(&self.0 * other)}
+    {GenericSpectrum(self.0 * *other)},
+    {GenericSpectrum(self.0 * other)}
 );
 
 impl_generic_spectrum_variant!(Div, div, Float; self, other =>
-    {GenericSpectrum(&self.0 / *other)},
-    {GenericSpectrum(&self.0 / other)}
+    {GenericSpectrum(self.0 / *other)},
+    {GenericSpectrum(self.0 / other)}
 );
 
 impl_generic_spectrum_variant!(Add, add, Float; self, other =>

@@ -75,7 +75,7 @@ gen_struct_config!(FilmConfig for Film, {
 /// To also copy the pixel data use the clone_with_data function instead
 impl Clone for Film {
     fn clone(&self) -> Self {
-        let cleared_pixel_data = std::iter::repeat_with(|| RwLock::default())
+        let cleared_pixel_data = std::iter::repeat_with(RwLock::default)
             .take((self.resolution.x * self.resolution.y) as usize)
             .collect();
         Film {
@@ -98,10 +98,9 @@ impl Film {
     pub fn new(config: FilmConfig) -> Film {
         let resolution = Vector2u::new(config.width, config.height);
 
-        let crop_region: Option<Bbox2u> = match config.crop_region {
-            None => None,
-            Some(crop_region_config) => Some(crop_region_config.into()),
-        };
+        let crop_region: Option<Bbox2u> = config
+            .crop_region
+            .map(|crop_region_config| crop_region_config.into());
 
         let cropped_res = match crop_region.clone() {
             None => resolution,
@@ -185,7 +184,7 @@ impl Film {
     }
 
     pub fn clear(&mut self) {
-        self.pixels = std::iter::repeat_with(|| RwLock::default())
+        self.pixels = std::iter::repeat_with(RwLock::default)
             .take((self.resolution.x * self.resolution.y) as usize)
             .collect();
     }

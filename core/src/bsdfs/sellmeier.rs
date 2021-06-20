@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 use crate::{
     base::{
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         frame::Frame,
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
@@ -23,7 +23,7 @@ pub struct Sellmeier {
     // Extorior medium index of refraction, default = air
     ext_ior: Float,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 // TODO rewrite to directly deserialize from b,c, or material!
@@ -39,7 +39,7 @@ gen_struct_config!(SellmeierConfig for Sellmeier, {
 impl Sellmeier {
     pub fn new(config: SellmeierConfig) -> Sellmeier {
         if cfg!(not(feature = "spectral")) {
-            warn!("The Sellmeier's bsdf is wavelength dependent and not suited for non-spectral rendering, the wavelength is fixed to 587.6nm (Bk7 equivalent)");
+            warn!("The Sellmeier's bsdf is wavelength dependent and not suited for non-spectral rendering, a fixed wavelength of 587.6nm will be used (equivalent Bk7 dielectric material)");
         }
 
         // Either use the material or the manual coefficients specified
@@ -50,7 +50,7 @@ impl Sellmeier {
                 Sellmeier {
                     coeffs: SellmeierCoeffs::from(material),
                     ext_ior: config.ext_ior,
-                    id: config.id,
+                    config_id: config.id(),
                 }
             }
         } else {
@@ -58,7 +58,7 @@ impl Sellmeier {
                 Sellmeier {
                     coeffs: SellmeierCoeffs { b, c },
                     ext_ior: config.ext_ior,
-                    id: config.id,
+                    config_id: config.id(),
                 }
             } else {
                 panic!(
@@ -264,7 +264,7 @@ impl BsdfPlugin for Sellmeier {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }

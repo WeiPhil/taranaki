@@ -28,19 +28,24 @@ pub struct EditorConfig {
 }
 
 impl EditorConfig {
-    pub fn new(scene: &Scene) -> EditorConfig {
+    pub fn new() -> EditorConfig {
         EditorConfig {
             editor_visible: false,
-            scene_config_text: toml::to_string_pretty(&scene.config).unwrap(),
+            scene_config_text: String::from("Load a scene to edit it"),
         }
+    }
+
+    pub fn replace_with(&mut self, scene: &Scene) {
+        self.editor_visible = self.editor_visible;
+        self.scene_config_text = toml::to_string_pretty(&scene.config).unwrap();
     }
 }
 
 pub struct StateConfig {
     pub should_quit: bool,
-    pub render_jobs: Vec<RenderJob>,
-    pub current_render_job_idx: usize,
-    pub active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
+    render_jobs: Vec<RenderJob>,
+    current_render_job_idx: usize,
+    active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
     pub last_film: Option<Film>,
     pub progress_num_blocks_samples: Option<usize>,
     pub editor_config: EditorConfig,
@@ -48,10 +53,13 @@ pub struct StateConfig {
 
 impl StateConfig {
     pub fn new(render_jobs: Vec<RenderJob>) -> Self {
-        let editor_config = EditorConfig::new(&render_jobs[0].scene);
+        let mut editor_config = EditorConfig::new();
+        if let Some(render_job) = render_jobs.first() {
+            editor_config.replace_with(&render_job.scene)
+        }
         StateConfig {
             should_quit: false,
-            render_jobs: render_jobs,
+            render_jobs,
             current_render_job_idx: 0,
             active_render_job: None,
             last_film: None,
@@ -71,7 +79,12 @@ impl StateConfig {
         }
     }
 
-    pub fn active_or_current_job(&self) -> Option<&RenderJob> {
+    /// Returns a reference to the render jobs
+    pub fn render_jobs(&self) -> &[RenderJob] {
+        &self.render_jobs
+    }
+
+    pub fn active_or_current_render_job(&self) -> Option<&RenderJob> {
         if let Some((active_job, _)) = self.active_render_job.as_ref() {
             Some(active_job)
         } else {
@@ -79,8 +92,37 @@ impl StateConfig {
         }
     }
 
-    pub fn current_job(&self) -> Option<&RenderJob> {
+    pub fn take_active_render_job(&mut self) -> Option<(Arc<RenderJob>, JoinHandle<()>)> {
+        self.active_render_job.take()
+    }
+
+    /// Returns a reference to current render job's film if any or the last completed one
+    pub fn active_render_job(&self) -> Option<&Arc<RenderJob>> {
+        self.active_render_job
+            .as_ref()
+            .map(|(active_job, _)| active_job)
+    }
+
+    pub fn current_render_job(&self) -> Option<&RenderJob> {
         self.render_jobs.get(self.current_render_job_idx)
+    }
+
+    pub fn set_current_render_job(&mut self, render_job_idx: usize) {
+        if self.current_render_job_idx != render_job_idx {
+            self.editor_config
+                .replace_with(&self.render_jobs[self.current_render_job_idx].scene);
+            self.current_render_job_idx = render_job_idx;
+        }
+    }
+
+    pub fn add_render_job_as_current(&mut self, render_job: RenderJob) {
+        self.editor_config.replace_with(&render_job.scene);
+        self.current_render_job_idx = self.render_jobs.len();
+        self.render_jobs.push(render_job);
+    }
+
+    pub fn add_render_job(&mut self, render_job: RenderJob) {
+        self.render_jobs.push(render_job);
     }
 }
 
@@ -140,7 +182,7 @@ impl Gui {
                     }
                     ui.add_space(2.0);
                 });
-                if let Some(render_job) = state_config.active_or_current_job() {
+                if let Some(render_job) = state_config.active_or_current_render_job() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
@@ -161,18 +203,24 @@ impl Gui {
                 ui.label("Select a scene :");
                 egui::ComboBox::from_id_source("Scene Selector")
                     .width(ui.available_width())
-                    .selected_text(state_config.active_or_current_job().map_or("None", |job| {
-                        &job.scene_filename.file_name().unwrap().to_str().unwrap()
-                    }))
+                    .selected_text(
+                        state_config
+                            .active_or_current_render_job()
+                            .map_or("None", |job| {
+                                &job.scene_filename.file_name().unwrap().to_str().unwrap()
+                            }),
+                    )
                     .show_ui(ui, |ui| {
+                        let mut selected_value = state_config.current_render_job_idx;
                         for (job_idx, job) in state_config.render_jobs.iter().enumerate() {
                             ui.selectable_value(
-                                &mut state_config.current_render_job_idx,
+                                &mut selected_value,
                                 job_idx,
                                 job.scene_filename.file_name().unwrap().to_str().unwrap(),
                             )
                             .on_hover_text(job.scene_filename.display());
                         }
+                        state_config.set_current_render_job(selected_value);
                     });
             });
 

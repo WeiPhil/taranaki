@@ -74,7 +74,7 @@ impl LightHierarchy {
                 .get_unchecked_mut(emitter_key)
                 .is_environment()
         } {
-            if let Some(_) = self.env_emitter {
+            if self.env_emitter.is_some() {
                 panic!("Only one environemnt emitter per scene can be specified!")
             } else {
                 self.env_emitter = Some(emitter_key);
@@ -99,7 +99,7 @@ impl LightHierarchy {
         for (emitter_key, emitter) in &self.emitters {
             // If no shapes are associated the emitter is considered an environment emitter
             if emitter.is_environment() {
-                if let Some(_) = self.env_emitter {
+                if self.env_emitter.is_some() {
                     panic!("Only one environemnt emitter per scene can be specified!")
                 } else {
                     self.env_emitter = Some(emitter_key);

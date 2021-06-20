@@ -3,14 +3,14 @@ use std::fmt::Debug;
 use crate::{
     base::Float,
     base::{
-        configparsing::variants::illuminant_rgb_or_rgb_spectrum_config,
+        configparsing::TnkiConfigId,
+        records::{DirectLightRecord, Measure, PositionRecord},
+    },
+    base::{
+        configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, ConfigStruct},
         ray::Ray,
         spectrum::{rgb::RgbSpectrum, Spectrum},
         vector::*,
-    },
-    base::{
-        configparsing::TnkiConfigId,
-        records::{DirectLightRecord, Measure, PositionRecord},
     },
     emitters::EmitterPlugin,
     gen_struct_config,
@@ -23,22 +23,23 @@ pub struct Point {
     /// The intensity of the point light or equivalently its power / 4Pi
     intensity: ConstantTexture,
     position: Point3f,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(PointConfig for Point, {
+    position: Point3f where "default_position" = Point3f::new(0.0,0.0,0.0),
     #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
     intensity : RgbSpectrum where "default_intensity" = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
-    position: Point3f where "default_position" = Point3f::new(0.0,0.0,0.0)
 });
 
 impl Point {
     /// Create a new point light
     pub fn new(config: PointConfig) -> Point {
+        let config_id = config.id();
         Point {
             intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
             position: config.position,
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -116,7 +117,7 @@ impl EmitterPlugin for Point {
         1.0
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }

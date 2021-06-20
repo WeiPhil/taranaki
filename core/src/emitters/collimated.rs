@@ -2,7 +2,6 @@ use std::fmt::Debug;
 
 use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
-    base::records::{DirectLightRecord, Measure, PositionRecord},
     base::Float,
     base::{
         bitmap::DataFormat,
@@ -10,6 +9,10 @@ use crate::{
         ray::Ray,
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
         vector::*,
+    },
+    base::{
+        configparsing::ConfigStruct,
+        records::{DirectLightRecord, Measure, PositionRecord},
     },
     emitters::EmitterPlugin,
     gen_struct_config,
@@ -25,7 +28,7 @@ pub struct Collimated {
     radiance: Texture,
     exponent: Float,
     shape: ShapeKey,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(CollimatedConfig for Collimated, {
@@ -39,6 +42,7 @@ gen_struct_config!(CollimatedConfig for Collimated, {
 impl Collimated {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(mut config: CollimatedConfig) -> Collimated {
+        let config_id = config.id();
         if let TextureConfig::Bitmap(config) = &mut config.radiance {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::IlluminantRgb;
@@ -49,7 +53,7 @@ impl Collimated {
             radiance: config.radiance.into(),
             shape: config.shape,
             exponent: config.exponent,
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -152,8 +156,8 @@ impl EmitterPlugin for Collimated {
         Some(scene.shape(self.shape))
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

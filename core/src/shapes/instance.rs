@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
@@ -26,7 +26,7 @@ pub struct Instance {
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Bsdf>,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
@@ -40,6 +40,7 @@ gen_struct_config!(InstanceConfig for Instance, {
 
 impl Instance {
     pub fn new(config: InstanceConfig) -> Instance {
+        let config_id = config.id();
         let mut opt_bsdf = None;
         if let Some(bsdf) = config.bsdf {
             opt_bsdf = Some(bsdf.into())
@@ -50,7 +51,7 @@ impl Instance {
             emitter: config.emitter,
             object_to_world: config.to_world.into(),
             opt_bsdf,
-            id: config.id,
+            config_id,
         }
     }
 
@@ -179,7 +180,7 @@ impl ShapePlugin for Instance {
     }
 
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
-        self.emitter.and_then(|key| Some(scene.emitter(key)))
+        self.emitter.map(|key| scene.emitter(key))
     }
 
     fn set_emitter(&mut self, _key: EmitterKey) {
@@ -228,8 +229,8 @@ impl ShapePlugin for Instance {
         todo!()
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

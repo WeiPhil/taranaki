@@ -1,4 +1,4 @@
-use crate::base::configparsing::TnkiConfigId;
+use crate::base::configparsing::{ConfigStruct, TnkiConfigId};
 use crate::emitters::EmitterConfig;
 use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
@@ -37,7 +37,7 @@ pub struct Rectangle {
     dpdu: Vector3f,
     /// Partial derivative of the intersection point with respect to the v-parameterization of the surface
     dpdv: Vector3f,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
@@ -49,6 +49,7 @@ gen_struct_config!(RectangleConfig for Rectangle, {
 
 impl Rectangle {
     pub fn new(config: RectangleConfig) -> Rectangle {
+        let config_id = config.id();
         let object_to_world: Transform3 = config.to_world.into();
         let world_to_object: Transform3 = object_to_world.inverse();
 
@@ -76,7 +77,7 @@ impl Rectangle {
             frame,
             dpdu,
             dpdv,
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -174,7 +175,7 @@ impl ShapePlugin for Rectangle {
     }
 
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
-        self.emitter.and_then(|key| Some(scene.emitter(key)))
+        self.emitter.map(|key| scene.emitter(key))
     }
 
     fn set_emitter(&mut self, emitter: EmitterKey) {
@@ -265,8 +266,8 @@ impl ShapePlugin for Rectangle {
         &mut self.bsdf
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

@@ -95,5 +95,5 @@ pub trait EmitterPlugin {
     }
 
     /// Returns the unique id of the configuration used to create the bsdf
-    fn id(&self) -> TnkiConfigId;
+    fn config_id(&self) -> TnkiConfigId;
 }

@@ -17,7 +17,11 @@ pub use self::{
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
-    base::{configparsing::TnkiConfigId, spectrum::Spectrum, Float},
+    base::{
+        configparsing::{ConfigStruct, TnkiConfigId},
+        spectrum::Spectrum,
+        Float,
+    },
     gen_enum_config,
     samplers::Sampler,
 };
@@ -54,8 +58,8 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Sellmeier as "sellmeier" : SellmeierConfig,
 });
 
-impl BsdfConfig {
-    pub fn id(&self) -> TnkiConfigId {
+impl ConfigStruct for BsdfConfig {
+    fn id(&self) -> TnkiConfigId {
         match &self {
             BsdfConfig::Dielectric(config) => config.id(),
             BsdfConfig::RoughDielectric(config) => config.id(),
@@ -106,5 +110,5 @@ pub trait BsdfPlugin {
     fn lobes(&self) -> BsdfLobe;
 
     /// Returns the unique id of the configuration used to create the bsdf
-    fn id(&self) -> TnkiConfigId;
+    fn config_id(&self) -> TnkiConfigId;
 }

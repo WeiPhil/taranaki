@@ -6,6 +6,7 @@ use crate::{
     base::{
         bbox::Bbox3f,
         bitmap::{from_data_format, DataFormat},
+        configparsing::ConfigStruct,
         mipmap::Mipmap,
         ray::Ray,
         records::Measure,
@@ -38,21 +39,22 @@ pub struct Environment {
     hierarchical: HierarchicalWarp,
     env_to_world: Transform3,
     world_to_env: Transform3,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(EnvironmentConfig for Environment, {
-    filename: PathBuf where "default_filename" = PathBuf::new(),
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    uv_transform: Transform2Config where "default_uv_transform" = Transform2Config::default(),
     #[serde(deserialize_with="from_data_format")]
     format : DataFormat where "default_format" = DataFormat::IlluminantRgb,
     rescale : Float where "default_rescale" = 1.0,
+    filename: PathBuf where "default_filename" = PathBuf::new(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    uv_transform: Transform2Config where "default_uv_transform" = Transform2Config::default(),
 });
 
 impl Environment {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(config: EnvironmentConfig) -> Environment {
+        let config_id = config.id();
         let env_map = BitmapTexture::new(BitmapTextureConfig::new(
             config.filename,
             config.rescale,
@@ -76,7 +78,7 @@ impl Environment {
             hierarchical,
             env_to_world,
             world_to_env,
-            id: config.id,
+            config_id,
         }
     }
 
@@ -205,7 +207,7 @@ impl EmitterPlugin for Environment {
         true
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }

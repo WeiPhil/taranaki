@@ -2,7 +2,12 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
-    base::{configparsing::TnkiConfigId, frame::Frame, spectrum::Spectrum, Float},
+    base::{
+        configparsing::{ConfigStruct, TnkiConfigId},
+        frame::Frame,
+        spectrum::Spectrum,
+        Float,
+    },
     gen_struct_config,
     samplers::Sampler,
 };
@@ -17,7 +22,7 @@ pub struct DoubleSided {
     /// If none specified it will use the front one by default
     bsdf_back: Box<Bsdf>,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(DoubleSidedConfig for DoubleSided, {
@@ -29,6 +34,7 @@ impl DoubleSided {
     /// Create a new constant texture with the given color
     pub fn new(config: DoubleSidedConfig) -> DoubleSided {
         // TODO : check no transmission in materials
+        let config_id = config.id();
         let bsdf = Box::new(Bsdf::from(*config.bsdf));
         let bsdf_back = if let Some(config_bsdf_back) = config.bsdf_back {
             Box::new(Bsdf::from(*config_bsdf_back))
@@ -45,7 +51,7 @@ impl DoubleSided {
         DoubleSided {
             bsdf,
             bsdf_back,
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -125,8 +131,8 @@ impl BsdfPlugin for DoubleSided {
         self.bsdf.lobes() | self.bsdf_back.lobes() | BsdfLobe::BACK_SIDE | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

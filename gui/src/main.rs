@@ -11,7 +11,6 @@ use taranaki_core::{
     base::vector::Vector2f,
     renderer::{RenderJob, TnkiEvent},
 };
-use taranaki_gui::gui::{LEFT_PANEL_MAX_WIDTH, MENU_BAR_MAX_HEIGHT};
 
 use taranaki_gui::{
     gui::{Gui, StateConfig},
@@ -21,7 +20,7 @@ use taranaki_gui::{
 use glium::{glutin, glutin::event::Event};
 
 fn main() {
-    let render_job = parse_command_line();
+    let render_job = parse_command_line(false);
 
     logger::init();
 
@@ -30,10 +29,7 @@ fn main() {
     // Create the main winit event loop and build a window
     let event_loop = glium::glutin::event_loop::EventLoop::<TnkiEvent>::with_user_event();
     let wb = glium::glutin::window::WindowBuilder::new()
-        .with_inner_size(glium::glutin::dpi::LogicalSize::new(
-            render_job.film().resolution.x as f32 + LEFT_PANEL_MAX_WIDTH - 4.0,
-            render_job.film().resolution.y as f32 + MENU_BAR_MAX_HEIGHT,
-        ))
+        .with_inner_size(glium::glutin::dpi::LogicalSize::new(1280, 760))
         .with_title("Taranaki");
     // Create the opengl context
     let cb = glium::glutin::ContextBuilder::new()
@@ -57,12 +53,7 @@ fn main() {
     // Render texture program, and buffer
     let mut render_texture_padding = Vector2f::zeros();
     let render_texture_draw_data = RenderFrame::render_texture_program_and_index_buffer(&display);
-    let mut render_texture = glium::texture::Texture2d::empty(
-        &display,
-        render_job.film().resolution.x as u32,
-        render_job.film().resolution.y as u32,
-    )
-    .unwrap();
+    let mut render_texture = glium::texture::Texture2d::empty(&display, 1280, 760).unwrap();
     let mut update_render_texture = true;
     let mut render_texture_update_time = Instant::now();
 
@@ -71,7 +62,13 @@ fn main() {
     let progress_quad_draw_data = RenderFrame::progress_quad_program_and_buffers(&display);
     let mut progress_quads_transforms = HashMap::new();
 
-    let mut state_config = StateConfig::new(vec![render_job]);
+    let initial_render_jobs = if let Some(render_job) = render_job {
+        vec![render_job]
+    } else {
+        Vec::new()
+    };
+
+    let mut state_config = StateConfig::new(initial_render_jobs);
     // Uncomment for FPS count
     // let mut time = Instant::now();
     // let mut frame_count = 0;
@@ -143,20 +140,22 @@ fn main() {
               }
               Event::UserEvent(tnki_event) => match tnki_event {
                   TnkiEvent::LoadNewScene(filename) => {
-                      // TODO : Add to the list instead of killing the previous render
-                      render_should_stop.store(true, AtomicOrdering::Relaxed);
-                      state_config
-                          .active_render_job
-                          .take()
-                          .map(|(_, handle)| handle.join());
-                      let mut output_filename = filename.clone();
-                      output_filename.set_extension("exr");
-                      state_config.render_jobs.push(RenderJob::new(
-                          filename,
-                          output_filename,
-                          false,
-                      ));
-                      state_config.current_render_job_idx = state_config.render_jobs.len() -1;
+                    let mut output_filename = filename.clone();
+                    output_filename.set_extension("exr");
+                    let event_loop_proxy = event_loop_proxy.clone();
+                    executor.spawn_ok(async move {
+                        event_loop_proxy.send_event(
+                            TnkiEvent::AddRenderJob(RenderJob::new(filename,output_filename,false))
+                        ).ok();
+                    });
+                  }
+                  TnkiEvent::AddRenderJob(render_job) => {
+                      if state_config.active_render_job().is_none(){
+                        state_config.add_render_job_as_current(render_job);
+                      }else{
+                        state_config.add_render_job(render_job);
+                      }
+                    
                   }
                   TnkiEvent::TextureUpdate(render_texture_data) => {
                       if let Some(film) = state_config.active_film() {
@@ -212,13 +211,13 @@ fn main() {
                       if update_render_texture
                           && render_texture_update_time.elapsed() > Duration::from_millis(34)
                       {
-                          if let Some((active_render_job, _)) =
-                              state_config.active_render_job.as_ref()
+                          if let Some(active_render_job) =
+                              state_config.active_render_job()
                           {
                               let event_loop_proxy = event_loop_proxy.clone();
                               let active_render_job_ref = active_render_job.clone();
                               executor.spawn_ok(async move {
-                                  let texture_data = active_render_job_ref
+                                    let texture_data = active_render_job_ref
                                       .film()
                                       .pixel_data()
                                       .iter()
@@ -278,7 +277,7 @@ fn main() {
                           display.gl_window().window().request_redraw();
                       }
                       progress_quads_transforms.clear();
-                      if let Some((ended_job, job_handle)) = state_config.active_render_job.take() {
+                      if let Some((ended_job, job_handle)) = state_config.take_active_render_job() {
                           if let Err(err) = job_handle.join() {
                               error!(
                                   "Something went wrong while ending the render job {:?}",
@@ -290,8 +289,7 @@ fn main() {
                               Ok(mut render_job) =>{
                                   state_config.last_film = Some((*render_job.film()).clone_with_data());
                                   render_job.film_mut().clear();
-                                  state_config.render_jobs.push(render_job);
-                                  state_config.current_render_job_idx = state_config.render_jobs.len() -1;
+                                  state_config.add_render_job_as_current(render_job);
                               },
                               Err(render_job) =>{
                                   warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the completed render job");

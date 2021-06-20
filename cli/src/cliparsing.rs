@@ -4,11 +4,11 @@ use clap::{App, Arg};
 
 use taranaki_core::renderer::RenderJob;
 
-pub fn parse_command_line() -> RenderJob {
+pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
     let matches = App::new("Taranaki")
         .version("0.1.0")
         .about("A physically-based raytracer in Rust")
-        .arg(Arg::new("scene_filename").required(true).about("Input scene filename"))
+        .arg(Arg::new("scene_filename").required(scene_required).about("Input scene filename"))
         .arg(
             Arg::new("output")
                 .short('o')
@@ -32,8 +32,12 @@ pub fn parse_command_line() -> RenderJob {
                 .default_value("info"),
         ).get_matches();
 
-    // Required set to true, it's safe unwrapping
-    let scene_filename = PathBuf::from(matches.value_of("scene_filename").unwrap());
+    // We don't return an error as the required scene argument has to be set by the caller
+    let scene_filename = if let Some(scene_string) = matches.value_of("scene_filename") {
+        PathBuf::from(scene_string)
+    } else {
+        return None;
+    };
 
     let single_threaded = matches.occurrences_of("single_threaded") > 0;
 
@@ -67,5 +71,9 @@ pub fn parse_command_line() -> RenderJob {
     // setting the logger verbosity
     std::env::set_var("TARANAKI_LOG_LEVEL", log_level);
 
-    RenderJob::new(scene_filename, output_filename, single_threaded)
+    Some(RenderJob::new(
+        scene_filename,
+        output_filename,
+        single_threaded,
+    ))
 }

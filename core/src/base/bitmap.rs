@@ -585,9 +585,7 @@ impl BitmapStorage {
                             false,
                         )
                     }
-                    DataFormat::SRgb | DataFormat::SRgba | DataFormat::Raw3 | DataFormat::Raw4 => {
-                        ()
-                    }
+                    DataFormat::SRgb | DataFormat::SRgba | DataFormat::Raw3 | DataFormat::Raw4 => {}
                     format => panic!(
                         "Can't auto convert format {:?} for {:?} image format!",
                         format,

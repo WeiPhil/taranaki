@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         frame::Frame,
         pmf::Pmf,
         ray::RAY_EPSILON,
@@ -79,7 +79,7 @@ pub struct TriangleMesh {
     geometric_normals: bool,
 
     /// A unique id in sync with the configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -93,6 +93,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
 
 impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
+        let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 
         if !config.filename.exists() {
@@ -203,7 +204,7 @@ impl TriangleMesh {
             None,
             bsdf,
             config.geometric_normals,
-            config.id,
+            config_id,
         )
     }
 
@@ -214,10 +215,10 @@ impl TriangleMesh {
     ) -> Vec<(Vector3f, Vector3f)> {
         let mut vertex_tangents = Vec::with_capacity(vertex_positions.len());
 
-        for i in 0..triangles.len() {
-            let idx0 = triangles[i].indexes[0];
-            let idx1 = triangles[i].indexes[1];
-            let idx2 = triangles[i].indexes[2];
+        for triangle in triangles {
+            let idx0 = triangle.indexes[0];
+            let idx1 = triangle.indexes[1];
+            let idx2 = triangle.indexes[2];
 
             let p0 = vertex_positions[idx0];
             let p1 = vertex_positions[idx1];
@@ -265,7 +266,7 @@ impl TriangleMesh {
         emitter: Option<EmitterKey>,
         bsdf: Bsdf,
         geometric_normals: bool,
-        id: TnkiConfigId,
+        config_id: TnkiConfigId,
     ) -> TriangleMesh {
         let face_count = triangles.len();
         let vertex_count = vertex_positions.len();
@@ -294,8 +295,8 @@ impl TriangleMesh {
 
         TriangleMesh {
             triangles,
-            vertex_count,
             face_count,
+            vertex_count,
             vertex_positions,
             vertex_normals,
             vertex_text_coords,
@@ -307,7 +308,7 @@ impl TriangleMesh {
             inv_area,
             area_dist,
             geometric_normals,
-            id,
+            config_id,
         }
     }
 
@@ -333,29 +334,17 @@ impl TriangleMesh {
 
     /// Returns a reference to the vertex normals or None if not available
     pub fn vertex_normals(&self) -> Option<&[Normal3f]> {
-        if let Some(vertex_normals) = self.vertex_normals.as_ref() {
-            Some(&vertex_normals)
-        } else {
-            None
-        }
+        self.vertex_normals.as_deref()
     }
 
     /// Returns a reference to the vertex texture coordinates or None if not available
     pub fn vertex_text_coords(&self) -> Option<&[Point2f]> {
-        if let Some(vertex_text_coords) = self.vertex_text_coords.as_ref() {
-            Some(&vertex_text_coords)
-        } else {
-            None
-        }
+        self.vertex_text_coords.as_deref()
     }
 
     /// Returns a reference to the vertex tangents or None if not available
     pub fn vertex_tangents(&self) -> Option<&[(Vector3f, Vector3f)]> {
-        if let Some(vertex_tangents) = self.vertex_tangents.as_ref() {
-            Some(&vertex_tangents)
-        } else {
-            None
-        }
+        self.vertex_tangents.as_deref()
     }
 
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
@@ -435,7 +424,7 @@ impl ShapePlugin for TriangleMesh {
     }
 
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
-        self.emitter.and_then(|key| Some(scene.emitter(key)))
+        self.emitter.map(|key| scene.emitter(key))
     }
 
     fn set_emitter(&mut self, emitter: EmitterKey) {
@@ -552,8 +541,8 @@ impl ShapePlugin for TriangleMesh {
         &mut self.bsdf
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 
@@ -651,7 +640,7 @@ impl Triangle {
         let q = s.cross(&edge1);
         let v = f * ray.dir.dot(&q);
 
-        if v >= 0.0 && u + v <= 1.0 {
+        if v >= 0.0 && (u + v) <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
             let t = f * edge2.dot(&q);
 
@@ -776,7 +765,7 @@ impl Triangle {
         }
         let q = s.cross(&dp1);
         let v = f * ray.dir.dot(&q);
-        if v >= 0.0 && u + v <= 1.0 {
+        if v >= 0.0 && (u + v) <= 1.0 {
             // At this stage we can compute t to find out where the intersection point is on the line.
             let t = f * dp2.dot(&q);
 

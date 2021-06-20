@@ -2,13 +2,25 @@ pub mod variants;
 
 use serde::{Deserialize, Serialize};
 use std::cmp::PartialEq;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
-pub struct TnkiConfigId(u32);
+pub struct TnkiConfigId(usize);
+
+pub trait ConfigStruct {
+    fn id(&self) -> TnkiConfigId;
+}
+
+/// A trait that can be implemented to provide a configurable user interface when a gui is used
+#[cfg(feature = "gui")]
+pub trait ConfigUi {
+    fn configure<T, E>(&mut self) -> Result<T, E>;
+
+    fn display<T>(&self);
+}
 
 impl TnkiConfigId {
     pub fn gen() -> TnkiConfigId {
-        static ID_COUNTER: AtomicU32 = AtomicU32::new(0);
+        static ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
         TnkiConfigId(ID_COUNTER.fetch_add(1, Ordering::Relaxed))
     }
 }
@@ -67,10 +79,6 @@ macro_rules! gen_struct_config {
             pub fn new() -> $configstructname {
                 $configstructname { id : crate::base::configparsing::TnkiConfigId::gen() }
             }
-
-            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
-                self.id
-            }
         }
 
         impl Default for $configstructname {
@@ -83,6 +91,12 @@ macro_rules! gen_struct_config {
             /// Create a new struct from a given configuration
             fn from(config: $configstructname) -> $structname {
                 $structname::new(config)
+            }
+        }
+
+        impl crate::base::configparsing::ConfigStruct for $configstructname{
+            fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
             }
         }
 
@@ -116,10 +130,6 @@ macro_rules! gen_struct_config {
                     id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
             }
-
-            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
-                self.id
-            }
         }
 
         impl Default for $configstructname {
@@ -135,6 +145,12 @@ macro_rules! gen_struct_config {
             /// Create a new struct from a given configuration
             fn from(config: $configstructname) -> $structname {
                 $structname::new(config)
+            }
+        }
+
+        impl crate::base::configparsing::ConfigStruct for $configstructname{
+            fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
             }
         }
     };
@@ -167,10 +183,6 @@ macro_rules! gen_struct_config {
                     id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
             }
-
-            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
-                self.id
-            }
         }
 
         impl Default for $configstructname {
@@ -193,6 +205,12 @@ macro_rules! gen_struct_config {
             /// Create a new struct from a given configuration
             fn from(config: $configstructname) -> $outputtype {
                 $structname::new(config)
+            }
+        }
+
+        impl crate::base::configparsing::ConfigStruct for $configstructname{
+            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
             }
         }
     };
@@ -227,11 +245,6 @@ macro_rules! gen_struct_config {
                     id : crate::base::configparsing::TnkiConfigId::gen()
                 }
             }
-
-            #[allow(dead_code)]
-            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
-                self.id
-            }
         }
 
         impl Default for $configstructname {
@@ -240,6 +253,12 @@ macro_rules! gen_struct_config {
                     $($param: $defaultvalue,)*
                     id : crate::base::configparsing::TnkiConfigId::gen()
                 }
+            }
+        }
+
+        impl crate::base::configparsing::ConfigStruct for $configstructname{
+            fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                self.id
             }
         }
     };

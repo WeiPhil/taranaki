@@ -1,3 +1,4 @@
+use crate::base::configparsing::ConfigStruct;
 use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
 use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
@@ -36,7 +37,7 @@ pub struct Sphere {
     area: Float,
     /// The inverse of the surface area of the sphere
     inv_area: Float,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
@@ -50,6 +51,7 @@ gen_struct_config!(SphereConfig for Sphere, {
 
 impl Sphere {
     pub fn new(config: SphereConfig) -> Sphere {
+        let config_id = config.id();
         let translation = Transform3::translation(config.center.coords);
 
         let mut object_to_world = Transform3::from(config.to_world);
@@ -73,7 +75,7 @@ impl Sphere {
             object_to_world,
             area,
             inv_area: 1.0 / area,
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -241,7 +243,7 @@ impl ShapePlugin for Sphere {
     }
 
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
-        self.emitter.and_then(|key| Some(scene.emitter(key)))
+        self.emitter.map(|key| scene.emitter(key))
     }
 
     fn set_emitter(&mut self, emitter: EmitterKey) {
@@ -340,8 +342,8 @@ impl ShapePlugin for Sphere {
         &mut self.bsdf
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

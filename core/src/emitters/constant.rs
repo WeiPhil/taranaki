@@ -1,7 +1,9 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, TnkiConfigId},
+        configparsing::{
+            variants::illuminant_rgb_or_rgb_spectrum_config, ConfigStruct, TnkiConfigId,
+        },
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -23,7 +25,7 @@ pub struct Constant {
     intensity: ConstantTexture,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
@@ -34,11 +36,12 @@ gen_struct_config!(ConstantConfig for Constant, {
 impl Constant {
     /// Create a new constant emitter with the given color
     pub fn new(config: ConstantConfig) -> Constant {
+        let config_id = config.id();
         Constant {
             intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
             scene_center: None,
             scene_radius: None,
-            id: config.id,
+            config_id,
         }
     }
 
@@ -125,8 +128,8 @@ impl EmitterPlugin for Constant {
         true
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

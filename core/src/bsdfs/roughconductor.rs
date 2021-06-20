@@ -6,7 +6,7 @@ use crate::{
         bitmap::DataFormat,
         configparsing::{
             variants::{array2f_or_float, texture_or_reflectance_spectrum},
-            TnkiConfigId,
+            ConfigStruct, TnkiConfigId,
         },
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,
@@ -31,21 +31,22 @@ pub struct RoughConductor {
     /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(RoughConductorConfig for RoughConductor, {
+    distribution : String where "default_distribution" = String::from("ggx"),
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     eta: TextureConfig where "default_eta" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     kappa: TextureConfig where "default_kappa" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
-    distribution : String where "default_distribution" = String::from("ggx")
 });
 
 impl RoughConductor {
     pub fn new(mut config: RoughConductorConfig) -> RoughConductor {
+        let config_id = config.id();
         // We clamp the roughness to 1e-4 to avoid any issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist = match config.distribution.as_ref() {
@@ -72,7 +73,7 @@ impl RoughConductor {
             micro_dist,
             eta: config.eta.into(),
             kappa: config.kappa.into(),
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -223,7 +224,7 @@ impl BsdfPlugin for RoughConductor {
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }

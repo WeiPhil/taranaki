@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         bitmap::DataFormat,
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         frame::Frame,
         optics::reflect_around,
         records::ItsRecord,
@@ -33,7 +33,7 @@ pub struct NormalMap {
     /// Strategy used when handling the normal mapping
     strategy: NormalMapStrategy,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 #[derive(Copy, Clone, Debug, Serialize)]
@@ -44,16 +44,17 @@ pub enum NormalMapStrategy {
 }
 
 gen_struct_config!(NormalMapConfig for NormalMap, {
+    #[serde(deserialize_with="from_normal_map_strategy")]
+    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::Auto,
     texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
     bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),
-    #[serde(deserialize_with="from_normal_map_strategy")]
-    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::Auto,
 });
 
 impl NormalMap {
     /// Create a new constant texture with the given color
     pub fn new(mut config: NormalMapConfig) -> NormalMap {
+        let config_id = config.id();
         let bsdf = Box::new(Bsdf::from(*config.bsdf));
         // Normal maps are usually authored in linear space, change the source to be
         // assumed linear if the user didn't specified a specific source
@@ -78,7 +79,7 @@ impl NormalMap {
             bsdf,
             transform: config.transform.into(),
             strategy,
-            id: config.id,
+            config_id,
         }
     }
 
@@ -233,8 +234,8 @@ impl BsdfPlugin for NormalMap {
         self.bsdf.lobes()
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

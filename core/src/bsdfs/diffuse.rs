@@ -2,7 +2,7 @@ use super::BsdfPlugin;
 use crate::{
     base::{
         bitmap::DataFormat,
-        configparsing::{variants::texture_or_reflectance_spectrum, TnkiConfigId},
+        configparsing::{variants::texture_or_reflectance_spectrum, ConfigStruct, TnkiConfigId},
         frame::Frame,
         records::{BsdfLobe, BsdfRecord, Measure},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -25,7 +25,7 @@ pub struct Diffuse {
     /// The albedo of the diffuse bsdf
     albedo: Texture,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
@@ -36,6 +36,7 @@ gen_struct_config!(DiffuseConfig for Diffuse, {
 impl Diffuse {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(mut config: DiffuseConfig) -> Diffuse {
+        let config_id = config.id();
         if let TextureConfig::Bitmap(config) = &mut config.albedo {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
@@ -44,7 +45,7 @@ impl Diffuse {
 
         Diffuse {
             albedo: config.albedo.into(),
-            id: config.id,
+            config_id,
         }
     }
 }
@@ -113,8 +114,8 @@ impl BsdfPlugin for Diffuse {
         BsdfLobe::DIFFUSE_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

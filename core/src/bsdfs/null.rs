@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::Float,
     base::{
-        configparsing::TnkiConfigId,
+        configparsing::{ConfigStruct, TnkiConfigId},
         spectrum::{Spectrum, Zero},
     },
     gen_struct_config,
@@ -17,14 +17,16 @@ use std::fmt::Debug;
 #[derive(Clone)]
 pub struct Null {
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(NullConfig for Null);
 
 impl Null {
     fn new(config: NullConfig) -> Null {
-        Null { id: config.id }
+        Null {
+            config_id: config.id(),
+        }
     }
 }
 
@@ -66,8 +68,8 @@ impl BsdfPlugin for Null {
         BsdfLobe::NULL
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
 

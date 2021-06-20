@@ -31,12 +31,13 @@ pub struct Renderer {
 
 /// Different types of events that can either be used to transmit info or
 /// or handle specific errors/interrupts during rendering
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum TnkiEvent {
     TextureUpdate(Vec<f32>),
     LoadNewScene(PathBuf),
     InProgress((Bbox2i, ThreadId)),
     BlockFinished((usize, ThreadId)),
+    AddRenderJob(RenderJob),
     RenderInterrupt,
     EndRenderJob,
 }
@@ -83,23 +84,10 @@ impl RenderJob {
         }
     }
 
-    /// Clones a RenderJob with a cleared film
-    // pub fn clone_and_clear_film(&self) -> RenderJob {
-    //     let mut scene = self.scene.clone();
-    //     scene.sensor.film_mut().clear();
-
-    //     RenderJob {
-    //         scene_filename: self.scene_filename.clone(),
-    //         output_filename: self.output_filename.clone(),
-    //         scene: scene,
-    //         single_threaded: self.single_threaded,
-    //         num_blocks_samples: self.num_blocks_samples,
-    //     }
-    // }
-
     pub fn set_testing(&mut self, _test_value: Float) -> Result<(), &str> {
         let new_bsdf = BsdfConfig::Diffuse(DiffuseConfig::default());
-        let previous_bsdf_id = self.scene.shapes()[0].bsdf().id();
+        println!("New bsdf config : {:?}", new_bsdf);
+        let previous_bsdf_id = self.scene.shapes()[0].bsdf().config_id();
         self.scene.replace_bsdf(previous_bsdf_id, new_bsdf)
     }
 

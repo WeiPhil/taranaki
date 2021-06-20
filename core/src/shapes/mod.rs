@@ -109,7 +109,7 @@ pub trait ShapePlugin {
     fn bsdf_mut(&mut self) -> &mut Bsdf;
 
     /// Returns the unique id of the configuration used to create this shape
-    fn id(&self) -> TnkiConfigId;
+    fn config_id(&self) -> TnkiConfigId;
 }
 
 /** Shape **/
@@ -266,13 +266,13 @@ impl ShapePlugin for ShapeRef<'_> {
     }
 
     /// Returns the unique id of the configuration used to create the bsdf
-    fn id(&self) -> TnkiConfigId {
+    fn config_id(&self) -> TnkiConfigId {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.id(),
-            ShapeRef::Sphere(shape) => shape.id(),
-            ShapeRef::Rectangle(shape) => shape.id(),
-            ShapeRef::Cube(shape) => shape.id(),
-            ShapeRef::Instance(shape) => shape.id(),
+            ShapeRef::TriangleMesh(shape) => shape.config_id(),
+            ShapeRef::Sphere(shape) => shape.config_id(),
+            ShapeRef::Rectangle(shape) => shape.config_id(),
+            ShapeRef::Cube(shape) => shape.config_id(),
+            ShapeRef::Instance(shape) => shape.config_id(),
         }
     }
 }

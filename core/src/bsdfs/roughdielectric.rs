@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 
-use crate::base::configparsing::TnkiConfigId;
+use crate::base::configparsing::{ConfigStruct, TnkiConfigId};
 use crate::samplers::{Sampler, SamplerPlugin};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
@@ -26,7 +26,7 @@ pub struct RoughDielectric {
     /// Microfacet distribution model used
     micro_dist: MicrofacetDistribution,
     /// A unique id in sync with the associated configuration
-    id: TnkiConfigId,
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
@@ -54,9 +54,9 @@ impl RoughDielectric {
 
         RoughDielectric {
             micro_dist,
-            eta: eta,
+            eta,
             inv_eta: 1.0 / eta,
-            id: config.id,
+            config_id: config.id(),
         }
     }
 }
@@ -330,7 +330,7 @@ impl BsdfPlugin for RoughDielectric {
             | BsdfLobe::BACK_SIDE
     }
 
-    fn id(&self) -> TnkiConfigId {
-        self.id
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
