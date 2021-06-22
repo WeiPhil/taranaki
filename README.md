@@ -19,17 +19,17 @@ To compile Taranaki you need to choose a backend (either cli or gui) and the des
 # All the commands needs to be run from the root directory
 #
 # gui + rgb
-cargo build -p taranaki-gui --release --bin taranaki-gui-spectral --features="rgb"
+cargo build -p taranaki-gui --release --bin taranaki-rgb --features="rgb"
 # gui + spectral
-cargo build -p taranaki-gui --release --bin taranaki-gui-spectral --features="spectral"
+cargo build -p taranaki-gui --release --bin taranaki-spectral --features="spectral"
 # gui + rgb + double precision
-cargo build -p taranaki-gui --release --bin taranaki-gui-spectral --features="spectral" --features="double_precision"
+cargo build -p taranaki-gui --release --bin taranaki-spectral --features="spectral" --features="double_precision"
 # cli + rgb
-cargo build -p taranaki-cli --release --bin taranaki-cli-spectral --features="rgb"
+cargo build -p taranaki-cli --release --bin taranaki-rgb --features="rgb"
 # cli + spectral
-cargo build -p taranaki-cli --release --bin taranaki-cli-spectral --features="spectral"
+cargo build -p taranaki-cli --release --bin taranaki-spectral --features="spectral"
 # cli + rgb + double precision
-cargo build -p taranaki-cli --release --bin taranaki-cli-spectral --features="spectral" --features="double_precision"
+cargo build -p taranaki-cli --release --bin taranaki-spectral --features="spectral" --features="double_precision"
 ```
 
 To directly run the executable after a successful build you can of course also use the `cargo run` instead of `cargo build`.
