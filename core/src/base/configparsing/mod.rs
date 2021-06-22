@@ -3,6 +3,7 @@ pub mod variants;
 use serde::{Deserialize, Serialize};
 use std::cmp::PartialEq;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 pub struct TnkiConfigId(usize);
 
@@ -10,12 +11,12 @@ pub trait ConfigStruct {
     fn id(&self) -> TnkiConfigId;
 }
 
+pub trait AnyConfigStruct: std::any::Any + ConfigStruct {}
+
 /// A trait that can be implemented to provide a configurable user interface when a gui is used
 #[cfg(feature = "gui")]
 pub trait ConfigUi {
-    fn configure<T, E>(&mut self) -> Result<T, E>;
-
-    fn display<T>(&self);
+    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef);
 }
 
 impl TnkiConfigId {

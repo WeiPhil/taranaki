@@ -3,7 +3,7 @@ use crate::{
     base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::{
         bitmap::DataFormat,
-        configparsing::ConfigStruct,
+        configparsing::{ConfigStruct, ConfigUi},
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
@@ -266,5 +266,42 @@ impl Debug for RoughPlastic {
             .field("micro_dist", &self.micro_dist)
             .field("config_id", &self.config_id)
             .finish()
+    }
+}
+
+#[cfg(feature = "gui")]
+impl ConfigUi for RoughPlasticConfig {
+    fn configurable_ui(&mut self, ui: &mut egui::Ui, _ctx: &egui::CtxRef) {
+        ui.heading("Rough Plastic");
+
+        ui.horizontal(|ui| {
+            ui.label(format!("Albedo : {:?}", &self.albedo));
+            match &mut self.albedo {
+                TextureConfig::Constant(config) => match &mut config.value {
+                    RgbSpectrum::Reflectance { rgb } => {
+                        ui.color_edit_button_rgb(&mut rgb.data.0[0]);
+                        let (rect, _) =
+                            ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
+                        ui.painter().rect(
+                            rect,
+                            5.0,
+                            egui::Rgba::from_rgb(
+                                rgb.data.0[0][0],
+                                rgb.data.0[0][1],
+                                rgb.data.0[0][2],
+                            ),
+                            egui::Stroke::new(2.0, egui::Color32::WHITE),
+                        );
+                    }
+
+                    RgbSpectrum::Illuminant { rgb: _rgb } => {
+                        ui.label("todo");
+                    }
+                },
+                _ => {
+                    ui.label("todo");
+                }
+            }
+        });
     }
 }

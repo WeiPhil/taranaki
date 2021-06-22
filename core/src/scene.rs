@@ -2,7 +2,7 @@ use crate::{
     base::ray::Ray,
     base::{
         bbox::Bbox3f,
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{ConfigStruct, ConfigUi, TnkiConfigId},
         ray::ShadowRay,
         records::ItsRecord,
         vector::Point3f,
@@ -17,7 +17,7 @@ use crate::{
     sensors::{Sensor, SensorConfig},
     shapes::{Shape, ShapeConfig, ShapePlugin},
 };
-use std::fmt::Debug;
+use std::{fmt::Debug, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -53,6 +53,8 @@ pub struct Scene {
     pub lighthierarchy: LightHierarchy,
 
     pub config: SceneConfig,
+
+    filename: PathBuf,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -74,7 +76,7 @@ pub struct MultiSceneConfig {
 
 impl Scene {
     /// Creates a new scene from a scene configuration
-    pub fn new(config: SceneConfig) -> Scene {
+    pub fn new(config: SceneConfig, filename: PathBuf) -> Scene {
         let config_clone = config.clone();
         let sensor: Sensor = config.sensor.into();
         let integrator = Integrator::Sampling(config.integrator.into());
@@ -115,11 +117,62 @@ impl Scene {
             kdtree,
             lighthierarchy,
             config: config_clone,
+            filename,
         };
 
         scene.init();
 
         scene
+    }
+
+    pub fn rebuild(&mut self) {
+        // Save the current working directory
+        let current_working_dir = std::env::current_dir().unwrap();
+
+        // Set the working directory to the scene filename
+        std::env::set_current_dir(
+            self.filename
+                .parent()
+                .expect("Scene filepath has no parent directory!"),
+        )
+        .expect("Could not set new working directory");
+
+        let config = self.config.clone();
+        self.sensor = config.sensor.into();
+        self.integrator = Integrator::Sampling(config.integrator.into());
+        self.sampler = config.sampler.into();
+
+        // Parse all shapes and associated instances
+        let mut shapes = ShapeSlab::new();
+        let mut emitters = EmitterSlab::new();
+        let mut shape_keys = Vec::new();
+        let mut emitter_keys = Vec::new();
+
+        for shape_config in config.shape {
+            SceneParser::parse_shape_config(
+                shape_config,
+                &mut shapes,
+                &mut emitters,
+                &mut shape_keys,
+                &mut emitter_keys,
+            );
+        }
+
+        // Parse and add all emitters (which are not associated with a shape)
+        if let Some(emitter_configs) = config.emitter {
+            for emitter_config in emitter_configs {
+                emitter_keys.push(emitters.insert(emitter_config.into()));
+            }
+        }
+
+        self.kdtree = KdTree::new(shapes, shape_keys);
+
+        self.lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
+
+        self.init();
+
+        std::env::set_current_dir(current_working_dir)
+            .expect("Could not set saved working directory");
     }
 
     /// Initializes the scene components, builds the acceleration datastructure
@@ -192,5 +245,28 @@ impl Debug for Scene {
             .field("shapes", &String::from("(omitted)"))
             .field("emitters", &String::from("(omitted)"))
             .finish()
+    }
+}
+
+#[cfg(feature = "gui")]
+impl ConfigUi for SceneConfig {
+    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+        egui::CollapsingHeader::new("Integrator").show(ui, |ui| {
+            ui.label(format!("{:?}", &self.integrator));
+        });
+
+        egui::CollapsingHeader::new("Shapes").show(ui, |ui| {
+            for shape_config in &mut self.shape {
+                ui.group(|ui| shape_config.configurable_ui(ui, ctx));
+            }
+        });
+
+        egui::CollapsingHeader::new("Emitters").show(ui, |ui| {
+            if let Some(emitters) = &self.emitter {
+                for emitter_config in emitters {
+                    ui.label(format!("{:?}", emitter_config));
+                }
+            }
+        });
     }
 }

@@ -35,7 +35,7 @@ impl SceneParser {
         let config: SceneConfig = toml::from_str(&toml_string).unwrap();
         let scene_name = config.name.clone();
 
-        let scene = Scene::new(config);
+        let scene = Scene::new(config, filename.to_path_buf());
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
@@ -80,7 +80,7 @@ impl SceneParser {
 
         for config in multi_scene_config.scene {
             let scene_name = config.name.clone();
-            let scene = Scene::new(config);
+            let scene = Scene::new(config, filename.to_path_buf());
 
             match scene_name.as_ref() {
                 "" => info!("Scene loaded!"),

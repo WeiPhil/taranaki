@@ -9,7 +9,10 @@ pub use self::{cube::*, instance::Instance, rectangle::*, sphere::*, trianglemes
 use crate::{
     base::bbox::Bbox3f,
     base::ray::{Ray, ShadowRay},
-    base::records::{DirectLightRecord, ItsRecord, PositionRecord},
+    base::{
+        configparsing::ConfigUi,
+        records::{DirectLightRecord, ItsRecord, PositionRecord},
+    },
     base::{configparsing::TnkiConfigId, vector::Vector2f, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
@@ -274,5 +277,36 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Cube(shape) => shape.config_id(),
             ShapeRef::Instance(shape) => shape.config_id(),
         }
+    }
+}
+
+#[cfg(feature = "gui")]
+impl ConfigUi for ShapeConfig {
+    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+        // ui.vertical_centered_justified(|ui| {
+        //     if ui.button("Replace").clicked() {
+        //         egui::Window::new("Choose a Bsdf").show(ctx, |ui| {
+        //             let mut selected = 0;
+        //             egui::ComboBox::from_label("Select a Bsdf").show_ui(ui, |ui| {
+        //                 ui.selectable_value(&mut selected, 0, "TriangleMesh");
+        //                 ui.selectable_value(&mut selected, 1, "Cube");
+        //                 ui.selectable_value(&mut selected, 2, "Rectangle");
+        //                 ui.selectable_value(&mut selected, 3, "Sphere");
+        //             });
+        //         });
+        //     }
+        // });
+        match self {
+            ShapeConfig::TriangleMesh(config) => config.configurable_ui(ui, ctx),
+            ShapeConfig::Cube(_config) => {
+                ui.label("Not Implemented");
+            }
+            ShapeConfig::Rectangle(_config) => {
+                ui.label("Not Implemented");
+            }
+            ShapeConfig::Sphere(_config) => {
+                ui.label("Not Implemented");
+            }
+        };
     }
 }

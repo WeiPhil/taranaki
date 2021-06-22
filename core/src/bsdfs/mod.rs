@@ -18,7 +18,7 @@ pub use self::{
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{ConfigStruct, ConfigUi, TnkiConfigId},
         spectrum::Spectrum,
         Float,
     },
@@ -111,4 +111,35 @@ pub trait BsdfPlugin {
 
     /// Returns the unique id of the configuration used to create the bsdf
     fn config_id(&self) -> TnkiConfigId;
+}
+
+#[cfg(feature = "gui")]
+impl ConfigUi for BsdfConfig {
+    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+        // ui.vertical_centered_justified(|ui| {
+        //     if ui.button("Replace").clicked() {
+        //         egui::Window::new("Choose a Bsdf").show(ctx, |ui| {
+        //             let mut selected = 0;
+        //             egui::ComboBox::from_label("Select a Bsdf").show_ui(ui, |ui| {
+        //                 ui.selectable_value(&mut selected, 0, "Dielectric");
+        //                 ui.selectable_value(&mut selected, 1, "RoughDielectric");
+        //                 ui.selectable_value(&mut selected, 2, "Diffuse");
+        //             });
+        //         });
+        //     }
+        // });
+        match self {
+            BsdfConfig::Dielectric(_config) => ui.label("Dielectric Not Implemented"),
+            BsdfConfig::RoughDielectric(_config) => ui.label("RoughDielectric Not Implemented"),
+            BsdfConfig::Diffuse(_config) => ui.label("Diffuse Not Implemented"),
+            BsdfConfig::RoughPlastic(config) => return config.configurable_ui(ui, ctx),
+            BsdfConfig::Conductor(_config) => ui.label("Conductor Not Implemented"),
+            BsdfConfig::RoughConductor(_config) => ui.label("RoughConductor Not Implemented"),
+            BsdfConfig::Null(_config) => ui.label("Null Not Implemented"),
+            BsdfConfig::BumpMap(_config) => ui.label("BumpMap Not Implemented"),
+            BsdfConfig::NormalMap(_config) => ui.label("NormalMap Not Implemented"),
+            BsdfConfig::DoubleSided(_config) => ui.label("DoubleSided Not Implemented"),
+            BsdfConfig::Sellmeier(_config) => ui.label("Sellmeier Not Implemented"),
+        };
+    }
 }

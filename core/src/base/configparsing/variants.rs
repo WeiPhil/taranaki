@@ -54,7 +54,7 @@ where
             match res {
                 Err(err) => Err(err),
                 Ok(rgb) => Ok(TextureConfig::Constant(ConstantTextureConfig::new(
-                    RgbSpectrum::Illuminant { rgb },
+                    RgbSpectrum::Reflectance { rgb },
                 ))),
             }
         }

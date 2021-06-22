@@ -11,7 +11,7 @@ use glium::glutin::event_loop::EventLoopProxy;
 
 use taranaki_core::{
     base::logger::warn,
-    base::vector::Vector2f,
+    base::{configparsing::ConfigUi, vector::Vector2f},
     film::Film,
     renderer::{render, RenderJob, TnkiEvent},
     samplers::SamplerPlugin,
@@ -144,17 +144,30 @@ impl Gui {
 
         let editor_text = &mut state_config.editor_config.scene_config_text;
         let editor_visible = &mut state_config.editor_config.editor_visible;
+        let editable_scene_config = state_config
+            .render_jobs
+            .get_mut(state_config.current_render_job_idx);
+
         egui::Window::new("Scene Editor")
             .open(editor_visible)
             .resizable(true)
             .scroll(true)
             .show(egui.ctx(), |ui| {
+                ui.set_min_height(400.0);
                 ui.vertical_centered_justified(|ui| {
-                    ui.add(
-                        egui::TextEdit::multiline(editor_text)
-                            .code_editor()
-                            .lock_focus(true),
-                    );
+                    egui::CollapsingHeader::new("Scene Configuration File").show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::multiline(editor_text)
+                                .code_editor()
+                                .lock_focus(true),
+                        );
+                    });
+                    if let Some(job) = editable_scene_config {
+                        job.scene.config.configurable_ui(ui, egui.ctx());
+                        if ui.button("Brute-Force Rebuild!").clicked() {
+                            job.scene.rebuild();
+                        }
+                    }
                 });
             });
 

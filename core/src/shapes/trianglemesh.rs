@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{ConfigStruct, ConfigUi, TnkiConfigId},
         frame::Frame,
         pmf::Pmf,
         ray::RAY_EPSILON,
@@ -597,6 +597,16 @@ impl Debug for TriangleMesh {
             self.inv_area,
             self.area_dist
         )
+    }
+}
+
+#[cfg(feature = "gui")]
+impl ConfigUi for TriangleMeshConfig {
+    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+        ui.label("I am a triangle mesh");
+        self.bsdf.configurable_ui(ui, ctx);
+        ui.label(format!("{:}", self.filename.display()));
+        ui.label(format!("{:?}", self.to_world));
     }
 }
 
