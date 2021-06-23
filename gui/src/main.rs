@@ -1,5 +1,4 @@
-use futures::executor::ThreadPool;
-use std::collections::HashMap;
+use futures::executor::ThreadPool;  
 use std::{
     sync::Arc,
     sync::{atomic::AtomicBool, atomic::Ordering as AtomicOrdering},
@@ -13,8 +12,7 @@ use taranaki_core::{
 };
 
 use taranaki_gui::{
-    gui::{Gui, StateConfig},
-    renderframe::RenderFrame,
+    gui::Gui, 
 };
 
 use glium::{glutin, glutin::event::Event};
@@ -50,30 +48,20 @@ fn main() {
     })
     .unwrap();
 
-    // Render texture program, and buffer
-    let mut render_texture_padding = Vector2f::zeros();
-    let render_texture_draw_data = RenderFrame::render_texture_program_and_index_buffer(&display);
-    let mut render_texture = glium::texture::Texture2d::empty(&display, 1280, 760).unwrap();
-    let mut update_render_texture = true;
-    let mut render_texture_update_time = Instant::now();
-
-    // Progress quads program and index buffer
-    let mut progress = 0;
-    let progress_quad_draw_data = RenderFrame::progress_quad_program_and_buffers(&display);
-    let mut progress_quads_transforms = HashMap::new();
-
     let initial_render_jobs = if let Some(render_job) = render_job {
         vec![render_job]
     } else {
         Vec::new()
     };
 
-    let mut state_config = StateConfig::new(initial_render_jobs);
+    // Create the main 
+    let mut gui = Gui::new(initial_render_jobs,&display);
+    
     // Uncomment for FPS count
     // let mut time = Instant::now();
     // let mut frame_count = 0;
 
-    // Setting up style of egui
+    // Setting up egui
     let mut egui = egui_glium::EguiGlium::new(&display);
     let mut new_style = (*egui.ctx().style()).clone();
     new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
@@ -93,31 +81,15 @@ fn main() {
           // }
 
           let mut update_and_draw = || {
-              let (needs_repaint, shapes) = Gui::update(
-                  &display,
-                  &mut egui,
-                  &mut state_config,
-                  &mut render_texture_padding,
-                  &mut update_render_texture,
-                  render_should_stop.clone(),
-                  &mut progress,
+              let needs_repaint= gui.update(
+                  &display, 
+                  &mut egui, 
+                  render_should_stop.clone(), 
                   event_loop_proxy.clone(),
                   &executor,
               );
 
-              RenderFrame::draw(
-                  &display,
-                  &mut egui,
-                  shapes,
-                  state_config.active_film(),
-                  &mut render_texture,
-                  &render_texture_padding,
-                  &render_texture_draw_data,
-                  &progress_quad_draw_data,
-                  &progress_quads_transforms,
-              );
-
-              *control_flow = if state_config.should_quit {
+              *control_flow = if gui.should_quit {
                   glutin::event_loop::ControlFlow::Exit
               } else if needs_repaint {
                   display.gl_window().window().request_redraw();
@@ -150,16 +122,16 @@ fn main() {
                     });
                   }
                   TnkiEvent::AddRenderJob(render_job) => {
-                      if state_config.active_render_job().is_none(){
-                        state_config.add_render_job_as_current(render_job);
+                      if gui.active_render_job().is_none(){
+                        gui.add_render_job_as_current(render_job);
                       }else{
-                        state_config.add_render_job(render_job);
+                        gui.add_render_job(render_job);
                       }
                     
                   }
                   TnkiEvent::TextureUpdate(render_texture_data) => {
-                      if let Some(film) = state_config.active_film() {
-                          render_texture = glium::texture::Texture2d::with_format(
+                      if let Some(film) = gui.active_film() {
+                          gui.render_frame.render_texture = glium::texture::Texture2d::with_format(
                               &display,
                               glium::texture::RawImage2d::from_raw_rgba(
                                   render_texture_data,
@@ -170,12 +142,12 @@ fn main() {
                           )
                           .unwrap();
                       }
-                      render_texture_update_time = Instant::now();
-                      update_render_texture = true;
+                      gui.render_frame.render_texture_update_time = Instant::now();
+                      gui.render_frame.update_render_texture = true;
                       display.gl_window().window().request_redraw();
                   }
                   TnkiEvent::InProgress((bbox, thread_id)) => {
-                      if let Some(film) = state_config.active_film() {
+                      if let Some(film) = gui.active_film() {
                           // println!("bbox {:?}",bbox);
                           let extent = bbox.extent();
                           let quad_scale = Vector2f::new(
@@ -191,7 +163,7 @@ fn main() {
                                   * 2.0,
                           );
                           #[rustfmt::skip]
-                          progress_quads_transforms.insert(
+                          gui.render_frame.progress_quads_transforms.insert(
                               thread_id,
                               [
                                   [quad_scale.x, 0.0, 0.0, 0.0],
@@ -205,14 +177,13 @@ fn main() {
                       }
                   }
                   TnkiEvent::BlockFinished((samples_per_block, thread_id)) => {
-                      progress_quads_transforms.remove(&thread_id);
-                      progress += samples_per_block;
+                      gui.render_frame.progress_quads_transforms.remove(&thread_id);
+                      gui.render_progress += samples_per_block;
                       // Check if enough time passed to update the render texture again
-                      if update_render_texture
-                          && render_texture_update_time.elapsed() > Duration::from_millis(34)
+                      if gui.render_frame.update_render_texture
+                          && gui.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
                       {
-                          if let Some(active_render_job) =
-                              state_config.active_render_job()
+                          if let Some(active_render_job) = gui.active_render_job()
                           {
                               let event_loop_proxy = event_loop_proxy.clone();
                               let active_render_job_ref = active_render_job.clone();
@@ -236,7 +207,7 @@ fn main() {
                                       .send_event(TnkiEvent::TextureUpdate(texture_data))
                                       .ok();
                               });
-                              update_render_texture = false;
+                              gui.render_frame.update_render_texture = false;
                           }
                       }
 
@@ -244,7 +215,7 @@ fn main() {
                   }
                   TnkiEvent::EndRenderJob => {
                       render_should_stop.store(true, AtomicOrdering::Relaxed);
-                      if let Some(film) = state_config.active_film() {
+                      if let Some(film) = gui.active_film() {
                           // Do a last (blocking) read of the film without try_lock
                           // to guarantee a correct framebuffer
                           let texture_data = film
@@ -261,7 +232,7 @@ fn main() {
                               })
                               .collect::<Vec<f32>>();
 
-                          render_texture = glium::texture::Texture2d::with_format(
+                          gui.render_frame.render_texture = glium::texture::Texture2d::with_format(
                               &display,
                               glium::texture::RawImage2d::from_raw_rgba(
                                   texture_data,
@@ -272,12 +243,12 @@ fn main() {
                           )
                           .unwrap();
 
-                          render_texture_update_time = Instant::now();
-                          update_render_texture = true;
+                          gui.render_frame.render_texture_update_time = Instant::now();
+                          gui.render_frame.update_render_texture = true;
                           display.gl_window().window().request_redraw();
                       }
-                      progress_quads_transforms.clear();
-                      if let Some((ended_job, job_handle)) = state_config.take_active_render_job() {
+                      gui.render_frame.progress_quads_transforms.clear();
+                      if let Some((ended_job, job_handle)) = gui.take_active_render_job() {
                           if let Err(err) = job_handle.join() {
                               error!(
                                   "Something went wrong while ending the render job {:?}",
@@ -287,13 +258,13 @@ fn main() {
                           // Clone the film of the ended job and keep for further saving/editting as needed
                           match Arc::try_unwrap(ended_job) {
                               Ok(mut render_job) =>{
-                                  state_config.last_film = Some((*render_job.film()).clone_with_data());
+                                  gui.last_film = Some((*render_job.film()).clone_with_data());
                                   render_job.film_mut().clear();
-                                  state_config.add_render_job_as_current(render_job);
+                                  gui.add_render_job_as_current(render_job);
                               },
                               Err(render_job) =>{
                                   warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the completed render job");
-                                  state_config.last_film = Some((*render_job.film()).clone());
+                                  gui.last_film = Some((*render_job.film()).clone());
                               }
                           }
 

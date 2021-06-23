@@ -1,13 +1,14 @@
-use egui_glium::EguiGlium;
 use std::collections::HashMap;
 use std::thread::ThreadId;
+use std::time::Instant;
 
+use glium::glutin::window::Window;
 use glium::{
     glutin::dpi::LogicalSize, implement_vertex, uniform, IndexBuffer, Program, Surface,
     VertexBuffer,
 };
 
-use taranaki_core::{base::vector::Vector2f, film::Film};
+use taranaki_core::base::vector::Vector2f;
 
 #[derive(Copy, Clone)]
 pub struct VertexGl {
@@ -17,22 +18,47 @@ pub struct VertexGl {
 
 implement_vertex!(VertexGl, position, uv);
 
-pub struct RenderFrame;
+pub struct RenderFrame {
+    pub render_texture_padding: Vector2f,
+    pub render_texture_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
+    pub render_texture: glium::texture::Texture2d,
+    pub update_render_texture: bool,
+    pub render_texture_update_time: Instant,
+    // Progress quads program and index buffer
+    pub progress_quad_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
+    pub progress_quads_transforms: HashMap<ThreadId, [[f32; 4]; 4]>,
+}
 
 impl RenderFrame {
-    pub fn draw(
-        display: &glium::Display,
-        egui: &mut EguiGlium,
-        shapes: Vec<egui::epaint::ClippedShape>,
-        active_film: Option<&Film>,
-        render_texture: &mut glium::Texture2d,
-        render_texture_padding: &Vector2f,
-        render_texture_draw_data: &(Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
-        progress_quad_draw_data: &(Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
-        progress_quads_transforms: &HashMap<ThreadId, [[f32; 4]; 4]>,
-    ) {
-        let mut frame = display.draw();
+    pub fn new(display: &glium::Display) -> Self {
+        // Render texture program, and buffer
+        let render_texture_padding = Vector2f::zeros();
+        let render_texture_draw_data = Self::render_texture_program_and_index_buffer(&display);
+        let render_texture = glium::texture::Texture2d::empty(display, 1280, 760).unwrap();
+        let update_render_texture = true;
+        let render_texture_update_time = Instant::now();
 
+        // Progress quads program and index buffer
+        let progress_quad_draw_data = Self::progress_quad_program_and_buffers(&display);
+        let progress_quads_transforms = HashMap::new();
+
+        RenderFrame {
+            render_texture_padding,
+            render_texture_draw_data,
+            render_texture,
+            update_render_texture,
+            render_texture_update_time,
+            progress_quad_draw_data,
+            progress_quads_transforms,
+        }
+    }
+
+    pub fn draw(
+        &mut self,
+        window: &Window,
+        frame: &mut glium::Frame,
+        film_aspect_ratio: Option<f32>,
+    ) {
         let clear_color = egui::Rgba::from_gray(0.1);
         frame.clear_color(
             clear_color[0],
@@ -43,46 +69,45 @@ impl RenderFrame {
 
         // Get the rendered frame size to adjust rendered texture format
         let win_size = glium::glutin::dpi::PhysicalSize::new(
-            display.gl_window().window().inner_size().width as f32,
-            display.gl_window().window().inner_size().height as f32,
+            window.inner_size().width as f32,
+            window.inner_size().height as f32,
         )
-        .to_logical(display.gl_window().window().scale_factor())
-            as LogicalSize<f32>;
+        .to_logical(window.scale_factor()) as LogicalSize<f32>;
 
         // Draw the render texture and the progress quads
-        if let Some(film) = active_film {
+        if let Some(film_aspect_ratio) = film_aspect_ratio {
             let (scale_x, scale_y) = (
-                (win_size.width - render_texture_padding.x) / win_size.width,
-                (win_size.height - render_texture_padding.y) / win_size.height,
+                (win_size.width - self.render_texture_padding.x) / win_size.width,
+                (win_size.height - self.render_texture_padding.y) / win_size.height,
             );
             let (offset_x, offset_y) = (
-                render_texture_padding.x / win_size.width,
-                render_texture_padding.y / win_size.height,
+                self.render_texture_padding.x / win_size.width,
+                self.render_texture_padding.y / win_size.height,
             );
 
-            let win_aspect_ratio = (win_size.width - render_texture_padding.x)
-                / (win_size.height - render_texture_padding.y);
+            let win_aspect_ratio = (win_size.width - self.render_texture_padding.x)
+                / (win_size.height - self.render_texture_padding.y);
 
             #[rustfmt::skip]
-            let to_frame = if win_aspect_ratio > film.aspect_ratio{
-                [[(win_size.height-render_texture_padding.y)/win_size.width * film.aspect_ratio, 0.0, 0.0, 0.0],
+            let to_frame = if win_aspect_ratio > film_aspect_ratio{
+                [[(win_size.height-self.render_texture_padding.y)/win_size.width * film_aspect_ratio, 0.0, 0.0, 0.0],
                 [0.0, scale_y, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
                 [offset_x, -offset_y, 0.0, 1.0f32]]
             }else{
                 [[scale_x, 0.0, 0.0, 0.0],
-                [0.0, 1.0/win_size.height / film.aspect_ratio * (win_size.width - render_texture_padding.x), 0.0, 0.0],
+                [0.0, 1.0/win_size.height / film_aspect_ratio * (win_size.width - self.render_texture_padding.x), 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
                 [offset_x, -offset_y, 0.0, 1.0f32]]
             };
 
             frame
                 .draw(
-                    &render_texture_draw_data.1,
-                    &render_texture_draw_data.2,
-                    &render_texture_draw_data.0,
+                    &self.render_texture_draw_data.1,
+                    &self.render_texture_draw_data.2,
+                    &self.render_texture_draw_data.0,
                     &uniform! {
-                        tex: render_texture.sampled(),
+                        tex: self.render_texture.sampled(),
                         to_frame: to_frame
                     },
                     &Default::default(),
@@ -96,12 +121,12 @@ impl RenderFrame {
                 ..Default::default()
             };
 
-            for (_, &quad_transform) in progress_quads_transforms {
+            for (_, &quad_transform) in &self.progress_quads_transforms {
                 frame
                     .draw(
-                        &progress_quad_draw_data.1,
-                        &progress_quad_draw_data.2,
-                        &progress_quad_draw_data.0,
+                        &self.progress_quad_draw_data.1,
+                        &self.progress_quad_draw_data.2,
+                        &self.progress_quad_draw_data.0,
                         &uniform! {
                             quad_transform: quad_transform,
                             to_frame: to_frame,
@@ -111,14 +136,9 @@ impl RenderFrame {
                     .unwrap();
             }
         }
-
-        // Paint the gui
-        egui.paint(&display, &mut frame, shapes);
-
-        frame.finish().unwrap();
     }
 
-    pub fn render_texture_program_and_index_buffer(
+    fn render_texture_program_and_index_buffer(
         display: &glium::Display,
     ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
         // The program that creates
@@ -168,7 +188,7 @@ impl RenderFrame {
         )
     }
 
-    pub fn progress_quad_program_and_buffers(
+    fn progress_quad_program_and_buffers(
         display: &glium::Display,
     ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
         let progress_quad_program = glium::Program::from_source(
