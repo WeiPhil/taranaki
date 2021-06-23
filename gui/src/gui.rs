@@ -1,11 +1,7 @@
 use egui::CtxRef;
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
-use std::{
-    sync::Arc,
-    sync::{atomic::AtomicBool, atomic::Ordering as AtomicOrdering},
-    thread::JoinHandle,
-};
+use std::{sync::Arc, thread::JoinHandle};
 
 use glium;
 use glium::glutin::event_loop::EventLoopProxy;
@@ -13,7 +9,7 @@ use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::logger::warn,
     film::Film,
-    renderer::{render, RenderJob, TnkiEvent},
+    renderer::{RenderJob, TnkiEvent},
     samplers::SamplerPlugin,
 };
 
@@ -24,7 +20,6 @@ pub const LEFT_PANEL_MAX_WIDTH: f32 = 300.0;
 pub const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 
 pub struct Gui {
-    pub should_quit: bool,
     render_jobs: Vec<RenderJob>,
     current_render_job_idx: usize,
     active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
@@ -46,7 +41,6 @@ impl Gui {
         let render_frame = RenderFrame::new(display);
 
         Gui {
-            should_quit: false,
             render_jobs,
             current_render_job_idx: 0,
             active_render_job: None,
@@ -62,7 +56,6 @@ impl Gui {
         &mut self,
         display: &glium::Display,
         egui: &mut EguiGlium,
-        render_should_stop: Arc<AtomicBool>,
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
         executor: &ThreadPool,
     ) -> bool {
@@ -76,7 +69,7 @@ impl Gui {
 
         self.update_menu(egui.ctx(), executor, event_loop_proxy.clone());
 
-        self.update_render_panel(egui.ctx(), event_loop_proxy.clone(), render_should_stop);
+        self.update_render_panel(egui.ctx(), event_loop_proxy.clone());
 
         let (needs_redraw, shapes) = egui.end_frame(&display);
 
@@ -138,12 +131,7 @@ impl Gui {
         });
     }
 
-    fn update_render_panel(
-        &mut self,
-        ctx: &CtxRef,
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
-        render_should_stop: Arc<AtomicBool>,
-    ) {
+    fn update_render_panel(&mut self, ctx: &CtxRef, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
         egui::SidePanel::left("Render Panel", LEFT_PANEL_MAX_WIDTH).show(ctx, |ui| {
             ui.add_space(2.0);
 
@@ -179,31 +167,11 @@ impl Gui {
                             if ui.button("▶ Start").clicked() {
                                 if self.active_render_job.is_none() && !self.render_jobs.is_empty()
                                 {
-                                    // Make sure we reset the stop flag
-                                    render_should_stop.store(false, AtomicOrdering::Relaxed);
-
-                                    let active_render_job = Arc::new(
-                                        self.render_jobs.remove(self.current_render_job_idx),
-                                    );
-                                    // We only update this when we start a render to keep the last progress on screen
-                                    self.progress_num_blocks_samples =
-                                        Some(active_render_job.num_blocks_samples());
-                                    // Clone the needed references
-                                    let render_should_stop = render_should_stop.clone();
-                                    let event_loop_proxy = event_loop_proxy.clone();
-                                    let render_job = active_render_job.clone();
-                                    let render_job_handle = std::thread::spawn(move || {
-                                        render(
-                                            render_job,
-                                            render_should_stop,
-                                            None,
-                                            Some(event_loop_proxy),
-                                        );
-                                    });
-                                    self.active_render_job =
-                                        Some((active_render_job, render_job_handle));
-                                    self.render_frame.update_render_texture = true;
-                                    self.render_progress = 0;
+                                    event_loop_proxy
+                                        .send_event(TnkiEvent::StartRenderJob(
+                                            self.render_jobs.remove(self.current_render_job_idx),
+                                        ))
+                                        .ok();
                                 }
                             }
                         });
@@ -308,11 +276,7 @@ impl Gui {
 
             ui.vertical_centered_justified(|ui| {
                 if ui.button("❌ Quit").clicked() {
-                    render_should_stop.store(true, AtomicOrdering::Relaxed);
-                    self.active_render_job
-                        .take()
-                        .map(|(_, handle)| handle.join());
-                    self.should_quit = true;
+                    event_loop_proxy.send_event(TnkiEvent::Exit).ok();
                 }
             });
             self.render_frame.render_texture_padding.x =
@@ -380,7 +344,7 @@ impl Gui {
         self.active_render_job.take()
     }
 
-    /// Returns a reference to current render job's film if any or the last completed one
+    /// Returns a reference to the active render job
     pub fn active_render_job(&self) -> Option<&Arc<RenderJob>> {
         self.active_render_job
             .as_ref()
@@ -401,6 +365,18 @@ impl Gui {
             self.scene_editor
                 .set_current_scene(&self.render_jobs[self.current_render_job_idx].scene);
         }
+    }
+
+    pub fn set_active_render_job(
+        &mut self,
+        active_render_job: Arc<RenderJob>,
+        render_job_handle: JoinHandle<()>,
+    ) {
+        // We only update this when we start a render to keep the last progress on screen
+        self.progress_num_blocks_samples = Some(active_render_job.num_blocks_samples());
+        self.active_render_job = Some((active_render_job, render_job_handle));
+        self.render_frame.update_render_texture = true;
+        self.render_progress = 0;
     }
 
     pub fn add_render_job_as_current(&mut self, render_job: RenderJob) {
