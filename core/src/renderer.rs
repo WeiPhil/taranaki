@@ -38,7 +38,8 @@ pub enum TnkiEvent {
     AddRenderJob(RenderJob),
     RenderInterrupt,
     EndRenderJob,
-    StartRenderJob(RenderJob),
+    StartRenderJob(Arc<RenderJob>),
+    PreviewRenderJob(Arc<RenderJob>),
     Exit,
 }
 

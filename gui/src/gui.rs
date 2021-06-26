@@ -16,6 +16,7 @@ use taranaki_core::{
     samplers::SamplerPlugin,
 };
 
+use crate::activerenderjob::ActiveRenderJob;
 use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
@@ -23,9 +24,10 @@ pub const LEFT_PANEL_DEFAULT_WIDTH: f32 = 300.0;
 pub const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 
 pub struct Gui {
-    render_jobs: Vec<RenderJob>,
+    queued_render_jobs: Vec<RenderJob>,
     current_render_job_idx: usize,
-    active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
+    active_render_job: Option<ActiveRenderJob>,
+    current_render_job: Option<Arc<RenderJob>>,
     previous_film: Option<Film>,
     progress_num_blocks_samples: Option<usize>,
     scene_editor: SceneEditor,
@@ -34,19 +36,21 @@ pub struct Gui {
 }
 
 impl Gui {
-    pub fn new(render_jobs: Vec<RenderJob>, display: &glium::Display) -> Self {
+    pub fn new(mut queued_render_jobs: Vec<RenderJob>, display: &glium::Display) -> Self {
         let mut scene_editor = SceneEditor::new();
-        if let Some(render_job) = render_jobs.first() {
-            scene_editor.set_current_scene(&render_job.scene)
+        let current_render_job = queued_render_jobs.pop().map(|job| Arc::new(job));
+        if let Some(render_job) = current_render_job.clone() {
+            scene_editor.set_current_render_job(render_job)
         }
 
         // Creates the frame that will display our render
         let render_frame = RenderFrame::new(display);
 
         Gui {
-            render_jobs,
+            queued_render_jobs,
             current_render_job_idx: 0,
             active_render_job: None,
+            current_render_job,
             previous_film: None,
             progress_num_blocks_samples: None,
             scene_editor,
@@ -66,9 +70,8 @@ impl Gui {
 
         egui.begin_frame(&display);
 
-        let current_job = self.render_jobs.get_mut(self.current_render_job_idx);
-
-        self.scene_editor.update(egui.ctx(), current_job);
+        self.scene_editor
+            .update(egui.ctx(), event_loop_proxy.clone());
 
         self.update_menu(egui.ctx(), executor, event_loop_proxy.clone());
 
@@ -154,16 +157,31 @@ impl Gui {
                             &job.scene_filename.file_name().unwrap().to_str().unwrap()
                         }))
                         .show_ui(ui, |ui| {
-                            let mut selected_value = self.current_render_job_idx;
-                            for (job_idx, job) in self.render_jobs.iter().enumerate() {
+                            let mut selected_value = 0;
+                            if let Some(current_job) = &self.current_render_job {
                                 ui.selectable_value(
                                     &mut selected_value,
-                                    job_idx,
+                                    0,
+                                    current_job
+                                        .scene_filename
+                                        .file_name()
+                                        .unwrap()
+                                        .to_str()
+                                        .unwrap(),
+                                )
+                                .on_hover_text(current_job.scene_filename.display());
+                            }
+                            for (job_idx, job) in self.queued_render_jobs.iter().enumerate() {
+                                ui.selectable_value(
+                                    &mut selected_value,
+                                    job_idx + 1,
                                     job.scene_filename.file_name().unwrap().to_str().unwrap(),
                                 )
                                 .on_hover_text(job.scene_filename.display());
                             }
-                            self.set_current_render_job(selected_value);
+                            if selected_value > 0 {
+                                self.set_current_render_job(selected_value - 1);
+                            }
                         });
                 });
 
@@ -175,15 +193,12 @@ impl Gui {
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(self.active_render_job.is_none());
                                 if ui.button("▶ Start").clicked() {
-                                    if self.active_render_job.is_none()
-                                        && !self.render_jobs.is_empty()
-                                    {
-                                        event_loop_proxy
-                                            .send_event(TnkiEvent::StartRenderJob(
-                                                self.render_jobs
-                                                    .remove(self.current_render_job_idx),
-                                            ))
-                                            .ok();
+                                    if self.active_render_job.is_none() {
+                                        if let Some(current_job) = self.current_render_job.clone() {
+                                            event_loop_proxy
+                                                .send_event(TnkiEvent::StartRenderJob(current_job))
+                                                .ok();
+                                        }
                                     }
                                 }
                             });
@@ -242,42 +257,42 @@ impl Gui {
 
                 ui.separator();
 
-                egui::CollapsingHeader::new("Render Configuration")
-                    .default_open(true)
-                    .show(ui, |ui| {
-                        if let Some(render_job) =
-                            self.render_jobs.get_mut(self.current_render_job_idx)
-                        {
-                            ui.set_enabled(true);
-                            let mut samples_per_progression =
-                                render_job.scene.sampler.samples_per_progression();
-                            let sample_count = render_job.scene.sampler.sample_count();
+                // egui::CollapsingHeader::new("Render Configuration")
+                //     .default_open(true)
+                //     .show(ui, |ui| {
+                //         if let Some(render_job) =
+                //             self.render_jobs.get_mut(self.current_render_job_idx)
+                //         {
+                //             ui.set_enabled(true);
+                //             let mut samples_per_progression =
+                //                 render_job.scene.sampler.samples_per_progression();
+                //             let sample_count = render_job.scene.sampler.sample_count();
 
-                            ui.horizontal(|ui| {
-                                ui.label("Samples per progression: ").on_hover_text(
-                                    "Changes the number of samples per pixel used per iteration.",
-                                );
-                                ui.add(
-                                    egui::DragValue::new(&mut samples_per_progression)
-                                        .speed(0.5)
-                                        .clamp_range(1..=sample_count),
-                                );
-                                render_job.set_samples_per_progression(samples_per_progression);
-                            });
-                        } else if let Some((active_job, _)) = &self.active_render_job {
-                            ui.set_enabled(false);
-                            let mut samples_per_progression =
-                                active_job.scene.sampler.samples_per_progression();
-                            ui.horizontal(|ui| {
-                                ui.label("Samples per progression: ");
-                                ui.add(
-                                    egui::DragValue::new(&mut samples_per_progression).speed(0.5),
-                                );
-                            });
-                        } else {
-                            ui.set_enabled(false);
-                        }
-                    });
+                //             ui.horizontal(|ui| {
+                //                 ui.label("Samples per progression: ").on_hover_text(
+                //                     "Changes the number of samples per pixel used per iteration.",
+                //                 );
+                //                 ui.add(
+                //                     egui::DragValue::new(&mut samples_per_progression)
+                //                         .speed(0.5)
+                //                         .clamp_range(1..=sample_count),
+                //                 );
+                //                 render_job.set_samples_per_progression(samples_per_progression);
+                //             });
+                //         } else if let Some((active_job, _)) = &self.active_render_job {
+                //             ui.set_enabled(false);
+                //             let mut samples_per_progression =
+                //                 active_job.scene.sampler.samples_per_progression();
+                //             ui.horizontal(|ui| {
+                //                 ui.label("Samples per progression: ");
+                //                 ui.add(
+                //                     egui::DragValue::new(&mut samples_per_progression).speed(0.5),
+                //                 );
+                //             });
+                //         } else {
+                //             ui.set_enabled(false);
+                //         }
+                //     });
 
                 ui.separator();
 
@@ -325,7 +340,7 @@ impl Gui {
 
     /// Returns a reference to current render job's film if any or the last completed one
     pub fn active_film(&self) -> Option<&Film> {
-        if let Some((active_job, _)) = self.active_render_job.as_ref() {
+        if let Some(active_job) = &self.active_render_job {
             Some(active_job.film())
         } else if let Some(film) = &self.previous_film {
             Some(film)
@@ -336,33 +351,32 @@ impl Gui {
 
     /// Returns a reference to current render job's film if any
     pub fn active_render_job_film(&self) -> Option<&Film> {
-        if let Some((active_job, _)) = self.active_render_job.as_ref() {
-            Some(active_job.film())
-        } else {
-            None
-        }
+        self.active_render_job.as_ref().map(|job| job.film())
     }
 
     /// Tries to teriminate the active job and, if successful, replaces the previous film
     /// with the active one.
     /// If reuse is true the ended job is also put back on the list of jobs with a cleared film.
     pub fn end_active_render_job(&mut self, reuse: bool) {
-        if let Some((ended_job, job_handle)) = self.active_render_job.take() {
-            job_handle.join().unwrap();
+        if let Some(mut active_render_job) = self.active_render_job.take() {
+            active_render_job.take_handle().map(JoinHandle::join);
+
             // Clone the film of the ended job and keep for further saving/editting as needed
-            match Arc::try_unwrap(ended_job) {
+            match Arc::try_unwrap(active_render_job.job) {
                 Ok(mut render_job) => {
                     self.previous_film = Some((*render_job.film()).clone_with_data());
                     if reuse {
                         render_job.film_mut().clear();
                         self.add_render_job_as_current(render_job);
                     }
+                    // self.active_render_job = Some(ActiveRenderJob::new(Arc::new(render_job)));
                 }
                 Err(render_job) => {
                     if reuse {
                         warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the ended render job");
                     }
                     self.previous_film = Some((*render_job.film()).clone());
+                    // self.active_render_job = Some(ActiveRenderJob::new(render_job));
                 }
             }
             // Clear progress quads
@@ -428,43 +442,49 @@ impl Gui {
     }
 
     /// Returns a reference to the render jobs
-    pub fn render_jobs(&self) -> &[RenderJob] {
-        &self.render_jobs
+    pub fn queued_render_jobs(&self) -> &[RenderJob] {
+        &self.queued_render_jobs
     }
 
     pub fn active_or_current_render_job(&self) -> Option<&RenderJob> {
-        if let Some((active_job, _)) = self.active_render_job.as_ref() {
-            Some(active_job)
+        if let Some(active_job) = self.active_render_job.as_ref() {
+            Some(active_job.job.as_ref())
+        } else if let Some(current_render_job) = self.current_render_job.as_ref() {
+            Some(current_render_job)
         } else {
-            self.render_jobs.get(self.current_render_job_idx)
+            None
         }
     }
 
-    pub fn take_active_render_job(&mut self) -> Option<(Arc<RenderJob>, JoinHandle<()>)> {
+    pub fn take_active_render_job(&mut self) -> Option<ActiveRenderJob> {
         self.active_render_job.take()
     }
 
     /// Returns a reference to the active render job
     pub fn active_render_job(&self) -> Option<&Arc<RenderJob>> {
-        self.active_render_job
-            .as_ref()
-            .map(|(active_job, _)| active_job)
+        self.active_render_job.as_ref().map(|active| &active.job)
     }
 
     pub fn current_render_job(&self) -> Option<&RenderJob> {
-        self.render_jobs.get(self.current_render_job_idx)
+        self.current_render_job.as_deref()
     }
 
-    pub fn current_render_job_mut(&mut self) -> Option<&mut RenderJob> {
-        self.render_jobs.get_mut(self.current_render_job_idx)
-    }
+    // pub fn current_render_job_mut(&mut self) -> Option<&mut RenderJob> {
+    //     self.render_jobs.get_mut(self.current_render_job_idx)
+    // }
 
-    pub fn set_current_render_job(&mut self, render_job_idx: usize) {
-        if self.current_render_job_idx != render_job_idx {
-            self.current_render_job_idx = render_job_idx;
-            self.scene_editor
-                .set_current_scene(&self.render_jobs[self.current_render_job_idx].scene);
+    pub fn set_current_render_job(&mut self, queued_render_job_idx: usize) {
+        let new_current_job = Arc::new(self.queued_render_jobs.remove(queued_render_job_idx));
+
+        // Replace the reference in the scene editor (ideally putting down the strong reference count to 1)
+        self.scene_editor
+            .set_current_render_job(new_current_job.clone());
+        if let Some(Ok(render_job)) = self.current_render_job.take().map(Arc::try_unwrap) {
+            self.queued_render_jobs.push(render_job);
+        } else {
+            println!("More than one reference to the current render job could not add back to ")
         }
+        self.current_render_job = Some(new_current_job);
     }
 
     pub fn set_active_render_job(
@@ -474,7 +494,8 @@ impl Gui {
     ) {
         // We only update this when we start a render to keep the last progress on screen
         self.progress_num_blocks_samples = Some(active_render_job.num_blocks_samples());
-        self.active_render_job = Some((active_render_job, render_job_handle));
+        self.active_render_job =
+            Some(ActiveRenderJob::new(active_render_job).with_handle(render_job_handle));
         self.render_frame.update_render_texture = true;
         self.render_progress = 0;
         // Clear progress quads
@@ -482,12 +503,20 @@ impl Gui {
     }
 
     pub fn add_render_job_as_current(&mut self, render_job: RenderJob) {
-        self.scene_editor.set_current_scene(&render_job.scene);
-        self.current_render_job_idx = self.render_jobs.len();
-        self.render_jobs.push(render_job);
+        let new_current_job = Arc::new(render_job);
+
+        // Replace the reference in the scene editor (ideally putting down the strong reference count to 1)
+        self.scene_editor
+            .set_current_render_job(new_current_job.clone());
+        if let Some(Ok(render_job)) = self.current_render_job.take().map(Arc::try_unwrap) {
+            self.queued_render_jobs.push(render_job);
+        } else {
+            println!("More than one reference to the current render job could not add back to ")
+        }
+        self.current_render_job = Some(new_current_job);
     }
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {
-        self.render_jobs.push(render_job);
+        self.queued_render_jobs.push(render_job);
     }
 }

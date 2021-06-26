@@ -58,6 +58,9 @@ pub struct Scene {
 
     /// The scene filename on disk
     filename: PathBuf,
+
+    /// Indicates wether the scene has changed since it was last rendered
+    changed: bool,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -121,6 +124,7 @@ impl Scene {
             lighthierarchy,
             filename,
             config: Some(initial_config),
+            changed: false,
         };
 
         scene.init();
@@ -210,10 +214,15 @@ impl Scene {
                 //     "after : {:?}",
                 //     self.kdtree.shape_mut(shape_key).bsdf().config_id()
                 // );
+                self.changed = true;
                 return Ok(());
             }
         }
         Err("Failed replacing bsdf")
+    }
+
+    pub fn changed(&self) -> bool {
+        self.changed
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {

@@ -1,6 +1,9 @@
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    thread::JoinHandle,
 };
 
 use futures::executor::ThreadPool;
@@ -111,17 +114,35 @@ impl TnkiEventHandler {
                 // Make sure we reset the stop flag
                 self.render_should_stop.store(false, Ordering::Relaxed);
 
-                let active_render_job = Arc::new(render_job);
                 let render_should_stop = self.render_should_stop.clone();
                 let event_loop_proxy = self.event_loop_proxy.clone();
 
                 // Clone the needed references
-                let render_job = active_render_job.clone();
+                let active_render_job = render_job.clone();
                 let render_job_handle = std::thread::spawn(move || {
                     render(render_job, render_should_stop, None, Some(event_loop_proxy));
                 });
 
                 gui.set_active_render_job(active_render_job, render_job_handle);
+            }
+            TnkiEvent::PreviewRenderJob(preview_render_job) => {
+                // Make sure we reset the stop flag
+                self.render_should_stop.store(false, Ordering::Relaxed);
+
+                let render_should_stop = self.render_should_stop.clone();
+                let event_loop_proxy = self.event_loop_proxy.clone();
+
+                let render_job_handle = std::thread::spawn(move || {
+                    render(
+                        preview_render_job,
+                        render_should_stop,
+                        None,
+                        Some(event_loop_proxy),
+                    );
+                });
+                render_job_handle.join();
+
+                // gui.set_active_render_job(active_render_job, render_job_handle);
             }
             TnkiEvent::EndRenderJob => {
                 self.render_should_stop.store(true, Ordering::Relaxed);
@@ -162,7 +183,8 @@ impl TnkiEventHandler {
             TnkiEvent::Exit => {
                 self.render_should_stop.store(true, Ordering::Relaxed);
                 gui.take_active_render_job()
-                    .map(|(_, handle)| handle.join());
+                    .as_mut()
+                    .map(|active| active.take_handle().map(JoinHandle::join));
                 *control_flow = ControlFlow::Exit;
             }
             TnkiEvent::RenderInterrupt => (),
