@@ -1,10 +1,14 @@
 use egui::CtxRef;
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
+use std::thread::ThreadId;
+use std::time::{Duration, Instant};
 use std::{sync::Arc, thread::JoinHandle};
+use taranaki_core::base::bbox::Bbox2i;
+use taranaki_core::base::vector::Vector2f;
 
-use glium;
 use glium::glutin::event_loop::EventLoopProxy;
+use glium::{self};
 
 use taranaki_core::{
     base::logger::warn,
@@ -23,11 +27,11 @@ pub struct Gui {
     render_jobs: Vec<RenderJob>,
     current_render_job_idx: usize,
     active_render_job: Option<(Arc<RenderJob>, JoinHandle<()>)>,
-    pub last_film: Option<Film>,
-    pub progress_num_blocks_samples: Option<usize>,
+    previous_film: Option<Film>,
+    progress_num_blocks_samples: Option<usize>,
     scene_editor: SceneEditor,
-    pub render_frame: RenderFrame,
-    pub render_progress: usize,
+    render_frame: RenderFrame,
+    render_progress: usize,
 }
 
 impl Gui {
@@ -44,7 +48,7 @@ impl Gui {
             render_jobs,
             current_render_job_idx: 0,
             active_render_job: None,
-            last_film: None,
+            previous_film: None,
             progress_num_blocks_samples: None,
             scene_editor,
             render_frame,
@@ -320,8 +324,101 @@ impl Gui {
     pub fn active_film(&self) -> Option<&Film> {
         if let Some((active_job, _)) = self.active_render_job.as_ref() {
             Some(active_job.film())
-        } else if let Some(film) = &self.last_film {
+        } else if let Some(film) = &self.previous_film {
             Some(film)
+        } else {
+            None
+        }
+    }
+
+    /// Returns a reference to current render job's film if any
+    pub fn active_render_job_film(&self) -> Option<&Film> {
+        if let Some((active_job, _)) = self.active_render_job.as_ref() {
+            Some(active_job.film())
+        } else {
+            None
+        }
+    }
+
+    /// Tries to teriminate the active job and, if successful, replaces the previous film
+    /// with the active one.
+    /// If reuse is true the ended job is also put back on the list of jobs with a cleared film.
+    pub fn end_active_render_job(&mut self, reuse: bool) {
+        if let Some((ended_job, job_handle)) = self.active_render_job.take() {
+            job_handle.join().unwrap();
+            // Clone the film of the ended job and keep for further saving/editting as needed
+            match Arc::try_unwrap(ended_job) {
+                Ok(mut render_job) => {
+                    self.previous_film = Some((*render_job.film()).clone_with_data());
+                    if reuse {
+                        render_job.film_mut().clear();
+                        self.add_render_job_as_current(render_job);
+                    }
+                }
+                Err(render_job) => {
+                    if reuse {
+                        warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the ended render job");
+                    }
+                    self.previous_film = Some((*render_job.film()).clone());
+                }
+            }
+            // Clear progress quads
+            self.render_frame.progress_quads_transforms.clear();
+        }
+    }
+
+    /// Adds to the render progress and clears the progress quad of the associated thread
+    pub fn add_render_progress_from_thread(
+        &mut self,
+        samples_per_block: usize,
+        thread_id: ThreadId,
+    ) {
+        self.render_frame
+            .progress_quads_transforms
+            .remove(&thread_id);
+        self.render_progress += samples_per_block;
+    }
+
+    /// Sets the render block progress for a block
+    pub fn render_block_started_from_thread(&mut self, block_bounds: Bbox2i, thread_id: ThreadId) {
+        if let Some(film) = self.active_render_job_film() {
+            // println!("bbox {:?}",bbox);
+            let extent = block_bounds.extent();
+            let quad_scale = Vector2f::new(
+                extent.x as f32 / film.resolution.x as f32,
+                extent.y as f32 / film.resolution.y as f32,
+            );
+            let quad_translate = Vector2f::new(
+                -1.0 + (quad_scale.x * 0.5 + block_bounds.min.x as f32 / film.resolution.x as f32)
+                    * 2.0,
+                -1.0 + (quad_scale.y * 0.5 + block_bounds.min.y as f32 / film.resolution.y as f32)
+                    * 2.0,
+            );
+            #[rustfmt::skip]
+            let block_transform = [
+                [quad_scale.x, 0.0, 0.0, 0.0],
+                [0.0, quad_scale.y, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [quad_translate.x, -quad_translate.y, 0.0, 1.0f32],
+            ];
+            self.render_frame
+                .progress_quads_transforms
+                .insert(thread_id, block_transform);
+        }
+    }
+
+    pub fn update_render_frame(&mut self, render_texture: glium::texture::Texture2d) {
+        self.render_frame.render_texture = render_texture;
+        self.render_frame.render_texture_update_time = Instant::now();
+        self.render_frame.update_render_texture = true;
+    }
+
+    pub fn should_update_render_frame(&mut self) -> Option<&Arc<RenderJob>> {
+        if self.render_frame.update_render_texture
+            && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
+        {
+            self.render_frame.update_render_texture = false;
+            self.active_render_job()
         } else {
             None
         }
@@ -377,6 +474,8 @@ impl Gui {
         self.active_render_job = Some((active_render_job, render_job_handle));
         self.render_frame.update_render_texture = true;
         self.render_progress = 0;
+        // Clear progress quads
+        self.render_frame.progress_quads_transforms.clear();
     }
 
     pub fn add_render_job_as_current(&mut self, render_job: RenderJob) {

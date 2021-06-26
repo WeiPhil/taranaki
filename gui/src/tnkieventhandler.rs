@@ -1,20 +1,11 @@
-use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-    time::{Duration, Instant},
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
 };
 
 use futures::executor::ThreadPool;
 use glium::{glutin::event_loop::ControlFlow, glutin::event_loop::EventLoopProxy, Display};
-use taranaki_core::{
-    base::{
-        logger::{error, warn},
-        vector::Vector2f,
-    },
-    renderer::{render, RenderJob, TnkiEvent},
-};
+use taranaki_core::renderer::{render, RenderJob, TnkiEvent};
 
 use crate::gui::Gui;
 
@@ -65,8 +56,8 @@ impl TnkiEventHandler {
                 }
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
-                if let Some(film) = gui.active_film() {
-                    gui.render_frame.render_texture = glium::texture::Texture2d::with_format(
+                if let Some(film) = gui.active_render_job_film() {
+                    let render_texture = glium::texture::Texture2d::with_format(
                         display,
                         glium::texture::RawImage2d::from_raw_rgba(
                             render_texture_data,
@@ -76,74 +67,42 @@ impl TnkiEventHandler {
                         glium::texture::MipmapsOption::NoMipmap,
                     )
                     .unwrap();
+                    gui.update_render_frame(render_texture);
                 }
-                gui.render_frame.render_texture_update_time = Instant::now();
-                gui.render_frame.update_render_texture = true;
+
                 display.gl_window().window().request_redraw();
             }
             TnkiEvent::InProgress((bbox, thread_id)) => {
-                if let Some(film) = gui.active_film() {
-                    // println!("bbox {:?}",bbox);
-                    let extent = bbox.extent();
-                    let quad_scale = Vector2f::new(
-                        extent.x as f32 / film.resolution.x as f32,
-                        extent.y as f32 / film.resolution.y as f32,
-                    );
-                    let quad_translate = Vector2f::new(
-                        -1.0 + (quad_scale.x * 0.5 + bbox.min.x as f32 / film.resolution.x as f32)
-                            * 2.0,
-                        -1.0 + (quad_scale.y * 0.5 + bbox.min.y as f32 / film.resolution.y as f32)
-                            * 2.0,
-                    );
-                    #[rustfmt::skip]
-                        gui.render_frame.progress_quads_transforms.insert(
-                            thread_id,
-                            [
-                                [quad_scale.x, 0.0, 0.0, 0.0],
-                                [0.0, quad_scale.y, 0.0, 0.0],
-                                [0.0, 0.0, 1.0, 0.0],
-                                [quad_translate.x, -quad_translate.y, 0.0, 1.0f32],
-                            ],
-                        );
-
-                    display.gl_window().window().request_redraw();
-                }
+                gui.render_block_started_from_thread(bbox, thread_id);
+                display.gl_window().window().request_redraw();
             }
             TnkiEvent::BlockFinished((samples_per_block, thread_id)) => {
-                gui.render_frame
-                    .progress_quads_transforms
-                    .remove(&thread_id);
-                gui.render_progress += samples_per_block;
-                // Check if enough time passed to update the render texture again
-                if gui.render_frame.update_render_texture
-                    && gui.render_frame.render_texture_update_time.elapsed()
-                        > Duration::from_millis(34)
-                {
-                    if let Some(active_render_job) = gui.active_render_job() {
-                        let event_loop_proxy = self.event_loop_proxy.clone();
-                        let active_render_job_ref = active_render_job.clone();
-                        executor.spawn_ok(async move {
-                            let texture_data = active_render_job_ref
-                                .film()
-                                .pixel_data()
-                                .iter()
-                                .flat_map(|pixel| match pixel.try_read() {
-                                    Some(pix_mut) => vec![
-                                        pix_mut.radiance_estimate.x as f32,
-                                        pix_mut.radiance_estimate.y as f32,
-                                        pix_mut.radiance_estimate.z as f32,
-                                        pix_mut.filter_weights as f32,
-                                    ],
-                                    _ => vec![0.0, 0.0, 0.0, 0.0],
-                                })
-                                .collect::<Vec<f32>>();
+                gui.add_render_progress_from_thread(samples_per_block, thread_id);
 
-                            event_loop_proxy
-                                .send_event(TnkiEvent::TextureUpdate(texture_data))
-                                .ok();
-                        });
-                        gui.render_frame.update_render_texture = false;
-                    }
+                // Check if enough time passed to update the render texture again
+                if let Some(active_render_job) = gui.should_update_render_frame() {
+                    let event_loop_proxy = self.event_loop_proxy.clone();
+                    let active_render_job_ref = active_render_job.clone();
+                    executor.spawn_ok(async move {
+                        let texture_data = active_render_job_ref
+                            .film()
+                            .pixel_data()
+                            .iter()
+                            .flat_map(|pixel| match pixel.try_read() {
+                                Some(pix_mut) => vec![
+                                    pix_mut.radiance_estimate.x as f32,
+                                    pix_mut.radiance_estimate.y as f32,
+                                    pix_mut.radiance_estimate.z as f32,
+                                    pix_mut.filter_weights as f32,
+                                ],
+                                _ => vec![0.0, 0.0, 0.0, 0.0],
+                            })
+                            .collect::<Vec<f32>>();
+
+                        event_loop_proxy
+                            .send_event(TnkiEvent::TextureUpdate(texture_data))
+                            .ok();
+                    });
                 }
 
                 display.gl_window().window().request_redraw();
@@ -166,7 +125,7 @@ impl TnkiEventHandler {
             }
             TnkiEvent::EndRenderJob => {
                 self.render_should_stop.store(true, Ordering::Relaxed);
-                if let Some(film) = gui.active_film() {
+                if let Some(film) = gui.active_render_job_film() {
                     // Do a last (blocking) read of the film without try_lock
                     // to guarantee a correct framebuffer
                     let texture_data = film
@@ -183,7 +142,7 @@ impl TnkiEventHandler {
                         })
                         .collect::<Vec<f32>>();
 
-                    gui.render_frame.render_texture = glium::texture::Texture2d::with_format(
+                    let render_texture = glium::texture::Texture2d::with_format(
                         display,
                         glium::texture::RawImage2d::from_raw_rgba(
                             texture_data,
@@ -194,28 +153,11 @@ impl TnkiEventHandler {
                     )
                     .unwrap();
 
-                    gui.render_frame.render_texture_update_time = Instant::now();
-                    gui.render_frame.update_render_texture = true;
-                    display.gl_window().window().request_redraw();
+                    gui.update_render_frame(render_texture);
                 }
-                gui.render_frame.progress_quads_transforms.clear();
-                if let Some((ended_job, job_handle)) = gui.take_active_render_job() {
-                    if let Err(err) = job_handle.join() {
-                        error!("Something went wrong while ending the render job {:?}", err);
-                    }
-                    // Clone the film of the ended job and keep for further saving/editting as needed
-                    match Arc::try_unwrap(ended_job) {
-                        Ok(mut render_job) => {
-                            gui.last_film = Some((*render_job.film()).clone_with_data());
-                            render_job.film_mut().clear();
-                            gui.add_render_job_as_current(render_job);
-                        }
-                        Err(render_job) => {
-                            warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the completed render job");
-                            gui.last_film = Some((*render_job.film()).clone());
-                        }
-                    }
-                }
+
+                gui.end_active_render_job(true);
+                display.gl_window().window().request_redraw();
             }
             TnkiEvent::Exit => {
                 self.render_should_stop.store(true, Ordering::Relaxed);
