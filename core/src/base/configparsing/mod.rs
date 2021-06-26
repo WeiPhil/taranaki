@@ -16,7 +16,15 @@ pub trait AnyConfigStruct: std::any::Any + ConfigStruct {}
 /// A trait that can be implemented to provide a configurable user interface when a gui is used
 #[cfg(feature = "gui")]
 pub trait ConfigUi {
-    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef);
+    /// Updates the ui and the passed scene file if the configuration changed.
+    /// If the return value is true the caller needs to update the scene because of the change
+    /// This is helpfull when the caller has control over the underlying data, e.g. a BsdfPlugin
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::CtxRef,
+        scene: &mut crate::scene::Scene,
+    ) -> bool;
 }
 
 impl TnkiConfigId {

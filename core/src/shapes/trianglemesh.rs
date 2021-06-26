@@ -602,11 +602,19 @@ impl Debug for TriangleMesh {
 
 #[cfg(feature = "gui")]
 impl ConfigUi for TriangleMeshConfig {
-    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::CtxRef,
+        scene: &mut crate::scene::Scene,
+    ) -> bool {
         ui.label("I am a triangle mesh");
-        self.bsdf.configurable_ui(ui, ctx);
+        if self.bsdf.configurable_ui(ui, ctx, scene) {
+            println!("The triangle mesh was changed");
+        }
         ui.label(format!("{:}", self.filename.display()));
         ui.label(format!("{:?}", self.to_world));
+        false
     }
 }
 

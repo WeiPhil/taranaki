@@ -2,14 +2,12 @@ use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
     base::{bbox::Bbox2i, bitmap::DataFormat, spectrum::Spectrum, vector::*, Float, UInt},
-    bsdfs::{BsdfConfig, BsdfPlugin, DiffuseConfig},
     film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
     sceneparser::SceneParser,
     sensors::SensorPlugin,
-    shapes::ShapePlugin,
 };
 
 use glutin::event_loop::EventLoopProxy;
@@ -84,13 +82,6 @@ impl RenderJob {
             single_threaded,
             num_blocks_samples,
         }
-    }
-
-    pub fn set_testing(&mut self, _test_value: Float) -> Result<(), &str> {
-        let new_bsdf = BsdfConfig::Diffuse(DiffuseConfig::default());
-        println!("New bsdf config : {:?}", new_bsdf);
-        let previous_bsdf_id = self.scene.shapes()[0].bsdf().config_id();
-        self.scene.replace_bsdf(previous_bsdf_id, new_bsdf)
     }
 
     pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {

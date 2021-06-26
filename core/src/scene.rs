@@ -2,7 +2,7 @@ use crate::{
     base::ray::Ray,
     base::{
         bbox::Bbox3f,
-        configparsing::{ConfigStruct, ConfigUi, TnkiConfigId},
+        configparsing::{ConfigUi, TnkiConfigId},
         ray::ShadowRay,
         records::ItsRecord,
         vector::Point3f,
@@ -52,8 +52,11 @@ pub struct Scene {
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
-    pub config: SceneConfig,
+    /// The scene configuration that generated the scene
+    /// When editing a scene this is temporarly taken to allow a safe mutable access to self
+    config: Option<SceneConfig>,
 
+    /// The scene filename on disk
     filename: PathBuf,
 }
 
@@ -77,7 +80,7 @@ pub struct MultiSceneConfig {
 impl Scene {
     /// Creates a new scene from a scene configuration
     pub fn new(config: SceneConfig, filename: PathBuf) -> Scene {
-        let config_clone = config.clone();
+        let initial_config = config.clone();
         let sensor: Sensor = config.sensor.into();
         let integrator = Integrator::Sampling(config.integrator.into());
         let sampler = config.sampler.into();
@@ -116,8 +119,8 @@ impl Scene {
             sampler,
             kdtree,
             lighthierarchy,
-            config: config_clone,
             filename,
+            config: Some(initial_config),
         };
 
         scene.init();
@@ -126,53 +129,54 @@ impl Scene {
     }
 
     pub fn rebuild(&mut self) {
-        // Save the current working directory
-        let current_working_dir = std::env::current_dir().unwrap();
+        if let Some(config) = self.config.clone() {
+            // Save the current working directory
+            let current_working_dir = std::env::current_dir().unwrap();
 
-        // Set the working directory to the scene filename
-        std::env::set_current_dir(
-            self.filename
-                .parent()
-                .expect("Scene filepath has no parent directory!"),
-        )
-        .expect("Could not set new working directory");
+            // Set the working directory to the scene filename
+            std::env::set_current_dir(
+                self.filename
+                    .parent()
+                    .expect("Scene filepath has no parent directory!"),
+            )
+            .expect("Could not set new working directory");
 
-        let config = self.config.clone();
-        self.sensor = config.sensor.into();
-        self.integrator = Integrator::Sampling(config.integrator.into());
-        self.sampler = config.sampler.into();
+            self.sensor = config.sensor.into();
+            self.integrator = Integrator::Sampling(config.integrator.into());
+            self.sampler = config.sampler.into();
 
-        // Parse all shapes and associated instances
-        let mut shapes = ShapeSlab::new();
-        let mut emitters = EmitterSlab::new();
-        let mut shape_keys = Vec::new();
-        let mut emitter_keys = Vec::new();
+            // Parse all shapes and associated instances
+            let mut shapes = ShapeSlab::new();
+            let mut emitters = EmitterSlab::new();
+            let mut shape_keys = Vec::new();
+            let mut emitter_keys = Vec::new();
 
-        for shape_config in config.shape {
-            SceneParser::parse_shape_config(
-                shape_config,
-                &mut shapes,
-                &mut emitters,
-                &mut shape_keys,
-                &mut emitter_keys,
-            );
-        }
-
-        // Parse and add all emitters (which are not associated with a shape)
-        if let Some(emitter_configs) = config.emitter {
-            for emitter_config in emitter_configs {
-                emitter_keys.push(emitters.insert(emitter_config.into()));
+            for shape_config in config.shape {
+                SceneParser::parse_shape_config(
+                    shape_config,
+                    &mut shapes,
+                    &mut emitters,
+                    &mut shape_keys,
+                    &mut emitter_keys,
+                );
             }
+
+            // Parse and add all emitters (which are not associated with a shape)
+            if let Some(emitter_configs) = config.emitter {
+                for emitter_config in emitter_configs {
+                    emitter_keys.push(emitters.insert(emitter_config.into()));
+                }
+            }
+
+            self.kdtree = KdTree::new(shapes, shape_keys);
+
+            self.lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
+
+            self.init();
+
+            std::env::set_current_dir(current_working_dir)
+                .expect("Could not set saved working directory");
         }
-
-        self.kdtree = KdTree::new(shapes, shape_keys);
-
-        self.lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
-
-        self.init();
-
-        std::env::set_current_dir(current_working_dir)
-            .expect("Could not set saved working directory");
     }
 
     /// Initializes the scene components, builds the acceleration datastructure
@@ -186,6 +190,10 @@ impl Scene {
         self.lighthierarchy.build(scene_bbox, scene_center);
     }
 
+    pub fn config(&self) -> Option<&SceneConfig> {
+        self.config.as_ref()
+    }
+
     pub fn replace_bsdf(
         &mut self,
         config_id: TnkiConfigId,
@@ -193,15 +201,15 @@ impl Scene {
     ) -> Result<(), &str> {
         for (shape_key, shape) in self.kdtree.shapes() {
             let bsdf = shape.bsdf();
-            println!("bsdf {:?}", bsdf);
+            // println!("bsdf {:?}", bsdf);
             if bsdf.config_id() == config_id {
-                println!("new_config : {:?}", new_config.id());
+                // println!("new_config : {:?}", new_config.id());
                 *self.kdtree.shape_mut(shape_key).bsdf_mut() = new_config.into();
-                println!("replacing!");
-                println!(
-                    "after : {:?}",
-                    self.kdtree.shape_mut(shape_key).bsdf().config_id()
-                );
+                // println!("replacing!");
+                // println!(
+                //     "after : {:?}",
+                //     self.kdtree.shape_mut(shape_key).bsdf().config_id()
+                // );
                 return Ok(());
             }
         }
@@ -249,15 +257,34 @@ impl Debug for Scene {
 }
 
 #[cfg(feature = "gui")]
+impl Scene {
+    pub fn update(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+        if ui.button("Brute-Force Rebuild!").clicked() {
+            self.rebuild();
+        }
+
+        if let Some(mut config) = self.config.take() {
+            config.configurable_ui(ui, ctx, self);
+            self.config = Some(config);
+        }
+    }
+}
+
+#[cfg(feature = "gui")]
 impl ConfigUi for SceneConfig {
-    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::CtxRef,
+        scene: &mut Scene,
+    ) -> bool {
         egui::CollapsingHeader::new("Integrator").show(ui, |ui| {
             ui.label(format!("{:?}", &self.integrator));
         });
 
         egui::CollapsingHeader::new("Shapes").show(ui, |ui| {
             for shape_config in &mut self.shape {
-                ui.group(|ui| shape_config.configurable_ui(ui, ctx));
+                ui.group(|ui| shape_config.configurable_ui(ui, ctx, scene));
             }
         });
 
@@ -268,5 +295,6 @@ impl ConfigUi for SceneConfig {
                 }
             }
         });
+        false
     }
 }

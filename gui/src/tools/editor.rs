@@ -1,4 +1,4 @@
-use taranaki_core::{base::configparsing::ConfigUi, renderer::RenderJob, scene::Scene};
+use taranaki_core::{renderer::RenderJob, scene::Scene};
 
 pub struct SceneEditor {
     scene_config_text: String,
@@ -19,7 +19,9 @@ impl SceneEditor {
 
     pub fn set_current_scene(&mut self, scene: &Scene) {
         self.editor_visible = self.editor_visible;
-        self.scene_config_text = toml::to_string_pretty(&scene.config).unwrap();
+        if let Some(config) = scene.config() {
+            self.scene_config_text = toml::to_string_pretty(config).unwrap();
+        }
     }
 
     pub fn update(&mut self, ctx: &egui::CtxRef, current_job: Option<&mut RenderJob>) {
@@ -41,10 +43,7 @@ impl SceneEditor {
                         );
                     });
                     if let Some(job) = current_job {
-                        job.scene.config.configurable_ui(ui, ctx);
-                        if ui.button("Brute-Force Rebuild!").clicked() {
-                            job.scene.rebuild();
-                        }
+                        job.scene.update(ui, ctx);
                     }
                 });
             });

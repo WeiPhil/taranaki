@@ -270,14 +270,6 @@ impl Gui {
 
             ui.separator();
 
-            if ui.button("Replace with Diffuse").clicked() {
-                if let Some(render_job) = self.render_jobs.get_mut(self.current_render_job_idx) {
-                    render_job.set_testing(2.0).unwrap();
-                }
-            }
-
-            ui.separator();
-
             ui.vertical_centered_justified(|ui| {
                 if ui.button("❌ Quit").clicked() {
                     event_loop_proxy.send_event(TnkiEvent::Exit).ok();

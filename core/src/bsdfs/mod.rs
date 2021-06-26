@@ -115,7 +115,12 @@ pub trait BsdfPlugin {
 
 #[cfg(feature = "gui")]
 impl ConfigUi for BsdfConfig {
-    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::CtxRef,
+        scene: &mut crate::scene::Scene,
+    ) -> bool {
         // ui.vertical_centered_justified(|ui| {
         //     if ui.button("Replace").clicked() {
         //         egui::Window::new("Choose a Bsdf").show(ctx, |ui| {
@@ -129,17 +134,44 @@ impl ConfigUi for BsdfConfig {
         //     }
         // });
         match self {
-            BsdfConfig::Dielectric(_config) => ui.label("Dielectric Not Implemented"),
-            BsdfConfig::RoughDielectric(_config) => ui.label("RoughDielectric Not Implemented"),
-            BsdfConfig::Diffuse(_config) => ui.label("Diffuse Not Implemented"),
-            BsdfConfig::RoughPlastic(config) => return config.configurable_ui(ui, ctx),
-            BsdfConfig::Conductor(_config) => ui.label("Conductor Not Implemented"),
-            BsdfConfig::RoughConductor(_config) => ui.label("RoughConductor Not Implemented"),
-            BsdfConfig::Null(_config) => ui.label("Null Not Implemented"),
-            BsdfConfig::BumpMap(_config) => ui.label("BumpMap Not Implemented"),
-            BsdfConfig::NormalMap(_config) => ui.label("NormalMap Not Implemented"),
-            BsdfConfig::DoubleSided(_config) => ui.label("DoubleSided Not Implemented"),
-            BsdfConfig::Sellmeier(_config) => ui.label("Sellmeier Not Implemented"),
+            BsdfConfig::Dielectric(_config) => {
+                ui.label("Dielectric Not Implemented");
+            }
+            BsdfConfig::RoughDielectric(_config) => {
+                ui.label("RoughDielectric Not Implemented");
+            }
+            BsdfConfig::Diffuse(_config) => {
+                ui.label("Diffuse Not Implemented");
+            }
+            BsdfConfig::RoughPlastic(config) => {
+                if config.configurable_ui(ui, ctx, scene) {
+                    if let Err(message) = scene.replace_bsdf(config.id(), self.clone()) {
+                        error!("{}", message);
+                    }
+                }
+            }
+            BsdfConfig::Conductor(_config) => {
+                ui.label("Conductor Not Implemented");
+            }
+            BsdfConfig::RoughConductor(_config) => {
+                ui.label("RoughConductor Not Implemented");
+            }
+            BsdfConfig::Null(_config) => {
+                ui.label("Null Not Implemented");
+            }
+            BsdfConfig::BumpMap(_config) => {
+                ui.label("BumpMap Not Implemented");
+            }
+            BsdfConfig::NormalMap(_config) => {
+                ui.label("NormalMap Not Implemented");
+            }
+            BsdfConfig::DoubleSided(_config) => {
+                ui.label("DoubleSided Not Implemented");
+            }
+            BsdfConfig::Sellmeier(_config) => {
+                ui.label("Sellmeier Not Implemented");
+            }
         };
+        false
     }
 }

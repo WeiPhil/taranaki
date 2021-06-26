@@ -282,7 +282,12 @@ impl ShapePlugin for ShapeRef<'_> {
 
 #[cfg(feature = "gui")]
 impl ConfigUi for ShapeConfig {
-    fn configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::CtxRef,
+        scene: &mut crate::scene::Scene,
+    ) -> bool {
         // ui.vertical_centered_justified(|ui| {
         //     if ui.button("Replace").clicked() {
         //         egui::Window::new("Choose a Bsdf").show(ctx, |ui| {
@@ -297,7 +302,9 @@ impl ConfigUi for ShapeConfig {
         //     }
         // });
         match self {
-            ShapeConfig::TriangleMesh(config) => config.configurable_ui(ui, ctx),
+            ShapeConfig::TriangleMesh(config) => {
+                config.configurable_ui(ui, ctx, scene);
+            }
             ShapeConfig::Cube(_config) => {
                 ui.label("Not Implemented");
             }
@@ -307,6 +314,7 @@ impl ConfigUi for ShapeConfig {
             ShapeConfig::Sphere(_config) => {
                 ui.label("Not Implemented");
             }
-        };
+        }
+        false
     }
 }

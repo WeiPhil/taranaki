@@ -271,7 +271,13 @@ impl Debug for RoughPlastic {
 
 #[cfg(feature = "gui")]
 impl ConfigUi for RoughPlasticConfig {
-    fn configurable_ui(&mut self, ui: &mut egui::Ui, _ctx: &egui::CtxRef) {
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        _ctx: &egui::CtxRef,
+        _scene: &mut crate::scene::Scene,
+    ) -> bool {
+        let mut update_parent = false;
         ui.heading("Rough Plastic");
 
         ui.horizontal(|ui| {
@@ -279,7 +285,7 @@ impl ConfigUi for RoughPlasticConfig {
             match &mut self.albedo {
                 TextureConfig::Constant(config) => match &mut config.value {
                     RgbSpectrum::Reflectance { rgb } => {
-                        ui.color_edit_button_rgb(&mut rgb.data.0[0]);
+                        update_parent = ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
                         let (rect, _) =
                             ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
                         ui.painter().rect(
@@ -303,5 +309,6 @@ impl ConfigUi for RoughPlasticConfig {
                 }
             }
         });
+        update_parent
     }
 }
