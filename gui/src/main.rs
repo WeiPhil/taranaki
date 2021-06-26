@@ -96,7 +96,7 @@ fn main() {
             Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
 
             Event::WindowEvent { event, .. } => {
-                egui.on_event(event, control_flow);
+                egui.on_event(&event);
                 display.gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
             }
             Event::UserEvent(tnki_event) => tnki_event_handler.handle_gui_event(

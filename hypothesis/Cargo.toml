@@ -5,5 +5,5 @@ authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
 edition = "2018"
 
 [dependencies]
-taranaki-core = { path = "../core" }
-statrs = "*"
+taranaki-core = { path="../core" }
+statrs = "0.14.0"

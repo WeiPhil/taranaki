@@ -17,10 +17,10 @@ required-features = ["spectral"]
 [dependencies]
 taranaki-core = { path="../core", default-features=false, features=["gui"] }
 taranaki-cli = { path="../cli", default-features=false } # While we still process parameters in the command-line
-glium = "0.29.1"
+glium = "0.30.0"
 ctrlc = "3.1.7"
-egui = "0.12.0"
-egui_glium = "*"
+egui = "0.13.0"
+egui_glium = "0.13.1"
 toml = "0.5.8"
 futures = { version="0.3.15", features=["thread-pool"] }
 
