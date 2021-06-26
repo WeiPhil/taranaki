@@ -4,6 +4,7 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 use std::{sync::Arc, thread::JoinHandle};
 use taranaki_core::base::bbox::Bbox2i;
+use taranaki_core::base::logger::error;
 use taranaki_core::base::vector::Vector2f;
 
 use glium::glutin::event_loop::EventLoopProxy;
@@ -25,10 +26,7 @@ pub const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 
 pub struct Gui {
     queued_render_jobs: Vec<RenderJob>,
-    current_render_job_idx: usize,
     active_render_job: Option<ActiveRenderJob>,
-    current_render_job: Option<Arc<RenderJob>>,
-    previous_film: Option<Film>,
     progress_num_blocks_samples: Option<usize>,
     scene_editor: SceneEditor,
     render_frame: RenderFrame,
@@ -38,9 +36,11 @@ pub struct Gui {
 impl Gui {
     pub fn new(mut queued_render_jobs: Vec<RenderJob>, display: &glium::Display) -> Self {
         let mut scene_editor = SceneEditor::new();
-        let current_render_job = queued_render_jobs.pop().map(|job| Arc::new(job));
-        if let Some(render_job) = current_render_job.clone() {
-            scene_editor.set_current_render_job(render_job)
+        let active_render_job = queued_render_jobs
+            .pop()
+            .map(|job| ActiveRenderJob::new(Arc::new(job)));
+        if let Some(active) = &active_render_job {
+            scene_editor.set_active_scene(&active.job.scene)
         }
 
         // Creates the frame that will display our render
@@ -48,10 +48,7 @@ impl Gui {
 
         Gui {
             queued_render_jobs,
-            current_render_job_idx: 0,
             active_render_job: None,
-            current_render_job,
-            previous_film: None,
             progress_num_blocks_samples: None,
             scene_editor,
             render_frame,
@@ -70,8 +67,11 @@ impl Gui {
 
         egui.begin_frame(&display);
 
-        self.scene_editor
-            .update(egui.ctx(), event_loop_proxy.clone());
+        self.active_render_job = self.scene_editor.update(
+            egui.ctx(),
+            event_loop_proxy.clone(),
+            self.active_render_job.take(),
+        );
 
         self.update_menu(egui.ctx(), executor, event_loop_proxy.clone());
 
@@ -122,7 +122,7 @@ impl Gui {
                     }
                     ui.add_space(2.0);
                 });
-                if let Some(render_job) = self.active_or_current_render_job() {
+                if let Some(render_job) = self.active_render_job() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
@@ -142,6 +142,8 @@ impl Gui {
         ctx: &egui::CtxRef,
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
     ) {
+        let is_job_running = self.active_job_running();
+
         egui::SidePanel::left("Render Panel")
             .resizable(false)
             .max_width(LEFT_PANEL_DEFAULT_WIDTH)
@@ -149,27 +151,29 @@ impl Gui {
                 ui.add_space(2.0);
 
                 ui.horizontal(|ui| {
-                    ui.set_enabled(self.active_render_job.is_none());
+                    ui.set_enabled(!is_job_running);
                     ui.label("Select a scene :");
                     egui::ComboBox::from_id_source("Scene Selector")
                         .width(ui.available_width())
-                        .selected_text(self.active_or_current_render_job().map_or("None", |job| {
+                        .selected_text(self.active_render_job().map_or("None", |job| {
                             &job.scene_filename.file_name().unwrap().to_str().unwrap()
                         }))
                         .show_ui(ui, |ui| {
                             let mut selected_value = 0;
-                            if let Some(current_job) = &self.current_render_job {
+                            if let Some(active_job) =
+                                self.active_render_job.as_ref().map(|active| &active.job)
+                            {
                                 ui.selectable_value(
                                     &mut selected_value,
                                     0,
-                                    current_job
+                                    active_job
                                         .scene_filename
                                         .file_name()
                                         .unwrap()
                                         .to_str()
                                         .unwrap(),
                                 )
-                                .on_hover_text(current_job.scene_filename.display());
+                                .on_hover_text(active_job.scene_filename.display());
                             }
                             for (job_idx, job) in self.queued_render_jobs.iter().enumerate() {
                                 ui.selectable_value(
@@ -180,7 +184,7 @@ impl Gui {
                                 .on_hover_text(job.scene_filename.display());
                             }
                             if selected_value > 0 {
-                                self.set_current_render_job(selected_value - 1);
+                                self.set_active_render_job(selected_value - 1);
                             }
                         });
                 });
@@ -191,19 +195,22 @@ impl Gui {
 
                         ui.vertical_centered_justified(|ui| {
                             ui.vertical_centered_justified(|ui| {
-                                ui.set_enabled(self.active_render_job.is_none());
+                                ui.set_enabled(!is_job_running);
                                 if ui.button("▶ Start").clicked() {
-                                    if self.active_render_job.is_none() {
-                                        if let Some(current_job) = self.current_render_job.clone() {
-                                            event_loop_proxy
-                                                .send_event(TnkiEvent::StartRenderJob(current_job))
-                                                .ok();
-                                        }
+                                    self.clear_active_film();
+                                    if let Some(render_job) = self
+                                        .active_render_job
+                                        .as_ref()
+                                        .map(|active| active.job.clone())
+                                    {
+                                        event_loop_proxy
+                                            .send_event(TnkiEvent::StartRenderJob(render_job))
+                                            .ok();
                                     }
                                 }
                             });
                             ui.vertical_centered_justified(|ui| {
-                                ui.set_enabled(self.active_render_job.is_some());
+                                ui.set_enabled(is_job_running);
                                 if ui.button("⏹ Stop").clicked() {
                                     if self.active_render_job.is_some() {
                                         event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
@@ -338,46 +345,17 @@ impl Gui {
         });
     }
 
-    /// Returns a reference to current render job's film if any or the last completed one
-    pub fn active_film(&self) -> Option<&Film> {
-        if let Some(active_job) = &self.active_render_job {
-            Some(active_job.film())
-        } else if let Some(film) = &self.previous_film {
-            Some(film)
-        } else {
-            None
-        }
-    }
-
     /// Returns a reference to current render job's film if any
-    pub fn active_render_job_film(&self) -> Option<&Film> {
+    pub fn active_film(&self) -> Option<&Film> {
         self.active_render_job.as_ref().map(|job| job.film())
     }
 
-    /// Tries to teriminate the active job and, if successful, replaces the previous film
-    /// with the active one.
-    /// If reuse is true the ended job is also put back on the list of jobs with a cleared film.
-    pub fn end_active_render_job(&mut self, reuse: bool) {
-        if let Some(mut active_render_job) = self.active_render_job.take() {
-            active_render_job.take_handle().map(JoinHandle::join);
-
-            // Clone the film of the ended job and keep for further saving/editting as needed
-            match Arc::try_unwrap(active_render_job.job) {
-                Ok(mut render_job) => {
-                    self.previous_film = Some((*render_job.film()).clone_with_data());
-                    if reuse {
-                        render_job.film_mut().clear();
-                        self.add_render_job_as_current(render_job);
-                    }
-                    // self.active_render_job = Some(ActiveRenderJob::new(Arc::new(render_job)));
-                }
-                Err(render_job) => {
-                    if reuse {
-                        warn!("Cannot put back the terminated job on the list of jobs : There are more than one reference to the ended render job");
-                    }
-                    self.previous_film = Some((*render_job.film()).clone());
-                    // self.active_render_job = Some(ActiveRenderJob::new(render_job));
-                }
+    /// Ends the active job
+    pub fn end_active_render_job(&mut self) {
+        if let Some(active) = self.active_render_job.as_mut() {
+            // Join the thread to terminate the job
+            if let Some(handle) = active.take_handle() {
+                handle.join().expect("Could not join active render job")
             }
             // Clear progress quads
             self.render_frame.progress_quads_transforms.clear();
@@ -398,7 +376,7 @@ impl Gui {
 
     /// Sets the render block progress for a block
     pub fn render_block_started_from_thread(&mut self, block_bounds: Bbox2i, thread_id: ThreadId) {
-        if let Some(film) = self.active_render_job_film() {
+        if let Some(film) = self.active_film() {
             // println!("bbox {:?}",bbox);
             let extent = block_bounds.extent();
             let quad_scale = Vector2f::new(
@@ -446,16 +424,6 @@ impl Gui {
         &self.queued_render_jobs
     }
 
-    pub fn active_or_current_render_job(&self) -> Option<&RenderJob> {
-        if let Some(active_job) = self.active_render_job.as_ref() {
-            Some(active_job.job.as_ref())
-        } else if let Some(current_render_job) = self.current_render_job.as_ref() {
-            Some(current_render_job)
-        } else {
-            None
-        }
-    }
-
     pub fn take_active_render_job(&mut self) -> Option<ActiveRenderJob> {
         self.active_render_job.take()
     }
@@ -465,55 +433,66 @@ impl Gui {
         self.active_render_job.as_ref().map(|active| &active.job)
     }
 
-    pub fn current_render_job(&self) -> Option<&RenderJob> {
-        self.current_render_job.as_deref()
+    pub fn active_job_running(&self) -> bool {
+        self.active_render_job
+            .as_ref()
+            .map_or(false, |active| active.is_running())
     }
 
-    // pub fn current_render_job_mut(&mut self) -> Option<&mut RenderJob> {
-    //     self.render_jobs.get_mut(self.current_render_job_idx)
-    // }
-
-    pub fn set_current_render_job(&mut self, queued_render_job_idx: usize) {
-        let new_current_job = Arc::new(self.queued_render_jobs.remove(queued_render_job_idx));
+    pub fn set_active_render_job(&mut self, queued_render_job_idx: usize) {
+        let new_active_job = Arc::new(self.queued_render_jobs.remove(queued_render_job_idx));
 
         // Replace the reference in the scene editor (ideally putting down the strong reference count to 1)
-        self.scene_editor
-            .set_current_render_job(new_current_job.clone());
-        if let Some(Ok(render_job)) = self.current_render_job.take().map(Arc::try_unwrap) {
+        self.scene_editor.set_active_scene(&new_active_job.scene);
+        if let Some(Ok(render_job)) = self
+            .active_render_job
+            .take()
+            .map(|active| Arc::try_unwrap(active.job))
+        {
             self.queued_render_jobs.push(render_job);
         } else {
             println!("More than one reference to the current render job could not add back to ")
         }
-        self.current_render_job = Some(new_current_job);
+        self.active_render_job = Some(ActiveRenderJob::new(new_active_job));
     }
 
-    pub fn set_active_render_job(
-        &mut self,
-        active_render_job: Arc<RenderJob>,
-        render_job_handle: JoinHandle<()>,
-    ) {
+    pub fn set_active_render_job_running(&mut self, handle: JoinHandle<()>) {
         // We only update this when we start a render to keep the last progress on screen
-        self.progress_num_blocks_samples = Some(active_render_job.num_blocks_samples());
-        self.active_render_job =
-            Some(ActiveRenderJob::new(active_render_job).with_handle(render_job_handle));
-        self.render_frame.update_render_texture = true;
-        self.render_progress = 0;
-        // Clear progress quads
-        self.render_frame.progress_quads_transforms.clear();
+        if let Some(active) = self.active_render_job.as_mut() {
+            self.progress_num_blocks_samples = Some(active.job.num_blocks_samples());
+            active.set_handle(handle);
+            // Clear progress quads
+            self.render_frame.update_render_texture = true;
+            self.render_progress = 0;
+            self.render_frame.progress_quads_transforms.clear();
+        }
     }
 
-    pub fn add_render_job_as_current(&mut self, render_job: RenderJob) {
-        let new_current_job = Arc::new(render_job);
-
-        // Replace the reference in the scene editor (ideally putting down the strong reference count to 1)
-        self.scene_editor
-            .set_current_render_job(new_current_job.clone());
-        if let Some(Ok(render_job)) = self.current_render_job.take().map(Arc::try_unwrap) {
-            self.queued_render_jobs.push(render_job);
-        } else {
-            println!("More than one reference to the current render job could not add back to ")
+    /// Clears the active film if the only referenced one
+    pub fn clear_active_film(&mut self) {
+        if let Some(active) = self.active_render_job.as_mut() {
+            if let Some(job) = Arc::get_mut(&mut active.job) {
+                job.film_mut().clear()
+            } else {
+                error!("Couldn't clear film due to multiple Arc references");
+            }
         }
-        self.current_render_job = Some(new_current_job);
+    }
+
+    pub fn add_render_job_as_active(&mut self, render_job: RenderJob) {
+        let new_active_job = Arc::new(render_job);
+
+        self.scene_editor.set_active_scene(&new_active_job.scene);
+
+        // Add the current active job to the queue of renders if possible
+        if let Some(active_render_job) = self.active_render_job.take() {
+            if let Ok(render_job) = Arc::try_unwrap(active_render_job.job) {
+                self.queued_render_jobs.push(render_job);
+            } else {
+                println!("More than one reference to the active render job, could not add back to the queue of jobs")
+            }
+        }
+        self.active_render_job = Some(ActiveRenderJob::new(new_active_job));
     }
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {

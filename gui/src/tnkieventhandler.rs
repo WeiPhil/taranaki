@@ -52,14 +52,14 @@ impl TnkiEventHandler {
                 });
             }
             TnkiEvent::AddRenderJob(render_job) => {
-                if gui.active_render_job().is_none() {
-                    gui.add_render_job_as_current(render_job);
+                if !gui.active_job_running() {
+                    gui.add_render_job_as_active(render_job);
                 } else {
                     gui.add_render_job(render_job);
                 }
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
-                if let Some(film) = gui.active_render_job_film() {
+                if let Some(film) = gui.active_film() {
                     let render_texture = glium::texture::Texture2d::with_format(
                         display,
                         glium::texture::RawImage2d::from_raw_rgba(
@@ -117,13 +117,10 @@ impl TnkiEventHandler {
                 let render_should_stop = self.render_should_stop.clone();
                 let event_loop_proxy = self.event_loop_proxy.clone();
 
-                // Clone the needed references
-                let active_render_job = render_job.clone();
                 let render_job_handle = std::thread::spawn(move || {
                     render(render_job, render_should_stop, None, Some(event_loop_proxy));
                 });
-
-                gui.set_active_render_job(active_render_job, render_job_handle);
+                gui.set_active_render_job_running(render_job_handle);
             }
             TnkiEvent::PreviewRenderJob(preview_render_job) => {
                 // Make sure we reset the stop flag
@@ -140,13 +137,11 @@ impl TnkiEventHandler {
                         Some(event_loop_proxy),
                     );
                 });
-                render_job_handle.join();
-
-                // gui.set_active_render_job(active_render_job, render_job_handle);
+                gui.set_active_render_job_running(render_job_handle);
             }
             TnkiEvent::EndRenderJob => {
                 self.render_should_stop.store(true, Ordering::Relaxed);
-                if let Some(film) = gui.active_render_job_film() {
+                if let Some(film) = gui.active_film() {
                     // Do a last (blocking) read of the film without try_lock
                     // to guarantee a correct framebuffer
                     let texture_data = film
@@ -177,7 +172,7 @@ impl TnkiEventHandler {
                     gui.update_render_frame(render_texture);
                 }
 
-                gui.end_active_render_job(true);
+                gui.end_active_render_job();
                 display.gl_window().window().request_redraw();
             }
             TnkiEvent::Exit => {

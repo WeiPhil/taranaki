@@ -3,7 +3,8 @@ name = "Ajax ambient occlusion"
 
 [sampler]
 type = "independent"
-sample_count = 128
+sample_count = 1
+samples_per_progression = 1
 
 [integrator]
 type = "path"

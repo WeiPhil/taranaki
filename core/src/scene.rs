@@ -225,6 +225,10 @@ impl Scene {
         self.changed
     }
 
+    pub fn set_changed(&mut self, changed: bool) {
+        self.changed = changed;
+    }
+
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         self.kdtree.ray_intersect(ray)
     }

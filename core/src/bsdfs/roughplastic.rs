@@ -281,7 +281,7 @@ impl ConfigUi for RoughPlasticConfig {
         ui.heading("Rough Plastic");
 
         ui.horizontal(|ui| {
-            ui.label(format!("Albedo : {:?}", &self.albedo));
+            ui.label(format!("Albedo : "));
             match &mut self.albedo {
                 TextureConfig::Constant(config) => match &mut config.value {
                     RgbSpectrum::Reflectance { rgb } => {

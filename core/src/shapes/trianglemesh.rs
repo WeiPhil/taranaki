@@ -613,7 +613,7 @@ impl ConfigUi for TriangleMeshConfig {
             println!("The triangle mesh was changed");
         }
         ui.label(format!("{:}", self.filename.display()));
-        ui.label(format!("{:?}", self.to_world));
+        // ui.label(format!("{:?}", self.to_world));
         false
     }
 }
