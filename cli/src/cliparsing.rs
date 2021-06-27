@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{App, Arg};
 
-use taranaki_core::renderer::RenderJob;
+use taranaki_core::renderjob::RenderJob;
 
 pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
     let matches = App::new("Taranaki")

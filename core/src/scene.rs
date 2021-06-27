@@ -1,10 +1,7 @@
 use crate::{
     base::ray::Ray,
     base::{
-        bbox::Bbox3f,
-        configparsing::{ConfigUi, TnkiConfigId},
-        ray::ShadowRay,
-        records::ItsRecord,
+        bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
         vector::Point3f,
     },
     bsdfs::{BsdfConfig, BsdfPlugin},
@@ -12,16 +9,17 @@ use crate::{
     integrators::{Integrator, SamplingIntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
-    samplers::{Sampler, SamplerConfig},
+    samplers::{Sampler, SamplerConfig, SamplerPlugin},
     sceneparser::SceneParser,
     sensors::{Sensor, SensorConfig},
     shapes::{Shape, ShapeConfig, ShapePlugin},
 };
+use serde::{Deserialize, Serialize};
+use slab::Slab;
 use std::{fmt::Debug, path::PathBuf};
 
-use serde::{Deserialize, Serialize};
-
-use slab::Slab;
+#[cfg(feature = "gui")]
+use crate::base::configparsing::ConfigUi;
 
 pub type ShapeSlab = Slab<Shape>;
 pub type EmitterSlab = Slab<Emitter>;
@@ -196,6 +194,23 @@ impl Scene {
 
     pub fn config(&self) -> Option<&SceneConfig> {
         self.config.as_ref()
+    }
+
+    pub fn config_mut(&mut self) -> Option<&mut SceneConfig> {
+        self.config.as_mut()
+    }
+
+    pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
+        self.config
+            .as_mut()
+            .map(|config| match &mut config.sampler {
+                SamplerConfig::Independent(config) => {
+                    config.samples_per_progression = samples_per_progression
+                }
+            });
+
+        self.sampler
+            .set_samples_per_progression(samples_per_progression)
     }
 
     pub fn replace_bsdf(

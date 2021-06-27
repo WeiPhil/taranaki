@@ -4,7 +4,8 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 use std::{sync::Arc, thread::JoinHandle};
 use taranaki_core::base::bbox::Bbox2i;
-use taranaki_core::base::logger::error;
+use taranaki_core::base::bitmap::DataFormat;
+use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f;
 
 use glium::glutin::event_loop::EventLoopProxy;
@@ -13,11 +14,11 @@ use glium::{self};
 use taranaki_core::{
     base::logger::warn,
     film::Film,
-    renderer::{RenderJob, TnkiEvent},
+    renderer::TnkiEvent,
+    renderjob::{ActiveRenderJob, RenderJob},
     samplers::SamplerPlugin,
 };
 
-use crate::activerenderjob::ActiveRenderJob;
 use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
@@ -264,42 +265,32 @@ impl Gui {
 
                 ui.separator();
 
-                // egui::CollapsingHeader::new("Render Configuration")
-                //     .default_open(true)
-                //     .show(ui, |ui| {
-                //         if let Some(render_job) =
-                //             self.render_jobs.get_mut(self.current_render_job_idx)
-                //         {
-                //             ui.set_enabled(true);
-                //             let mut samples_per_progression =
-                //                 render_job.scene.sampler.samples_per_progression();
-                //             let sample_count = render_job.scene.sampler.sample_count();
+                egui::CollapsingHeader::new("Render Configuration")
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        ui.set_enabled(!is_job_running);
+                        if let Some(active) = self.active_render_job.as_mut() {
+                            let mut samples_per_progression =
+                                active.job.scene.sampler.samples_per_progression();
+                            let sample_count = active.job.scene.sampler.sample_count();
 
-                //             ui.horizontal(|ui| {
-                //                 ui.label("Samples per progression: ").on_hover_text(
-                //                     "Changes the number of samples per pixel used per iteration.",
-                //                 );
-                //                 ui.add(
-                //                     egui::DragValue::new(&mut samples_per_progression)
-                //                         .speed(0.5)
-                //                         .clamp_range(1..=sample_count),
-                //                 );
-                //                 render_job.set_samples_per_progression(samples_per_progression);
-                //             });
-                //         } else if let Some((active_job, _)) = &self.active_render_job {
-                //             ui.set_enabled(false);
-                //             let mut samples_per_progression =
-                //                 active_job.scene.sampler.samples_per_progression();
-                //             ui.horizontal(|ui| {
-                //                 ui.label("Samples per progression: ");
-                //                 ui.add(
-                //                     egui::DragValue::new(&mut samples_per_progression).speed(0.5),
-                //                 );
-                //             });
-                //         } else {
-                //             ui.set_enabled(false);
-                //         }
-                //     });
+                            ui.horizontal(|ui| {
+                                ui.label("Samples per progression: ").on_hover_text(
+                                    "Changes the number of samples per pixel used per iteration.",
+                                );
+                                ui.add(
+                                    egui::DragValue::new(&mut samples_per_progression)
+                                        .speed(0.5)
+                                        .clamp_range(1..=sample_count),
+                                );
+                                if let Some(render_job) = Arc::get_mut(&mut active.job) {
+                                    render_job
+                                        .scene
+                                        .set_samples_per_progression(samples_per_progression);
+                                }
+                            });
+                        }
+                    });
 
                 ui.separator();
 
@@ -350,12 +341,33 @@ impl Gui {
         self.active_render_job.as_ref().map(|job| job.film())
     }
 
-    /// Ends the active job
+    /// Ends the active job and write the result to disk
     pub fn end_active_render_job(&mut self) {
         if let Some(active) = self.active_render_job.as_mut() {
             // Join the thread to terminate the job
             if let Some(handle) = active.take_handle() {
-                handle.join().expect("Could not join active render job")
+                if let Ok(join_result) = handle.join() {
+                    match join_result {
+                        Ok(TnkiEvent::RenderSuccess) => {
+                            info!("Writting {:?} to disk...", active.job.output_filename)
+                        }
+                        Err(TnkiEvent::RenderInterrupted) => warn!(
+                            "Writting partial result {:?} to disk...",
+                            active.job.output_filename
+                        ),
+                        other => error!("Unspecified event handling for {:?}", other),
+                    }
+
+                    let mut bitmap = active.film().create_bitmap_from_film();
+                    bitmap.write(
+                        &active.job.output_filename,
+                        active.film().output_format == DataFormat::Auto,
+                    );
+
+                    info!("Done!");
+                } else {
+                    error!("Could not join active render job")
+                }
             }
             // Clear progress quads
             self.render_frame.progress_quads_transforms.clear();
@@ -456,7 +468,10 @@ impl Gui {
         self.active_render_job = Some(ActiveRenderJob::new(new_active_job));
     }
 
-    pub fn set_active_render_job_running(&mut self, handle: JoinHandle<()>) {
+    pub fn set_active_render_job_running(
+        &mut self,
+        handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>,
+    ) {
         // We only update this when we start a render to keep the last progress on screen
         if let Some(active) = self.active_render_job.as_mut() {
             self.progress_num_blocks_samples = Some(active.job.num_blocks_samples());
@@ -474,7 +489,7 @@ impl Gui {
             if let Some(job) = Arc::get_mut(&mut active.job) {
                 job.film_mut().clear()
             } else {
-                error!("Couldn't clear film due to multiple Arc references");
+                error!("More than one strong reference to the active render job : The film could not be cleared");
             }
         }
     }

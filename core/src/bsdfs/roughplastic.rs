@@ -3,7 +3,7 @@ use crate::{
     base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::{
         bitmap::DataFormat,
-        configparsing::{ConfigStruct, ConfigUi},
+        configparsing::ConfigStruct,
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
@@ -22,6 +22,9 @@ use crate::{
     samplers::{Sampler, SamplerPlugin},
     textures::{Texture, TextureConfig, TexturePlugin},
 };
+
+#[cfg(feature = "gui")]
+use crate::base::configparsing::ConfigUi;
 
 use std::fmt::Debug;
 #[derive(Clone)]
@@ -281,7 +284,7 @@ impl ConfigUi for RoughPlasticConfig {
         ui.heading("Rough Plastic");
 
         ui.horizontal(|ui| {
-            ui.label(format!("Albedo : "));
+            ui.label("Albedo : ");
             match &mut self.albedo {
                 TextureConfig::Constant(config) => match &mut config.value {
                     RgbSpectrum::Reflectance { rgb } => {

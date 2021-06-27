@@ -1,9 +1,7 @@
-use std::sync::Arc;
+use std::{sync::Arc, thread};
 
 use glium::glutin::event_loop::EventLoopProxy;
-use taranaki_core::{renderer::TnkiEvent, scene::Scene};
-
-use crate::activerenderjob::ActiveRenderJob;
+use taranaki_core::{renderer::TnkiEvent, renderjob::ActiveRenderJob, scene::Scene};
 
 pub struct SceneEditor {
     scene_config_text: String,
@@ -58,6 +56,10 @@ impl SceneEditor {
                         );
                     });
                     if let Some(active) = &mut active_render_job {
+                        if *preview_edits {
+                            let handle_option = active.take_handle();
+                            thread::spawn(move || handle_option.map(|handle| handle.join()));
+                        }
                         let mut update_scene = false;
                         Arc::get_mut(&mut active.job).map(|job| {
                             job.scene.update(ui, ctx);

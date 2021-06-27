@@ -9,16 +9,16 @@ pub use self::{cube::*, instance::Instance, rectangle::*, sphere::*, trianglemes
 use crate::{
     base::bbox::Bbox3f,
     base::ray::{Ray, ShadowRay},
-    base::{
-        configparsing::ConfigUi,
-        records::{DirectLightRecord, ItsRecord, PositionRecord},
-    },
+    base::records::{DirectLightRecord, ItsRecord, PositionRecord},
     base::{configparsing::TnkiConfigId, vector::Vector2f, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
     scene::{EmitterKey, Scene},
 };
+
+#[cfg(feature = "gui")]
+use crate::base::configparsing::ConfigUi;
 
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;

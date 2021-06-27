@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{ConfigStruct, ConfigUi, TnkiConfigId},
+        configparsing::{ConfigStruct, TnkiConfigId},
         frame::Frame,
         pmf::Pmf,
         ray::RAY_EPSILON,
@@ -24,6 +24,8 @@ use std::{fmt::Debug, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
 
+#[cfg(feature = "gui")]
+use crate::base::configparsing::ConfigUi;
 /// A Mesh composed of triangle shapes   
 #[derive(Clone)]
 pub struct TriangleMesh {

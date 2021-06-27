@@ -171,9 +171,9 @@ impl<'its> ItsRecord<'its> {
             pos,
             geo_frame,
             sh_frame,
-            uv,
             dpdu,
             dpdv,
+            uv,
             bsdf,
             shape,
         }

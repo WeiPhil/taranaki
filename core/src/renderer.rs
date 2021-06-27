@@ -1,12 +1,12 @@
 use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
-    base::{bbox::Bbox2i, bitmap::DataFormat, spectrum::Spectrum, vector::*, Float, UInt},
-    film::{Film, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
+    base::{bbox::Bbox2i, spectrum::Spectrum, vector::*, Float},
+    film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
+    renderjob::RenderJob,
     samplers::{Sampler, SamplerPlugin},
     scene::Scene,
-    sceneparser::SceneParser,
     sensors::SensorPlugin,
 };
 
@@ -36,80 +36,12 @@ pub enum TnkiEvent {
     InProgress((Bbox2i, ThreadId)),
     BlockFinished((usize, ThreadId)),
     AddRenderJob(RenderJob),
-    RenderInterrupt,
+    RenderInterrupted,
     EndRenderJob,
     StartRenderJob(Arc<RenderJob>),
     PreviewRenderJob(Arc<RenderJob>),
+    RenderSuccess,
     Exit,
-}
-
-#[derive(Debug)]
-pub struct RenderJob {
-    /// Scene filename
-    pub scene_filename: PathBuf,
-    /// Ouput path of the render
-    pub output_filename: PathBuf,
-    /// The scene to render
-    pub scene: Scene,
-    /// Use single threaded? (debug)
-    pub single_threaded: bool,
-    /// The number of block times the sample count (only used to indicate progress)
-    num_blocks_samples: usize,
-}
-
-impl RenderJob {
-    pub fn new(
-        scene_filename: PathBuf,
-        output_filename: PathBuf,
-        single_threaded: bool,
-    ) -> RenderJob {
-        let scene = SceneParser::parse_scene_from_file(&scene_filename);
-
-        // This is only used to get an estimate of the overall progress and should not be used for other purpose
-        let num_blocks_samples = (scene
-            .sensor
-            .film()
-            .sampling_bounds
-            .extent()
-            .fold(1, |acc, val| {
-                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-            })
-            * scene.sampler.sample_count() as UInt) as usize;
-
-        RenderJob {
-            scene_filename,
-            output_filename,
-            scene,
-            single_threaded,
-            num_blocks_samples,
-        }
-    }
-
-    pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
-        self.scene
-            .sampler
-            .set_samples_per_progression(samples_per_progression)
-    }
-
-    /// Get the number of blocks times max sample count (only suited for progress indication)
-    pub fn num_blocks_samples(&self) -> usize {
-        self.num_blocks_samples
-    }
-
-    /// Sets the image output filename for the current render job
-    pub fn set_output_filename(&mut self, output_filename: PathBuf) {
-        self.output_filename = output_filename;
-    }
-
-    /// Reference to the scene's film
-    pub fn film(&self) -> &Film {
-        self.scene.sensor.film()
-    }
-
-    /// Mutable reference to the scene's film
-    pub fn film_mut(&mut self) -> &mut Film {
-        self.scene.sensor.film_mut()
-    }
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
@@ -118,24 +50,24 @@ pub fn render(
     should_stop: Arc<AtomicBool>,
     cli_progress: Option<Arc<AtomicUsize>>,
     proxy: Option<EventLoopProxy<TnkiEvent>>,
-) {
+) -> Result<TnkiEvent, TnkiEvent> {
     let renderer = Renderer {
         render_job,
         should_stop,
         cli_progress,
     };
 
-    renderer.render(proxy);
+    renderer.render(proxy)
 }
 
 impl Renderer {
-    pub fn render(&self, proxy: Option<EventLoopProxy<TnkiEvent>>) {
+    pub fn render(&self, proxy: Option<EventLoopProxy<TnkiEvent>>) -> Result<TnkiEvent, TnkiEvent> {
         info!("Rendering... ");
 
         let render_time = Instant::now();
 
         // Render using either progressive or batch rendering
-        let mut bitmap = {
+        let render_result = {
             let inv_res = self.film().inv_resolution;
 
             let mut film_block_generator = FilmBlockGenerator::new(
@@ -189,11 +121,12 @@ impl Renderer {
                         )
                     };
 
-                    if let Err(TnkiEvent::RenderInterrupt) = result {
-                        warn!("Received interrupt signal : writing partial result to disk.")
-                    };
-
-                    self.film().create_bitmap_from_film()
+                    if let Err(TnkiEvent::RenderInterrupted) = result {
+                        warn!("Received interrupt signal : render incomplete.");
+                        Err(TnkiEvent::RenderInterrupted)
+                    } else {
+                        Ok(TnkiEvent::RenderSuccess)
+                    }
                 }
             }
         };
@@ -204,20 +137,12 @@ impl Renderer {
         } else {
             info!("Done in {}s", elapsed_time);
         }
-
-        info!("Writting {:?} to disk...", self.render_job.output_filename);
-
-        bitmap.write(
-            &self.render_job.output_filename,
-            DataFormat::Auto == self.film().output_format,
-        );
-
         // Inform the gui about the termination
         if let Some(proxy) = proxy {
             proxy.send_event(TnkiEvent::EndRenderJob).ok();
         }
 
-        info!("Done!");
+        render_result
     }
 
     fn render_block<'film>(
@@ -260,7 +185,7 @@ impl Renderer {
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
                 if self.should_stop.load(AtomicOrdering::Relaxed) {
-                    return Err(TnkiEvent::RenderInterrupt);
+                    return Err(TnkiEvent::RenderInterrupted);
                 }
             }
         }

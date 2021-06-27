@@ -135,7 +135,7 @@ impl BitmapStorage {
     /// Create a new bitmap from a vector of rgb reflectance with the given resolution and pixel format
     pub fn from_reflectance_rgb(data: Vec<Color3f>, resolution: Vector2s) -> BitmapStorage {
         BitmapStorage {
-            data: data.iter().flat_map(|v| v).cloned().collect(),
+            data: data.iter().flatten().cloned().collect(),
             resolution,
             data_format: DataFormat::ReflectanceRgb,
             element_size: DataFormat::ReflectanceRgb.element_size(),
@@ -145,7 +145,7 @@ impl BitmapStorage {
     /// Create a new bitmap from a vector of rgb illuminant with the given resolution and pixel format
     pub fn from_illuminant_rgb(data: Vec<Color3f>, resolution: Vector2s) -> BitmapStorage {
         BitmapStorage {
-            data: data.iter().flat_map(|v| v).cloned().collect(),
+            data: data.iter().flatten().cloned().collect(),
             resolution,
             data_format: DataFormat::IlluminantRgb,
             element_size: DataFormat::IlluminantRgb.element_size(),
@@ -171,7 +171,7 @@ impl BitmapStorage {
         .contains(&data_format));
 
         BitmapStorage {
-            data: data.iter().flat_map(|v| v).cloned().collect(),
+            data: data.iter().flatten().cloned().collect(),
             resolution,
             data_format: DataFormat::Rgb,
             element_size: DataFormat::Rgb.element_size(),
@@ -225,6 +225,9 @@ impl BitmapStorage {
             std::process::exit(1);
         }
 
+        let one_of_png_gif_jpg_tiff =
+            |ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg" || ext == "hdr";
+
         let bitmap = if filename
             .extension()
             .map(|ext| ext == "exr")
@@ -235,9 +238,7 @@ impl BitmapStorage {
             BitmapStorage::load_hdr(&filename, data_format)
         } else if filename
             .extension()
-            .map(|ext| {
-                ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg" || ext == "hdr"
-            })
+            .map(one_of_png_gif_jpg_tiff)
             .unwrap_or(false)
         {
             BitmapStorage::load_png_gif_jpg_tiff(&filename, data_format)

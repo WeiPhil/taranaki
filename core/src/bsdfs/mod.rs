@@ -18,7 +18,7 @@ pub use self::{
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{ConfigStruct, ConfigUi, TnkiConfigId},
+        configparsing::{ConfigStruct, TnkiConfigId},
         spectrum::Spectrum,
         Float,
     },
@@ -26,6 +26,9 @@ use crate::{
     samplers::Sampler,
 };
 use std::fmt::Debug;
+
+#[cfg(feature = "gui")]
+use crate::base::configparsing::ConfigUi;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]

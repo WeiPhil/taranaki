@@ -78,7 +78,7 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
         cos_theta_t = -cos_theta_t
     }
 
-    return (cos_theta_t, (rs * rs + rp * rp) * 0.5);
+    (cos_theta_t, (rs * rs + rp * rp) * 0.5)
 }
 
 /**

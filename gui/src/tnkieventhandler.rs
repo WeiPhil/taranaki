@@ -8,7 +8,10 @@ use std::{
 
 use futures::executor::ThreadPool;
 use glium::{glutin::event_loop::ControlFlow, glutin::event_loop::EventLoopProxy, Display};
-use taranaki_core::renderer::{render, RenderJob, TnkiEvent};
+use taranaki_core::{
+    renderer::{render, TnkiEvent},
+    renderjob::RenderJob,
+};
 
 use crate::gui::Gui;
 
@@ -118,7 +121,7 @@ impl TnkiEventHandler {
                 let event_loop_proxy = self.event_loop_proxy.clone();
 
                 let render_job_handle = std::thread::spawn(move || {
-                    render(render_job, render_should_stop, None, Some(event_loop_proxy));
+                    render(render_job, render_should_stop, None, Some(event_loop_proxy))
                 });
                 gui.set_active_render_job_running(render_job_handle);
             }
@@ -135,12 +138,13 @@ impl TnkiEventHandler {
                         render_should_stop,
                         None,
                         Some(event_loop_proxy),
-                    );
+                    )
                 });
                 gui.set_active_render_job_running(render_job_handle);
             }
             TnkiEvent::EndRenderJob => {
                 self.render_should_stop.store(true, Ordering::Relaxed);
+
                 if let Some(film) = gui.active_film() {
                     // Do a last (blocking) read of the film without try_lock
                     // to guarantee a correct framebuffer
@@ -182,7 +186,8 @@ impl TnkiEventHandler {
                     .map(|active| active.take_handle().map(JoinHandle::join));
                 *control_flow = ControlFlow::Exit;
             }
-            TnkiEvent::RenderInterrupt => (),
+            TnkiEvent::RenderInterrupted => todo!(),
+            TnkiEvent::RenderSuccess => todo!(),
         }
     }
 }
