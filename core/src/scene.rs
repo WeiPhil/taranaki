@@ -19,7 +19,9 @@ use slab::Slab;
 use std::{fmt::Debug, path::PathBuf};
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::UiConfigurable;
+use crate::base::configparsing::ConfigurableUi;
+
+pub type SceneEdit = Box<dyn FnOnce(&mut Scene) -> ()>;
 
 pub type ShapeSlab = Slab<Shape>;
 pub type EmitterSlab = Slab<Emitter>;
@@ -227,12 +229,12 @@ impl Debug for Scene {
 }
 
 #[cfg(feature = "gui")]
-impl UiConfigurable for SceneConfig {
+impl ConfigurableUi for SceneConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene: &mut Scene,
+        scene_edits: &mut Vec<SceneEdit>,
     ) -> bool {
         egui::CollapsingHeader::new("Integrator").show(ui, |ui| {
             ui.label(format!("{:?}", &self.integrator));
@@ -240,7 +242,7 @@ impl UiConfigurable for SceneConfig {
 
         egui::CollapsingHeader::new("Shapes").show(ui, |ui| {
             for shape_config in &mut self.shape {
-                ui.group(|ui| shape_config.configurable_ui(ui, ctx, scene));
+                ui.group(|ui| shape_config.configurable_ui(ui, ctx, scene_edits));
             }
         });
 

@@ -14,11 +14,11 @@ use crate::{
     bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
-    scene::{EmitterKey, Scene},
+    scene::{EmitterKey, Scene, SceneEdit},
 };
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::UiConfigurable;
+use crate::base::configparsing::ConfigurableUi;
 
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
@@ -281,12 +281,12 @@ impl ShapePlugin for ShapeRef<'_> {
 }
 
 #[cfg(feature = "gui")]
-impl UiConfigurable for ShapeConfig {
+impl ConfigurableUi for ShapeConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene: &mut crate::scene::Scene,
+        scene_edits: &mut Vec<SceneEdit>,
     ) -> bool {
         // ui.vertical_centered_justified(|ui| {
         //     if ui.button("Replace").clicked() {
@@ -303,7 +303,7 @@ impl UiConfigurable for ShapeConfig {
         // });
         match self {
             ShapeConfig::TriangleMesh(config) => {
-                config.configurable_ui(ui, ctx, scene);
+                config.configurable_ui(ui, ctx, scene_edits);
             }
             ShapeConfig::Cube(_config) => {
                 ui.label("Not Implemented");

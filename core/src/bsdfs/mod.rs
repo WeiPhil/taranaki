@@ -24,11 +24,12 @@ use crate::{
     },
     gen_enum_config,
     samplers::Sampler,
+    scene::{Scene, SceneEdit},
 };
 use std::fmt::Debug;
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::UiConfigurable;
+use crate::base::configparsing::ConfigurableUi;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]
@@ -117,12 +118,12 @@ pub trait BsdfPlugin {
 }
 
 #[cfg(feature = "gui")]
-impl UiConfigurable for BsdfConfig {
+impl ConfigurableUi for BsdfConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene: &mut crate::scene::Scene,
+        scene_edits: &mut Vec<SceneEdit>,
     ) -> bool {
         // ui.vertical_centered_justified(|ui| {
         //     if ui.button("Replace").clicked() {
@@ -136,6 +137,7 @@ impl UiConfigurable for BsdfConfig {
         //         });
         //     }
         // });
+        let mut config_tuple = None;
         match self {
             BsdfConfig::Dielectric(_config) => {
                 ui.label("Dielectric Not Implemented");
@@ -147,10 +149,8 @@ impl UiConfigurable for BsdfConfig {
                 ui.label("Diffuse Not Implemented");
             }
             BsdfConfig::RoughPlastic(config) => {
-                if config.configurable_ui(ui, ctx, scene) {
-                    if let Err(message) = scene.replace_bsdf(config.id(), self.clone()) {
-                        error!("{}", message);
-                    }
+                if config.configurable_ui(ui, ctx, scene_edits) {
+                    config_tuple = Some((BsdfConfig::RoughPlastic(config.clone()), config.id()));
                 }
             }
             BsdfConfig::Conductor(_config) => {
@@ -175,6 +175,13 @@ impl UiConfigurable for BsdfConfig {
                 ui.label("Sellmeier Not Implemented");
             }
         };
+        if let Some((new_config, config_id)) = config_tuple {
+            scene_edits.push(Box::new(move |scene: &mut Scene| {
+                if let Err(message) = scene.replace_bsdf(config_id, new_config) {
+                    error!("{}", message);
+                }
+            }));
+        }
         false
     }
 }

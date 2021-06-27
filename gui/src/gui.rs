@@ -4,8 +4,7 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 use std::{sync::Arc, thread::JoinHandle};
 use taranaki_core::base::bbox::Bbox2i;
-use taranaki_core::base::bitmap::DataFormat;
-use taranaki_core::base::logger::{error, info};
+use taranaki_core::base::logger::error;
 use taranaki_core::base::vector::Vector2f;
 
 use glium::glutin::event_loop::EventLoopProxy;
@@ -39,9 +38,9 @@ impl Gui {
         let mut scene_editor = SceneEditor::new();
         let active_render_job = queued_render_jobs
             .pop()
-            .map(|job| ActiveRenderJob::new(Arc::new(job)));
+            .map(|job| ActiveRenderJob::new(job));
         if let Some(active) = &active_render_job {
-            scene_editor.set_active_render_job(&active.job)
+            scene_editor.set_active_render_job(&active)
         }
 
         // Creates the frame that will display our render
@@ -143,7 +142,7 @@ impl Gui {
         ctx: &egui::CtxRef,
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
     ) {
-        let is_job_running = self.active_job_running();
+        let mut is_job_running = self.active_job_running();
 
         egui::SidePanel::left("Render Panel")
             .resizable(false)
@@ -207,6 +206,9 @@ impl Gui {
                                         event_loop_proxy
                                             .send_event(TnkiEvent::StartRenderJob(render_job))
                                             .ok();
+                                        // The handle for the active render job is only assigned at the next frame.
+                                        // For conistency we manually set the is_job_running for this frame
+                                        is_job_running = true;
                                     }
                                 }
                             });
@@ -273,20 +275,22 @@ impl Gui {
                             let mut samples_per_progression =
                                 active.job.scene().sampler.samples_per_progression();
                             let sample_count = active.job.scene().sampler.sample_count();
-
+                            let mut changed_sample_count = false;
                             ui.horizontal(|ui| {
                                 ui.label("Samples per progression: ").on_hover_text(
                                     "Changes the number of samples per pixel used per iteration.",
                                 );
-                                ui.add(
-                                    egui::DragValue::new(&mut samples_per_progression)
-                                        .speed(0.5)
-                                        .clamp_range(1..=sample_count),
-                                );
-                                if let Some(render_job) = Arc::get_mut(&mut active.job) {
-                                    render_job.set_samples_per_progression(samples_per_progression);
-                                }
+                                changed_sample_count = ui
+                                    .add(
+                                        egui::DragValue::new(&mut samples_per_progression)
+                                            .speed(0.5)
+                                            .clamp_range(1..=sample_count),
+                                    )
+                                    .changed();
                             });
+                            if !is_job_running && changed_sample_count {
+                                active.set_samples_per_progression(samples_per_progression);
+                            }
                         }
                     });
 
@@ -342,32 +346,8 @@ impl Gui {
     /// Ends the active job and write the result to disk
     pub fn end_active_render_job(&mut self) {
         if let Some(active) = self.active_render_job.as_mut() {
-            active.job.set_should_stop(true);
-            // Join the thread to terminate the job
-            if let Some(handle) = active.take_handle() {
-                if let Ok(join_result) = handle.join() {
-                    match join_result {
-                        Ok(TnkiEvent::RenderSuccess) => {
-                            info!("Writting {:?} to disk...", active.job.output_filename)
-                        }
-                        Err(TnkiEvent::RenderInterrupted) => warn!(
-                            "Writting partial result {:?} to disk...",
-                            active.job.output_filename
-                        ),
-                        other => error!("Unspecified event handling for {:?}", other),
-                    }
-
-                    let mut bitmap = active.film().create_bitmap_from_film();
-                    bitmap.write(
-                        &active.job.output_filename,
-                        active.film().output_format == DataFormat::Auto,
-                    );
-
-                    info!("Done!");
-                } else {
-                    error!("Could not join active render job")
-                }
-            }
+            active.end_and_join();
+            active.write_bitmap();
             // Clear progress quads
             self.render_frame.progress_quads_transforms.clear();
         }
@@ -451,20 +431,16 @@ impl Gui {
     }
 
     pub fn set_active_render_job(&mut self, queued_render_job_idx: usize) {
-        let new_active_job = Arc::new(self.queued_render_jobs.remove(queued_render_job_idx));
+        let new_active_render_job =
+            ActiveRenderJob::new(self.queued_render_jobs.remove(queued_render_job_idx));
 
-        // Replace the reference in the scene editor (ideally putting down the strong reference count to 1)
-        self.scene_editor.set_active_render_job(&new_active_job);
-        if let Some(Ok(render_job)) = self
-            .active_render_job
-            .take()
-            .map(|active| Arc::try_unwrap(active.job))
-        {
-            self.queued_render_jobs.push(render_job);
-        } else {
-            println!("More than one reference to the current render job could not add back to ")
+        if let Some(active) = self.active_render_job.take() {
+            self.queued_render_jobs.push(active.unwrap_render_job());
         }
-        self.active_render_job = Some(ActiveRenderJob::new(new_active_job));
+
+        self.scene_editor
+            .set_active_render_job(&new_active_render_job);
+        self.active_render_job = Some(new_active_render_job);
     }
 
     pub fn set_active_render_job_running(
@@ -494,19 +470,18 @@ impl Gui {
     }
 
     pub fn add_render_job_as_active(&mut self, render_job: RenderJob) {
-        let new_active_job = Arc::new(render_job);
+        let new_active_render_job = ActiveRenderJob::new(render_job);
 
-        self.scene_editor.set_active_render_job(&new_active_job);
+        self.scene_editor
+            .set_active_render_job(&new_active_render_job);
 
-        // Add the current active job to the queue of renders if possible
-        if let Some(active_render_job) = self.active_render_job.take() {
-            if let Ok(render_job) = Arc::try_unwrap(active_render_job.job) {
-                self.queued_render_jobs.push(render_job);
-            } else {
-                println!("More than one reference to the active render job, could not add back to the queue of jobs")
-            }
+        if let Some(active) = self.active_render_job.take() {
+            self.queued_render_jobs.push(active.unwrap_render_job());
         }
-        self.active_render_job = Some(ActiveRenderJob::new(new_active_job));
+
+        self.scene_editor
+            .set_active_render_job(&new_active_render_job);
+        self.active_render_job = Some(new_active_render_job);
     }
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {

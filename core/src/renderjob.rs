@@ -8,17 +8,17 @@ use std::{
 };
 
 use crate::{
-    base::UInt,
+    base::{bitmap::DataFormat, UInt},
     film::{Film, BLOCK_SIZE},
     renderer::TnkiEvent,
     samplers::{SamplerConfig, SamplerPlugin},
-    scene::{Scene, SceneConfig},
+    scene::{Scene, SceneConfig, SceneEdit},
     sceneparser::SceneParser,
     sensors::SensorPlugin,
 };
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::UiConfigurable;
+use crate::base::configparsing::ConfigurableUi;
 
 #[derive(Debug)]
 pub struct RenderJob {
@@ -29,7 +29,7 @@ pub struct RenderJob {
     /// The scene to render
     scene: Scene,
     /// The configuration of the scene to render
-    scene_config: SceneConfig,
+    scene_config: Option<SceneConfig>,
     /// Use single threaded? (debug)
     pub single_threaded: bool,
     /// The number of block times the sample count (only used to indicate progress)
@@ -61,7 +61,7 @@ impl RenderJob {
             scene_filename,
             output_filename,
             scene,
-            scene_config,
+            scene_config: Some(scene_config),
             single_threaded,
             num_blocks_samples,
             should_stop: Arc::new(AtomicBool::new(false)),
@@ -84,8 +84,16 @@ impl RenderJob {
         &self.scene
     }
 
-    pub fn scene_config(&self) -> &SceneConfig {
-        &self.scene_config
+    pub fn scene_config(&self) -> Option<&SceneConfig> {
+        self.scene_config.as_ref()
+    }
+
+    pub fn take_scene_config(&mut self) -> Option<SceneConfig> {
+        self.scene_config.take()
+    }
+
+    pub fn set_scene_config(&mut self, scene_config: SceneConfig) {
+        self.scene_config = Some(scene_config);
     }
 
     /// Get the number of blocks times max sample count (only suited for progress indication)
@@ -96,18 +104,6 @@ impl RenderJob {
     /// Sets the image output filename for the current render job
     pub fn set_output_filename(&mut self, output_filename: PathBuf) {
         self.output_filename = output_filename;
-    }
-
-    pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
-        match &mut self.scene_config.sampler {
-            SamplerConfig::Independent(config) => {
-                config.samples_per_progression = samples_per_progression
-            }
-        }
-
-        self.scene
-            .sampler
-            .set_samples_per_progression(samples_per_progression)
     }
 
     /// Reference to the scene's film
@@ -124,13 +120,19 @@ impl RenderJob {
 pub struct ActiveRenderJob {
     pub job: Arc<RenderJob>,
     handle: Option<JoinHandle<Result<TnkiEvent, TnkiEvent>>>,
+    scene_config: SceneConfig,
 }
 
 impl ActiveRenderJob {
-    pub fn new(render_job: Arc<RenderJob>) -> Self {
+    pub fn new(mut render_job: RenderJob) -> Self {
+        let scene_config = render_job
+            .take_scene_config()
+            .expect("The render job has no Scene Configuration!");
+
         ActiveRenderJob {
-            job: render_job,
+            job: Arc::new(render_job),
             handle: None,
+            scene_config,
         }
     }
 
@@ -139,6 +141,30 @@ impl ActiveRenderJob {
             handle: Some(handle),
             ..self
         }
+    }
+
+    /// Returns the interior job if no handle exists and only one mutable reference exists, otherwise panics
+    pub fn unwrap_render_job(self) -> RenderJob {
+        if self.handle.is_some() {
+            panic!("Tried unwrapping a render job with an active handle");
+        } else {
+            let render_job_res = Arc::try_unwrap(self.job);
+            match render_job_res {
+                Ok(mut render_job) => {
+                    render_job.set_scene_config(self.scene_config);
+                    render_job
+                }
+                Err(_) => panic!(
+                    "Tried unwrapping a render job with more than one mutable atomic reference"
+                ),
+            }
+        }
+    }
+
+    /// Returns a mutable reference to the underlying scene if there is only a single
+    /// strong reference to the render job. Otherwise, returns None
+    pub fn try_scene_mut(&mut self) -> Option<&mut Scene> {
+        Arc::get_mut(&mut self.job).map(|job| &mut job.scene)
     }
 
     pub fn set_handle(&mut self, handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>) {
@@ -162,20 +188,69 @@ impl ActiveRenderJob {
     pub fn film(&self) -> &Film {
         self.job.scene.sensor.film()
     }
+
+    pub fn scene_config(&self) -> &SceneConfig {
+        &self.scene_config
+    }
+
+    pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
+        if let Some(render_job) = Arc::get_mut(&mut self.job) {
+            match &mut self.scene_config.sampler {
+                SamplerConfig::Independent(config) => {
+                    config.samples_per_progression = samples_per_progression
+                }
+            }
+            render_job
+                .scene
+                .sampler
+                .set_samples_per_progression(samples_per_progression)
+        } else {
+            error!("Could not set the samples per progression : More than one mutable reference to the underlying job!");
+        }
+    }
+
+    /// Terminates the active render job by setting should_stop and joining.
+    /// This might block for a very small time while the render thread is joined if it wasn't stopped before
+    pub fn end_and_join(&mut self) {
+        self.job.set_should_stop(true);
+        // Join the thread to terminate the job
+        if let Some(handle) = self.handle.take() {
+            if let Ok(join_result) = handle.join() {
+                match join_result {
+                    Ok(TnkiEvent::RenderSuccess) => {}
+                    Err(TnkiEvent::RenderInterrupted) => warn!(
+                        "The render was interrupted, only a partial result will be written to disk"
+                    ),
+                    other => error!("Unspecified event handling for {:?}", other),
+                }
+            } else {
+                error!("Could not join active render job")
+            }
+        }
+    }
+
+    /// Write the content of the film to disk
+    pub fn write_bitmap(&self) {
+        info!("Writting {:?} to disk...", self.job.output_filename);
+        let mut bitmap = self.film().create_bitmap_from_film();
+        bitmap.write(
+            &self.job.output_filename,
+            self.film().output_format == DataFormat::Auto,
+        );
+
+        info!("Done!");
+    }
 }
 
 #[cfg(feature = "gui")]
-impl ActiveRenderJob {
-    pub fn update_and_configure(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) -> bool {
-        if let Some(job) = Arc::get_mut(&mut self.job) {
-            job.scene_config.configurable_ui(ui, ctx, &mut job.scene);
-
-            if job.scene.changed() {
-                job.scene.set_changed(false);
-                job.film_mut().clear();
-                return true;
-            }
-        }
-        false
+impl ConfigurableUi for ActiveRenderJob {
+    fn configurable_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::CtxRef,
+        scene_edits: &mut Vec<SceneEdit>,
+    ) -> bool {
+        self.scene_config.configurable_ui(ui, ctx, scene_edits);
+        !scene_edits.is_empty()
     }
 }

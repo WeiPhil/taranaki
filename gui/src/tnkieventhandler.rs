@@ -122,7 +122,6 @@ impl TnkiEventHandler {
             TnkiEvent::EndRenderJob => {
                 gui.end_active_render_job();
 
-                // Check if enough time passed to update the render texture again
                 if let Some(active_render_job) = gui.active_render_job() {
                     let event_loop_proxy = self.event_loop_proxy.clone();
                     let active_render_job_ref = active_render_job.clone();

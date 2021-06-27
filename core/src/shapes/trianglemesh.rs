@@ -14,7 +14,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
-    scene::{EmitterKey, Scene},
+    scene::{EmitterKey, Scene, SceneEdit},
     shapes::instance::InstanceConfig,
 };
 use core::panic;
@@ -25,7 +25,7 @@ use std::{fmt::Debug, path::PathBuf};
 use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::UiConfigurable;
+use crate::base::configparsing::ConfigurableUi;
 /// A Mesh composed of triangle shapes   
 #[derive(Clone)]
 pub struct TriangleMesh {
@@ -603,15 +603,15 @@ impl Debug for TriangleMesh {
 }
 
 #[cfg(feature = "gui")]
-impl UiConfigurable for TriangleMeshConfig {
+impl ConfigurableUi for TriangleMeshConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene: &mut crate::scene::Scene,
+        scene_edits: &mut Vec<SceneEdit>,
     ) -> bool {
         ui.label("I am a triangle mesh");
-        if self.bsdf.configurable_ui(ui, ctx, scene) {
+        if self.bsdf.configurable_ui(ui, ctx, scene_edits) {
             println!("The triangle mesh was changed");
         }
         ui.label(format!("{:}", self.filename.display()));

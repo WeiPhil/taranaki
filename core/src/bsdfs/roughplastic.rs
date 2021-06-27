@@ -20,11 +20,12 @@ use crate::{
     },
     gen_struct_config,
     samplers::{Sampler, SamplerPlugin},
+    scene::SceneEdit,
     textures::{Texture, TextureConfig, TexturePlugin},
 };
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::UiConfigurable;
+use crate::base::configparsing::ConfigurableUi;
 
 use std::fmt::Debug;
 #[derive(Clone)]
@@ -273,12 +274,12 @@ impl Debug for RoughPlastic {
 }
 
 #[cfg(feature = "gui")]
-impl UiConfigurable for RoughPlasticConfig {
+impl ConfigurableUi for RoughPlasticConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,
         _ctx: &egui::CtxRef,
-        _scene: &mut crate::scene::Scene,
+        _scene_edits: &mut Vec<SceneEdit>,
     ) -> bool {
         let mut update_parent = false;
         ui.heading("Rough Plastic");
