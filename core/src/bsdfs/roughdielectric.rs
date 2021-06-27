@@ -1,6 +1,6 @@
 use super::BsdfPlugin;
 
-use crate::base::configparsing::{ConfigStruct, TnkiConfigId};
+use crate::base::configparsing::{Configurable, TnkiConfigId};
 use crate::samplers::{Sampler, SamplerPlugin};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},

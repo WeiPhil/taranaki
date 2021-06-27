@@ -23,9 +23,7 @@ fn main() {
 
     info!("Running in CLI mode");
 
-    let should_stop = Arc::new(AtomicBool::new(false));
-    let should_stop_main = should_stop.clone();
-    let ctrlhandler_should_stop = should_stop.clone();
+    let ctrlhandler_should_stop = render_job.clone_should_stop();
 
     ctrlc::set_handler(move || {
         ctrlhandler_should_stop.store(true, AtomicOrdering::Relaxed);
@@ -41,9 +39,7 @@ fn main() {
     let render_job = Arc::new(render_job);
     let render_job_clone = render_job.clone();
     // Spawn the main rendering thread
-    let handle = std::thread::spawn(move || {
-        render(render_job_clone, should_stop, Some(render_progress), None)
-    });
+    let handle = std::thread::spawn(move || render(render_job_clone, Some(render_progress), None));
     let mut active_render_job = ActiveRenderJob::new(render_job).with_handle(handle);
 
     let pb = indicatif::ProgressBar::new(num_blocks_samples as u64);
@@ -60,7 +56,7 @@ fn main() {
         increment = processed - last_processed;
         last_processed = processed;
         pb.inc(increment as u64);
-        if should_stop_main.load(AtomicOrdering::Relaxed) || processed == num_blocks_samples {
+        if active_render_job.job.should_stop() || processed == num_blocks_samples {
             pb.finish_and_clear();
 
             let elapsed_time = pb.elapsed().as_secs();

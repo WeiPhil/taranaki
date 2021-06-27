@@ -1,8 +1,4 @@
 use futures::executor::ThreadPool;
-use std::{
-    sync::Arc,
-    sync::{atomic::AtomicBool, atomic::Ordering},
-};
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::{
     base::logger::{self, info},
@@ -35,15 +31,6 @@ fn main() {
     // window with the events_loop.
     let display = glium::Display::new(wb, cb, &event_loop).unwrap();
 
-    let render_should_stop = Arc::new(AtomicBool::new(false));
-
-    let ctrlhandler_should_stop = render_should_stop.clone();
-
-    ctrlc::set_handler(move || {
-        ctrlhandler_should_stop.store(true, Ordering::Relaxed);
-    })
-    .unwrap();
-
     let initial_render_jobs = if let Some(render_job) = render_job {
         vec![render_job]
     } else {
@@ -61,8 +48,13 @@ fn main() {
     // Async Executor setup
     let executor = ThreadPool::new().unwrap();
     let event_loop_proxy = event_loop.create_proxy();
-    let tnki_event_handler =
-        TnkiEventHandler::new(event_loop_proxy.clone(), render_should_stop.clone());
+    let tnki_event_handler = TnkiEventHandler::new(event_loop_proxy.clone());
+
+    let ctrlc_event_loop_proxy = event_loop_proxy.clone();
+    ctrlc::set_handler(move || {
+        ctrlc_event_loop_proxy.send_event(TnkiEvent::Exit).ok();
+    })
+    .unwrap();
 
     // Uncomment for FPS count
     // let mut time = Instant::now();

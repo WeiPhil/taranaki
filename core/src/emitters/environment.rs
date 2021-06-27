@@ -6,7 +6,7 @@ use crate::{
     base::{
         bbox::Bbox3f,
         bitmap::{from_data_format, DataFormat},
-        configparsing::ConfigStruct,
+        configparsing::Configurable,
         mipmap::Mipmap,
         ray::Ray,
         records::Measure,

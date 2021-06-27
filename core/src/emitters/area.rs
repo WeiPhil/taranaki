@@ -11,7 +11,7 @@ use crate::{
         vector::*,
     },
     base::{
-        configparsing::ConfigStruct,
+        configparsing::Configurable,
         records::{DirectLightRecord, Measure, PositionRecord},
     },
     emitters::EmitterPlugin,

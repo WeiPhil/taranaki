@@ -6,7 +6,7 @@ use crate::{
         bitmap::DataFormat,
         configparsing::{
             variants::{array2f_or_float, texture_or_reflectance_spectrum},
-            ConfigStruct, TnkiConfigId,
+            Configurable, TnkiConfigId,
         },
         frame::Frame,
         microfacet::MicrofacetDistributionPlugin,

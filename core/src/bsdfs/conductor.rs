@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         configparsing::{
-            variants::texture_or_reflectance_spectrum, ConfigStruct, TnkiConfigId,
+            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId,
         },
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},

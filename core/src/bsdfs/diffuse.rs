@@ -2,7 +2,7 @@ use super::BsdfPlugin;
 use crate::{
     base::{
         bitmap::DataFormat,
-        configparsing::{variants::texture_or_reflectance_spectrum, ConfigStruct, TnkiConfigId},
+        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         records::{BsdfLobe, BsdfRecord, Measure},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},

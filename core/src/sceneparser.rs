@@ -15,7 +15,7 @@ impl SceneParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn parse_scene_from_file(filename: &Path) -> Scene {
+    pub fn parse_scene_from_file(filename: &Path) -> (Scene, SceneConfig) {
         info!("Loading scene from {:?}..", &filename);
 
         let toml_string =
@@ -33,6 +33,7 @@ impl SceneParser {
         .expect("Could not set new working directory");
 
         let config: SceneConfig = toml::from_str(&toml_string).unwrap();
+        let scene_config = config.clone();
         let scene_name = config.name.clone();
 
         let scene = Scene::new(config, filename.to_path_buf());
@@ -48,7 +49,7 @@ impl SceneParser {
         }
         debug!("\n{:#?}", scene);
 
-        scene
+        (scene, scene_config)
     }
 
     /**

@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         color,
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         records::ItsRecord,
         spectrum::{Spectrum, Zero},

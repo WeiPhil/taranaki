@@ -1,5 +1,5 @@
 use super::BsdfPlugin;
-use crate::base::configparsing::ConfigStruct;
+use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
 use crate::samplers::SamplerPlugin;

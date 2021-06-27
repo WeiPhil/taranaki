@@ -1,7 +1,10 @@
-use std::{sync::Arc, thread};
+use std::sync::Arc;
 
 use glium::glutin::event_loop::EventLoopProxy;
-use taranaki_core::{renderer::TnkiEvent, renderjob::ActiveRenderJob, scene::Scene};
+use taranaki_core::{
+    renderer::TnkiEvent,
+    renderjob::{ActiveRenderJob, RenderJob},
+};
 
 pub struct SceneEditor {
     scene_config_text: String,
@@ -22,10 +25,8 @@ impl SceneEditor {
         self.editor_visible = visible;
     }
 
-    pub fn set_active_scene(&mut self, scene: &Scene) {
-        if let Some(config) = scene.config() {
-            self.scene_config_text = toml::to_string_pretty(config).unwrap();
-        }
+    pub fn set_active_render_job(&mut self, active_render_job: &Arc<RenderJob>) {
+        self.scene_config_text = toml::to_string_pretty(active_render_job.scene_config()).unwrap();
     }
 
     pub fn update(
@@ -37,6 +38,7 @@ impl SceneEditor {
         let editor_text = &mut self.scene_config_text;
         let editor_visible = &mut self.editor_visible;
         let preview_edits = &mut self.preview_edits;
+
         egui::Window::new("Scene Editor")
             .open(editor_visible)
             .resizable(true)
@@ -56,19 +58,8 @@ impl SceneEditor {
                         );
                     });
                     if let Some(active) = &mut active_render_job {
-                        if *preview_edits {
-                            let handle_option = active.take_handle();
-                            thread::spawn(move || handle_option.map(|handle| handle.join()));
-                        }
-                        let mut update_scene = false;
-                        Arc::get_mut(&mut active.job).map(|job| {
-                            job.scene.update(ui, ctx);
-                            if job.scene.changed() {
-                                update_scene = true;
-                                job.scene.set_changed(false);
-                                job.film_mut().clear();
-                            }
-                        });
+                        let update_scene = active.update_and_configure(ui, ctx);
+
                         if *preview_edits && update_scene {
                             event_loop_proxy
                                 .send_event(TnkiEvent::StartRenderJob(active.job.clone()))

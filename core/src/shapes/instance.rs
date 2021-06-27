@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},

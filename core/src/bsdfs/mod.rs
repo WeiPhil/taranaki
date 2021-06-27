@@ -18,7 +18,7 @@ pub use self::{
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         spectrum::Spectrum,
         Float,
     },
@@ -28,7 +28,7 @@ use crate::{
 use std::fmt::Debug;
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigUi;
+use crate::base::configparsing::UiConfigurable;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]
@@ -61,7 +61,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Sellmeier as "sellmeier" : SellmeierConfig,
 });
 
-impl ConfigStruct for BsdfConfig {
+impl Configurable for BsdfConfig {
     fn id(&self) -> TnkiConfigId {
         match &self {
             BsdfConfig::Dielectric(config) => config.id(),
@@ -117,7 +117,7 @@ pub trait BsdfPlugin {
 }
 
 #[cfg(feature = "gui")]
-impl ConfigUi for BsdfConfig {
+impl UiConfigurable for BsdfConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,

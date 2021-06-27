@@ -3,7 +3,7 @@ use crate::{
     base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::{
         bitmap::DataFormat,
-        configparsing::ConfigStruct,
+        configparsing::Configurable,
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
@@ -24,7 +24,7 @@ use crate::{
 };
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigUi;
+use crate::base::configparsing::UiConfigurable;
 
 use std::fmt::Debug;
 #[derive(Clone)]
@@ -273,7 +273,7 @@ impl Debug for RoughPlastic {
 }
 
 #[cfg(feature = "gui")]
-impl ConfigUi for RoughPlasticConfig {
+impl UiConfigurable for RoughPlasticConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,

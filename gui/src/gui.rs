@@ -41,7 +41,7 @@ impl Gui {
             .pop()
             .map(|job| ActiveRenderJob::new(Arc::new(job)));
         if let Some(active) = &active_render_job {
-            scene_editor.set_active_scene(&active.job.scene)
+            scene_editor.set_active_render_job(&active.job)
         }
 
         // Creates the frame that will display our render
@@ -271,8 +271,8 @@ impl Gui {
                         ui.set_enabled(!is_job_running);
                         if let Some(active) = self.active_render_job.as_mut() {
                             let mut samples_per_progression =
-                                active.job.scene.sampler.samples_per_progression();
-                            let sample_count = active.job.scene.sampler.sample_count();
+                                active.job.scene().sampler.samples_per_progression();
+                            let sample_count = active.job.scene().sampler.sample_count();
 
                             ui.horizontal(|ui| {
                                 ui.label("Samples per progression: ").on_hover_text(
@@ -284,9 +284,7 @@ impl Gui {
                                         .clamp_range(1..=sample_count),
                                 );
                                 if let Some(render_job) = Arc::get_mut(&mut active.job) {
-                                    render_job
-                                        .scene
-                                        .set_samples_per_progression(samples_per_progression);
+                                    render_job.set_samples_per_progression(samples_per_progression);
                                 }
                             });
                         }
@@ -344,6 +342,7 @@ impl Gui {
     /// Ends the active job and write the result to disk
     pub fn end_active_render_job(&mut self) {
         if let Some(active) = self.active_render_job.as_mut() {
+            active.job.set_should_stop(true);
             // Join the thread to terminate the job
             if let Some(handle) = active.take_handle() {
                 if let Ok(join_result) = handle.join() {
@@ -455,7 +454,7 @@ impl Gui {
         let new_active_job = Arc::new(self.queued_render_jobs.remove(queued_render_job_idx));
 
         // Replace the reference in the scene editor (ideally putting down the strong reference count to 1)
-        self.scene_editor.set_active_scene(&new_active_job.scene);
+        self.scene_editor.set_active_render_job(&new_active_job);
         if let Some(Ok(render_job)) = self
             .active_render_job
             .take()
@@ -497,7 +496,7 @@ impl Gui {
     pub fn add_render_job_as_active(&mut self, render_job: RenderJob) {
         let new_active_job = Arc::new(render_job);
 
-        self.scene_editor.set_active_scene(&new_active_job.scene);
+        self.scene_editor.set_active_render_job(&new_active_job);
 
         // Add the current active job to the queue of renders if possible
         if let Some(active_render_job) = self.active_render_job.take() {

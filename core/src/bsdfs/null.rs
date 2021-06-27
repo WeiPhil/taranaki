@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::Float,
     base::{
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         spectrum::{Spectrum, Zero},
     },
     gen_struct_config,

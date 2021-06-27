@@ -1,11 +1,3 @@
-use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-    thread::JoinHandle,
-};
-
 use futures::executor::ThreadPool;
 use glium::{glutin::event_loop::ControlFlow, glutin::event_loop::EventLoopProxy, Display};
 use taranaki_core::{
@@ -17,18 +9,11 @@ use crate::gui::Gui;
 
 pub struct TnkiEventHandler {
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
-    render_should_stop: Arc<AtomicBool>,
 }
 
 impl TnkiEventHandler {
-    pub fn new(
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
-        render_should_stop: Arc<AtomicBool>,
-    ) -> TnkiEventHandler {
-        TnkiEventHandler {
-            event_loop_proxy,
-            render_should_stop,
-        }
+    pub fn new(event_loop_proxy: EventLoopProxy<TnkiEvent>) -> TnkiEventHandler {
+        TnkiEventHandler { event_loop_proxy }
     }
 
     pub fn handle_gui_event(
@@ -115,75 +100,59 @@ impl TnkiEventHandler {
             }
             TnkiEvent::StartRenderJob(render_job) => {
                 // Make sure we reset the stop flag
-                self.render_should_stop.store(false, Ordering::Relaxed);
+                render_job.set_should_stop(false);
 
-                let render_should_stop = self.render_should_stop.clone();
                 let event_loop_proxy = self.event_loop_proxy.clone();
 
-                let render_job_handle = std::thread::spawn(move || {
-                    render(render_job, render_should_stop, None, Some(event_loop_proxy))
-                });
+                let render_job_handle =
+                    std::thread::spawn(move || render(render_job, None, Some(event_loop_proxy)));
                 gui.set_active_render_job_running(render_job_handle);
             }
             TnkiEvent::PreviewRenderJob(preview_render_job) => {
                 // Make sure we reset the stop flag
-                self.render_should_stop.store(false, Ordering::Relaxed);
+                preview_render_job.set_should_stop(false);
 
-                let render_should_stop = self.render_should_stop.clone();
                 let event_loop_proxy = self.event_loop_proxy.clone();
 
                 let render_job_handle = std::thread::spawn(move || {
-                    render(
-                        preview_render_job,
-                        render_should_stop,
-                        None,
-                        Some(event_loop_proxy),
-                    )
+                    render(preview_render_job, None, Some(event_loop_proxy))
                 });
                 gui.set_active_render_job_running(render_job_handle);
             }
             TnkiEvent::EndRenderJob => {
-                self.render_should_stop.store(true, Ordering::Relaxed);
+                gui.end_active_render_job();
 
-                if let Some(film) = gui.active_film() {
+                // Check if enough time passed to update the render texture again
+                if let Some(active_render_job) = gui.active_render_job() {
+                    let event_loop_proxy = self.event_loop_proxy.clone();
+                    let active_render_job_ref = active_render_job.clone();
                     // Do a last (blocking) read of the film without try_lock
-                    // to guarantee a correct framebuffer
-                    let texture_data = film
-                        .pixel_data()
-                        .iter()
-                        .flat_map(|pixel| {
-                            let pixel = pixel.read();
-                            vec![
-                                pixel.radiance_estimate.x as f32,
-                                pixel.radiance_estimate.y as f32,
-                                pixel.radiance_estimate.z as f32,
-                                pixel.filter_weights as f32,
-                            ]
-                        })
-                        .collect::<Vec<f32>>();
+                    executor.spawn_ok(async move {
+                        let texture_data = active_render_job_ref
+                            .film()
+                            .pixel_data()
+                            .iter()
+                            .flat_map(|pixel| {
+                                let pixel = pixel.read();
+                                vec![
+                                    pixel.radiance_estimate.x as f32,
+                                    pixel.radiance_estimate.y as f32,
+                                    pixel.radiance_estimate.z as f32,
+                                    pixel.filter_weights as f32,
+                                ]
+                            })
+                            .collect::<Vec<f32>>();
 
-                    let render_texture = glium::texture::Texture2d::with_format(
-                        display,
-                        glium::texture::RawImage2d::from_raw_rgba(
-                            texture_data,
-                            (film.resolution.x as u32, film.resolution.y as u32),
-                        ),
-                        glium::texture::UncompressedFloatFormat::F32F32F32F32,
-                        glium::texture::MipmapsOption::NoMipmap,
-                    )
-                    .unwrap();
-
-                    gui.update_render_frame(render_texture);
+                        event_loop_proxy
+                            .send_event(TnkiEvent::TextureUpdate(texture_data))
+                            .ok();
+                    });
                 }
 
-                gui.end_active_render_job();
                 display.gl_window().window().request_redraw();
             }
             TnkiEvent::Exit => {
-                self.render_should_stop.store(true, Ordering::Relaxed);
-                gui.take_active_render_job()
-                    .as_mut()
-                    .map(|active| active.take_handle().map(JoinHandle::join));
+                gui.end_active_render_job();
                 *control_flow = ControlFlow::Exit;
             }
             TnkiEvent::RenderInterrupted => todo!(),

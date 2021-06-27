@@ -1,7 +1,7 @@
 use super::BsdfPlugin;
 use crate::{
     base::{
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},

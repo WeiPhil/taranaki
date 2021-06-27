@@ -1,4 +1,4 @@
-use crate::base::configparsing::ConfigStruct;
+use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
 use crate::{base::ray::ShadowRay, emitters::EmitterConfig};

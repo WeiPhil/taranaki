@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         bitmap::DataFormat,
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::reflect_around,
         records::ItsRecord,

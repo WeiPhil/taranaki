@@ -7,7 +7,7 @@ use crate::{
         records::{DirectLightRecord, Measure, PositionRecord},
     },
     base::{
-        configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, ConfigStruct},
+        configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, Configurable},
         ray::Ray,
         spectrum::{rgb::RgbSpectrum, Spectrum},
         vector::*,

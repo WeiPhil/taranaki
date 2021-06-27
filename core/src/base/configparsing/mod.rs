@@ -7,15 +7,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 pub struct TnkiConfigId(usize);
 
-pub trait ConfigStruct {
+/// A trait that can be implemented to provide a unique id to Configuration structures.
+/// This can also be used for enums that only contain Configurable(s)
+/// Note that all structures generated through the generation macros automatically implement this trait
+pub trait Configurable {
     fn id(&self) -> TnkiConfigId;
 }
 
-pub trait AnyConfigStruct: std::any::Any + ConfigStruct {}
-
 /// A trait that can be implemented to provide a configurable user interface when a gui is used
 #[cfg(feature = "gui")]
-pub trait ConfigUi {
+pub trait UiConfigurable {
     /// Updates the ui and the passed scene file if the configuration changed.
     /// If the return value is true the caller needs to update the scene because of the change
     /// This is helpfull when the caller has control over the underlying data, e.g. a BsdfPlugin
@@ -103,7 +104,7 @@ macro_rules! gen_struct_config {
             }
         }
 
-        impl crate::base::configparsing::ConfigStruct for $configstructname{
+        impl crate::base::configparsing::Configurable for $configstructname{
             fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 self.id
             }
@@ -157,7 +158,7 @@ macro_rules! gen_struct_config {
             }
         }
 
-        impl crate::base::configparsing::ConfigStruct for $configstructname{
+        impl crate::base::configparsing::Configurable for $configstructname{
             fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 self.id
             }
@@ -217,7 +218,7 @@ macro_rules! gen_struct_config {
             }
         }
 
-        impl crate::base::configparsing::ConfigStruct for $configstructname{
+        impl crate::base::configparsing::Configurable for $configstructname{
             pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 self.id
             }
@@ -265,7 +266,7 @@ macro_rules! gen_struct_config {
             }
         }
 
-        impl crate::base::configparsing::ConfigStruct for $configstructname{
+        impl crate::base::configparsing::Configurable for $configstructname{
             fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 self.id
             }

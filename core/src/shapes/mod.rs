@@ -18,7 +18,7 @@ use crate::{
 };
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigUi;
+use crate::base::configparsing::UiConfigurable;
 
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
@@ -281,7 +281,7 @@ impl ShapePlugin for ShapeRef<'_> {
 }
 
 #[cfg(feature = "gui")]
-impl ConfigUi for ShapeConfig {
+impl UiConfigurable for ShapeConfig {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,

@@ -3,7 +3,7 @@ use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{ConfigStruct, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         spectrum::Spectrum,
         Float,

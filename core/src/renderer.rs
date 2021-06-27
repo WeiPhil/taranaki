@@ -13,14 +13,12 @@ use crate::{
 use glutin::event_loop::EventLoopProxy;
 use log::info;
 use rayon::prelude::*;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 pub struct Renderer {
     /// The render job to execute.
     /// We use an Arc to allow convenient read-only access from other threads
     pub render_job: Arc<RenderJob>,
-    /// Indicates if the main thread requested the render to stop
-    pub should_stop: Arc<AtomicBool>,
     /// A simple progress sender (number of blocks completeded * samples count per block)
     cli_progress: Option<Arc<AtomicUsize>>,
     // An optional event sender when the gui is used with the renderer
@@ -47,13 +45,11 @@ pub enum TnkiEvent {
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
 pub fn render(
     render_job: Arc<RenderJob>,
-    should_stop: Arc<AtomicBool>,
     cli_progress: Option<Arc<AtomicUsize>>,
     proxy: Option<EventLoopProxy<TnkiEvent>>,
 ) -> Result<TnkiEvent, TnkiEvent> {
     let renderer = Renderer {
         render_job,
-        should_stop,
         cli_progress,
     };
 
@@ -184,7 +180,7 @@ impl Renderer {
 
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
-                if self.should_stop.load(AtomicOrdering::Relaxed) {
+                if self.render_job.should_stop() {
                     return Err(TnkiEvent::RenderInterrupted);
                 }
             }
@@ -200,10 +196,10 @@ impl Renderer {
     }
 
     pub fn scene(&self) -> &Scene {
-        &self.render_job.scene
+        &self.render_job.scene()
     }
 
     pub fn film(&self) -> &Film {
-        self.render_job.scene.sensor.film()
+        self.render_job.film()
     }
 }

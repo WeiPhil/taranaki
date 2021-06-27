@@ -2,7 +2,7 @@ use crate::{
     base::{
         bbox::Bbox3f,
         configparsing::{
-            variants::illuminant_rgb_or_rgb_spectrum_config, ConfigStruct, TnkiConfigId,
+            variants::illuminant_rgb_or_rgb_spectrum_config, Configurable, TnkiConfigId,
         },
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
