@@ -3,7 +3,7 @@ name = "Ajax ambient occlusion"
 
 [sampler]
 type = "independent"
-sample_count = 1
+sample_count = 128
 
 [integrator]
 type = "path"
@@ -13,7 +13,7 @@ rr_start_depth = 3
 [sensor]
 type = "perspective"
 to_world = [
-  { type = "lookat", origin = [-65.6055, 47.5762, 24.3583], target = [-64.8161, 47.2211, 23.8576], up = [0.299858, 0.934836, -0.190177] },
+  { type="lookat", origin=[-65.6055, 47.5762, 24.3583], target=[-64.8161, 47.2211, 23.8576], up=[0.299858, 0.934836, -0.190177] },
 ]
 fov = 30.0
 

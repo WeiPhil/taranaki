@@ -16,12 +16,15 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use slab::Slab;
-use std::{collections::HashMap, fmt::Debug, path::PathBuf};
+use std::{fmt::Debug, path::PathBuf};
 
 #[cfg(feature = "gui")]
 use crate::base::configparsing::ConfigurableUi;
 
-pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId) -> ()>;
+#[cfg(feature = "gui")]
+use std::collections::HashMap;
+
+pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId)>;
 
 pub type ShapeSlab = Slab<Shape>;
 pub type EmitterSlab = Slab<Emitter>;

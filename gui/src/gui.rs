@@ -350,9 +350,9 @@ impl Gui {
             if active.is_running() {
                 active.end_and_join();
                 active.write_bitmap();
-                // Clear progress quads
-                self.render_frame.progress_quads_transforms.clear();
             }
+            // Clear progress quads
+            self.render_frame.progress_quads_transforms.clear();
         }
     }
 

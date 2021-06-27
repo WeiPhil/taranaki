@@ -44,7 +44,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
         let mut depth = 1;
 
         // First intersection with the scene stored in an option
-        let mut next_its = scene.ray_intersect(&ray);
+        let mut next_its = scene.ray_intersect(ray);
         let mut its;
         // If we directly hit an emitter should we account for the emitted radiance?
         let mut query_emitted_radiance = true;
@@ -55,7 +55,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             // If no intersection was found we might still hit an environment map
             if next_its.is_none() {
                 if query_emitted_radiance {
-                    if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(&ray) {
+                    if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                         incident_rad += throughput * emitter_value;
                     }
                 }
@@ -72,7 +72,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, ray);
                 }
             }
 
@@ -129,7 +129,7 @@ impl SamplingIntegratorPlugin for PathNeeIntegrator {
             }
 
             // Get the next possible intersection
-            next_its = scene.ray_intersect(&ray);
+            next_its = scene.ray_intersect(ray);
 
             // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in the recursive call
             query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();

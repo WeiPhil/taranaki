@@ -10,7 +10,7 @@ use taranaki_core::{
 
 use std::{
     sync::{
-        atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering},
+        atomic::{AtomicUsize, Ordering as AtomicOrdering},
         Arc,
     },
     thread, time,
@@ -36,11 +36,11 @@ fn main() {
     // Compute total number of blocks
     let num_blocks_samples = render_job.num_blocks_samples();
 
-    let render_job = Arc::new(render_job);
-    let render_job_clone = render_job.clone();
+    let mut active_render_job = ActiveRenderJob::new(render_job);
+    let render_job_clone = active_render_job.job.clone();
     // Spawn the main rendering thread
     let handle = std::thread::spawn(move || render(render_job_clone, Some(render_progress), None));
-    let mut active_render_job = ActiveRenderJob::new(render_job).with_handle(handle);
+    active_render_job.set_handle(handle);
 
     let pb = indicatif::ProgressBar::new(num_blocks_samples as u64);
     pb.set_style(

@@ -24,12 +24,17 @@ use crate::{
     },
     gen_enum_config,
     samplers::Sampler,
-    scene::{Scene, SceneEdit},
 };
-use std::{collections::HashMap, fmt::Debug};
+use std::fmt::Debug;
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigurableUi;
+use crate::{
+    base::configparsing::ConfigurableUi,
+    scene::{Scene, SceneEdit},
+};
+
+#[cfg(feature = "gui")]
+use std::collections::HashMap;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]

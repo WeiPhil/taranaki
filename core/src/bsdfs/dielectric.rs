@@ -91,14 +91,14 @@ impl BsdfPlugin for Dielectric {
                 fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
             // We evaluate the reflection/refraction based on which hemisphere both directions are
-            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
-                if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
+            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
+                if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
                     Spectrum::repeat(fresnel)
                 } else {
                     Spectrum::zero()
                 }
             } else {
-                if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(&wo) - 1.0).abs()
+                if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(wo) - 1.0).abs()
                     > 1e-3
                 {
                     /*
@@ -135,14 +135,14 @@ impl BsdfPlugin for Dielectric {
                 fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
             // We evaluate the reflection/refraction based on which hemisphere both directions are
-            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
-                if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
+            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
+                if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
                     fresnel
                 } else {
                     0.0
                 }
             } else {
-                if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(&wo) - 1.0).abs()
+                if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(wo) - 1.0).abs()
                     > 1e-3
                 {
                     1.0 - fresnel

@@ -115,7 +115,7 @@ impl LightHierarchy {
     fn uniform_emitter_pdf(&self, sampler: &mut Sampler) -> (&Emitter, Float) {
         let idx = sampler.in_range(0..self.emitters.len());
         (
-            unsafe { &self.emitters.get_unchecked(self.emitter_keys[idx]) },
+            unsafe { self.emitters.get_unchecked(self.emitter_keys[idx]) },
             1.0 / self.emitters.len() as Float,
         )
     }
@@ -159,7 +159,7 @@ impl LightHierarchy {
      */
     pub fn eval_environment(&self, ray: &Ray) -> Option<(Spectrum, &Emitter)> {
         if let Some(env) = self.env_emitter.and_then(|key| self.emitters.get(key)) {
-            let emitter_value = env.emitted_radiance(&ray);
+            let emitter_value = env.emitted_radiance(ray);
             if !emitter_value.is_zero() {
                 Some((emitter_value, env))
             } else {
@@ -177,7 +177,7 @@ impl LightHierarchy {
         let sampled_emitter_pdf = direct_light_rec
             .emitter
             .unwrap()
-            .pdf_direct(&direct_light_rec, scene);
+            .pdf_direct(direct_light_rec, scene);
 
         assert!(sampled_emitter_pdf.is_finite());
 

@@ -115,7 +115,7 @@ impl PartialOrd for BboxEdge {
 
 impl Ord for BboxEdge {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.partial_cmp(&other).unwrap()
+        self.partial_cmp(other).unwrap()
     }
 }
 
@@ -660,9 +660,9 @@ impl KdTree {
         let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
         match shape {
             Shape::Instance(instance) => {
-                instance.ray_intersect_instance(prim_idx, &ray, &self.shapes)
+                instance.ray_intersect_instance(prim_idx, ray, &self.shapes)
             }
-            _ => shape.ray_intersect(prim_idx, &ray),
+            _ => shape.ray_intersect(prim_idx, ray),
         }
     }
 
@@ -830,7 +830,7 @@ impl KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if self.shape_shadow_ray_intersect(shape_idx, prim_idx, &ray) {
+                        if self.shape_shadow_ray_intersect(shape_idx, prim_idx, ray) {
                             return true;
                         }
                     } else {
@@ -839,7 +839,7 @@ impl KdTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if self.shape_shadow_ray_intersect(shape_idx, prim_idx, &ray) {
+                            if self.shape_shadow_ray_intersect(shape_idx, prim_idx, ray) {
                                 return true;
                             }
                         }

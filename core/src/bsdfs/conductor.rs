@@ -3,9 +3,7 @@ use super::BsdfPlugin;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{
-            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId,
-        },
+        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -57,8 +55,8 @@ impl BsdfPlugin for Conductor {
             bsdf_rec.eta = 1.0;
             fresnel_complex_exact(
                 Frame::cos_theta(&bsdf_rec.wi),
-                &self.eta.eval(&bsdf_rec.its),
-                &self.kappa.eval(&bsdf_rec.its),
+                &self.eta.eval(bsdf_rec.its),
+                &self.kappa.eval(bsdf_rec.its),
             )
         }
     }
@@ -68,15 +66,15 @@ impl BsdfPlugin for Conductor {
             // The evaluation can only be non-zero if we explicitely requested for the discrete measure
             if bsdf_rec.measure != Measure::Dirac
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(&wo) <= 0.0
-                || (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3
+                || Frame::cos_theta(wo) <= 0.0
+                || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
             {
                 Spectrum::zero()
             } else {
                 fresnel_complex_exact(
                     Frame::cos_theta(&bsdf_rec.wi),
-                    &self.eta.eval(&bsdf_rec.its),
-                    &self.kappa.eval(&bsdf_rec.its),
+                    &self.eta.eval(bsdf_rec.its),
+                    &self.kappa.eval(bsdf_rec.its),
                 )
             }
         } else {
@@ -89,8 +87,8 @@ impl BsdfPlugin for Conductor {
             // The pdf can only be non-zero if we explicitely requested for the discrete measure
             if bsdf_rec.measure != Measure::Dirac
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(&wo) <= 0.0
-                || (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3
+                || Frame::cos_theta(wo) <= 0.0
+                || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
             {
                 0.0
             } else {
@@ -116,8 +114,8 @@ impl BsdfPlugin for Conductor {
             (
                 fresnel_complex_exact(
                     Frame::cos_theta(&bsdf_rec.wi),
-                    &self.eta.eval(&bsdf_rec.its),
-                    &self.kappa.eval(&bsdf_rec.its),
+                    &self.eta.eval(bsdf_rec.its),
+                    &self.kappa.eval(bsdf_rec.its),
                 ),
                 1.0,
             )

@@ -19,7 +19,7 @@ pub enum MicrofacetDistribution {
  * "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs, Eric Heitz JCGT 2014"
 */
 fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
-    let inv_sin_theta_sqr = 1.0 / Frame::sin_theta_sqr(&w);
+    let inv_sin_theta_sqr = 1.0 / Frame::sin_theta_sqr(w);
 
     if (alpha_x - alpha_y).abs() < Float::EPSILON || inv_sin_theta_sqr <= 0.0 {
         return alpha_x;
@@ -51,16 +51,16 @@ pub trait MicrofacetDistributionPlugin {
 
     /// Returns the probability of sampling the visible microfacet normal m
     fn pdf(&self, wi: &Vector3f, m: &Normal3f) -> Float {
-        if Frame::cos_theta(&wi) == 0.0 {
+        if Frame::cos_theta(wi) == 0.0 {
             0.0
         } else {
-            self.smith_g1(&wi, &m) * wi.dot(&m).abs() * self.eval(m) / Frame::cos_theta(&wi).abs()
+            self.smith_g1(wi, m) * wi.dot(m).abs() * self.eval(m) / Frame::cos_theta(wi).abs()
         }
     }
 
     /// Returns the probability of sampling a microfacet normal m
     fn pdf_naive(&self, m: &Normal3f) -> Float {
-        self.eval(&m) * Frame::cos_theta(&m)
+        self.eval(m) * Frame::cos_theta(m)
     }
 
     /// Computes the Smith function for a vector w and microfacet normal m
@@ -68,7 +68,7 @@ pub trait MicrofacetDistributionPlugin {
 
     /// Returns the shadow-masking function for given incident, outgoing directions and microfact normal
     fn shadow_masking(&self, wi: &Vector3f, wo: &Vector3f, m: &Vector3f) -> Float {
-        self.smith_g1(&wi, &m) * self.smith_g1(&wo, &m)
+        self.smith_g1(wi, m) * self.smith_g1(wo, m)
     }
 
     /// Returns wether the distribution is isotropic
@@ -169,11 +169,11 @@ impl BeckmannDistribtion {
 */
 impl MicrofacetDistributionPlugin for BeckmannDistribtion {
     fn eval(&self, m: &Normal3f) -> Float {
-        if Frame::cos_theta(&m) <= 0.0 {
+        if Frame::cos_theta(m) <= 0.0 {
             return 0.0;
         }
 
-        let cos_theta_sqr = Frame::cos_theta_sqr(&m);
+        let cos_theta_sqr = Frame::cos_theta_sqr(m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)
             + (m.y * m.y) / (self.alpha_y * self.alpha_y))
             / cos_theta_sqr;
@@ -182,7 +182,7 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
             / (PI * self.alpha_x * self.alpha_y * cos_theta_sqr * cos_theta_sqr);
 
         // Avoid numerical issues
-        if val * Frame::cos_theta(&m) < 1e-20 {
+        if val * Frame::cos_theta(m) < 1e-20 {
             0.0
         } else {
             val
@@ -259,10 +259,10 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
 
     // Smith's accurate rational approximation from "Walter et al. , EGSR 2007"
     fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
-        let abs_tan_theta = Frame::tan_theta(&w).abs();
+        let abs_tan_theta = Frame::tan_theta(w).abs();
 
         // we check the sign or if one is zero
-        if m.dot(&w) * Frame::cos_theta(&w) <= 0.0 {
+        if m.dot(w) * Frame::cos_theta(w) <= 0.0 {
             return 0.0;
         }
 
@@ -270,7 +270,7 @@ impl MicrofacetDistributionPlugin for BeckmannDistribtion {
             return 1.0;
         }
 
-        let alpha = projected_roughness(&w, self.alpha_x, self.alpha_y);
+        let alpha = projected_roughness(w, self.alpha_x, self.alpha_y);
 
         let a = 1.0 / (alpha * abs_tan_theta);
 
@@ -310,7 +310,7 @@ impl GgxDistribution {
 */
 impl MicrofacetDistributionPlugin for GgxDistribution {
     fn eval(&self, m: &Normal3f) -> Float {
-        let cos_theta_sqr = Frame::cos_theta(&m) * Frame::cos_theta(&m);
+        let cos_theta_sqr = Frame::cos_theta(m) * Frame::cos_theta(m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)
             + (m.y * m.y) / (self.alpha_y * self.alpha_y))
             / cos_theta_sqr;
@@ -377,10 +377,10 @@ impl MicrofacetDistributionPlugin for GgxDistribution {
     }
 
     fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
-        let abs_tan_theta = Frame::tan_theta(&w).abs();
+        let abs_tan_theta = Frame::tan_theta(w).abs();
 
         // we check the sign or if one is zero
-        if m.dot(&w) * Frame::cos_theta(&w) <= 0.0 {
+        if m.dot(w) * Frame::cos_theta(w) <= 0.0 {
             return 0.0;
         }
 
@@ -388,7 +388,7 @@ impl MicrofacetDistributionPlugin for GgxDistribution {
             return 1.0;
         }
 
-        let alpha = projected_roughness(&w, self.alpha_x, self.alpha_y);
+        let alpha = projected_roughness(w, self.alpha_x, self.alpha_y);
 
         let root = alpha * abs_tan_theta;
         2.0 / (1.0 + (1.0 as Float).hypot(root))

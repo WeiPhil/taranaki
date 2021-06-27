@@ -197,7 +197,7 @@ impl BitmapStorage {
         .contains(&data_format));
 
         BitmapStorage {
-            data: data.iter().flat_map(|v| v).cloned().collect(),
+            data: data.iter().flatten().cloned().collect(),
             resolution,
             data_format: DataFormat::Rgba,
             element_size: DataFormat::Rgba.element_size(),
@@ -233,15 +233,15 @@ impl BitmapStorage {
             .map(|ext| ext == "exr")
             .unwrap_or(false)
         {
-            BitmapStorage::load_exr(&filename, data_format)
+            BitmapStorage::load_exr(filename, data_format)
         } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
-            BitmapStorage::load_hdr(&filename, data_format)
+            BitmapStorage::load_hdr(filename, data_format)
         } else if filename
             .extension()
             .map(one_of_png_gif_jpg_tiff)
             .unwrap_or(false)
         {
-            BitmapStorage::load_png_gif_jpg_tiff(&filename, data_format)
+            BitmapStorage::load_png_gif_jpg_tiff(filename, data_format)
         } else {
             panic!("Unsupported image file format {:#?}!", filename.extension());
         };
@@ -376,42 +376,38 @@ impl BitmapStorage {
         match data_format {
             DataFormat::ReflectanceRgb | DataFormat::IlluminantRgb => (),
             DataFormat::SRgba => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(4)
-                //     .flat_map(|rgba| {
-                //         let srgb = color::linear_slice_to_srgb(&rgba[..3]);
-                //         srgb.push(rgba[3]).data.into_iter()
-                //     })
-                //     .collect();
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|rgba| {
+                        let srgb = color::linear_slice_to_srgb(&rgba[..3]);
+                        srgb.push(rgba[3]).as_slice().to_vec()
+                    })
+                    .collect();
             }
             DataFormat::SRgb => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(3)
-                //     .flat_map(|rgb| color::linear_slice_to_srgb(&rgb).data.into_iter())
-                //     .collect();
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|rgb| color::linear_slice_to_srgb(rgb).as_slice().to_vec())
+                    .collect();
             }
             DataFormat::Xyza => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(4)
-                //     .flat_map(|rgba| {
-                //         let srgb = color::rgb_slice_to_xyz(&rgba[..3]);
-                //         srgb.push(rgba[3]).data.into_iter()
-                //     })
-                //     .collect();
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|rgba| {
+                        let srgb = color::rgb_slice_to_xyz(&rgba[..3]);
+                        srgb.push(rgba[3]).as_slice().to_vec()
+                    })
+                    .collect();
             }
             DataFormat::Xyz => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(3)
-                //     .flat_map(|rgb| color::rgb_slice_to_xyz(&rgb).data.into_iter())
-                //     .collect();
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|rgb| color::rgb_slice_to_xyz(rgb).as_slice().to_vec())
+                    .collect();
             }
             _ => panic!("Converting from Rgb into {:?} is not allowed", data_format),
         }
@@ -424,43 +420,40 @@ impl BitmapStorage {
                 self.data_format = DataFormat::Rgb;
             }
             DataFormat::SRgba => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(4)
-                //     .flat_map(|srgba| {
-                //         let srgb = color::srgb_slice_to_linear(&srgba[..3]);
-                //         srgb.push(srgba[3]).data.into_iter()
-                //     })
-                //     .collect();
-                // self.data_format = DataFormat::Rgba;
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|srgba| {
+                        let srgb = color::srgb_slice_to_linear(&srgba[..3]);
+                        srgb.push(srgba[3]).as_slice().to_vec()
+                    })
+                    .collect();
+                self.data_format = DataFormat::Rgba;
             }
             DataFormat::SRgb => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(3)
-                //     .flat_map(|srgb| color::srgb_slice_to_linear(&srgb).data.into_iter())
-                //     .collect();
-                // self.data_format = DataFormat::Rgb;
+                self.data = self
+                    .data
+                    .chunks_exact(3)
+                    .flat_map(|srgb| color::srgb_slice_to_linear(srgb).as_slice().to_vec())
+                    .collect();
+                self.data_format = DataFormat::Rgb;
             }
             DataFormat::Xyza => {
-                todo!();
-                // self.data = self
-                //     .data
-                //     .chunks_exact(4)
-                //     .flat_map(|xyza| {
-                //         let xyz = color::xyz_slice_to_rgb(&xyza[..3]);
-                //         xyz.push(xyza[3]).data.into_iter()
-                //     })
-                //     .collect();
-                // self.data_format = DataFormat::Rgba;
+                self.data = self
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|xyza| {
+                        let xyz = color::xyz_slice_to_rgb(&xyza[..3]);
+                        xyz.push(xyza[3]).as_slice().to_vec()
+                    })
+                    .collect();
+                self.data_format = DataFormat::Rgba;
             }
             DataFormat::Xyz => {
                 self.data = self
                     .data
                     .chunks_exact(3)
-                    .flat_map(|xyz| color::xyz_slice_to_rgb(&xyz).as_slice().to_vec())
+                    .flat_map(|xyz| color::xyz_slice_to_rgb(xyz).as_slice().to_vec())
                     .collect();
                 self.data_format = DataFormat::Rgb;
             }

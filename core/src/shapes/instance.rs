@@ -83,7 +83,7 @@ impl Instance {
             rec.wi = self.object_to_world * rec.wi;
 
             if let Some(bsdf) = &self.opt_bsdf {
-                rec.bsdf = &bsdf;
+                rec.bsdf = bsdf;
             }
         }
         hit
@@ -116,7 +116,7 @@ impl Instance {
             rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
 
             if let Some(bsdf) = self.opt_bsdf.as_ref() {
-                rec.bsdf = &bsdf;
+                rec.bsdf = bsdf;
             }
         }
         hit

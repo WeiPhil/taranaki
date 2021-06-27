@@ -129,7 +129,7 @@ impl BsdfPlugin for RoughDielectric {
                 return Spectrum::zero();
             }
 
-            let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) > 0.0;
+            let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
 
             // We evaluate the reflection/refraction based on which hemisphere both directions are
             let mut wh = if reflected {
@@ -152,7 +152,7 @@ impl BsdfPlugin for RoughDielectric {
             if d == 0.0 {
                 return Spectrum::zero();
             }
-            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
+            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
 
             if reflected {
                 // The cos_theta(wo) factor in the denominator cancels out because
@@ -189,7 +189,7 @@ impl BsdfPlugin for RoughDielectric {
                 return 0.0;
             }
 
-            let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) > 0.0;
+            let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
 
             // We evaluate the reflection/refraction based on which hemisphere both directions are
             let mut wh = if reflected {

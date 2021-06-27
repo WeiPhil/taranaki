@@ -59,7 +59,7 @@ impl BsdfPlugin for Diffuse {
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         bsdf_rec.eta = 1.0;
-        self.albedo.eval(&bsdf_rec.its)
+        self.albedo.eval(bsdf_rec.its)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -67,11 +67,11 @@ impl BsdfPlugin for Diffuse {
             // Check that we are on the correct side of the hemisphere
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(&wo) <= 0.0
+                || Frame::cos_theta(wo) <= 0.0
             {
                 return Spectrum::zero();
             }
-            self.albedo.eval(&bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
+            self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
         } else {
             panic!("Cannot evaluate the material for an unkown outgoing direction")
         }
@@ -83,7 +83,7 @@ impl BsdfPlugin for Diffuse {
         if let Some(wo) = &bsdf_rec.wo {
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(&wo) <= 0.0
+                || Frame::cos_theta(wo) <= 0.0
             {
                 return 0.0;
             }
@@ -105,7 +105,7 @@ impl BsdfPlugin for Diffuse {
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         (
-            self.albedo.eval(&bsdf_rec.its),
+            self.albedo.eval(bsdf_rec.its),
             warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
         )
     }

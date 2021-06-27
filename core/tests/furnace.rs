@@ -8,7 +8,7 @@ mod furnace {
     use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
     use taranaki_core::{
         integrators::{Integrator, SamplingIntegratorPlugin},
-        renderer::RenderJob,
+        renderjob::RenderJob,
     };
 
     /// This test performs a statistical furnace test. The camera is enclosed in a box where
@@ -24,7 +24,7 @@ mod furnace {
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
-        let scene = render_job.scene;
+        let scene = render_job.scene();
 
         let mut sampler = scene.sampler.clone();
 
@@ -62,7 +62,7 @@ mod furnace {
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
-        let scene = render_job.scene;
+        let scene = render_job.scene();
         let mut sampler = scene.sampler.clone();
 
         let Integrator::Sampling(integrator) = &scene.integrator;
@@ -99,7 +99,7 @@ mod furnace {
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
-        let scene = render_job.scene;
+        let scene = render_job.scene();
         let mut sampler = scene.sampler.clone();
 
         let Integrator::Sampling(integrator) = &scene.integrator;

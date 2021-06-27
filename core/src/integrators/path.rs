@@ -70,7 +70,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
         let mut depth = 1;
 
         // First intersection with the scene stored in an option
-        let mut next_its = scene.ray_intersect(&ray);
+        let mut next_its = scene.ray_intersect(ray);
         let mut its;
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
@@ -79,7 +79,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             // If no intersection was found we might still hit an environment map at depth 1
             if next_its.is_none() {
                 if depth == 1 {
-                    if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(&ray) {
+                    if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                         incident_rad += throughput * emitter_value;
                     }
                 }
@@ -93,7 +93,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += throughput * emitter.eval(&emit_pos_rec, &ray);
+                    incident_rad += throughput * emitter.eval(&emit_pos_rec, ray);
                 }
             }
 
@@ -172,7 +172,7 @@ impl SamplingIntegratorPlugin for PathIntegrator {
             }
 
             // Get the next possible intersection
-            next_its = scene.ray_intersect(&ray);
+            next_its = scene.ray_intersect(ray);
 
             let mut emitter_value = Spectrum::zero();
             // Fill the direct light record and the value associated to it
@@ -180,15 +180,15 @@ impl SamplingIntegratorPlugin for PathIntegrator {
                 if let Some(emitter) = emit_its.shape.emitter(scene) {
                     // Fill in the direct light record to later get the pdf from the light hierarchy
                     direct_light_rec = direct_light_rec
-                        .fill_with_emit_its(&emit_its, scene)
+                        .fill_with_emit_its(emit_its, scene)
                         .with_measure(Measure::SolidAngle);
 
                     emitter_value =
-                        emitter.eval(&direct_light_rec.emit_pos_rec.as_ref().unwrap(), &ray);
+                        emitter.eval(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
                 }
             } else {
                 // If no intersection was found we might still hit an environment map
-                if let Some((value, env_emitter)) = scene.lighthierarchy.eval_environment(&ray) {
+                if let Some((value, env_emitter)) = scene.lighthierarchy.eval_environment(ray) {
                     emitter_value = value;
 
                     // Fill in the direct light record to later get the pdf from the light hierarchy

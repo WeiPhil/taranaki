@@ -178,7 +178,7 @@ impl ShapePlugin for Sphere {
                         dpdu,
                         dpdv,
                         &self.bsdf,
-                        ShapeRef::Sphere(&self),
+                        ShapeRef::Sphere(self),
                     ))
                 }
                 #[cfg(feature = "spectral")]

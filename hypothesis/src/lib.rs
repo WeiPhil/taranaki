@@ -1,4 +1,5 @@
-use statrs::distribution::{StudentsT, Univariate};
+use statrs::distribution::ContinuousCDF;
+use statrs::distribution::StudentsT;
 
 pub struct TTest {
     data: Vec<f64>,

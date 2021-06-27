@@ -2,11 +2,12 @@ pub mod variants;
 
 use serde::{Deserialize, Serialize};
 use std::cmp::PartialEq;
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(feature = "gui")]
 use crate::scene::SceneEdit;
+#[cfg(feature = "gui")]
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TnkiConfigId(usize);

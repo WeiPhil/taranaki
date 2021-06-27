@@ -4,8 +4,6 @@ pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;
 
-use std::collections::HashMap;
-
 pub use self::{cube::*, instance::Instance, rectangle::*, sphere::*, trianglemesh::*};
 
 use crate::{
@@ -16,11 +14,14 @@ use crate::{
     bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
-    scene::{EmitterKey, Scene, SceneEdit},
+    scene::{EmitterKey, Scene},
 };
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigurableUi;
+use std::collections::HashMap;
+
+#[cfg(feature = "gui")]
+use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
 
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;

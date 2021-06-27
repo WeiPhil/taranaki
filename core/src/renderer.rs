@@ -66,7 +66,7 @@ impl Renderer {
             let inv_res = self.film().inv_resolution;
 
             let mut film_block_generator = FilmBlockGenerator::new(
-                &self.film(),
+                self.film(),
                 &self.scene().sampler,
                 self.film().filter.clone(),
                 self.film().sampling_bounds.clone(),
@@ -103,7 +103,7 @@ impl Renderer {
                             |proxy, (film_block, sampler, spp)| -> Result<(), TnkiEvent> {
                                 // Render a single progression for a block
                                 let rendered_block = self.render_block(
-                                    film_block, sampler, integrator, inv_res, spp, &proxy,
+                                    film_block, sampler, integrator, inv_res, spp, proxy,
                                 )?;
 
                                 self.film().merge_film_block(rendered_block);
@@ -175,7 +175,7 @@ impl Renderer {
                     );
 
                     let radiance_estimate: Spectrum =
-                        integrator.sample(&mut ray, &self.scene(), &mut sampler);
+                        integrator.sample(&mut ray, self.scene(), &mut sampler);
 
                     #[cfg(feature = "spectral")]
                     let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
@@ -200,7 +200,7 @@ impl Renderer {
     }
 
     pub fn scene(&self) -> &Scene {
-        &self.render_job.scene()
+        self.render_job.scene()
     }
 
     pub fn film(&self) -> &Film {

@@ -104,8 +104,8 @@ where
 
     /// Expand the bounding box to contain another point
     pub fn expand_with(&mut self, p: &Point<T, R>) {
-        self.min = self.min.inf(&p);
-        self.max = self.max.sup(&p);
+        self.min = self.min.inf(p);
+        self.max = self.max.sup(p);
     }
 }
 

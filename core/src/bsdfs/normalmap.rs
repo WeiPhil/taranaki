@@ -148,14 +148,14 @@ impl BsdfPlugin for NormalMap {
             displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
 
             // Transform local directions
-            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&wo));
+            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(wo));
             displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
 
             // Create a new displaced query
             let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
 
             // Check if in the same hemisphere
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+            if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
                 Spectrum::zero()
             } else {
                 displaced_bsdf_rec.eta = bsdf_rec.eta;
@@ -174,14 +174,14 @@ impl BsdfPlugin for NormalMap {
             displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
 
             // Transform local directions
-            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(&wo));
+            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(wo));
             displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
 
             // Create a new displaced query
             let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
 
             // Check if in the same hemisphere
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+            if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
                 0.0
             } else {
                 displaced_bsdf_rec.eta = bsdf_rec.eta;

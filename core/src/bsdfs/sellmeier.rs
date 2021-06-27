@@ -53,18 +53,14 @@ impl Sellmeier {
                     config_id: config.id(),
                 }
             }
-        } else {
-            if let (Some(b), Some(c)) = (config.b, config.c) {
-                Sellmeier {
-                    coeffs: SellmeierCoeffs { b, c },
-                    ext_ior: config.ext_ior,
-                    config_id: config.id(),
-                }
-            } else {
-                panic!(
-                    "No material was parsed, coefficients b and c have to be specified instead!"
-                );
+        } else if let (Some(b), Some(c)) = (config.b, config.c) {
+            Sellmeier {
+                coeffs: SellmeierCoeffs { b, c },
+                ext_ior: config.ext_ior,
+                config_id: config.id(),
             }
+        } else {
+            panic!("No material was parsed, coefficients b and c have to be specified instead!");
         }
     }
 
@@ -97,7 +93,7 @@ impl Sellmeier {
 impl BsdfPlugin for Sellmeier {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Compute the wavelength dependent ior
-        let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+        let int_ior = self.sellmeier_ior(bsdf_rec.its);
         let eta = int_ior / self.ext_ior;
         let inv_eta = self.ext_ior / int_ior;
 
@@ -143,7 +139,7 @@ impl BsdfPlugin for Sellmeier {
                 return Spectrum::zero();
             }
             // Compute the wavelength dependent ior
-            let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+            let int_ior = self.sellmeier_ior(bsdf_rec.its);
             let eta = int_ior / self.ext_ior;
             let inv_eta = self.ext_ior / int_ior;
 
@@ -151,14 +147,14 @@ impl BsdfPlugin for Sellmeier {
             let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
             // We evaluate the reflection/refraction based on which hemisphere both directions are
-            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
-                if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
+            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
+                if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
                     Spectrum::repeat(fresnel)
                 } else {
                     Spectrum::zero()
                 }
             } else {
-                if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(&wo) - 1.0).abs() > 1e-3 {
+                if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(wo) - 1.0).abs() > 1e-3 {
                     /*
                      *  When a transmission occurs we need to rescale the radiance to take into
                      *  account the solid angle compression. This usually cancels out along a path
@@ -190,7 +186,7 @@ impl BsdfPlugin for Sellmeier {
             }
 
             // Compute the wavelength dependent ior
-            let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+            let int_ior = self.sellmeier_ior(bsdf_rec.its);
             let eta = int_ior / self.ext_ior;
             let inv_eta = self.ext_ior / int_ior;
 
@@ -198,14 +194,14 @@ impl BsdfPlugin for Sellmeier {
             let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
             // We evaluate the reflection/refraction based on which hemisphere both directions are
-            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(&wo) >= 0.0 {
-                if (reflect(&bsdf_rec.wi).dot(&wo) - 1.0).abs() > 1e-3 {
+            if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
+                if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
                     fresnel
                 } else {
                     0.0
                 }
             } else {
-                if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(&wo) - 1.0).abs() > 1e-3 {
+                if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(wo) - 1.0).abs() > 1e-3 {
                     1.0 - fresnel
                 } else {
                     0.0
@@ -222,7 +218,7 @@ impl BsdfPlugin for Sellmeier {
         sampler: &mut Sampler,
     ) -> (Spectrum, Float) {
         // Compute the wavelength dependent ior
-        let int_ior = self.sellmeier_ior(&bsdf_rec.its);
+        let int_ior = self.sellmeier_ior(bsdf_rec.its);
         let eta = int_ior / self.ext_ior;
         let inv_eta = self.ext_ior / int_ior;
 

@@ -1,5 +1,4 @@
 use std::{
-    collections::HashMap,
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -20,6 +19,9 @@ use crate::{
 
 #[cfg(feature = "gui")]
 use crate::base::configparsing::ConfigurableUi;
+
+#[cfg(feature = "gui")]
+use std::collections::HashMap;
 
 #[derive(Debug)]
 pub struct RenderJob {

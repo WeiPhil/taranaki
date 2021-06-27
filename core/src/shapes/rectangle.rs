@@ -126,7 +126,7 @@ impl ShapePlugin for Rectangle {
                 self.dpdu,
                 self.dpdv,
                 &self.bsdf,
-                ShapeRef::Rectangle(&self),
+                ShapeRef::Rectangle(self),
             ))
         }
         #[cfg(feature = "spectral")]

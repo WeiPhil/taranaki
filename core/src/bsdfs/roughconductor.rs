@@ -107,8 +107,8 @@ impl BsdfPlugin for RoughConductor {
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
         let f: Spectrum = fresnel_complex_exact(
             bsdf_rec.wi.dot(&m),
-            &self.eta.eval(&bsdf_rec.its),
-            &self.kappa.eval(&bsdf_rec.its),
+            &self.eta.eval(bsdf_rec.its),
+            &self.kappa.eval(bsdf_rec.its),
         );
 
         // eval / pdf
@@ -120,7 +120,7 @@ impl BsdfPlugin for RoughConductor {
             // Check that we are on the correct side of the hemisphere
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(&wo) <= 0.0
+                || Frame::cos_theta(wo) <= 0.0
             {
                 return Spectrum::zero();
             }
@@ -133,11 +133,11 @@ impl BsdfPlugin for RoughConductor {
             if d == 0.0 {
                 return Spectrum::zero();
             }
-            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, &wo, &wh);
+            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
             let f: Spectrum = fresnel_complex_exact(
                 bsdf_rec.wi.dot(&wh),
-                &self.eta.eval(&bsdf_rec.its),
-                &self.kappa.eval(&bsdf_rec.its),
+                &self.eta.eval(bsdf_rec.its),
+                &self.kappa.eval(bsdf_rec.its),
             );
 
             // The cos_theta(wo) factor in the denominator cancels out because
@@ -152,7 +152,7 @@ impl BsdfPlugin for RoughConductor {
         if let Some(wo) = &bsdf_rec.wo {
             if bsdf_rec.measure != Measure::SolidAngle
                 || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(&wo) <= 0.0
+                || Frame::cos_theta(wo) <= 0.0
             {
                 return 0.0;
             }
@@ -204,8 +204,8 @@ impl BsdfPlugin for RoughConductor {
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
         let f: Spectrum = fresnel_complex_exact(
             bsdf_rec.wi.dot(&m),
-            &self.eta.eval(&bsdf_rec.its),
-            &self.kappa.eval(&bsdf_rec.its),
+            &self.eta.eval(bsdf_rec.its),
+            &self.kappa.eval(bsdf_rec.its),
         );
         let d = self.micro_dist.eval(&m);
 

@@ -14,18 +14,19 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
-    scene::{EmitterKey, Scene, SceneEdit},
+    scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
 };
 use core::panic;
+use std::fs::File;
 use std::io::BufReader;
-use std::{collections::HashMap, fs::File};
-use std::{fmt::Debug, path::PathBuf};
+use std::{collections::HashMap, fmt::Debug, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
 
 #[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigurableUi;
+use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+
 /// A Mesh composed of triangle shapes   
 #[derive(Clone)]
 pub struct TriangleMesh {
@@ -288,7 +289,7 @@ impl TriangleMesh {
             Some(TriangleMesh::compute_tangents(
                 &triangles,
                 &vertex_positions,
-                &vt,
+                vt,
             ))
         } else {
             warn!("Couldn't compute vertex tangents: missing texture coordinates");
@@ -360,7 +361,7 @@ impl TriangleMesh {
         let mut bbox = Bbox3f::new_collapsed(first_vertex);
 
         for vertex_position in rest {
-            bbox.expand_with(&vertex_position);
+            bbox.expand_with(vertex_position);
         }
         bbox
     }
@@ -390,11 +391,11 @@ impl ShapePlugin for TriangleMesh {
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        self.triangles[idx].ray_intersect(&self, &ray, idx)
+        self.triangles[idx].ray_intersect(self, ray, idx)
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
-        self.triangles[idx].shadow_ray_intersect(&self, &ray)
+        self.triangles[idx].shadow_ray_intersect(self, ray)
     }
 
     fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
@@ -654,7 +655,7 @@ impl Triangle {
 
         // Using the barycentric coordinates u and v,  check for intersection
         let u = f * s.dot(&h);
-        if u < 0.0 || u > 1.0 {
+        if !(0.0..=1.0).contains(&u) {
             return None;
         }
         let q = s.cross(&edge1);
@@ -780,7 +781,7 @@ impl Triangle {
         let f = 1.0 / a;
         let s: Vector3f = ray.origin - p0;
         let u = f * s.dot(&h);
-        if u < 0.0 || u > 1.0 {
+        if !(0.0..=1.0).contains(&u) {
             return false;
         }
         let q = s.cross(&dp1);
