@@ -4,6 +4,8 @@ pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;
 
+use std::collections::HashMap;
+
 pub use self::{cube::*, instance::Instance, rectangle::*, sphere::*, trianglemesh::*};
 
 use crate::{
@@ -286,7 +288,7 @@ impl ConfigurableUi for ShapeConfig {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene_edits: &mut Vec<SceneEdit>,
+        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool {
         // ui.vertical_centered_justified(|ui| {
         //     if ui.button("Replace").clicked() {

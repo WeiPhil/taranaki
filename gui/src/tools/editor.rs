@@ -1,14 +1,21 @@
+use std::{collections::HashMap, thread};
+
 use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
-    base::configparsing::ConfigurableUi, renderer::TnkiEvent, renderjob::ActiveRenderJob,
-    scene::SceneEdit, sensors::SensorPlugin,
+    base::{
+        configparsing::{ConfigurableUi, TnkiConfigId},
+        logger,
+    },
+    renderer::TnkiEvent,
+    renderjob::ActiveRenderJob,
+    scene::SceneEdit,
 };
 
 pub struct SceneEditor {
     scene_config_text: String,
     editor_visible: bool,
-    preview_edits: bool,
-    scene_edits: Vec<SceneEdit>,
+    preview_mode: bool,
+    scene_edits: HashMap<TnkiConfigId, SceneEdit>,
 }
 
 impl SceneEditor {
@@ -16,8 +23,8 @@ impl SceneEditor {
         SceneEditor {
             editor_visible: false,
             scene_config_text: String::from("Load a scene to edit it"),
-            preview_edits: false,
-            scene_edits: Vec::new(),
+            preview_mode: false,
+            scene_edits: HashMap::new(),
         }
     }
 
@@ -37,7 +44,7 @@ impl SceneEditor {
     ) -> Option<ActiveRenderJob> {
         let editor_text = &mut self.scene_config_text;
         let editor_visible = &mut self.editor_visible;
-        let preview_edits = &mut self.preview_edits;
+        let preview_mode = &mut self.preview_mode;
         let scene_edits = &mut self.scene_edits;
 
         egui::Window::new("Scene Editor")
@@ -47,10 +54,20 @@ impl SceneEditor {
             .show(ctx, |ui| {
                 ui.set_min_height(400.0);
                 ui.vertical_centered_justified(|ui| {
-                    ui.add(egui::Checkbox::new(
-                        preview_edits,
-                        "Preview Mode (Experimental)",
-                    ));
+                    if ui
+                        .add(egui::Checkbox::new(
+                            preview_mode,
+                            "Preview Mode (Experimental)",
+                        ))
+                        .changed()
+                    {
+                        if *preview_mode {
+                            logger::set_error_level();
+                        } else {
+                            logger::set_initial_level();
+                        }
+                    };
+
                     egui::CollapsingHeader::new("Scene Configuration File").show(ui, |ui| {
                         ui.add(
                             egui::TextEdit::multiline(editor_text)
@@ -65,15 +82,21 @@ impl SceneEditor {
             });
 
         if let Some(active) = &mut active_render_job {
-            if *preview_edits && !self.scene_edits.is_empty() {
-                active.end_and_join();
+            if self.preview_mode && !self.scene_edits.is_empty() {
+                active.job.set_should_stop(true);
+                // Join the thread to terminate the job
+                let active_handle = active.take_handle();
+                if let Some(handle) = active_handle {
+                    thread::spawn(|| handle.join());
+                }
 
-                if let Some(scene) = active.try_scene_mut() {
-                    scene.sensor.film_mut().clear();
-                    while let Some(scene_edit) = self.scene_edits.pop() {
-                        scene_edit(scene);
+                if let Some(job) = active.try_job_mut() {
+                    job.film_mut().clear();
+                    for (config_id, scene_edit) in self.scene_edits.drain() {
+                        job.scene_edit(scene_edit, config_id)
                     }
 
+                    job.set_preview_mode(true);
                     event_loop_proxy
                         .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
                         .ok();

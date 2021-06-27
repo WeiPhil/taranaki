@@ -26,7 +26,7 @@ use crate::{
     samplers::Sampler,
     scene::{Scene, SceneEdit},
 };
-use std::fmt::Debug;
+use std::{collections::HashMap, fmt::Debug};
 
 #[cfg(feature = "gui")]
 use crate::base::configparsing::ConfigurableUi;
@@ -123,7 +123,7 @@ impl ConfigurableUi for BsdfConfig {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene_edits: &mut Vec<SceneEdit>,
+        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool {
         // ui.vertical_centered_justified(|ui| {
         //     if ui.button("Replace").clicked() {
@@ -176,11 +176,14 @@ impl ConfigurableUi for BsdfConfig {
             }
         };
         if let Some((new_config, config_id)) = config_tuple {
-            scene_edits.push(Box::new(move |scene: &mut Scene| {
-                if let Err(message) = scene.replace_bsdf(config_id, new_config) {
-                    error!("{}", message);
-                }
-            }));
+            scene_edits.insert(
+                config_id,
+                Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
+                    if let Err(message) = scene.replace_bsdf(id, new_config) {
+                        error!("{}", message);
+                    }
+                }),
+            );
         }
         false
     }

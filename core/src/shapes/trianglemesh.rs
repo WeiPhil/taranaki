@@ -608,7 +608,7 @@ impl ConfigurableUi for TriangleMeshConfig {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene_edits: &mut Vec<SceneEdit>,
+        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool {
         ui.label("I am a triangle mesh");
         if self.bsdf.configurable_ui(ui, ctx, scene_edits) {

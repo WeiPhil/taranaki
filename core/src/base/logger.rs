@@ -1,9 +1,12 @@
 use env_logger::{fmt::Color, Builder, WriteStyle};
+
 use std::io::Write;
 
 pub use log::error;
 pub use log::info;
 pub use log::warn;
+
+static mut INITIAL_MAX_LOG_LEVEL: log::LevelFilter = log::LevelFilter::Info;
 
 pub fn init() {
     let env = env_logger::Env::default().filter_or("TARANAKI_LOG_LEVEL", "info");
@@ -35,4 +38,15 @@ pub fn init() {
             )
         })
         .init();
+    unsafe {
+        INITIAL_MAX_LOG_LEVEL = log::max_level();
+    }
+}
+
+pub fn set_error_level() {
+    log::set_max_level(log::LevelFilter::Error)
+}
+
+pub fn set_initial_level() {
+    unsafe { log::set_max_level(INITIAL_MAX_LOG_LEVEL) }
 }

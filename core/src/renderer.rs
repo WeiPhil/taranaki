@@ -37,7 +37,6 @@ pub enum TnkiEvent {
     RenderInterrupted,
     EndRenderJob,
     StartRenderJob(Arc<RenderJob>),
-    PreviewRenderJob(Arc<RenderJob>),
     RenderSuccess,
     Exit,
 }
@@ -118,7 +117,9 @@ impl Renderer {
                     };
 
                     if let Err(TnkiEvent::RenderInterrupted) = result {
+                        // Ignore warning when in preview mode
                         warn!("Received interrupt signal : render incomplete.");
+
                         Err(TnkiEvent::RenderInterrupted)
                     } else {
                         Ok(TnkiEvent::RenderSuccess)
@@ -133,9 +134,12 @@ impl Renderer {
         } else {
             info!("Done in {}s", elapsed_time);
         }
-        // Inform the gui about the termination
-        if let Some(proxy) = proxy {
-            proxy.send_event(TnkiEvent::EndRenderJob).ok();
+
+        // Inform the gui about the termination, except in preview mode
+        if !self.render_job.preview_mode() {
+            if let Some(proxy) = proxy {
+                proxy.send_event(TnkiEvent::EndRenderJob).ok();
+            }
         }
 
         render_result

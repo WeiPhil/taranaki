@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -8,7 +9,7 @@ use std::{
 };
 
 use crate::{
-    base::{bitmap::DataFormat, UInt},
+    base::{bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
     film::{Film, BLOCK_SIZE},
     renderer::TnkiEvent,
     samplers::{SamplerConfig, SamplerPlugin},
@@ -36,6 +37,8 @@ pub struct RenderJob {
     num_blocks_samples: usize,
     /// Indicator if the job should be stopped or not
     should_stop: Arc<AtomicBool>,
+    /// Is this a job run in preview mode?
+    pub preview_mode: bool,
 }
 
 impl RenderJob {
@@ -65,7 +68,16 @@ impl RenderJob {
             single_threaded,
             num_blocks_samples,
             should_stop: Arc::new(AtomicBool::new(false)),
+            preview_mode: false,
         }
+    }
+
+    pub fn preview_mode(&self) -> bool {
+        self.preview_mode
+    }
+
+    pub fn set_preview_mode(&mut self, preview_mode: bool) {
+        self.preview_mode = preview_mode;
     }
 
     pub fn clone_should_stop(&self) -> Arc<AtomicBool> {
@@ -82,6 +94,10 @@ impl RenderJob {
 
     pub fn scene(&self) -> &Scene {
         &self.scene
+    }
+
+    pub fn scene_edit(&mut self, scene_edit: SceneEdit, config_id: TnkiConfigId) {
+        scene_edit(&mut self.scene, config_id)
     }
 
     pub fn scene_config(&self) -> Option<&SceneConfig> {
@@ -163,8 +179,8 @@ impl ActiveRenderJob {
 
     /// Returns a mutable reference to the underlying scene if there is only a single
     /// strong reference to the render job. Otherwise, returns None
-    pub fn try_scene_mut(&mut self) -> Option<&mut Scene> {
-        Arc::get_mut(&mut self.job).map(|job| &mut job.scene)
+    pub fn try_job_mut(&mut self) -> Option<&mut RenderJob> {
+        Arc::get_mut(&mut self.job)
     }
 
     pub fn set_handle(&mut self, handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>) {
@@ -248,7 +264,7 @@ impl ConfigurableUi for ActiveRenderJob {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene_edits: &mut Vec<SceneEdit>,
+        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool {
         self.scene_config.configurable_ui(ui, ctx, scene_edits);
         !scene_edits.is_empty()

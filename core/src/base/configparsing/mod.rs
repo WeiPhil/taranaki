@@ -2,12 +2,13 @@ pub mod variants;
 
 use serde::{Deserialize, Serialize};
 use std::cmp::PartialEq;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[cfg(feature = "gui")]
 use crate::scene::SceneEdit;
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TnkiConfigId(usize);
 
 /// A trait that can be implemented to provide a unique id to Configuration structures.
@@ -27,7 +28,7 @@ pub trait ConfigurableUi {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene_edits: &mut Vec<SceneEdit>,
+        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool;
 }
 

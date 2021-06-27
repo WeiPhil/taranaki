@@ -3,7 +3,7 @@ name = "Rice Bowl"
 
 [sampler]
 type = "independent"
-sample_count = 1
+sample_count = 2048
 
 [integrator]
 type = "path"

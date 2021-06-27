@@ -195,29 +195,30 @@ impl Gui {
 
                         ui.vertical_centered_justified(|ui| {
                             ui.vertical_centered_justified(|ui| {
-                                ui.set_enabled(!is_job_running);
+                                ui.set_enabled(!is_job_running && self.active_render_job.is_some());
                                 if ui.button("▶ Start").clicked() {
-                                    self.clear_active_film();
-                                    if let Some(render_job) = self
-                                        .active_render_job
-                                        .as_ref()
-                                        .map(|active| active.job.clone())
+                                    // Clear film and set preview mode off
+                                    if let Some(render_job) = self.active_render_job.as_mut().unwrap().try_job_mut()
                                     {
-                                        event_loop_proxy
-                                            .send_event(TnkiEvent::StartRenderJob(render_job))
-                                            .ok();
-                                        // The handle for the active render job is only assigned at the next frame.
-                                        // For conistency we manually set the is_job_running for this frame
-                                        is_job_running = true;
+                                        render_job.set_preview_mode(false);
+                                        render_job.film_mut().clear();
+                                    } else{
+                                        error!("Could not clear the film : there are more than one reference to the active job!");
                                     }
+
+                                    event_loop_proxy.send_event(
+                                        TnkiEvent::StartRenderJob(self.active_render_job.as_ref().unwrap().job.clone())
+                                    ).ok();
+                                    // The handle for the active render job is only assigned at the next frame.
+                                    // For conistency we manually set the is_job_running for this frame
+                                    is_job_running = true;
+
                                 }
                             });
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(is_job_running);
-                                if ui.button("⏹ Stop").clicked() {
-                                    if self.active_render_job.is_some() {
-                                        event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
-                                    }
+                                if ui.button("⏹ Stop").clicked() { 
+                                    event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
                                 }
                             });
                         });
@@ -346,10 +347,12 @@ impl Gui {
     /// Ends the active job and write the result to disk
     pub fn end_active_render_job(&mut self) {
         if let Some(active) = self.active_render_job.as_mut() {
-            active.end_and_join();
-            active.write_bitmap();
-            // Clear progress quads
-            self.render_frame.progress_quads_transforms.clear();
+            if active.is_running() {
+                active.end_and_join();
+                active.write_bitmap();
+                // Clear progress quads
+                self.render_frame.progress_quads_transforms.clear();
+            }
         }
     }
 
@@ -410,15 +413,6 @@ impl Gui {
         }
     }
 
-    /// Returns a reference to the render jobs
-    pub fn queued_render_jobs(&self) -> &[RenderJob] {
-        &self.queued_render_jobs
-    }
-
-    pub fn take_active_render_job(&mut self) -> Option<ActiveRenderJob> {
-        self.active_render_job.take()
-    }
-
     /// Returns a reference to the active render job
     pub fn active_render_job(&self) -> Option<&Arc<RenderJob>> {
         self.active_render_job.as_ref().map(|active| &active.job)
@@ -455,17 +449,6 @@ impl Gui {
             self.render_frame.update_render_texture = true;
             self.render_progress = 0;
             self.render_frame.progress_quads_transforms.clear();
-        }
-    }
-
-    /// Clears the active film if the only referenced one
-    pub fn clear_active_film(&mut self) {
-        if let Some(active) = self.active_render_job.as_mut() {
-            if let Some(job) = Arc::get_mut(&mut active.job) {
-                job.film_mut().clear()
-            } else {
-                error!("More than one strong reference to the active render job : The film could not be cleared");
-            }
         }
     }
 

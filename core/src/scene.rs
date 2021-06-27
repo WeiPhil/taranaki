@@ -16,12 +16,12 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use slab::Slab;
-use std::{fmt::Debug, path::PathBuf};
+use std::{collections::HashMap, fmt::Debug, path::PathBuf};
 
 #[cfg(feature = "gui")]
 use crate::base::configparsing::ConfigurableUi;
 
-pub type SceneEdit = Box<dyn FnOnce(&mut Scene) -> ()>;
+pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId) -> ()>;
 
 pub type ShapeSlab = Slab<Shape>;
 pub type EmitterSlab = Slab<Emitter>;
@@ -234,7 +234,7 @@ impl ConfigurableUi for SceneConfig {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::CtxRef,
-        scene_edits: &mut Vec<SceneEdit>,
+        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool {
         egui::CollapsingHeader::new("Integrator").show(ui, |ui| {
             ui.label(format!("{:?}", &self.integrator));

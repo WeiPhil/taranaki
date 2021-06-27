@@ -108,17 +108,6 @@ impl TnkiEventHandler {
                     std::thread::spawn(move || render(render_job, None, Some(event_loop_proxy)));
                 gui.set_active_render_job_running(render_job_handle);
             }
-            TnkiEvent::PreviewRenderJob(preview_render_job) => {
-                // Make sure we reset the stop flag
-                preview_render_job.set_should_stop(false);
-
-                let event_loop_proxy = self.event_loop_proxy.clone();
-
-                let render_job_handle = std::thread::spawn(move || {
-                    render(preview_render_job, None, Some(event_loop_proxy))
-                });
-                gui.set_active_render_job_running(render_job_handle);
-            }
             TnkiEvent::EndRenderJob => {
                 gui.end_active_render_job();
 

@@ -27,7 +27,7 @@ use crate::{
 #[cfg(feature = "gui")]
 use crate::base::configparsing::ConfigurableUi;
 
-use std::fmt::Debug;
+use std::{collections::HashMap, fmt::Debug};
 #[derive(Clone)]
 pub struct RoughPlastic {
     /// The relative index of refraction
@@ -279,7 +279,7 @@ impl ConfigurableUi for RoughPlasticConfig {
         &mut self,
         ui: &mut egui::Ui,
         _ctx: &egui::CtxRef,
-        _scene_edits: &mut Vec<SceneEdit>,
+        _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool {
         let mut update_parent = false;
         ui.heading("Rough Plastic");
