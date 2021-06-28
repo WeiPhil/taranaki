@@ -24,9 +24,6 @@ use std::{collections::HashMap, fmt::Debug, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
 
-#[cfg(feature = "gui")]
-use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
-
 /// A Mesh composed of triangle shapes   
 #[derive(Clone)]
 pub struct TriangleMesh {
@@ -603,24 +600,6 @@ impl Debug for TriangleMesh {
     }
 }
 
-#[cfg(feature = "gui")]
-impl ConfigurableUi for TriangleMeshConfig {
-    fn configurable_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
-        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-    ) -> bool {
-        ui.label("I am a triangle mesh");
-        if self.bsdf.configurable_ui(ui, ctx, scene_edits) {
-            println!("The triangle mesh was changed");
-        }
-        ui.label(format!("{:}", self.filename.display()));
-        // ui.label(format!("{:?}", self.to_world));
-        false
-    }
-}
-
 /****** Triangle Primitive ********/
 
 #[derive(Clone)]
@@ -809,5 +788,46 @@ impl Triangle {
 impl Debug for Triangle {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "Triangle [ indexes = {:?} ]", self.indexes)
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+
+    impl ConfigurableUi for TriangleMeshConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            egui::CollapsingHeader::new(format!(
+                "Triangle Mesh ({})",
+                self.filename.file_name().unwrap().to_str().unwrap()
+            ))
+            .id_source(self.id)
+            .show(ui, |ui| {
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    self.bsdf.configurable_ui(ui, ctx, scene_edits);
+                });
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tto_world");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        self.to_world.configurable_ui(ui, ctx, scene_edits);
+                    });
+                });
+            });
+
+            false
+        }
     }
 }

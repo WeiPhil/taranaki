@@ -203,3 +203,49 @@ impl BsdfPlugin for Dielectric {
         self.config_id
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for DielectricConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical_centered_justified(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("external IOR");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.ext_ior)
+                                    .clamp_range(1.0..=1000.0)
+                                    .speed(0.0005),
+                            )
+                            .changed();
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label("interior IOR");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.int_ior)
+                                    .clamp_range(1.0..=1000.0)
+                                    .speed(0.0005),
+                            )
+                            .changed();
+                });
+            });
+            update_parent
+        }
+    }
+}

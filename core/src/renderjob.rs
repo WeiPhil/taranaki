@@ -17,12 +17,6 @@ use crate::{
     sensors::SensorPlugin,
 };
 
-#[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigurableUi;
-
-#[cfg(feature = "gui")]
-use std::collections::HashMap;
-
 #[derive(Debug)]
 pub struct RenderJob {
     /// Scene filename
@@ -135,6 +129,7 @@ impl RenderJob {
     }
 }
 
+#[derive(Debug)]
 pub struct ActiveRenderJob {
     pub job: Arc<RenderJob>,
     handle: Option<JoinHandle<Result<TnkiEvent, TnkiEvent>>>,
@@ -261,14 +256,21 @@ impl ActiveRenderJob {
 }
 
 #[cfg(feature = "gui")]
-impl ConfigurableUi for ActiveRenderJob {
-    fn configurable_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
-        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-    ) -> bool {
-        self.scene_config.configurable_ui(ui, ctx, scene_edits);
-        !scene_edits.is_empty()
+mod gui {
+
+    use super::*;
+    use crate::base::configparsing::ConfigurableUi;
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for ActiveRenderJob {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            self.scene_config.configurable_ui(ui, ctx, scene_edits);
+            !scene_edits.is_empty()
+        }
     }
 }

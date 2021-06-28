@@ -27,15 +27,6 @@ use crate::{
 };
 use std::fmt::Debug;
 
-#[cfg(feature = "gui")]
-use crate::{
-    base::configparsing::ConfigurableUi,
-    scene::{Scene, SceneEdit},
-};
-
-#[cfg(feature = "gui")]
-use std::collections::HashMap;
-
 /// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
 #[enum_dispatch(BsdfPlugin)]
 #[derive(Debug, Clone)]
@@ -123,73 +114,217 @@ pub trait BsdfPlugin {
 }
 
 #[cfg(feature = "gui")]
-impl ConfigurableUi for BsdfConfig {
-    fn configurable_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
-        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-    ) -> bool {
-        // ui.vertical_centered_justified(|ui| {
-        //     if ui.button("Replace").clicked() {
-        //         egui::Window::new("Choose a Bsdf").show(ctx, |ui| {
-        //             let mut selected = 0;
-        //             egui::ComboBox::from_label("Select a Bsdf").show_ui(ui, |ui| {
-        //                 ui.selectable_value(&mut selected, 0, "Dielectric");
-        //                 ui.selectable_value(&mut selected, 1, "RoughDielectric");
-        //                 ui.selectable_value(&mut selected, 2, "Diffuse");
-        //             });
-        //         });
-        //     }
-        // });
-        let mut config_tuple = None;
-        match self {
-            BsdfConfig::Dielectric(_config) => {
-                ui.label("Dielectric Not Implemented");
-            }
-            BsdfConfig::RoughDielectric(_config) => {
-                ui.label("RoughDielectric Not Implemented");
-            }
-            BsdfConfig::Diffuse(_config) => {
-                ui.label("Diffuse Not Implemented");
-            }
-            BsdfConfig::RoughPlastic(config) => {
-                if config.configurable_ui(ui, ctx, scene_edits) {
-                    config_tuple = Some((BsdfConfig::RoughPlastic(config.clone()), config.id()));
-                }
-            }
-            BsdfConfig::Conductor(_config) => {
-                ui.label("Conductor Not Implemented");
-            }
-            BsdfConfig::RoughConductor(_config) => {
-                ui.label("RoughConductor Not Implemented");
-            }
-            BsdfConfig::Null(_config) => {
-                ui.label("Null Not Implemented");
-            }
-            BsdfConfig::BumpMap(_config) => {
-                ui.label("BumpMap Not Implemented");
-            }
-            BsdfConfig::NormalMap(_config) => {
-                ui.label("NormalMap Not Implemented");
-            }
-            BsdfConfig::DoubleSided(_config) => {
-                ui.label("DoubleSided Not Implemented");
-            }
-            BsdfConfig::Sellmeier(_config) => {
-                ui.label("Sellmeier Not Implemented");
-            }
-        };
-        if let Some((new_config, config_id)) = config_tuple {
-            scene_edits.insert(
-                config_id,
-                Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                    if let Err(message) = scene.replace_bsdf(id, new_config) {
-                        error!("{}", message);
+mod gui {
+
+    #[derive(PartialEq, Clone)]
+    enum BsdfType {
+        Dielectric,
+        RoughDielectric,
+        Diffuse,
+        RoughPlastic,
+        Conductor,
+        RoughConductor,
+        Null,
+        BumpMap,
+        NormalMap,
+        DoubleSided,
+        Sellmeier,
+    }
+
+    use super::*;
+
+    use crate::{
+        base::configparsing::ConfigurableUi,
+        scene::{Scene, SceneEdit},
+    };
+
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for BsdfConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut new_config_tuple = None;
+
+            ui.set_width(ui.available_width());
+            ui.vertical_centered_justified(|ui| {
+                let bsdf_initial_type;
+                match self {
+                    BsdfConfig::Dielectric(config) => {
+                        bsdf_initial_type = BsdfType::Dielectric;
+                        egui::CollapsingHeader::new("Dielectric")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple =
+                                        Some((BsdfConfig::Dielectric(config.clone()), config.id()));
+                                }
+                            });
                     }
-                }),
-            );
+                    BsdfConfig::RoughDielectric(config) => {
+                        bsdf_initial_type = BsdfType::RoughDielectric;
+                        egui::CollapsingHeader::new("Rough Dielectric")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple = Some((
+                                        BsdfConfig::RoughDielectric(config.clone()),
+                                        config.id(),
+                                    ));
+                                }
+                            });
+                    }
+                    BsdfConfig::Diffuse(config) => {
+                        bsdf_initial_type = BsdfType::Diffuse;
+                        egui::CollapsingHeader::new("Diffuse")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple =
+                                        Some((BsdfConfig::Diffuse(config.clone()), config.id()));
+                                }
+                            });
+                    }
+                    BsdfConfig::RoughPlastic(config) => {
+                        bsdf_initial_type = BsdfType::RoughPlastic;
+                        egui::CollapsingHeader::new("Rough Plastic")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple = Some((
+                                        BsdfConfig::RoughPlastic(config.clone()),
+                                        config.id(),
+                                    ));
+                                }
+                            });
+                    }
+                    BsdfConfig::Conductor(config) => {
+                        bsdf_initial_type = BsdfType::Conductor;
+                        egui::CollapsingHeader::new("Conductor")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple =
+                                        Some((BsdfConfig::Conductor(config.clone()), config.id()));
+                                }
+                            });
+                    }
+                    BsdfConfig::RoughConductor(config) => {
+                        bsdf_initial_type = BsdfType::RoughConductor;
+                        egui::CollapsingHeader::new("Rough Conductor")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple = Some((
+                                        BsdfConfig::RoughConductor(config.clone()),
+                                        config.id(),
+                                    ));
+                                }
+                            });
+                    }
+                    BsdfConfig::Null(_config) => {
+                        bsdf_initial_type = BsdfType::Null;
+                        ui.label("Null Not Implemented");
+                    }
+                    BsdfConfig::BumpMap(_config) => {
+                        bsdf_initial_type = BsdfType::BumpMap;
+                        ui.label("BumpMap Not Implemented");
+                    }
+                    BsdfConfig::NormalMap(_config) => {
+                        bsdf_initial_type = BsdfType::NormalMap;
+                        ui.label("NormalMap Not Implemented");
+                    }
+                    BsdfConfig::DoubleSided(_config) => {
+                        bsdf_initial_type = BsdfType::DoubleSided;
+                        ui.label("DoubleSided Not Implemented");
+                    }
+                    BsdfConfig::Sellmeier(_config) => {
+                        bsdf_initial_type = BsdfType::Sellmeier;
+                        ui.label("Sellmeier Not Implemented");
+                    }
+                };
+
+                let mut bsdf_replace = bsdf_initial_type.clone();
+
+                egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
+                    .selected_text("Replace BSDF")
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::Diffuse, "Diffuse");
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::Dielectric, "Dielectric");
+                        ui.selectable_value(
+                            &mut bsdf_replace,
+                            BsdfType::RoughDielectric,
+                            "Rough Dielectric",
+                        );
+                        ui.selectable_value(
+                            &mut bsdf_replace,
+                            BsdfType::RoughPlastic,
+                            "Rough Plastic",
+                        );
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::Conductor, "Conductor");
+                        ui.selectable_value(
+                            &mut bsdf_replace,
+                            BsdfType::RoughConductor,
+                            "Rough Conductor",
+                        );
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::Null, "Null");
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::BumpMap, "Bump Map");
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::NormalMap, "Normal Map");
+                        ui.selectable_value(
+                            &mut bsdf_replace,
+                            BsdfType::DoubleSided,
+                            "Double Sided",
+                        );
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::Sellmeier, "Sellmeier");
+                    });
+
+                if bsdf_replace != bsdf_initial_type {
+                    let new_default_bsdf = match bsdf_replace {
+                        BsdfType::Diffuse => BsdfConfig::Diffuse(DiffuseConfig::default()),
+                        BsdfType::Dielectric => BsdfConfig::Dielectric(DielectricConfig::default()),
+                        BsdfType::RoughDielectric => {
+                            BsdfConfig::RoughDielectric(RoughDielectricConfig::default())
+                        }
+                        BsdfType::RoughPlastic => {
+                            BsdfConfig::RoughPlastic(RoughPlasticConfig::default())
+                        }
+                        BsdfType::Conductor => BsdfConfig::Conductor(ConductorConfig::default()),
+                        BsdfType::RoughConductor => {
+                            BsdfConfig::RoughConductor(RoughConductorConfig::default())
+                        }
+                        BsdfType::Null => BsdfConfig::Null(NullConfig::default()),
+                        BsdfType::BumpMap => BsdfConfig::BumpMap(BumpMapConfig::default()),
+                        BsdfType::NormalMap => BsdfConfig::NormalMap(NormalMapConfig::default()),
+                        BsdfType::DoubleSided => {
+                            BsdfConfig::DoubleSided(DoubleSidedConfig::default())
+                        }
+                        BsdfType::Sellmeier => BsdfConfig::Sellmeier(SellmeierConfig::default()),
+                    };
+                    new_config_tuple = Some((new_default_bsdf.clone(), self.id()));
+                    *self = new_default_bsdf;
+                }
+            });
+
+            if let Some((new_config, config_id)) = new_config_tuple {
+                scene_edits.insert(
+                    config_id,
+                    Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
+                        if let Err(message) = scene.replace_bsdf(id, new_config) {
+                            error!("{}", message);
+                        }
+                    }),
+                );
+            }
+            false
         }
-        false
     }
 }

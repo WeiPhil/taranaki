@@ -2,7 +2,6 @@ pub use transform2::{Matrix3f, Transform2, Transform2Config};
 pub use transform3::{Matrix4f, Transform3, Transform3Config};
 
 // We separate the transform definition into two submodule to avoid name collision in the macros
-
 mod transform3 {
     use std::{
         fmt::Display,
@@ -13,7 +12,11 @@ mod transform3 {
         base::configparsing::variants::{array3f_or_float, rows},
         base::ray::Ray,
         base::Float,
-        base::{ray::ShadowRay, vector::*},
+        base::{
+            configparsing::{Configurable, TnkiConfigId},
+            ray::ShadowRay,
+            vector::*,
+        },
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
@@ -197,40 +200,40 @@ mod transform3 {
     }
 
     macro_rules! impl_transform_mul_variant {
-    ($self:ident,$other:ident; $withtype:ty => $result:block) => {
-        impl Mul<$withtype> for Transform3 {
-            type Output = $withtype;
+        ($self:ident,$other:ident; $withtype:ty => $result:block) => {
+            impl Mul<$withtype> for Transform3 {
+                type Output = $withtype;
 
-            fn mul($self, $other: $withtype) -> $withtype {
-                $result
+                fn mul($self, $other: $withtype) -> $withtype {
+                    $result
+                }
             }
-        }
 
-        impl Mul<$withtype> for &Transform3 {
-            type Output = $withtype;
+            impl Mul<$withtype> for &Transform3 {
+                type Output = $withtype;
 
-            fn mul($self, $other: $withtype) -> $withtype {
-                $result
+                fn mul($self, $other: $withtype) -> $withtype {
+                    $result
+                }
             }
-        }
 
-        impl Mul<&$withtype> for Transform3 {
-            type Output = $withtype;
+            impl Mul<&$withtype> for Transform3 {
+                type Output = $withtype;
 
-            fn mul($self, $other: &$withtype) -> $withtype {
-                $result
+                fn mul($self, $other: &$withtype) -> $withtype {
+                    $result
+                }
             }
-        }
 
-        impl Mul<&$withtype> for &Transform3 {
-            type Output = $withtype;
+            impl Mul<&$withtype> for &Transform3 {
+                type Output = $withtype;
 
-            fn mul($self, $other: &$withtype) -> $withtype {
-                $result
+                fn mul($self, $other: &$withtype) -> $withtype {
+                    $result
+                }
             }
-        }
-    };
-}
+        };
+    }
 
     impl_transform_mul_variant!(self, other; Transform3 => {
         Transform3 {
@@ -278,6 +281,18 @@ mod transform3 {
         Lookat as "lookat" : LookatConfig,
     });
 
+    impl Configurable for Transform3VariantConfig {
+        fn id(&self) -> TnkiConfigId {
+            match self {
+                Transform3VariantConfig::RawMatrix(config) => config.id(),
+                Transform3VariantConfig::Scaling(config) => config.id(),
+                Transform3VariantConfig::Translation(config) => config.id(),
+                Transform3VariantConfig::Rotation(config) => config.id(),
+                Transform3VariantConfig::Lookat(config) => config.id(),
+            }
+        }
+    }
+
     gen_anonymous_struct_config!(Transform3Config for Transform3, {
         Vec<Transform3VariantConfig> = vec![Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())]
     });
@@ -322,7 +337,10 @@ mod transform2 {
         ops::{Mul, MulAssign},
     };
 
-    use crate::base::Float;
+    use crate::base::{
+        configparsing::{Configurable, TnkiConfigId},
+        Float,
+    };
     use crate::{base::vector::*, gen_anonymous_struct_config, gen_enum_config, gen_struct_config};
 
     use na::{Matrix3, Projective2, Rotation2};
@@ -433,40 +451,40 @@ mod transform2 {
     }
 
     macro_rules! impl_transform_mul_variant {
-    ($self:ident,$other:ident; $withtype:ty => $result:block) => {
-        impl Mul<$withtype> for Transform2 {
-            type Output = $withtype;
+        ($self:ident,$other:ident; $withtype:ty => $result:block) => {
+            impl Mul<$withtype> for Transform2 {
+                type Output = $withtype;
 
-            fn mul($self, $other: $withtype) -> $withtype {
-                $result
+                fn mul($self, $other: $withtype) -> $withtype {
+                    $result
+                }
             }
-        }
 
-        impl Mul<$withtype> for &Transform2 {
-            type Output = $withtype;
+            impl Mul<$withtype> for &Transform2 {
+                type Output = $withtype;
 
-            fn mul($self, $other: $withtype) -> $withtype {
-                $result
+                fn mul($self, $other: $withtype) -> $withtype {
+                    $result
+                }
             }
-        }
 
-        impl Mul<&$withtype> for Transform2 {
-            type Output = $withtype;
+            impl Mul<&$withtype> for Transform2 {
+                type Output = $withtype;
 
-            fn mul($self, $other: &$withtype) -> $withtype {
-                $result
+                fn mul($self, $other: &$withtype) -> $withtype {
+                    $result
+                }
             }
-        }
 
-        impl Mul<&$withtype> for &Transform2 {
-            type Output = $withtype;
+            impl Mul<&$withtype> for &Transform2 {
+                type Output = $withtype;
 
-            fn mul($self, $other: &$withtype) -> $withtype {
-                $result
+                fn mul($self, $other: &$withtype) -> $withtype {
+                    $result
+                }
             }
-        }
-    };
-}
+        };
+    }
 
     impl_transform_mul_variant!(self, other; Transform2 => {
         Transform2 {
@@ -500,6 +518,16 @@ mod transform2 {
         Rotation2 as "rotation" : Rotation2Config,
     });
 
+    impl Configurable for Transform2VariantConfig {
+        fn id(&self) -> TnkiConfigId {
+            match self {
+                Transform2VariantConfig::Scaling2(config) => config.id(),
+                Transform2VariantConfig::Translation2(config) => config.id(),
+                Transform2VariantConfig::Rotation2(config) => config.id(),
+            }
+        }
+    }
+
     gen_anonymous_struct_config!(Transform2Config for Transform2, {
         Vec<Transform2VariantConfig> = vec![Transform2VariantConfig::Scaling2(Scaling2Config::default())]
     });
@@ -510,4 +538,96 @@ mod transform2 {
     gen_struct_config!(Scaling2Config, { scale : Vector2f where "default_scale" = Vector2f::new(1.0,1.0) });
     // A rotation transform from an angle and an axis
     gen_struct_config!(Rotation2Config, { angle : Float where "default_angle" = 0.0 });
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+    use super::transform2::*;
+    use super::transform3::*;
+
+    use crate::base::configparsing::TnkiConfigId;
+    use crate::{
+        base::configparsing::{Configurable, ConfigurableUi},
+        scene::SceneEdit,
+    };
+
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for Transform3VariantConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let transform_name = match self {
+                Transform3VariantConfig::RawMatrix(_) => "RawMatrix",
+                Transform3VariantConfig::Scaling(_) => "Scaling",
+                Transform3VariantConfig::Translation(_) => "Translation",
+                Transform3VariantConfig::Rotation(_) => "Rotation",
+                Transform3VariantConfig::Lookat(_) => "Lookat",
+            };
+            egui::CollapsingHeader::new(transform_name)
+                .id_source(self.id())
+                .show(ui, |ui| ui.label(format!("{:?}", self)));
+            false
+        }
+    }
+
+    impl ConfigurableUi for Transform3Config {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            egui::CollapsingHeader::new("Transforms")
+                .id_source(format!("{:?}", self))
+                .show(ui, |ui| {
+                    for transform_config in &mut self.0 {
+                        transform_config.configurable_ui(ui, ctx, scene_edits);
+                    }
+                });
+
+            false
+        }
+    }
+
+    impl ConfigurableUi for Transform2VariantConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let transform_name = match self {
+                Transform2VariantConfig::Rotation2(_) => "RawMatrix",
+                Transform2VariantConfig::Scaling2(_) => "Scaling",
+                Transform2VariantConfig::Translation2(_) => "Translation",
+            };
+            egui::CollapsingHeader::new(transform_name)
+                .id_source(self.id())
+                .show(ui, |ui| ui.label(format!("{:?}", self)));
+            false
+        }
+    }
+
+    impl ConfigurableUi for Transform2Config {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            egui::CollapsingHeader::new("Transforms")
+                .id_source(format!("{:?}", self))
+                .show(ui, |ui| {
+                    for transform_config in &mut self.0 {
+                        transform_config.configurable_ui(ui, ctx, scene_edits);
+                    }
+                });
+
+            false
+        }
+    }
 }

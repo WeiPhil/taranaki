@@ -49,9 +49,9 @@ impl Default for TnkiConfigId {
 /// Generates a configuration structure for anonymous struct. This variant can't produce automatic TnkiConfigIds
 #[macro_export]
 macro_rules! gen_anonymous_struct_config {
-    ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta])* $typename:ty = $defaultvalue:expr }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub struct $configstructname( $(#[$serdemetas])* $typename);
+        pub struct $configstructname(pub $(#[$serdemetas])* $typename);
 
         impl $configstructname {
             pub fn new() -> Self {
@@ -117,7 +117,7 @@ macro_rules! gen_struct_config {
 
     };
     // General case
-    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
 
         $(
             paste!{
@@ -170,7 +170,7 @@ macro_rules! gen_struct_config {
         }
     };
     // General case with custom output for constructor
-    ( $configstructname:ident for $structname:ident -> $outputtype:ty,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident -> $outputtype:ty,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
 
         $(
             paste!{
@@ -231,7 +231,7 @@ macro_rules! gen_struct_config {
     };
     // Variants without any associated struct
     // General case without associated struct
-    ( $configstructname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
 
         $(
             paste!{
@@ -286,7 +286,7 @@ macro_rules! gen_struct_config {
 #[macro_export]
 macro_rules! gen_struct_config_with_attributes {
     // Anonymous struct
-    ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta]),* $typename:ty = $defaultvalue:expr } ) => {
+    ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta])* $typename:ty = $defaultvalue:expr } ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname($(#[$serdemetas])* $typename);
 
@@ -311,7 +311,7 @@ macro_rules! gen_struct_config_with_attributes {
 
     };
     // General case
-    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta]),* $param:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
 
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         pub struct $configstructname {
@@ -352,7 +352,7 @@ macro_rules! gen_struct_config_with_attributes {
 #[macro_export]
 macro_rules! gen_enum_config {
     // For enumarated enums (not holding any inner type)
-    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
+    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta])* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {
@@ -373,7 +373,7 @@ macro_rules! gen_enum_config {
         }
     };
 
-    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
+    ( $enumnameconfig:ident for $enumname:ident, { $( $(#[$serdemetas:meta])* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {
@@ -404,7 +404,7 @@ macro_rules! gen_enum_config {
     };
     // Variants without an associated enum
     // For enumarated enums (not holding any inner type) without an associated enum
-    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
+    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta])* $enumattribute:ident as $strname:tt ),* $(,)? } ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {
@@ -416,7 +416,7 @@ macro_rules! gen_enum_config {
         }
     };
     // without an associated enum
-    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta]),* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
+    ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta])* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
         #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
         #[serde(tag = "type")]
         pub enum $enumnameconfig {

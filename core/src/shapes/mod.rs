@@ -17,12 +17,6 @@ use crate::{
     scene::{EmitterKey, Scene},
 };
 
-#[cfg(feature = "gui")]
-use std::collections::HashMap;
-
-#[cfg(feature = "gui")]
-use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
-
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
 
@@ -284,40 +278,34 @@ impl ShapePlugin for ShapeRef<'_> {
 }
 
 #[cfg(feature = "gui")]
-impl ConfigurableUi for ShapeConfig {
-    fn configurable_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
-        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-    ) -> bool {
-        // ui.vertical_centered_justified(|ui| {
-        //     if ui.button("Replace").clicked() {
-        //         egui::Window::new("Choose a Bsdf").show(ctx, |ui| {
-        //             let mut selected = 0;
-        //             egui::ComboBox::from_label("Select a Bsdf").show_ui(ui, |ui| {
-        //                 ui.selectable_value(&mut selected, 0, "TriangleMesh");
-        //                 ui.selectable_value(&mut selected, 1, "Cube");
-        //                 ui.selectable_value(&mut selected, 2, "Rectangle");
-        //                 ui.selectable_value(&mut selected, 3, "Sphere");
-        //             });
-        //         });
-        //     }
-        // });
-        match self {
-            ShapeConfig::TriangleMesh(config) => {
-                config.configurable_ui(ui, ctx, scene_edits);
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for ShapeConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            match self {
+                ShapeConfig::TriangleMesh(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits);
+                }
+                ShapeConfig::Cube(_config) => {
+                    ui.label("Not Implemented");
+                }
+                ShapeConfig::Rectangle(_config) => {
+                    ui.label("Not Implemented");
+                }
+                ShapeConfig::Sphere(_config) => {
+                    ui.label("Not Implemented");
+                }
             }
-            ShapeConfig::Cube(_config) => {
-                ui.label("Not Implemented");
-            }
-            ShapeConfig::Rectangle(_config) => {
-                ui.label("Not Implemented");
-            }
-            ShapeConfig::Sphere(_config) => {
-                ui.label("Not Implemented");
-            }
+            false
         }
-        false
     }
 }

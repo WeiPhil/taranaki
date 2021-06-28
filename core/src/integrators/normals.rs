@@ -6,17 +6,17 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
-pub struct NormalIntegrator;
+pub struct NormalsIntegrator;
 
-gen_struct_config!(NormalIntegratorConfig for NormalIntegrator);
+gen_struct_config!(NormalsIntegratorConfig for NormalsIntegrator);
 
-impl NormalIntegrator {
-    pub fn new(_config: NormalIntegratorConfig) -> NormalIntegrator {
-        NormalIntegrator
+impl NormalsIntegrator {
+    pub fn new(_config: NormalsIntegratorConfig) -> NormalsIntegrator {
+        NormalsIntegrator
     }
 }
 
-impl SamplingIntegratorPlugin for NormalIntegrator {
+impl SamplingIntegratorPlugin for NormalsIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {
         if let Some(rec) = scene.ray_intersect(ray) {
             Spectrum::from_slice(rec.sh_frame.n.abs().as_slice())

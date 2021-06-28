@@ -334,3 +334,76 @@ impl BsdfPlugin for RoughDielectric {
         self.config_id
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for RoughDielectricConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("external IOR");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.ext_ior)
+                                    .clamp_range(1.0..=1000.0)
+                                    .speed(0.0005),
+                            )
+                            .changed();
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label("interior IOR");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.int_ior)
+                                    .clamp_range(1.0..=1000.0)
+                                    .speed(0.0005),
+                            )
+                            .changed();
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label("distribution todo");
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label("roughness (alpha)");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.alpha[0])
+                                    .speed(0.0005)
+                                    .clamp_range(0.0001..=10.0)
+                                    .prefix("x: "),
+                            )
+                            .changed();
+
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.alpha[1])
+                                    .speed(0.0005)
+                                    .clamp_range(0.0001..=10.0)
+                                    .prefix("y: "),
+                            )
+                            .changed();
+                });
+            });
+            update_parent
+        }
+    }
+}

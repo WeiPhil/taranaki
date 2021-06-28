@@ -130,3 +130,65 @@ impl BsdfPlugin for Conductor {
         self.config_id
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::{configparsing::ConfigurableUi, spectrum::rgb::RgbSpectrum},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for ConductorConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("eta");
+                    match &mut self.eta {
+                        TextureConfig::Constant(config) => match &mut config.value {
+                            RgbSpectrum::Reflectance { rgb } => {
+                                update_parent =
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                            }
+                            RgbSpectrum::Illuminant { rgb } => {
+                                update_parent =
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                            }
+                        },
+                        _ => {
+                            ui.label("todo");
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("kappa");
+                    match &mut self.kappa {
+                        TextureConfig::Constant(config) => match &mut config.value {
+                            RgbSpectrum::Reflectance { rgb } => {
+                                update_parent =
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                            }
+                            RgbSpectrum::Illuminant { rgb } => {
+                                update_parent =
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                            }
+                        },
+                        _ => {
+                            ui.label("todo");
+                        }
+                    }
+                });
+            });
+            update_parent
+        }
+    }
+}

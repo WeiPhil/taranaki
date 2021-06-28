@@ -18,12 +18,6 @@ use serde::{Deserialize, Serialize};
 use slab::Slab;
 use std::{fmt::Debug, path::PathBuf};
 
-#[cfg(feature = "gui")]
-use crate::base::configparsing::ConfigurableUi;
-
-#[cfg(feature = "gui")]
-use std::collections::HashMap;
-
 pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId)>;
 
 pub type ShapeSlab = Slab<Shape>;
@@ -58,8 +52,8 @@ pub struct Scene {
     /// The scene filename on disk
     filename: PathBuf,
 
-    /// Indicates wether the scene has changed since it was last rendered
-    changed: bool,
+    /// Indicates wether the scene was invalidated through a scene edit and needs reconstruction
+    invalid: bool,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -71,6 +65,9 @@ pub struct SceneConfig {
     pub sampler: SamplerConfig,
     pub integrator: SamplingIntegratorConfig,
     pub sensor: SensorConfig,
+    #[cfg(feature = "gui")]
+    #[serde(skip)]
+    pub scene_ui_state: gui::SceneConfigUiState,
 }
 
 /// Structure used to parse multiples scenes in a single file
@@ -121,7 +118,7 @@ impl Scene {
             kdtree,
             lighthierarchy,
             filename,
-            changed: false,
+            invalid: false,
         };
 
         scene.init();
@@ -160,6 +157,14 @@ impl Scene {
         self.lighthierarchy.build(scene_bbox, scene_center);
     }
 
+    pub fn replace_sampling_integrator(
+        &mut self,
+        new_config: SamplingIntegratorConfig,
+    ) -> Result<(), &str> {
+        self.integrator = Integrator::Sampling(new_config.into());
+        Ok(())
+    }
+
     pub fn replace_bsdf(
         &mut self,
         config_id: TnkiConfigId,
@@ -167,28 +172,20 @@ impl Scene {
     ) -> Result<(), &str> {
         for (shape_key, shape) in self.kdtree.shapes() {
             let bsdf = shape.bsdf();
-            // println!("bsdf {:?}", bsdf);
             if bsdf.config_id() == config_id {
-                // println!("new_config : {:?}", new_config.id());
                 *self.kdtree.shape_mut(shape_key).bsdf_mut() = new_config.into();
-                // println!("replacing!");
-                // println!(
-                //     "after : {:?}",
-                //     self.kdtree.shape_mut(shape_key).bsdf().config_id()
-                // );
-                self.changed = true;
                 return Ok(());
             }
         }
         Err("Failed replacing bsdf")
     }
 
-    pub fn changed(&self) -> bool {
-        self.changed
+    pub fn invalid(&self) -> bool {
+        self.invalid
     }
 
-    pub fn set_changed(&mut self, changed: bool) {
-        self.changed = changed;
+    pub fn set_invalid(&mut self, invalid: bool) {
+        self.invalid = invalid;
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
@@ -231,31 +228,88 @@ impl Debug for Scene {
     }
 }
 
+/// A wrapper for all gui features in the scene
 #[cfg(feature = "gui")]
-impl ConfigurableUi for SceneConfig {
-    fn configurable_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
-        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-    ) -> bool {
-        egui::CollapsingHeader::new("Integrator").show(ui, |ui| {
-            ui.label(format!("{:?}", &self.integrator));
-        });
+mod gui {
+    use super::*;
+    use crate::base::configparsing::{ConfigurableUi, TnkiConfigId};
+    use std::collections::HashMap;
 
-        egui::CollapsingHeader::new("Shapes").show(ui, |ui| {
-            for shape_config in &mut self.shape {
-                ui.group(|ui| shape_config.configurable_ui(ui, ctx, scene_edits));
-            }
-        });
+    #[derive(PartialEq, Eq, Clone, Debug)]
+    enum Panel {
+        Integrator,
+        Sampler,
+        Shapes,
+        Emitters,
+    }
+    #[derive(Debug, Clone)]
+    pub struct SceneConfigUiState {
+        open_panel: Panel,
+    }
 
-        egui::CollapsingHeader::new("Emitters").show(ui, |ui| {
-            if let Some(emitters) = &self.emitter {
-                for emitter_config in emitters {
-                    ui.label(format!("{:?}", emitter_config));
-                }
+    impl Default for SceneConfigUiState {
+        fn default() -> Self {
+            SceneConfigUiState {
+                open_panel: Panel::Integrator,
             }
-        });
-        false
+        }
+    }
+
+    impl ConfigurableUi for SceneConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.selectable_value(
+                    &mut self.scene_ui_state.open_panel,
+                    Panel::Integrator,
+                    "Integrator",
+                );
+                ui.selectable_value(
+                    &mut self.scene_ui_state.open_panel,
+                    Panel::Sampler,
+                    "Sampler",
+                );
+                ui.selectable_value(&mut self.scene_ui_state.open_panel, Panel::Shapes, "Shapes");
+                ui.selectable_value(
+                    &mut self.scene_ui_state.open_panel,
+                    Panel::Emitters,
+                    "Emitters",
+                );
+            });
+            ui.separator();
+            ui.vertical_centered_justified(|ui| {
+                ui.group(|ui| match self.scene_ui_state.open_panel {
+                    Panel::Integrator => {
+                        self.integrator.configurable_ui(ui, ctx, scene_edits);
+                    }
+                    Panel::Sampler => {
+                        ui.label(format!("{:?}", &self.sampler));
+                    }
+                    Panel::Shapes => {
+                        let num_shapes = self.shape.len();
+                        for (idx, shape_config) in &mut self.shape.iter_mut().enumerate() {
+                            shape_config.configurable_ui(ui, ctx, scene_edits);
+                            if idx < num_shapes - 1 {
+                                ui.separator();
+                            }
+                        }
+                    }
+                    Panel::Emitters => {
+                        if let Some(emitters) = &self.emitter {
+                            for emitter_config in emitters {
+                                ui.label(format!("{:?}", emitter_config));
+                            }
+                        }
+                    }
+                });
+            });
+
+            false
+        }
     }
 }

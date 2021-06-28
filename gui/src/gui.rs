@@ -48,7 +48,7 @@ impl Gui {
 
         Gui {
             queued_render_jobs,
-            active_render_job: None,
+            active_render_job,
             progress_num_blocks_samples: None,
             scene_editor,
             render_frame,

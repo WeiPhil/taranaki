@@ -171,3 +171,47 @@ fn sample_equal_eval_over_pdf() {
         // println!("eval ({}) / pdf ({}) = {}", eval, pdf, eval / pdf);
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::{configparsing::ConfigurableUi, spectrum::rgb::RgbSpectrum},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for DiffuseConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("albedo");
+                    match &mut self.albedo {
+                        TextureConfig::Constant(config) => match &mut config.value {
+                            RgbSpectrum::Reflectance { rgb } => {
+                                update_parent =
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                            }
+                            RgbSpectrum::Illuminant { rgb } => {
+                                update_parent =
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                            }
+                        },
+                        _ => {
+                            ui.label("todo");
+                        }
+                    }
+                });
+            });
+            update_parent
+        }
+    }
+}
