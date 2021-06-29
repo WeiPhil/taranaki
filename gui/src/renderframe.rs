@@ -34,7 +34,12 @@ impl RenderFrame {
         // Render texture program, and buffer
         let render_texture_padding = Vector2f::zeros();
         let render_texture_draw_data = Self::render_texture_program_and_index_buffer(&display);
-        let render_texture = glium::texture::Texture2d::empty(display, 1280, 760).unwrap();
+        // A dummy black texture
+        let render_texture = glium::texture::Texture2d::new(
+            display,
+            glium::texture::RawImage2d::from_raw_rgb(vec![0.0, 0.0, 0.0], (1, 1)),
+        )
+        .unwrap();
         let update_render_texture = true;
         let render_texture_update_time = Instant::now();
 
@@ -136,6 +141,14 @@ impl RenderFrame {
                     .unwrap();
             }
         }
+    }
+
+    pub fn reset_to_black(&mut self, display: &glium::Display) {
+        self.render_texture = glium::texture::Texture2d::new(
+            display,
+            glium::texture::RawImage2d::from_raw_rgb(vec![0.0, 0.0, 0.0], (1, 1)),
+        )
+        .unwrap();
     }
 
     fn render_texture_program_and_index_buffer(

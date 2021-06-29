@@ -1,4 +1,3 @@
-use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -21,10 +20,14 @@ use taranaki_core::{
 use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
-pub const LEFT_PANEL_DEFAULT_WIDTH: f32 = 300.0;
-pub const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
+const LEFT_PANEL_DEFAULT_WIDTH: f32 = 300.0;
+const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 
 pub struct Gui {
+    display: glium::Display,
+    egui: egui_glium::EguiGlium,
+    event_loop_proxy: EventLoopProxy<TnkiEvent>,
+    executor: ThreadPool,
     queued_render_jobs: Vec<RenderJob>,
     active_render_job: Option<ActiveRenderJob>,
     progress_num_blocks_samples: Option<usize>,
@@ -34,7 +37,12 @@ pub struct Gui {
 }
 
 impl Gui {
-    pub fn new(mut queued_render_jobs: Vec<RenderJob>, display: &glium::Display) -> Self {
+    pub fn new(
+        mut queued_render_jobs: Vec<RenderJob>,
+        display: glium::Display,
+        event_loop_proxy: EventLoopProxy<TnkiEvent>,
+        executor: ThreadPool,
+    ) -> Self {
         let mut scene_editor = SceneEditor::new();
         let active_render_job = queued_render_jobs
             .pop()
@@ -44,9 +52,19 @@ impl Gui {
         }
 
         // Creates the frame that will display our render
-        let render_frame = RenderFrame::new(display);
+        let render_frame = RenderFrame::new(&display);
+
+        // Setting up egui
+        let egui = egui_glium::EguiGlium::new(&display);
+        let mut new_style = (*egui.ctx().style()).clone();
+        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        egui.ctx().set_style(new_style);
 
         Gui {
+            display,
+            egui,
+            event_loop_proxy,
+            executor,
             queued_render_jobs,
             active_render_job,
             progress_num_blocks_samples: None,
@@ -56,36 +74,45 @@ impl Gui {
         }
     }
 
-    pub fn update(
-        &mut self,
-        display: &glium::Display,
-        egui: &mut EguiGlium,
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
-        executor: &ThreadPool,
-    ) -> bool {
-        let mut frame = display.draw();
+    pub fn display(&self) -> &glium::Display {
+        &self.display
+    }
 
-        egui.begin_frame(&display);
+    pub fn egui(&self) -> &egui_glium::EguiGlium {
+        &self.egui
+    }
+
+    pub fn egui_mut(&mut self) -> &mut egui_glium::EguiGlium {
+        &mut self.egui
+    }
+
+    pub fn update(&mut self) -> bool {
+        let mut frame = self.display.draw();
+
+        self.egui.begin_frame(&self.display);
 
         self.active_render_job = self.scene_editor.update(
-            egui.ctx(),
-            event_loop_proxy.clone(),
+            self.egui.ctx(),
+            self.event_loop_proxy.clone(),
             self.active_render_job.take(),
         );
 
-        self.update_menu(egui.ctx(), executor, event_loop_proxy.clone());
+        self.update_menu();
 
-        self.update_render_panel(egui.ctx(), event_loop_proxy.clone());
+        self.update_render_panel();
 
-        let (needs_redraw, shapes) = egui.end_frame(&display);
+        let (needs_redraw, shapes) = self.egui.end_frame(&self.display);
 
         let film_aspect_ratio = self.active_film().and_then(|film| Some(film.aspect_ratio));
         // Draw the render frame first
-        self.render_frame
-            .draw(display.gl_window().window(), &mut frame, film_aspect_ratio);
+        self.render_frame.draw(
+            self.display.gl_window().window(),
+            &mut frame,
+            film_aspect_ratio,
+        );
 
         // Then the gui on top of it
-        egui.paint(display, &mut frame, shapes);
+        self.egui.paint(&self.display, &mut frame, shapes);
 
         // And execute
         frame.finish().unwrap();
@@ -93,34 +120,23 @@ impl Gui {
         needs_redraw
     }
 
-    fn update_menu(
-        &mut self,
-        ctx: &egui::CtxRef,
-        executor: &ThreadPool,
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
-    ) {
-        egui::TopBottomPanel::top("Menu and info").show(ctx, |ui| {
+    fn update_menu(&mut self) {
+        egui::TopBottomPanel::top("Menu and info").show(&self.egui.ctx().clone(), |ui| {
             ui.set_max_height(MENU_BAR_MAX_HEIGHT);
             egui::menu::bar(ui, |ui| {
                 ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
                 egui::menu::menu(ui, "File", |ui| {
-                    ui.add_space(4.0);
-
                     if ui.button(" 🗁 Open Scene ").clicked() {
-                        Self::open_scene(executor, event_loop_proxy);
+                        self.open_scene();
                     }
-                    ui.separator();
                     if ui.button(" 💾 Save As.. ").clicked() {
                         warn!("TODO: we will need to keep the finished job to save the bitmap");
                     }
-                    ui.add_space(2.0);
                 });
                 egui::menu::menu(ui, "Tools", |ui| {
-                    ui.add_space(4.0);
                     if ui.button(" ✏ Scene Editor ").clicked() {
                         self.scene_editor.set_visible(true);
                     }
-                    ui.add_space(2.0);
                 });
                 if let Some(render_job) = self.active_render_job() {
                     ui.centered_and_justified(|ui| {
@@ -137,17 +153,13 @@ impl Gui {
         });
     }
 
-    fn update_render_panel(
-        &mut self,
-        ctx: &egui::CtxRef,
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
-    ) {
+    fn update_render_panel(&mut self) {
         let mut is_job_running = self.active_job_running();
 
         egui::SidePanel::left("Render Panel")
             .resizable(false)
             .max_width(LEFT_PANEL_DEFAULT_WIDTH)
-            .show(ctx, |ui| {
+            .show(&self.egui.ctx().clone(), |ui| {
                 ui.add_space(2.0);
 
                 ui.horizontal(|ui| {
@@ -187,6 +199,11 @@ impl Gui {
                                 self.set_active_render_job(selected_value - 1);
                             }
                         });
+                    if ui.add(
+                        egui::Button::new("🗑").text_color(egui::Color32::from_rgb(200, 100, 100))
+                    ).on_hover_text("Removes the active scene from the list of loaded scenes").clicked(){
+                        self.remove_active_render_job();
+                    };
                 });
 
                 ui.group(|ui| {
@@ -206,7 +223,7 @@ impl Gui {
                                         error!("Could not clear the film : there are more than one reference to the active job!");
                                     }
 
-                                    event_loop_proxy.send_event(
+                                    self.event_loop_proxy.send_event(
                                         TnkiEvent::StartRenderJob(self.active_render_job.as_ref().unwrap().job.clone())
                                     ).ok();
                                     // The handle for the active render job is only assigned at the next frame.
@@ -218,7 +235,7 @@ impl Gui {
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(is_job_running);
                                 if ui.button("⏹ Stop").clicked() { 
-                                    event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
+                                    self.event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
                                 }
                             });
                         });
@@ -263,6 +280,24 @@ impl Gui {
                             );
                             ui.label("⏳ Progress : 0.0% \t");
                         };
+
+                        ui.separator();
+
+                        // Soon with : https://github.com/emilk/egui/pull/531
+                        ui.vertical(|ui|{
+                            ui.set_enabled(!is_job_running && self.active_render_job.is_some());
+                            ui.label("Output filename").on_hover_text("Supported formats are : exr/hdr or tiff/png/jpg/gif");
+                            let mut output_filename = if let Some(active) = self.active_render_job.as_mut(){
+                                active.job.output_filename.display().to_string()
+                            } else{
+                                String::from("no scene loaded")
+                            };
+                            
+                            ui.text_edit_singleline(&mut output_filename);
+                            if let Some(Some(job)) = self.active_render_job.as_mut().map(|active|active.try_job_mut()){
+                                job.output_filename = std::path::PathBuf::from(output_filename);
+                            }
+                        });
                     });
                 });
 
@@ -299,7 +334,7 @@ impl Gui {
 
                 ui.vertical_centered_justified(|ui| {
                     if ui.button("❌ Quit").clicked() {
-                        event_loop_proxy.send_event(TnkiEvent::Exit).ok();
+                        self.event_loop_proxy.send_event(TnkiEvent::Exit).ok();
                     }
                 });
                 self.render_frame.render_texture_padding.x =
@@ -312,11 +347,12 @@ impl Gui {
     // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only
     // rfd offers async file dialog
     #[cfg(target_os = "linux")]
-    fn open_scene(executor: &ThreadPool, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
+    fn open_scene(&self) {
         let file_dialog = native_dialog::FileDialog::new()
             .add_filter("taranaki", &["tnki"])
             .show_open_single_file();
-        executor.spawn_ok(async move {
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        self.executor.spawn_ok(async move {
             if let Ok(Some(file_handle)) = file_dialog {
                 event_loop_proxy
                     .send_event(TnkiEvent::LoadNewScene(file_handle))
@@ -326,11 +362,12 @@ impl Gui {
     }
 
     #[cfg(not(target_os = "linux"))]
-    fn open_scene(executor: &ThreadPool, event_loop_proxy: EventLoopProxy<TnkiEvent>) {
+    fn open_scene(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
             .add_filter("taranaki", &["tnki"])
             .pick_file();
-        executor.spawn_ok(async move {
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        self.executor.spawn_ok(async move {
             if let Some(file_handle) = file_dialog.await {
                 event_loop_proxy
                     .send_event(TnkiEvent::LoadNewScene(file_handle.path().to_path_buf()))
@@ -435,9 +472,10 @@ impl Gui {
         self.scene_editor
             .set_active_render_job(&new_active_render_job);
         self.active_render_job = Some(new_active_render_job);
+        self.render_frame.reset_to_black(&self.display);
     }
 
-    pub fn set_active_render_job_running(
+    pub fn set_active_render_job_handle(
         &mut self,
         handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>,
     ) {
@@ -452,11 +490,23 @@ impl Gui {
         }
     }
 
+    pub fn remove_active_render_job(&mut self) {
+        let queued_render_job = self.queued_render_jobs.pop();
+
+        // Simply take it to remove it
+        self.active_render_job.take();
+
+        // And replace it with the next render job from the queue if available
+        if let Some(render_job) = queued_render_job {
+            let new_active_render_job = ActiveRenderJob::new(render_job);
+            self.scene_editor
+                .set_active_render_job(&new_active_render_job);
+            self.active_render_job = Some(new_active_render_job);
+        }
+    }
+
     pub fn add_render_job_as_active(&mut self, render_job: RenderJob) {
         let new_active_render_job = ActiveRenderJob::new(render_job);
-
-        self.scene_editor
-            .set_active_render_job(&new_active_render_job);
 
         if let Some(active) = self.active_render_job.take() {
             self.queued_render_jobs.push(active.unwrap_render_job());
@@ -465,6 +515,7 @@ impl Gui {
         self.scene_editor
             .set_active_render_job(&new_active_render_job);
         self.active_render_job = Some(new_active_render_job);
+        self.render_frame.reset_to_black(&self.display);
     }
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {

@@ -1,7 +1,7 @@
 pub mod perspective;
 pub mod thinlens;
 
-pub use perspective::*; 
+pub use perspective::*;
 pub use thinlens::*;
 
 use crate::{base::ray::Ray, samplers::Sampler};

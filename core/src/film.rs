@@ -260,10 +260,11 @@ impl Film {
                         (pixel_read.radiance_estimate.z * inv_filter_weight) as f32,
                     ]
                 } else {
-                    vec![0.0, 0.0, 0.0, 0.0]
+                    vec![0.0, 0.0, 0.0]
                 }
             })
             .collect();
+        debug_assert!(flattened_data.len() == (self.resolution.x * self.resolution.y * 3) as usize);
 
         // The film internally always stores the estimates in XYZ
         // If auto was specified we convert the bitmap to RGB values

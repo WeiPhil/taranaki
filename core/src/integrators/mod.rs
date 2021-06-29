@@ -163,6 +163,7 @@ mod gui {
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                     .selected_text("Replace Integrator")
+                    .width(145.0)
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut integrator_replace,
@@ -172,12 +173,12 @@ mod gui {
                         ui.selectable_value(
                             &mut integrator_replace,
                             IntegratorType::PathBsdf,
-                            "Path Tracer (BSDF Sampling Only)",
+                            "Path Tracer (BSDF Only)",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
                             IntegratorType::PathNee,
-                            "Path Tracer (NEE Sampling Only)",
+                            "Path Tracer (NEE Only)",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,

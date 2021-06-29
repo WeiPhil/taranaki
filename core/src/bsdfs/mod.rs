@@ -149,7 +149,7 @@ mod gui {
         ) -> bool {
             let mut new_config_tuple = None;
 
-            ui.set_width(ui.available_width());
+            // ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
                 let bsdf_initial_type;
                 match self {
@@ -257,6 +257,7 @@ mod gui {
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                     .selected_text("Replace BSDF")
+                    .width(130.0)
                     .show_ui(ui, |ui| {
                         ui.selectable_value(&mut bsdf_replace, BsdfType::Diffuse, "Diffuse");
                         ui.selectable_value(&mut bsdf_replace, BsdfType::Dielectric, "Dielectric");

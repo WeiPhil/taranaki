@@ -1,4 +1,9 @@
-use std::{fs, path::Path};
+use std::{
+    env::current_dir,
+    fs,
+    path::{Path, PathBuf},
+    sync::Once,
+};
 
 use crate::{
     emitters::{Emitter, EmitterConfig},
@@ -8,6 +13,22 @@ use crate::{
 };
 
 pub struct SceneParser;
+
+static mut WORKING_DIR: Option<PathBuf> = None;
+static INIT_WORKING_DIR: Once = Once::new();
+
+/// The first call to this function will correctly set a static working directory
+/// for all threads to work with consistently and avoid collisions when loading
+/// multiple scenes simultaneously.
+/// This assumes the working directory doesn't change during runtime.
+fn static_working_dir() -> Option<PathBuf> {
+    unsafe {
+        INIT_WORKING_DIR.call_once(|| {
+            WORKING_DIR = std::env::current_dir().ok();
+        });
+        WORKING_DIR.clone()
+    }
+}
 
 impl SceneParser {
     /**
@@ -21,8 +42,12 @@ impl SceneParser {
         let toml_string =
             fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
 
-        // Save the current working directory
-        let current_working_dir = std::env::current_dir().unwrap();
+        // This is a (dirty) safety measure to ensure we never parse a scene config from two different directories
+        // It essentially emulates a mutex on the set_current_dir function call
+        if current_dir().unwrap() != static_working_dir().unwrap() {
+            warn!("Waiting for another scene to be loaded to avoid path collision");
+            while current_dir().unwrap() != static_working_dir().unwrap() {}
+        }
 
         // Set the working directory to the scene filename
         std::env::set_current_dir(
@@ -40,7 +65,7 @@ impl SceneParser {
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
-        std::env::set_current_dir(current_working_dir)
+        std::env::set_current_dir(static_working_dir().unwrap())
             .expect("Could not set saved working directory");
 
         match scene_name.as_ref() {
@@ -63,8 +88,11 @@ impl SceneParser {
         let toml_string =
             fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
 
-        // Save the current working directory
-        let current_working_dir = std::env::current_dir().unwrap();
+        // This is a (dirty) safety measure to ensure we never parse a scene config from two different directories
+        if current_dir().unwrap() != static_working_dir().unwrap() {
+            warn!("Waiting for another scene to be loaded to avoid path collision");
+            while current_dir().unwrap() != static_working_dir().unwrap() {}
+        }
 
         // Set the working directory to the scene filename
         std::env::set_current_dir(
@@ -91,7 +119,7 @@ impl SceneParser {
             scenes.push(scene);
         }
 
-        std::env::set_current_dir(current_working_dir)
+        std::env::set_current_dir(static_working_dir().unwrap())
             .expect("Could not set saved working directory");
 
         scenes

@@ -37,18 +37,17 @@ fn main() {
         Vec::new()
     };
 
-    let mut gui = Gui::new(initial_render_jobs, &display);
-
-    // Setting up egui
-    let mut egui = egui_glium::EguiGlium::new(&display);
-    let mut new_style = (*egui.ctx().style()).clone();
-    new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    egui.ctx().set_style(new_style);
-
     // Async Executor setup
     let executor = ThreadPool::new().unwrap();
     let event_loop_proxy = event_loop.create_proxy();
-    let tnki_event_handler = TnkiEventHandler::new(event_loop_proxy.clone());
+    let tnki_event_handler = TnkiEventHandler::new(event_loop_proxy.clone(), executor.clone());
+
+    let mut gui = Gui::new(
+        initial_render_jobs,
+        display,
+        event_loop_proxy.clone(),
+        executor.clone(),
+    );
 
     let ctrlc_event_loop_proxy = event_loop_proxy.clone();
     ctrlc::set_handler(move || {
@@ -56,24 +55,10 @@ fn main() {
     })
     .unwrap();
 
-    // Uncomment for FPS count
-    // let mut time = Instant::now();
-    // let mut frame_count = 0;
-
     event_loop.run(move |event, _, control_flow| {
-        // Uncomment for FPS count
-        // frame_count = frame_count + 1;
-        // if time.elapsed().as_secs_f32() >= 1.0 {
-        //     println!("FPS : {}", frame_count);
-        //     time = Instant::now();
-        //     frame_count = 0;
-        // }
-
-        let event_loop_proxy = event_loop_proxy.clone();
-
-        let update_and_draw_gui = || {
-            if gui.update(&display, &mut egui, event_loop_proxy, &executor) {
-                display.gl_window().window().request_redraw();
+        let mut update_and_draw_gui = || {
+            if gui.update() {
+                gui.display().gl_window().window().request_redraw();
                 glutin::event_loop::ControlFlow::Poll
             } else {
                 glutin::event_loop::ControlFlow::Wait
@@ -88,16 +73,12 @@ fn main() {
             Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
 
             Event::WindowEvent { event, .. } => {
-                egui.on_event(&event);
-                display.gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
+                gui.egui_mut().on_event(&event);
+                gui.display().gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
             }
-            Event::UserEvent(tnki_event) => tnki_event_handler.handle_gui_event(
-                tnki_event,
-                &executor,
-                &mut gui,
-                &display,
-                control_flow,
-            ),
+            Event::UserEvent(tnki_event) => {
+                tnki_event_handler.handle_gui_event(tnki_event, &mut gui, control_flow)
+            }
 
             _ => (),
         }

@@ -1,5 +1,5 @@
 use futures::executor::ThreadPool;
-use glium::{glutin::event_loop::ControlFlow, glutin::event_loop::EventLoopProxy, Display};
+use glium::{glutin::event_loop::ControlFlow, glutin::event_loop::EventLoopProxy};
 use taranaki_core::{
     renderer::{render, TnkiEvent},
     renderjob::RenderJob,
@@ -9,19 +9,24 @@ use crate::gui::Gui;
 
 pub struct TnkiEventHandler {
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
+    executor: ThreadPool,
 }
 
 impl TnkiEventHandler {
-    pub fn new(event_loop_proxy: EventLoopProxy<TnkiEvent>) -> TnkiEventHandler {
-        TnkiEventHandler { event_loop_proxy }
+    pub fn new(
+        event_loop_proxy: EventLoopProxy<TnkiEvent>,
+        executor: ThreadPool,
+    ) -> TnkiEventHandler {
+        TnkiEventHandler {
+            event_loop_proxy,
+            executor,
+        }
     }
 
     pub fn handle_gui_event(
         &self,
         tnki_event: TnkiEvent,
-        executor: &ThreadPool,
         gui: &mut Gui,
-        display: &Display,
         control_flow: &mut ControlFlow,
     ) {
         match tnki_event {
@@ -29,7 +34,7 @@ impl TnkiEventHandler {
                 let mut output_filename = filename.clone();
                 output_filename.set_extension("exr");
                 let event_loop_proxy = self.event_loop_proxy.clone();
-                executor.spawn_ok(async move {
+                self.executor.spawn_ok(async move {
                     event_loop_proxy
                         .send_event(TnkiEvent::AddRenderJob(RenderJob::new(
                             filename,
@@ -49,7 +54,7 @@ impl TnkiEventHandler {
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 if let Some(film) = gui.active_film() {
                     let render_texture = glium::texture::Texture2d::with_format(
-                        display,
+                        gui.display(),
                         glium::texture::RawImage2d::from_raw_rgba(
                             render_texture_data,
                             (film.resolution.x as u32, film.resolution.y as u32),
@@ -61,11 +66,11 @@ impl TnkiEventHandler {
                     gui.update_render_frame(render_texture);
                 }
 
-                display.gl_window().window().request_redraw();
+                gui.display().gl_window().window().request_redraw();
             }
             TnkiEvent::InProgress((bbox, thread_id)) => {
                 gui.render_block_started_from_thread(bbox, thread_id);
-                display.gl_window().window().request_redraw();
+                gui.display().gl_window().window().request_redraw();
             }
             TnkiEvent::BlockFinished((samples_per_block, thread_id)) => {
                 gui.add_render_progress_from_thread(samples_per_block, thread_id);
@@ -74,7 +79,7 @@ impl TnkiEventHandler {
                 if let Some(active_render_job) = gui.should_update_render_frame() {
                     let event_loop_proxy = self.event_loop_proxy.clone();
                     let active_render_job_ref = active_render_job.clone();
-                    executor.spawn_ok(async move {
+                    self.executor.spawn_ok(async move {
                         let texture_data = active_render_job_ref
                             .film()
                             .pixel_data()
@@ -96,7 +101,7 @@ impl TnkiEventHandler {
                     });
                 }
 
-                display.gl_window().window().request_redraw();
+                gui.display().gl_window().window().request_redraw();
             }
             TnkiEvent::StartRenderJob(render_job) => {
                 // Make sure we reset the stop flag
@@ -106,7 +111,7 @@ impl TnkiEventHandler {
 
                 let render_job_handle =
                     std::thread::spawn(move || render(render_job, None, Some(event_loop_proxy)));
-                gui.set_active_render_job_running(render_job_handle);
+                gui.set_active_render_job_handle(render_job_handle);
             }
             TnkiEvent::EndRenderJob => {
                 gui.end_active_render_job();
@@ -115,7 +120,7 @@ impl TnkiEventHandler {
                     let event_loop_proxy = self.event_loop_proxy.clone();
                     let active_render_job_ref = active_render_job.clone();
                     // Do a last (blocking) read of the film without try_lock
-                    executor.spawn_ok(async move {
+                    self.executor.spawn_ok(async move {
                         let texture_data = active_render_job_ref
                             .film()
                             .pixel_data()
@@ -137,7 +142,7 @@ impl TnkiEventHandler {
                     });
                 }
 
-                display.gl_window().window().request_redraw();
+                gui.display().gl_window().window().request_redraw();
             }
             TnkiEvent::Exit => {
                 gui.end_active_render_job();
