@@ -239,6 +239,7 @@ mod gui {
     enum Panel {
         Integrator,
         Sampler,
+        Sensor,
         Shapes,
         Emitters,
     }
@@ -274,6 +275,7 @@ mod gui {
                     Panel::Sampler,
                     "Sampler",
                 );
+                ui.selectable_value(&mut self.scene_ui_state.open_panel, Panel::Sensor, "Sensor");
                 ui.selectable_value(&mut self.scene_ui_state.open_panel, Panel::Shapes, "Shapes");
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
@@ -289,6 +291,9 @@ mod gui {
                     }
                     Panel::Sampler => {
                         ui.label(format!("{:?}", &self.sampler));
+                    }
+                    Panel::Sensor => {
+                        ui.label(format!("{:?}", &self.sensor));
                     }
                     Panel::Shapes => {
                         let num_shapes = self.shape.len();
