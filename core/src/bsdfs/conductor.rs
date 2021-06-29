@@ -174,12 +174,12 @@ mod gui {
                     match &mut self.kappa {
                         TextureConfig::Constant(config) => match &mut config.value {
                             RgbSpectrum::Reflectance { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                                update_parent = update_parent
+                                    || ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
                             }
                             RgbSpectrum::Illuminant { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                                update_parent = update_parent
+                                    || ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
                             }
                         },
                         _ => {
