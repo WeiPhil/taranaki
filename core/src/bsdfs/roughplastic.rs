@@ -313,8 +313,8 @@ mod gui {
                         || ui
                             .add(
                                 egui::DragValue::new(&mut self.ext_ior)
-                                    .clamp_range(1.0..=1000.0)
-                                    .speed(0.0005),
+                                    .clamp_range(1.0..=Float::MAX)
+                                    .speed(0.001),
                             )
                             .changed();
                 });
@@ -325,8 +325,8 @@ mod gui {
                         || ui
                             .add(
                                 egui::DragValue::new(&mut self.int_ior)
-                                    .clamp_range(1.0..=1000.0)
-                                    .speed(0.0005),
+                                    .clamp_range(1.0..=Float::MAX)
+                                    .speed(0.001),
                             )
                             .changed();
                 });

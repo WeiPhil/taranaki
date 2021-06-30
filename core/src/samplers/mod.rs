@@ -3,7 +3,11 @@ pub mod independent;
 pub use self::independent::*;
 
 use crate::{
-    base::{vector::*, Float},
+    base::{
+        configparsing::{Configurable, TnkiConfigId},
+        vector::*,
+        Float,
+    },
     gen_enum_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -44,4 +48,98 @@ pub trait SamplerPlugin {
 
     /// Returns a clone of that sampler with a specific seed
     fn clone_with(&self, seed: u64) -> Sampler;
+}
+
+impl Configurable for SamplerConfig {
+    fn id(&self) -> TnkiConfigId {
+        match &self {
+            SamplerConfig::Independent(config) => config.id(),
+        }
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    #[derive(PartialEq, Clone)]
+    enum SamplerType {
+        Independent,
+    }
+
+    use super::*;
+
+    use crate::{
+        base::configparsing::ConfigurableUi,
+        scene::{Scene, SceneEdit},
+    };
+
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for SamplerConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut new_config_tuple = None;
+
+            ui.set_width(ui.available_width());
+            ui.vertical_centered_justified(|ui| {
+                let _sampler_initial_type;
+                match self {
+                    SamplerConfig::Independent(config) => {
+                        _sampler_initial_type = SamplerType::Independent;
+                        egui::CollapsingHeader::new("Independent Sampler")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple = Some((
+                                        SamplerConfig::Independent(config.clone()),
+                                        config.id(),
+                                    ));
+                                }
+                            });
+                    }
+                };
+
+                // Place holder when more than one sampler are available
+                // let mut sampler_replace = sampler_initial_type.clone();
+
+                // egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
+                //     .selected_text("Replace Sampler")
+                //     .width(145.0)
+                //     .show_ui(ui, |ui| {
+                //         ui.selectable_value(
+                //             &mut sampler_replace,
+                //             IntegratorType::Path,
+                //             "Independent",
+                //         );
+                //     });
+
+                // if sampler_replace != sampler_initial_type {
+                //     let new_default_integrator = match sampler_replace {
+                //         IntegratorType::Path => {
+                //             SamplingIntegratorConfig::Path(PathIntegratorConfig::default())
+                //         }
+                //     };
+                //     new_config_tuple = Some((new_default_integrator.clone(), self.id()));
+                //     *self = new_default_integrator;
+                // }
+            });
+
+            if let Some((new_config, config_id)) = new_config_tuple {
+                scene_edits.insert(
+                    config_id,
+                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                        if let Err(message) = scene.replace_sampler(new_config) {
+                            error!("{}", message);
+                        }
+                    }),
+                );
+            }
+            false
+        }
+    }
 }

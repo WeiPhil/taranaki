@@ -117,7 +117,7 @@ mod gui {
                         || ui
                             .add(
                                 egui::DragValue::new(&mut self.max_depth)
-                                    .clamp_range(-1..=1000)
+                                    .clamp_range(-1..=Int::MAX)
                                     .speed(1),
                             )
                             .changed();
@@ -129,7 +129,7 @@ mod gui {
                         || ui
                             .add(
                                 egui::DragValue::new(&mut self.rr_start_depth)
-                                    .clamp_range(-1..=1000)
+                                    .clamp_range(-1..=Int::MAX)
                                     .speed(1),
                             )
                             .changed();

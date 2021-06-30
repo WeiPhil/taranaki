@@ -165,6 +165,11 @@ impl Scene {
         Ok(())
     }
 
+    pub fn replace_sampler(&mut self, new_config: SamplerConfig) -> Result<(), &str> {
+        self.sampler = new_config.into();
+        Ok(())
+    }
+
     pub fn replace_bsdf(
         &mut self,
         config_id: TnkiConfigId,
@@ -290,7 +295,7 @@ mod gui {
                         self.integrator.configurable_ui(ui, ctx, scene_edits);
                     }
                     Panel::Sampler => {
-                        ui.label(format!("{:?}", &self.sampler));
+                        self.sampler.configurable_ui(ui, ctx, scene_edits);
                     }
                     Panel::Sensor => {
                         ui.label(format!("{:?}", &self.sensor));

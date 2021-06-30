@@ -21,23 +21,23 @@ pub struct Independent {
 gen_struct_config!(IndependentConfig for Independent, {
     seed: u64 where "default_seed" = 0,
     sample_count: usize where "default_sample_count" = 128,
-    samples_per_progression: usize where "default_samples_per_progression" = 0,
+    samples_per_progression: usize where "default_samples_per_progression" = 32,
 });
 
 impl Independent {
     /// Creates a new independent sampler from a seed value
-    pub fn new(config: IndependentConfig) -> Self {
+    pub fn new(mut config: IndependentConfig) -> Self {
         // The special value of 0 indicates the max sample count
-        let samples_per_progression = if config.samples_per_progression == 0 {
-            config.sample_count
-        } else {
-            config.samples_per_progression
-        };
+        if config.samples_per_progression > config.sample_count {
+            warn!("samples_per_progression can't be larger than sample_count : clamping to the sample_count");
+            config.samples_per_progression = config.sample_count;
+        }
+
         Independent {
             rng: Pcg32::from(config.seed),
             seed: config.seed,
             sample_count: config.sample_count,
-            samples_per_progression,
+            samples_per_progression: config.samples_per_progression,
         }
     }
 }
@@ -80,7 +80,7 @@ impl SamplerPlugin for Independent {
 
     fn clone_with(&self, seed: u64) -> Sampler {
         Independent {
-            rng: Pcg32::from(seed),
+            rng: Pcg32::from(seed + self.seed),
             seed,
             sample_count: self.sample_count,
             samples_per_progression: self.samples_per_progression,
@@ -95,5 +95,66 @@ impl Debug for Independent {
             .field("seed", &self.seed)
             .field("sample_count", &self.sample_count)
             .finish()
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for IndependentConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical_centered_justified(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("sample count");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.sample_count)
+                                .clamp_range(1..=usize::MAX)
+                                .speed(1),
+                        )
+                        .changed();
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label("samples per progression");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.samples_per_progression)
+                                    .clamp_range(1..=self.sample_count)
+                                    .speed(1),
+                            )
+                            .changed();
+                });
+
+                ui.horizontal(|ui| {
+                    ui.label("seed")
+                        .on_hover_text("The value used to seed the sampler");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.seed)
+                                    .clamp_range(0..=u64::MAX)
+                                    .speed(1),
+                            )
+                            .changed();
+                });
+            });
+            update_parent
+        }
     }
 }
