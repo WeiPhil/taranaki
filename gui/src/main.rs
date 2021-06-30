@@ -75,6 +75,9 @@ fn main() {
             Event::WindowEvent { event, .. } => {
                 gui.egui_mut().on_event(&event);
                 gui.display().gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
+                if let glutin::event::WindowEvent::CloseRequested = event {
+                    tnki_event_handler.handle_gui_event(TnkiEvent::Exit, &mut gui, control_flow)
+                }
             }
             Event::UserEvent(tnki_event) => {
                 tnki_event_handler.handle_gui_event(tnki_event, &mut gui, control_flow)

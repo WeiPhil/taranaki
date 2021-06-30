@@ -728,3 +728,123 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
             .drive_unindexed(consumer)
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for FilmConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical_centered_justified(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("resolution");
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.width)
+                                    .speed(1)
+                                    .clamp_range(1..=UInt::MAX)
+                                    .prefix("width: "),
+                            )
+                            .changed();
+
+                    update_parent = update_parent
+                        || ui
+                            .add(
+                                egui::DragValue::new(&mut self.height)
+                                    .speed(1)
+                                    .clamp_range(1..=UInt::MAX)
+                                    .prefix("height: "),
+                            )
+                            .changed();
+                });
+
+                ui.vertical(|ui| {
+                    let mut use_crop = self.crop_region.is_some();
+
+                    ui.checkbox(&mut use_crop, "use crop region");
+
+                    // Create a new crop region
+                    if use_crop && self.crop_region.is_none() {
+                        self.crop_region = Some(Bbox2uConfig::new(
+                            Point2u::new(0, 0),
+                            Point2u::new(self.width, self.height),
+                        ));
+                    } else if !use_crop && self.crop_region.is_some() {
+                        self.crop_region = None;
+                        update_parent = true;
+                    }
+                    if let Some(crop_region) = &mut self.crop_region {
+                        let width = self.width;
+                        let height = self.height;
+                        ui.indent("indent_crop_region", |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label("top left:");
+                                ui.add_space(31.0);
+
+                                update_parent = update_parent
+                                    || ui
+                                        .add(
+                                            egui::DragValue::new(&mut crop_region.min[0])
+                                                .speed(5)
+                                                .clamp_range(0..=crop_region.max[0] - 1)
+                                                .prefix(""),
+                                        )
+                                        .changed();
+
+                                update_parent = update_parent
+                                    || ui
+                                        .add(
+                                            egui::DragValue::new(&mut crop_region.min[1])
+                                                .speed(5)
+                                                .clamp_range(0..=crop_region.max[1] - 1)
+                                                .prefix(""),
+                                        )
+                                        .changed();
+                            });
+
+                            ui.horizontal(|ui| {
+                                ui.label("bottom right:");
+                                update_parent = update_parent
+                                    || ui
+                                        .add(
+                                            egui::DragValue::new(&mut crop_region.max[0])
+                                                .speed(5)
+                                                .clamp_range(crop_region.min[0]..=width)
+                                                .prefix(""),
+                                        )
+                                        .changed();
+
+                                update_parent = update_parent
+                                    || ui
+                                        .add(
+                                            egui::DragValue::new(&mut crop_region.max[1])
+                                                .speed(5)
+                                                .clamp_range(crop_region.min[1]..=height)
+                                                .prefix(""),
+                                        )
+                                        .changed();
+                            });
+                        });
+                    }
+                });
+
+                ui.label("TODO FILTER");
+            });
+            update_parent
+        }
+    }
+}

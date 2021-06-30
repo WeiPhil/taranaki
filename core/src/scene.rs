@@ -170,6 +170,11 @@ impl Scene {
         Ok(())
     }
 
+    pub fn replace_sensor(&mut self, new_config: SensorConfig) -> Result<(), &str> {
+        self.sensor = new_config.into();
+        Ok(())
+    }
+
     pub fn replace_bsdf(
         &mut self,
         config_id: TnkiConfigId,
@@ -289,33 +294,35 @@ mod gui {
                 );
             });
             ui.separator();
-            ui.vertical_centered_justified(|ui| {
-                ui.group(|ui| match self.scene_ui_state.open_panel {
-                    Panel::Integrator => {
-                        self.integrator.configurable_ui(ui, ctx, scene_edits);
-                    }
-                    Panel::Sampler => {
-                        self.sampler.configurable_ui(ui, ctx, scene_edits);
-                    }
-                    Panel::Sensor => {
-                        ui.label(format!("{:?}", &self.sensor));
-                    }
-                    Panel::Shapes => {
-                        let num_shapes = self.shape.len();
-                        for (idx, shape_config) in &mut self.shape.iter_mut().enumerate() {
-                            shape_config.configurable_ui(ui, ctx, scene_edits);
-                            if idx < num_shapes - 1 {
-                                ui.separator();
+            egui::ScrollArea::auto_sized().show(ui, |ui| {
+                ui.vertical_centered_justified(|ui| {
+                    ui.group(|ui| match self.scene_ui_state.open_panel {
+                        Panel::Integrator => {
+                            self.integrator.configurable_ui(ui, ctx, scene_edits);
+                        }
+                        Panel::Sampler => {
+                            self.sampler.configurable_ui(ui, ctx, scene_edits);
+                        }
+                        Panel::Sensor => {
+                            self.sensor.configurable_ui(ui, ctx, scene_edits);
+                        }
+                        Panel::Shapes => {
+                            let num_shapes = self.shape.len();
+                            for (idx, shape_config) in &mut self.shape.iter_mut().enumerate() {
+                                shape_config.configurable_ui(ui, ctx, scene_edits);
+                                if idx < num_shapes - 1 {
+                                    ui.separator();
+                                }
                             }
                         }
-                    }
-                    Panel::Emitters => {
-                        if let Some(emitters) = &self.emitter {
-                            for emitter_config in emitters {
-                                ui.label(format!("{:?}", emitter_config));
+                        Panel::Emitters => {
+                            if let Some(emitters) = &self.emitter {
+                                for emitter_config in emitters {
+                                    ui.label(format!("{:?}", emitter_config));
+                                }
                             }
                         }
-                    }
+                    });
                 });
             });
 

@@ -20,7 +20,7 @@ use taranaki_core::{
 use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
-const LEFT_PANEL_DEFAULT_WIDTH: f32 = 300.0;
+const LEFT_PANEL_DEFAULT_WIDTH: f32 = 260.0;
 const MENU_BAR_MAX_HEIGHT: f32 = 20.0;
 
 pub struct Gui {
@@ -91,13 +91,14 @@ impl Gui {
 
         self.egui.begin_frame(&self.display);
 
+        self.update_menu();
+
         self.active_render_job = self.scene_editor.update(
             self.egui.ctx(),
             self.event_loop_proxy.clone(),
             self.active_render_job.take(),
+            &mut self.render_frame.render_texture_padding,
         );
-
-        self.update_menu();
 
         self.update_render_panel();
 
@@ -148,7 +149,7 @@ impl Gui {
                 }
             });
             // Add a one pixel padding for esthetics
-            self.render_frame.render_texture_padding.y =
+            self.render_frame.render_texture_padding.min.y =
                 ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
         });
     }
@@ -156,9 +157,9 @@ impl Gui {
     fn update_render_panel(&mut self) {
         let mut is_job_running = self.active_job_running();
 
-        egui::SidePanel::left("Render Panel")
-            .resizable(false)
+        let left_pannel_rect = egui::SidePanel::left("Render Panel")
             .max_width(LEFT_PANEL_DEFAULT_WIDTH)
+            .resizable(false)
             .show(&self.egui.ctx().clone(), |ui| {
                 ui.add_space(2.0);
 
@@ -209,7 +210,7 @@ impl Gui {
                 ui.group(|ui| {
                     ui.vertical_centered(|ui| {
                         ui.heading("Scene Render");
-
+                        ui.separator();
                         ui.vertical_centered_justified(|ui| {
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(!is_job_running && self.active_render_job.is_some());
@@ -292,7 +293,7 @@ impl Gui {
                             } else{
                                 String::from("no scene loaded")
                             };
-                            
+
                             ui.text_edit_singleline(&mut output_filename);
                             if let Some(Some(job)) = self.active_render_job.as_mut().map(|active|active.try_job_mut()){
                                 job.output_filename = std::path::PathBuf::from(output_filename);
@@ -337,9 +338,10 @@ impl Gui {
                         self.event_loop_proxy.send_event(TnkiEvent::Exit).ok();
                     }
                 });
-                self.render_frame.render_texture_padding.x =
-                    ui.min_rect().min.x + ui.min_rect().max.x + 1.0;
-            });
+            }).response.rect;
+
+        self.render_frame.render_texture_padding.min.x =
+            left_pannel_rect.max.x - left_pannel_rect.min.x + 1.0;
     }
 
     // Both native_dialog and rdf are multi-plateform however both have some downsides.
