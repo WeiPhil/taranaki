@@ -264,3 +264,105 @@ impl BsdfPlugin for Sellmeier {
         self.config_id
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for SellmeierConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical_centered_justified(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("external IOR");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.ext_ior)
+                                .clamp_range(1.0..=Float::MAX)
+                                .speed(0.001),
+                        )
+                        .changed()
+                        || update_parent;
+                });
+
+                if let (Some(b), Some(c)) = (&mut self.b, &mut self.c) {
+                    let config_id = self.id;
+
+                    ui.vertical(|ui| {
+                        ui.label("sellmeier coefficients");
+                        ui.indent(format!("sellmeier_coeffs{:?}", config_id), |ui| {
+                            ui.horizontal(|ui| {
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut b[0])
+                                            .speed(0.0005)
+                                            .clamp_range(0.0001..=10.0)
+                                            .prefix("b: "),
+                                    )
+                                    .changed()
+                                    || update_parent;
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut b[1])
+                                            .speed(0.0005)
+                                            .clamp_range(0.0001..=10.0)
+                                            .prefix("b: "),
+                                    )
+                                    .changed()
+                                    || update_parent;
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut b[2])
+                                            .speed(0.0005)
+                                            .clamp_range(0.0001..=10.0)
+                                            .prefix("b: "),
+                                    )
+                                    .changed()
+                                    || update_parent;
+                            });
+                            ui.horizontal(|ui| {
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut c[0])
+                                            .speed(0.0005)
+                                            .clamp_range(0.0001..=10.0)
+                                            .prefix("b: "),
+                                    )
+                                    .changed()
+                                    || update_parent;
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut c[1])
+                                            .speed(0.0005)
+                                            .clamp_range(0.0001..=10.0)
+                                            .prefix("b: "),
+                                    )
+                                    .changed()
+                                    || update_parent;
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut c[2])
+                                            .speed(0.0005)
+                                            .clamp_range(0.0001..=10.0)
+                                            .prefix("b: "),
+                                    )
+                                    .changed()
+                                    || update_parent;
+                            });
+                        });
+                    });
+                }
+            });
+            update_parent
+        }
+    }
+}

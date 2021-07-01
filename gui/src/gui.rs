@@ -98,6 +98,7 @@ impl Gui {
             self.event_loop_proxy.clone(),
             self.active_render_job.take(),
             &mut self.render_frame.render_texture_padding,
+            &self.executor,
         );
 
         let (needs_redraw, shapes) = self.egui.end_frame(&self.display);

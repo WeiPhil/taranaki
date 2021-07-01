@@ -1,5 +1,6 @@
-use std::{collections::HashMap, thread};
+use std::collections::HashMap;
 
+use futures::executor::ThreadPool;
 use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::{
@@ -53,6 +54,7 @@ impl SceneEditor {
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
         mut active_render_job: Option<ActiveRenderJob>,
         render_texture_padding: &mut Bbox2f,
+        executor: &ThreadPool,
     ) -> Option<ActiveRenderJob> {
         let attached = !self.detached;
         let editor_text = &mut self.scene_config_text;
@@ -152,7 +154,9 @@ impl SceneEditor {
                 // Join the thread to terminate the job
                 let active_handle = active.take_handle();
                 if let Some(handle) = active_handle {
-                    thread::spawn(|| handle.join());
+                    executor.spawn_ok(async move {
+                        handle.join().ok();
+                    });
                 }
 
                 if let Some(job) = active.try_job_mut() {

@@ -237,3 +237,24 @@ impl Debug for BumpMap {
         )
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for BumpMapConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            ui.label("todo");
+
+            false
+        }
+    }
+}

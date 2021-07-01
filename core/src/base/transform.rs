@@ -553,24 +553,86 @@ mod gui {
 
     use std::collections::HashMap;
 
+    #[derive(PartialEq, Clone)]
+    enum Transform3Type {
+        RawMatrix,
+        Scaling,
+        Translation,
+        Rotation,
+        Lookat,
+    }
+
     impl ConfigurableUi for Transform3VariantConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let transform_name = match self {
-                Transform3VariantConfig::RawMatrix(_) => "RawMatrix",
-                Transform3VariantConfig::Scaling(_) => "Scaling",
-                Transform3VariantConfig::Translation(_) => "Translation",
-                Transform3VariantConfig::Rotation(_) => "Rotation",
-                Transform3VariantConfig::Lookat(_) => "Lookat",
-            };
-            egui::CollapsingHeader::new(transform_name)
-                .id_source(self.id())
-                .show(ui, |ui| ui.label(format!("{:?}", self)));
-            false
+            let mut update_parent = false;
+            let config_id = self.id();
+
+            let mut transform_initial_type = Transform3Type::Translation;
+            let mut transform_replace = Transform3Type::Translation;
+            macro_rules! transform_configurable_ui {
+                ($(($transformvariant:ident,$transform_name:expr)),+) => {
+                    match self {
+                        $(Transform3VariantConfig::$transformvariant(config) => {
+                            egui::CollapsingHeader::new($transform_name)
+                                .default_open(true)
+                                .id_source(config_id)
+                                .show(ui, |ui| {
+                                    transform_initial_type = Transform3Type::$transformvariant;
+                                    transform_replace = Transform3Type::$transformvariant;
+                                    update_parent = config.configurable_ui(ui, ctx, scene_edits) || update_parent;
+
+                                    ui.add_space(4.0);
+                                    egui::ComboBox::from_id_source(format!("combobox_transform: {:?}", config_id))
+                                    .selected_text("Replace Transform")
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value( &mut transform_replace, Transform3Type::Translation,"Translation");
+                                        ui.selectable_value(&mut transform_replace, Transform3Type::Scaling, "Scaling");
+                                        ui.selectable_value(&mut transform_replace, Transform3Type::Rotation, "Rotation");
+                                        ui.selectable_value(&mut transform_replace, Transform3Type::Lookat, "Look At");
+                                        ui.selectable_value(&mut transform_replace, Transform3Type::RawMatrix, "Raw Matrix");
+                                    });
+                                });
+                        }),+
+                    }
+                }
+            }
+
+            transform_configurable_ui!(
+                (RawMatrix, "Raw Matrix"),
+                (Scaling, "Scaling"),
+                (Translation, "Translation"),
+                (Rotation, "Rotation"),
+                (Lookat, "Look At")
+            );
+
+            if transform_replace != transform_initial_type {
+                let new_default_transform = match transform_replace {
+                    Transform3Type::Translation => {
+                        Transform3VariantConfig::Translation(TranslationConfig::default())
+                    }
+                    Transform3Type::Scaling => {
+                        Transform3VariantConfig::Scaling(ScalingConfig::default())
+                    }
+                    Transform3Type::Rotation => {
+                        Transform3VariantConfig::Rotation(RotationConfig::default())
+                    }
+                    Transform3Type::Lookat => {
+                        Transform3VariantConfig::Lookat(LookatConfig::default())
+                    }
+                    Transform3Type::RawMatrix => {
+                        Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())
+                    }
+                };
+                update_parent = true;
+                *self = new_default_transform;
+            }
+
+            update_parent
         }
     }
 
@@ -581,15 +643,42 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
+            let mut update_parent = false;
+
             egui::CollapsingHeader::new("Transforms")
+                .default_open(true)
                 .id_source(format!("{:?}", self))
                 .show(ui, |ui| {
-                    for transform_config in &mut self.0 {
-                        transform_config.configurable_ui(ui, ctx, scene_edits);
+                    let mut to_delete = None;
+                    for (idx, transform_config) in &mut self.0.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new("🗑")
+                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                )
+                                .clicked()
+                            {
+                                to_delete = Some(idx);
+                            }
+
+                            update_parent = transform_config.configurable_ui(ui, ctx, scene_edits)
+                                || update_parent;
+                        });
+                    }
+                    if let Some(to_delete) = to_delete {
+                        self.0.remove(to_delete);
+                        update_parent = true;
+                    }
+
+                    if ui.button("+").clicked() {
+                        self.0.push(Transform3VariantConfig::RawMatrix(
+                            RawMatrixConfig::default(),
+                        ));
                     }
                 });
 
-            false
+            update_parent
         }
     }
 
@@ -628,6 +717,316 @@ mod gui {
                 });
 
             false
+        }
+    }
+
+    impl ConfigurableUi for RawMatrixConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.horizontal(|ui| {
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(0, 0)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(0, 1)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(0, 2)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(0, 3)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+            });
+            ui.horizontal(|ui| {
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(1, 0)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(1, 1)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(1, 2)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(1, 3)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+            });
+            ui.horizontal(|ui| {
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(2, 0)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(2, 1)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(2, 2)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(2, 3)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+            });
+            ui.horizontal(|ui| {
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(3, 0)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(3, 1)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(3, 2)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+                update_parent = ui
+                    .add(egui::DragValue::new(&mut self.matrix[(3, 3)]).speed(0.1))
+                    .changed()
+                    || update_parent;
+            });
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for LookatConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("origin");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.origin[0])
+                                .speed(1.0)
+                                .prefix("x: "),
+                        )
+                        .changed()
+                        || update_parent;
+
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.origin[1])
+                                .speed(1.0)
+                                .prefix("y: "),
+                        )
+                        .changed()
+                        || update_parent;
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.origin[2])
+                                .speed(1.0)
+                                .prefix("z: "),
+                        )
+                        .changed()
+                        || update_parent;
+                });
+                ui.horizontal(|ui| {
+                    ui.label("target");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.target[0])
+                                .speed(1.0)
+                                .prefix("x: "),
+                        )
+                        .changed()
+                        || update_parent;
+
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.target[1])
+                                .speed(1.0)
+                                .prefix("y: "),
+                        )
+                        .changed()
+                        || update_parent;
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.target[2])
+                                .speed(1.0)
+                                .prefix("z: "),
+                        )
+                        .changed()
+                        || update_parent;
+                });
+                ui.horizontal(|ui| {
+                    ui.label("up");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.up[0])
+                                .speed(1.0)
+                                .prefix("x: "),
+                        )
+                        .changed()
+                        || update_parent;
+
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.up[1])
+                                .speed(1.0)
+                                .prefix("y: "),
+                        )
+                        .changed()
+                        || update_parent;
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.up[2])
+                                .speed(1.0)
+                                .prefix("z: "),
+                        )
+                        .changed()
+                        || update_parent;
+                });
+            });
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for TranslationConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.horizontal(|ui| {
+                update_parent = ui
+                    .add(
+                        egui::DragValue::new(&mut self.translate[0])
+                            .speed(0.1)
+                            .prefix("x: "),
+                    )
+                    .changed()
+                    || update_parent;
+
+                update_parent = ui
+                    .add(
+                        egui::DragValue::new(&mut self.translate[1])
+                            .speed(0.1)
+                            .prefix("y: "),
+                    )
+                    .changed()
+                    || update_parent;
+
+                update_parent = ui
+                    .add(
+                        egui::DragValue::new(&mut self.translate[2])
+                            .speed(0.1)
+                            .prefix("z: "),
+                    )
+                    .changed()
+                    || update_parent;
+            });
+
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for ScalingConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.horizontal(|ui| {
+                update_parent = ui
+                    .add(
+                        egui::DragValue::new(&mut self.scale[0])
+                            .speed(0.1)
+                            .prefix("x: "),
+                    )
+                    .changed()
+                    || update_parent;
+
+                update_parent = ui
+                    .add(
+                        egui::DragValue::new(&mut self.scale[1])
+                            .speed(0.1)
+                            .prefix("y: "),
+                    )
+                    .changed()
+                    || update_parent;
+
+                update_parent = ui
+                    .add(
+                        egui::DragValue::new(&mut self.scale[2])
+                            .speed(0.1)
+                            .prefix("z: "),
+                    )
+                    .changed()
+                    || update_parent;
+            });
+
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for RotationConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("axis");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.axis[0])
+                                .speed(1.0)
+                                .prefix("x: "),
+                        )
+                        .changed()
+                        || update_parent;
+
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.axis[1])
+                                .speed(1.0)
+                                .prefix("y: "),
+                        )
+                        .changed()
+                        || update_parent;
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.axis[2])
+                                .speed(1.0)
+                                .prefix("z: "),
+                        )
+                        .changed()
+                        || update_parent;
+                });
+                ui.horizontal(|ui| {
+                    ui.label("angle");
+                    update_parent = ui.drag_angle(&mut self.angle).changed() || update_parent;
+                });
+            });
+            update_parent
         }
     }
 }
