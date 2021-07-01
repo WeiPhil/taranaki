@@ -64,6 +64,7 @@ impl RenderFrame {
         window: &Window,
         frame: &mut glium::Frame,
         film_aspect_ratio: Option<f32>,
+        preview_mode: bool,
     ) {
         let clear_color = egui::Rgba::from_gray(0.1);
         frame.clear_color(
@@ -110,18 +111,22 @@ impl RenderFrame {
                 [offset_x, -offset_y, 0.0, 1.0f32]]
             };
 
-            frame
-                .draw(
-                    &self.render_texture_draw_data.1,
-                    &self.render_texture_draw_data.2,
-                    &self.render_texture_draw_data.0,
-                    &uniform! {
-                        tex: self.render_texture.sampled(),
-                        to_frame: to_frame
-                    },
-                    &Default::default(),
-                )
-                .unwrap();
+            if let Err(draw_error) = frame.draw(
+                &self.render_texture_draw_data.1,
+                &self.render_texture_draw_data.2,
+                &self.render_texture_draw_data.0,
+                &uniform! {
+                    tex: self.render_texture.sampled(),
+                    to_frame: to_frame
+                },
+                &Default::default(),
+            ) {
+                if preview_mode {
+                    // silently ignore as edits can be faster than the texture update on screen
+                } else {
+                    panic!("{:?}", draw_error);
+                }
+            }
 
             // Draw the quads
             let lines_draw_params = glium::DrawParameters {

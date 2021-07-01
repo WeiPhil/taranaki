@@ -730,32 +730,36 @@ impl BitmapStorage {
 
     /// Writes png, gif, jpg and tiff files to the disk in sRgb
     fn write_png_gif_jpg_tiff(&self, filename: &Path) {
-        match self.element_size {
-            3 => image::save_buffer(
-                filename,
-                &self
-                    .data
-                    .iter()
-                    .map(|value| *value as u8)
-                    .collect::<Vec<u8>>(),
-                self.resolution.x as u32,
-                self.resolution.y as u32,
-                image::ColorType::Rgb8,
-            )
-            .unwrap(),
-            4 => image::save_buffer(
-                filename,
-                &self
-                    .data
-                    .iter()
-                    .map(|value| *value as u8)
-                    .collect::<Vec<u8>>(),
-                self.resolution.x as u32,
-                self.resolution.y as u32,
-                image::ColorType::Rgba8,
-            )
-            .unwrap(),
+        let color_type = match self.element_size {
+            3 => image::ColorType::Rgb8,
+            4 => image::ColorType::Rgba8,
             _ => panic!("Can't write {:?} without conversion", self.data_format),
+        };
+
+        // As all the buffers are stored in floating point buffers we need to rescale them
+        // to store them as u8.
+        if let Err(image_error) = image::save_buffer(
+            filename,
+            &self
+                .data
+                .iter()
+                .map(|value| {
+                    if *value >= 1.0 {
+                        255
+                    } else {
+                        (*value * 256.0).floor() as u8
+                    }
+                })
+                .collect::<Vec<u8>>(),
+            self.resolution.x as u32,
+            self.resolution.y as u32,
+            color_type,
+        ) {
+            error!(
+                "Error while writting {} : {:?}",
+                filename.display(),
+                image_error
+            );
         }
     }
 

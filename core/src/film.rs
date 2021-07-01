@@ -743,33 +743,33 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("resolution");
-                    update_parent = update_parent
-                        || ui
-                            .add(
-                                egui::DragValue::new(&mut self.width)
-                                    .speed(1)
-                                    .clamp_range(1..=UInt::MAX)
-                                    .prefix("width: "),
-                            )
-                            .changed();
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.width)
+                                .speed(1)
+                                .clamp_range(1..=UInt::MAX)
+                                .prefix("width: "),
+                        )
+                        .changed()
+                        || update_parent;
 
-                    update_parent = update_parent
-                        || ui
-                            .add(
-                                egui::DragValue::new(&mut self.height)
-                                    .speed(1)
-                                    .clamp_range(1..=UInt::MAX)
-                                    .prefix("height: "),
-                            )
-                            .changed();
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.height)
+                                .speed(1)
+                                .clamp_range(1..=UInt::MAX)
+                                .prefix("height: "),
+                        )
+                        .changed()
+                        || update_parent;
                 });
 
                 ui.vertical(|ui| {
@@ -795,54 +795,63 @@ mod gui {
                                 ui.label("top left:");
                                 ui.add_space(31.0);
 
-                                update_parent = update_parent
-                                    || ui
-                                        .add(
-                                            egui::DragValue::new(&mut crop_region.min[0])
-                                                .speed(5)
-                                                .clamp_range(0..=crop_region.max[0] - 1)
-                                                .prefix(""),
-                                        )
-                                        .changed();
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut crop_region.min[0])
+                                            .speed(5)
+                                            .clamp_range(0..=crop_region.max[0] - 1)
+                                            .prefix(""),
+                                    )
+                                    .changed()
+                                    || update_parent;
 
-                                update_parent = update_parent
-                                    || ui
-                                        .add(
-                                            egui::DragValue::new(&mut crop_region.min[1])
-                                                .speed(5)
-                                                .clamp_range(0..=crop_region.max[1] - 1)
-                                                .prefix(""),
-                                        )
-                                        .changed();
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut crop_region.min[1])
+                                            .speed(5)
+                                            .clamp_range(0..=crop_region.max[1] - 1)
+                                            .prefix(""),
+                                    )
+                                    .changed()
+                                    || update_parent;
                             });
 
                             ui.horizontal(|ui| {
                                 ui.label("bottom right:");
-                                update_parent = update_parent
-                                    || ui
-                                        .add(
-                                            egui::DragValue::new(&mut crop_region.max[0])
-                                                .speed(5)
-                                                .clamp_range(crop_region.min[0]..=width)
-                                                .prefix(""),
-                                        )
-                                        .changed();
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut crop_region.max[0])
+                                            .speed(5)
+                                            .clamp_range(crop_region.min[0]..=width)
+                                            .prefix(""),
+                                    )
+                                    .changed()
+                                    || update_parent;
 
-                                update_parent = update_parent
-                                    || ui
-                                        .add(
-                                            egui::DragValue::new(&mut crop_region.max[1])
-                                                .speed(5)
-                                                .clamp_range(crop_region.min[1]..=height)
-                                                .prefix(""),
-                                        )
-                                        .changed();
+                                update_parent = ui
+                                    .add(
+                                        egui::DragValue::new(&mut crop_region.max[1])
+                                            .speed(5)
+                                            .clamp_range(crop_region.min[1]..=height)
+                                            .prefix(""),
+                                    )
+                                    .changed()
+                                    || update_parent;
                             });
                         });
                     }
                 });
+            });
 
-                ui.label("TODO FILTER");
+            ui.add_space(4.0);
+            ui.group(|ui| {
+                ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tfilter");
+                ui.add_space(-4.0);
+                ui.separator();
+                ui.vertical(|ui| {
+                    update_parent =
+                        self.filter.configurable_ui(ui, ctx, scene_edits) || update_parent;
+                });
             });
             update_parent
         }

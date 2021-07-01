@@ -14,6 +14,7 @@ use crate::{
     gen_struct_config,
     scene::{EmitterKey, Scene, ShapeKey, ShapeSlab},
 };
+use core::panic;
 use std::fmt::Debug;
 
 use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
@@ -212,21 +213,19 @@ impl ShapePlugin for Instance {
     }
 
     fn bsdf(&self) -> &Bsdf {
-        // if let Some(bsdf) = self.opt_bsdf.as_ref() {
-        //     bsdf
-        // } else {
-        //     self.shape.bsdf()
-        // }
-        todo!()
+        if let Some(bsdf) = self.opt_bsdf.as_ref() {
+            bsdf
+        } else {
+            todo!("cannot retrieve bsdf from underlying shape yet")
+        }
     }
 
     fn bsdf_mut(&mut self) -> &mut Bsdf {
-        // if let Some(bsdf) = self.opt_bsdf.as_mut() {
-        //     bsdf
-        // } else {
-        //     todo!("Can't modify through reference for now")
-        // }
-        todo!()
+        if let Some(bsdf) = self.opt_bsdf.as_mut() {
+            bsdf
+        } else {
+            todo!("cannot retrieve bsdf from underlying shape yet")
+        }
     }
 
     fn config_id(&self) -> TnkiConfigId {
@@ -237,5 +236,52 @@ impl ShapePlugin for Instance {
 impl Debug for Instance {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(fmt, "Instance of [ {:?} ]", &self.shape,)
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+
+    impl ConfigurableUi for InstanceConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            egui::CollapsingHeader::new("Instance")
+                .id_source(self.id)
+                .show(ui, |ui| {
+                    ui.group(|ui| {
+                        ui.colored_label(
+                            egui::Color32::from_rgb(100, 150, 250),
+                            "\tobject_to_world",
+                        );
+                        ui.add_space(-4.0);
+                        ui.separator();
+                        ui.vertical(|ui| {
+                            self.to_world.configurable_ui(ui, ctx, scene_edits);
+                        });
+                    });
+
+                    ui.add_space(4.0);
+
+                    if let Some(bsdf) = &mut self.bsdf {
+                        ui.group(|ui| {
+                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
+                            ui.add_space(-4.0);
+                            ui.separator();
+                            bsdf.configurable_ui(ui, ctx, scene_edits);
+                        });
+                    }
+                });
+
+            false
+        }
     }
 }

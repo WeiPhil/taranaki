@@ -295,14 +295,14 @@ mod gui {
                 ShapeConfig::TriangleMesh(config) => {
                     config.configurable_ui(ui, ctx, scene_edits);
                 }
-                ShapeConfig::Cube(_config) => {
-                    ui.label("Not Implemented");
+                ShapeConfig::Cube(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits);
                 }
-                ShapeConfig::Rectangle(_config) => {
-                    ui.label("Not Implemented");
+                ShapeConfig::Rectangle(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits);
                 }
-                ShapeConfig::Sphere(_config) => {
-                    ui.label("Not Implemented");
+                ShapeConfig::Sphere(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits);
                 }
             }
             false

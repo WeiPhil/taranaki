@@ -44,3 +44,40 @@ impl Debug for Mean {
         write!(fmt, "MeanFilter [ radius = {} ]", self.radius)
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for MeanConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical_centered_justified(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("radius");
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.radius)
+                                .clamp_range(0.0..=Float::MAX)
+                                .speed(0.5),
+                        )
+                        .changed()
+                        || update_parent;
+                });
+            });
+            update_parent
+        }
+    }
+}

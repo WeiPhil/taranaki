@@ -27,7 +27,7 @@ fov = 25
 
 [[shape]]
 type = "obj"
-filename = "C:\\Users\\PhilippeWeier\\Documents\\Rust\\taranaki\\data\\scenes\\veach_mi\\meshes\\plate1.obj"
+filename = "meshes/plate1.obj"
 
   [shape.bsdf]
   type = "roughplastic"

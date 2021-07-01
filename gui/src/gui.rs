@@ -14,7 +14,6 @@ use taranaki_core::{
     film::Film,
     renderer::TnkiEvent,
     renderjob::{ActiveRenderJob, RenderJob},
-    samplers::SamplerPlugin,
 };
 
 use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
@@ -30,7 +29,6 @@ pub struct Gui {
     executor: ThreadPool,
     queued_render_jobs: Vec<RenderJob>,
     active_render_job: Option<ActiveRenderJob>,
-    progress_num_blocks_samples: Option<usize>,
     scene_editor: SceneEditor,
     render_frame: RenderFrame,
     render_progress: usize,
@@ -67,7 +65,6 @@ impl Gui {
             executor,
             queued_render_jobs,
             active_render_job,
-            progress_num_blocks_samples: None,
             scene_editor,
             render_frame,
             render_progress: 0,
@@ -82,6 +79,7 @@ impl Gui {
         &self.egui
     }
 
+
     pub fn egui_mut(&mut self) -> &mut egui_glium::EguiGlium {
         &mut self.egui
     }
@@ -93,14 +91,14 @@ impl Gui {
 
         self.update_menu();
 
+        self.update_render_panel();
+
         self.active_render_job = self.scene_editor.update(
             self.egui.ctx(),
             self.event_loop_proxy.clone(),
             self.active_render_job.take(),
             &mut self.render_frame.render_texture_padding,
         );
-
-        self.update_render_panel();
 
         let (needs_redraw, shapes) = self.egui.end_frame(&self.display);
 
@@ -110,6 +108,7 @@ impl Gui {
             self.display.gl_window().window(),
             &mut frame,
             film_aspect_ratio,
+            self.scene_editor.preview_mode(),
         );
 
         // Then the gui on top of it
@@ -243,7 +242,7 @@ impl Gui {
                     });
 
                     ui.vertical_centered_justified(|ui| {
-                        if let Some(num_blocks_samples) = self.progress_num_blocks_samples {
+                        if let Some(num_blocks_samples) = self.active_render_job.as_ref().map(|active|active.num_blocks_samples()) {
                             let percentage =
                                 100.0 * self.render_progress as f32 / num_blocks_samples as f32;
 
@@ -281,11 +280,25 @@ impl Gui {
                             );
                             ui.label("⏳ Progress : 0.0% \t");
                         };
+                    });
+                });
+
+                ui.separator();
+
+                egui::CollapsingHeader::new("Render Configuration")
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        ui.vertical_centered_justified(|ui|{
+                            if ui.button(" ✏ Scene Editor ").clicked() {
+                                self.scene_editor.set_visible(true);
+                            }
+                        });                      
 
                         ui.separator();
 
                         // Soon with : https://github.com/emilk/egui/pull/531
                         ui.vertical(|ui|{
+
                             ui.set_enabled(!is_job_running && self.active_render_job.is_some());
                             ui.label("Output filename").on_hover_text("Supported formats are : exr/hdr or tiff/png/jpg/gif");
                             let mut output_filename = if let Some(active) = self.active_render_job.as_mut(){
@@ -299,36 +312,6 @@ impl Gui {
                                 job.output_filename = std::path::PathBuf::from(output_filename);
                             }
                         });
-                    });
-                });
-
-                ui.separator();
-
-                egui::CollapsingHeader::new("Render Configuration")
-                    .default_open(true)
-                    .show(ui, |ui| {
-                        ui.set_enabled(!is_job_running);
-                        if let Some(active) = self.active_render_job.as_mut() {
-                            let mut samples_per_progression =
-                                active.job.scene().sampler.samples_per_progression();
-                            let sample_count = active.job.scene().sampler.sample_count();
-                            let mut changed_sample_count = false;
-                            ui.horizontal(|ui| {
-                                ui.label("Samples per progression: ").on_hover_text(
-                                    "Changes the number of samples per pixel used per iteration.",
-                                );
-                                changed_sample_count = ui
-                                    .add(
-                                        egui::DragValue::new(&mut samples_per_progression)
-                                            .speed(0.5)
-                                            .clamp_range(1..=sample_count),
-                                    )
-                                    .changed();
-                            });
-                            if !is_job_running && changed_sample_count {
-                                active.set_samples_per_progression(samples_per_progression);
-                            }
-                        }
                     });
 
                 ui.separator();
@@ -483,13 +466,19 @@ impl Gui {
     ) {
         // We only update this when we start a render to keep the last progress on screen
         if let Some(active) = self.active_render_job.as_mut() {
-            self.progress_num_blocks_samples = Some(active.job.num_blocks_samples());
+            active
+                .try_job_mut()
+                .map(|job| job.update_num_blocks_samples());
             active.set_handle(handle);
             // Clear progress quads
             self.render_frame.update_render_texture = true;
-            self.render_progress = 0;
+            self.reset_progress();
             self.render_frame.progress_quads_transforms.clear();
         }
+    }
+
+    pub fn reset_progress(&mut self){
+        self.render_progress = 0;
     }
 
     pub fn remove_active_render_job(&mut self) {

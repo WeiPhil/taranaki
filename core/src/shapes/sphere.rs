@@ -359,3 +359,92 @@ impl Debug for Sphere {
             .finish()
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+
+    impl ConfigurableUi for SphereConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            egui::CollapsingHeader::new(format!("Sphere",))
+                .id_source(self.id)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("center");
+                        update_parent = ui
+                            .add(
+                                egui::DragValue::new(&mut self.center[0])
+                                    .speed(0.5)
+                                    .prefix("x: "),
+                            )
+                            .changed()
+                            || update_parent;
+                        update_parent = ui
+                            .add(
+                                egui::DragValue::new(&mut self.center[1])
+                                    .speed(0.5)
+                                    .prefix("y: "),
+                            )
+                            .changed()
+                            || update_parent;
+                        update_parent = ui
+                            .add(
+                                egui::DragValue::new(&mut self.center[2])
+                                    .speed(0.5)
+                                    .prefix("z: "),
+                            )
+                            .changed()
+                            || update_parent;
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("radius");
+                        update_parent = ui
+                            .add(egui::DragValue::new(&mut self.radius).speed(0.5).prefix(""))
+                            .changed()
+                            || update_parent;
+                    });
+                    ui.add_space(4.0);
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
+                        ui.add_space(-4.0);
+                        ui.separator();
+                        self.bsdf.configurable_ui(ui, ctx, scene_edits);
+                    });
+                    ui.add_space(4.0);
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tto_world");
+                        ui.add_space(-4.0);
+                        ui.separator();
+                        ui.vertical(|ui| {
+                            update_parent = self.to_world.configurable_ui(ui, ctx, scene_edits)
+                                || update_parent;
+                        });
+                    });
+
+                    if let Some(instances) = &mut self.instances {
+                        ui.group(|ui| {
+                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
+                            ui.add_space(-4.0);
+                            ui.separator();
+
+                            for instance in instances {
+                                instance.configurable_ui(ui, ctx, scene_edits);
+                            }
+                        });
+                    }
+                });
+
+            update_parent
+        }
+    }
+}

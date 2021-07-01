@@ -106,6 +106,7 @@ impl TnkiEventHandler {
             TnkiEvent::StartRenderJob(render_job) => {
                 // Make sure we reset the stop flag
                 render_job.set_should_stop(false);
+                gui.reset_progress();
 
                 let event_loop_proxy = self.event_loop_proxy.clone();
 

@@ -804,6 +804,7 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
+            let mut update_parent = false;
             egui::CollapsingHeader::new(format!(
                 "Triangle Mesh ({})",
                 self.filename.file_name().unwrap().to_str().unwrap()
@@ -822,12 +823,25 @@ mod gui {
                     ui.add_space(-4.0);
                     ui.separator();
                     ui.vertical(|ui| {
-                        self.to_world.configurable_ui(ui, ctx, scene_edits);
+                        update_parent =
+                            update_parent || self.to_world.configurable_ui(ui, ctx, scene_edits);
                     });
                 });
+
+                if let Some(instances) = &mut self.instances {
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
+                        ui.add_space(-4.0);
+                        ui.separator();
+
+                        for instance in instances {
+                            instance.configurable_ui(ui, ctx, scene_edits);
+                        }
+                    });
+                }
             });
 
-            false
+            update_parent
         }
     }
 }

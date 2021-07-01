@@ -198,11 +198,13 @@ mod gui {
                         TextureConfig::Constant(config) => match &mut config.value {
                             RgbSpectrum::Reflectance { rgb } => {
                                 update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
+                                        || update_parent;
                             }
                             RgbSpectrum::Illuminant { rgb } => {
                                 update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed();
+                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
+                                        || update_parent;
                             }
                         },
                         _ => {

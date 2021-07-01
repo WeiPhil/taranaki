@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -8,7 +9,11 @@ use std::{
 };
 
 use crate::{
-    base::{bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
+    base::{
+        bitmap::DataFormat,
+        configparsing::{ConfigurableUi, TnkiConfigId},
+        UInt,
+    },
     film::{Film, BLOCK_SIZE},
     renderer::TnkiEvent,
     samplers::{SamplerConfig, SamplerPlugin},
@@ -113,6 +118,20 @@ impl RenderJob {
         self.num_blocks_samples
     }
 
+    /// Get the number of blocks times max sample count (only suited for progress indication)
+    pub fn update_num_blocks_samples(&mut self) {
+        self.num_blocks_samples = (self
+            .scene
+            .sensor
+            .film()
+            .sampling_bounds
+            .extent()
+            .fold(1, |acc, val| {
+                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
+            })
+            * self.scene.sampler.sample_count() as UInt) as usize;
+    }
+
     /// Sets the image output filename for the current render job
     pub fn set_output_filename(&mut self, output_filename: PathBuf) {
         self.output_filename = output_filename;
@@ -206,19 +225,21 @@ impl ActiveRenderJob {
         &self.scene_config
     }
 
-    pub fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
-        if let Some(render_job) = Arc::get_mut(&mut self.job) {
-            match &mut self.scene_config.sampler {
+    pub fn sampler_configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
+        let mut scene_edits = HashMap::new();
+        egui::CollapsingHeader::new("Sampler")
+            .default_open(true)
+            .show(ui, |ui| match &mut self.scene_config.sampler {
                 SamplerConfig::Independent(config) => {
-                    config.samples_per_progression = samples_per_progression
+                    config.configurable_ui(ui, ctx, &mut scene_edits)
                 }
+            });
+
+        if let Some(job) = self.try_job_mut() {
+            for (config_id, scene_edit) in scene_edits.drain() {
+                job.scene_edit(scene_edit, config_id)
             }
-            render_job
-                .scene
-                .sampler
-                .set_samples_per_progression(samples_per_progression)
-        } else {
-            error!("Could not set the samples per progression : More than one mutable reference to the underlying job!");
+            job.update_num_blocks_samples();
         }
     }
 

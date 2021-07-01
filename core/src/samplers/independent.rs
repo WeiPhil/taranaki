@@ -131,29 +131,36 @@ mod gui {
 
                 ui.horizontal(|ui| {
                     ui.label("samples per progression");
-                    update_parent = update_parent
-                        || ui
-                            .add(
-                                egui::DragValue::new(&mut self.samples_per_progression)
-                                    .clamp_range(1..=self.sample_count)
-                                    .speed(1),
-                            )
-                            .changed();
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.samples_per_progression)
+                                .clamp_range(1..=self.sample_count)
+                                .speed(1),
+                        )
+                        .changed()
+                        || update_parent;
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("seed")
                         .on_hover_text("The value used to seed the sampler");
-                    update_parent = update_parent
-                        || ui
-                            .add(
-                                egui::DragValue::new(&mut self.seed)
-                                    .clamp_range(0..=u64::MAX)
-                                    .speed(1),
-                            )
-                            .changed();
+                    update_parent = ui
+                        .add(
+                            egui::DragValue::new(&mut self.seed)
+                                .clamp_range(0..=u64::MAX)
+                                .speed(1),
+                        )
+                        .changed()
+                        || update_parent;
                 });
             });
+
+            // Needed as the clamping only happens if the value is changed
+            if self.samples_per_progression > self.sample_count {
+                self.samples_per_progression = self.sample_count;
+                update_parent = true;
+            }
+
             update_parent
         }
     }

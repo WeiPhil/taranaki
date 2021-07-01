@@ -39,6 +39,14 @@ impl SceneEditor {
         self.scene_config_text = toml::to_string_pretty(active_render_job.scene_config()).unwrap();
     }
 
+    pub fn scene_edits_mut(&mut self) -> &mut HashMap<TnkiConfigId, SceneEdit> {
+        &mut self.scene_edits
+    }
+
+    pub fn preview_mode(&self) -> bool {
+        self.preview_mode
+    }
+
     pub fn update(
         &mut self,
         ctx: &egui::CtxRef,
@@ -54,26 +62,24 @@ impl SceneEditor {
         let scene_edits = &mut self.scene_edits;
 
         let mut editor_content = |ui: &mut egui::Ui| {
+            if ui.checkbox(preview_mode, "Preview Mode").changed() {
+                if *preview_mode {
+                    logger::set_error_level();
+                    if let Some(active) = &mut active_render_job {
+                        event_loop_proxy
+                            .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
+                            .ok();
+                    }
+                } else {
+                    logger::set_initial_level();
+                }
+            }
+
             ui.vertical_centered_justified(|ui| {
                 // Reserve space for the detach button in attached mode
                 if attached {
                     ui.set_max_height(ui.available_size().y - 45.0);
                 }
-
-                if ui
-                    .add(egui::Checkbox::new(
-                        preview_mode,
-                        "Preview Mode (Experimental)",
-                    ))
-                    .changed()
-                {
-                    if *preview_mode {
-                        logger::set_error_level();
-                    } else {
-                        logger::set_initial_level();
-                    }
-                };
-
                 egui::CollapsingHeader::new("Scene Configuration File").show(ui, |ui| {
                     egui::ScrollArea::auto_sized().show(ui, |ui| {
                         ui.add(
@@ -93,9 +99,10 @@ impl SceneEditor {
 
         if *editor_visible {
             if *detached {
-                egui::Window::new("Scene Editor")
+                egui::Window::new(" ✏ Scene Editor")
                     .open(editor_visible)
                     .resizable(true)
+                    .scroll(true)
                     .show(ctx, |ui| {
                         editor_content(ui);
                         ui.separator();
@@ -113,10 +120,11 @@ impl SceneEditor {
                 }
             } else {
                 let editor_rect = egui::SidePanel::right("Scene Editor")
+                    .default_width(300.0)
                     .show(ctx, |ui| {
                         ui.add_space(4.0);
                         ui.vertical_centered(|ui| {
-                            ui.heading("Scene Editor");
+                            ui.heading(" ✏ Scene Editor");
                         });
 
                         ui.separator();
@@ -137,6 +145,8 @@ impl SceneEditor {
         }
 
         if let Some(active) = &mut active_render_job {
+            // If in preview mode and there were changes, stop the previous job
+            // and update the scene while clearing the film
             if self.preview_mode && !self.scene_edits.is_empty() {
                 active.job.set_should_stop(true);
                 // Join the thread to terminate the job
@@ -150,11 +160,21 @@ impl SceneEditor {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
                         job.scene_edit(scene_edit, config_id)
                     }
+                    job.update_num_blocks_samples();
 
                     job.set_preview_mode(true);
                     event_loop_proxy
                         .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
                         .ok();
+                }
+            }
+            if !self.preview_mode && !self.scene_edits.is_empty() {
+                // If not in preview mode also apply the changes to the scene if possible
+                if let Some(job) = active.try_job_mut() {
+                    for (config_id, scene_edit) in self.scene_edits.drain() {
+                        job.scene_edit(scene_edit, config_id)
+                    }
+                    job.update_num_blocks_samples();
                 }
             }
         }
