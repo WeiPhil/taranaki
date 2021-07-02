@@ -68,9 +68,12 @@ impl SceneEditor {
                 if *preview_mode {
                     logger::set_error_level();
                     if let Some(active) = &mut active_render_job {
-                        event_loop_proxy
-                            .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
-                            .ok();
+                        if let Some(job) = active.try_job_mut() {
+                            job.set_preview_mode(true);
+                            event_loop_proxy
+                                .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
+                                .ok();
+                        }
                     }
                 } else {
                     logger::set_initial_level();
@@ -160,10 +163,10 @@ impl SceneEditor {
                 }
 
                 if let Some(job) = active.try_job_mut() {
-                    job.film_mut().clear();
                     for (config_id, scene_edit) in self.scene_edits.drain() {
                         job.scene_edit(scene_edit, config_id)
                     }
+                    job.film_mut().clear();
                     job.update_num_blocks_samples();
 
                     job.set_preview_mode(true);

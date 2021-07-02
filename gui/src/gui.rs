@@ -108,8 +108,7 @@ impl Gui {
         self.render_frame.draw(
             self.display.gl_window().window(),
             &mut frame,
-            film_aspect_ratio,
-            self.scene_editor.preview_mode(),
+            film_aspect_ratio, 
         );
 
         // Then the gui on top of it
@@ -360,6 +359,11 @@ impl Gui {
                     .ok();
             }
         });
+    }
+
+    /// Returns wether we are running in preview mode
+    pub fn preview_mode(&self)-> bool{
+        self.scene_editor.preview_mode()
     }
 
     /// Returns a reference to current render job's film if any

@@ -53,17 +53,25 @@ impl TnkiEventHandler {
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 if let Some(film) = gui.active_film() {
-                    let render_texture = glium::texture::Texture2d::with_format(
-                        gui.display(),
-                        glium::texture::RawImage2d::from_raw_rgba(
-                            render_texture_data,
-                            (film.resolution.x as u32, film.resolution.y as u32),
-                        ),
-                        glium::texture::UncompressedFloatFormat::F32F32F32F32,
-                        glium::texture::MipmapsOption::NoMipmap,
-                    )
-                    .unwrap();
-                    gui.update_render_frame(render_texture);
+                    if render_texture_data.len()
+                        == (film.resolution.x * film.resolution.y * 4) as usize
+                    {
+                        let render_texture = glium::texture::Texture2d::with_format(
+                            gui.display(),
+                            glium::texture::RawImage2d::from_raw_rgba(
+                                render_texture_data,
+                                (film.resolution.x as u32, film.resolution.y as u32),
+                            ),
+                            glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                            glium::texture::MipmapsOption::NoMipmap,
+                        )
+                        .unwrap();
+                        gui.update_render_frame(render_texture);
+                    } else if !gui.preview_mode() {
+                        // We only panic if not in preview mode, udpdates
+                        // can be slower than the change in resolution in that case
+                        panic!("Texture data size mismatch");
+                    }
                 }
 
                 gui.display().gl_window().window().request_redraw();
