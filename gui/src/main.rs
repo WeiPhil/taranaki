@@ -40,7 +40,6 @@ fn main() {
     // Async Executor setup
     let executor = ThreadPool::new().unwrap();
     let event_loop_proxy = event_loop.create_proxy();
-    let tnki_event_handler = TnkiEventHandler::new(event_loop_proxy.clone(), executor.clone());
 
     let mut gui = Gui::new(
         initial_render_jobs,
@@ -76,11 +75,12 @@ fn main() {
                 gui.egui_mut().on_event(&event);
                 gui.display().gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
                 if let glutin::event::WindowEvent::CloseRequested = event {
-                    tnki_event_handler.handle_gui_event(TnkiEvent::Exit, &mut gui, control_flow)
+                    TnkiEventHandler::handle_gui_event(TnkiEvent::Exit, &mut gui, control_flow)
                 }
             }
             Event::UserEvent(tnki_event) => {
-                tnki_event_handler.handle_gui_event(tnki_event, &mut gui, control_flow)
+                TnkiEventHandler::handle_gui_event(tnki_event, &mut gui, control_flow);
+                gui.display().gl_window().window().request_redraw();
             }
 
             _ => (),

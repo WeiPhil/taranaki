@@ -475,6 +475,7 @@ impl From<isize> for BlockDirection {
  *  is usually small in comparison to the overall render time as cache coherence is still
  *  well maintained.
  */
+#[derive(Debug)]
 pub struct FilmBlockGenerator<'film> {
     film: &'film Film,
     sampler: &'film Sampler,
@@ -543,6 +544,7 @@ impl<'film> FilmBlockGenerator<'film> {
 }
 
 /// Internal data structure to hold
+#[derive(Debug)]
 struct FilmBlockGeneratorMutData {
     pub processed_block: Point2i,
     /**

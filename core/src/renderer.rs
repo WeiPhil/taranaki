@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc, thread::ThreadId, time::Instant};
+use std::{sync::Arc, thread::ThreadId, time::Instant};
 
 use crate::{
     base::{bbox::Bbox2i, spectrum::Spectrum, vector::*, Float},
@@ -10,7 +10,7 @@ use crate::{
     sensors::SensorPlugin,
 };
 
-use glutin::event_loop::EventLoopProxy;
+use crossbeam_channel::{Sender, TrySendError};
 use log::info;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
@@ -22,7 +22,7 @@ pub struct Renderer {
     /// A simple progress sender (number of blocks completeded * samples count per block)
     cli_progress: Option<Arc<AtomicUsize>>,
     // An optional event sender when the gui is used with the renderer
-    // event_loop_proxy: Option<Arc<EventLoopProxy<TnkiEvent>>>,
+    progress_sender: Option<Sender<ProgressData>>,
 }
 
 /// Different types of events that can either be used to transmit info or
@@ -30,33 +30,36 @@ pub struct Renderer {
 #[derive(Debug)]
 pub enum TnkiEvent {
     TextureUpdate(Vec<f32>),
-    LoadNewScene(PathBuf),
-    InProgress((Bbox2i, ThreadId)),
-    BlockFinished((usize, ThreadId)),
-    AddRenderJob(RenderJob),
+    AddRenderJob(Box<RenderJob>),
     RenderInterrupted,
-    EndRenderJob,
-    StartRenderJob(Arc<RenderJob>),
+    ReceiverDisconnected,
+    RenderJobEnd,
     RenderSuccess,
     Exit,
+}
+
+pub enum ProgressData {
+    StartBlock((Bbox2i, ThreadId)),
+    EndBlock((usize, ThreadId)),
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
 pub fn render(
     render_job: Arc<RenderJob>,
     cli_progress: Option<Arc<AtomicUsize>>,
-    proxy: Option<EventLoopProxy<TnkiEvent>>,
+    // proxy: Option<EventLoopProxy<TnkiEvent>>,
+    progress_sender: Option<Sender<ProgressData>>,
 ) -> Result<TnkiEvent, TnkiEvent> {
     let renderer = Renderer {
         render_job,
         cli_progress,
+        progress_sender,
     };
-
-    renderer.render(proxy)
+    renderer.render()
 }
 
 impl Renderer {
-    pub fn render(&self, proxy: Option<EventLoopProxy<TnkiEvent>>) -> Result<TnkiEvent, TnkiEvent> {
+    pub fn render(&self) -> Result<TnkiEvent, TnkiEvent> {
         info!("Rendering... ");
 
         let render_time = Instant::now();
@@ -83,9 +86,8 @@ impl Renderer {
                             &mut film_block_generator,
                             |(film_block, sampler, spp)| -> Result<(), TnkiEvent> {
                                 // Render a progression for a block
-                                let rendered_block = self.render_block(
-                                    film_block, sampler, integrator, inv_res, spp, &proxy,
-                                )?;
+                                let rendered_block = self
+                                    .render_block(film_block, sampler, integrator, inv_res, spp)?;
 
                                 self.film().merge_film_block(rendered_block);
                                 if let Some(progress) = &self.cli_progress {
@@ -97,14 +99,12 @@ impl Renderer {
                         )
                     } else {
                         // Multi-Threaded
-                        ParallelIterator::try_for_each_with(
+                        ParallelIterator::try_for_each(
                             film_block_generator,
-                            proxy.clone(),
-                            |proxy, (film_block, sampler, spp)| -> Result<(), TnkiEvent> {
+                            |(film_block, sampler, spp)| -> Result<(), TnkiEvent> {
                                 // Render a single progression for a block
-                                let rendered_block = self.render_block(
-                                    film_block, sampler, integrator, inv_res, spp, proxy,
-                                )?;
+                                let rendered_block = self
+                                    .render_block(film_block, sampler, integrator, inv_res, spp)?;
 
                                 self.film().merge_film_block(rendered_block);
                                 if let Some(progress) = &self.cli_progress {
@@ -117,9 +117,7 @@ impl Renderer {
                     };
 
                     if let Err(TnkiEvent::RenderInterrupted) = result {
-                        // Ignore warning when in preview mode
                         warn!("Received interrupt signal : render incomplete.");
-
                         Err(TnkiEvent::RenderInterrupted)
                     } else {
                         Ok(TnkiEvent::RenderSuccess)
@@ -135,13 +133,6 @@ impl Renderer {
             info!("Done in {}s", elapsed_time);
         }
 
-        // Inform the gui about the termination, except in preview mode
-        if !self.render_job.preview_mode() {
-            if let Some(proxy) = proxy {
-                proxy.send_event(TnkiEvent::EndRenderJob).ok();
-            }
-        }
-
         render_result
     }
 
@@ -152,16 +143,20 @@ impl Renderer {
         integrator: &SamplingIntegrator,
         inv_res: Vector2f, // TODO:remove
         spp: usize,
-        proxy: &Option<EventLoopProxy<TnkiEvent>>,
     ) -> Result<FilmBlock<'film>, TnkiEvent> {
+        let thread_id = std::thread::current().id();
         // Send progress info
-        if let Some(proxy) = proxy {
-            proxy
-                .send_event(TnkiEvent::InProgress((
-                    film_block.bounds.clone(),
-                    std::thread::current().id(),
-                )))
-                .ok();
+        if let Some(sender) = self.progress_sender.as_ref() {
+            match sender.try_send(ProgressData::StartBlock((
+                film_block.bounds.clone(),
+                thread_id,
+            ))) {
+                Ok(_) => (),
+                Err(try_send_error) => match try_send_error {
+                    TrySendError::Full(_) => (),
+                    TrySendError::Disconnected(_) => return Err(TnkiEvent::ReceiverDisconnected),
+                },
+            }
         }
 
         for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
@@ -184,16 +179,21 @@ impl Renderer {
 
                     film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
+
                 if self.render_job.should_stop() {
                     return Err(TnkiEvent::RenderInterrupted);
                 }
             }
         }
         // Send progress confirmation
-        if let Some(proxy) = proxy {
-            proxy
-                .send_event(TnkiEvent::BlockFinished((spp, std::thread::current().id())))
-                .ok();
+        if let Some(sender) = self.progress_sender.as_ref() {
+            match sender.try_send(ProgressData::EndBlock((spp, thread_id))) {
+                Ok(_) => (),
+                Err(try_send_error) => match try_send_error {
+                    TrySendError::Full(_) => (),
+                    TrySendError::Disconnected(_) => return Err(TnkiEvent::ReceiverDisconnected),
+                },
+            }
         }
 
         Ok(film_block)

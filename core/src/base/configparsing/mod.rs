@@ -36,7 +36,17 @@ pub trait ConfigurableUi {
 impl TnkiConfigId {
     pub fn gen() -> TnkiConfigId {
         static ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
-        TnkiConfigId(ID_COUNTER.fetch_add(1, Ordering::Relaxed))
+        let mut id = ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+        if id == usize::MAX {
+            warn!("Exceeded maximum number of config ids : wrapping arround");
+            id = ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+        }
+        TnkiConfigId(id)
+    }
+
+    /// Returns an invalid config id
+    pub fn invalid() -> TnkiConfigId {
+        TnkiConfigId(usize::MAX)
     }
 }
 

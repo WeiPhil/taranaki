@@ -1,22 +1,18 @@
 use std::{
-    collections::HashMap,
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
-    thread::JoinHandle,
 };
 
+use crossbeam_channel::{unbounded, Receiver, Sender};
+
 use crate::{
-    base::{
-        bitmap::DataFormat,
-        configparsing::{ConfigurableUi, TnkiConfigId},
-        UInt,
-    },
+    base::{bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
     film::{Film, BLOCK_SIZE},
-    renderer::TnkiEvent,
-    samplers::{SamplerConfig, SamplerPlugin},
+    renderer::ProgressData,
+    samplers::SamplerPlugin,
     scene::{Scene, SceneConfig, SceneEdit},
     sceneparser::SceneParser,
     sensors::SensorPlugin,
@@ -151,7 +147,8 @@ impl RenderJob {
 #[derive(Debug)]
 pub struct ActiveRenderJob {
     pub job: Arc<RenderJob>,
-    handle: Option<JoinHandle<Result<TnkiEvent, TnkiEvent>>>,
+    render_progress: (Sender<ProgressData>, Receiver<ProgressData>),
+    is_running: bool,
     scene_config: SceneConfig,
 }
 
@@ -163,22 +160,16 @@ impl ActiveRenderJob {
 
         ActiveRenderJob {
             job: Arc::new(render_job),
-            handle: None,
+            render_progress: unbounded(),
+            is_running: false,
             scene_config,
-        }
-    }
-
-    pub fn with_handle(self, handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>) -> Self {
-        ActiveRenderJob {
-            handle: Some(handle),
-            ..self
         }
     }
 
     /// Returns the interior job if no handle exists and only one mutable reference exists, otherwise panics
     pub fn unwrap_render_job(self) -> RenderJob {
-        if self.handle.is_some() {
-            panic!("Tried unwrapping a render job with an active handle");
+        if self.is_running {
+            panic!("Tried unwrapping a running render job!");
         } else {
             let render_job_res = Arc::try_unwrap(self.job);
             match render_job_res {
@@ -199,16 +190,20 @@ impl ActiveRenderJob {
         Arc::get_mut(&mut self.job)
     }
 
-    pub fn set_handle(&mut self, handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>) {
-        self.handle = Some(handle)
+    pub fn progress_receiver(&self) -> &Receiver<ProgressData> {
+        &self.render_progress.1
     }
 
-    pub fn take_handle(&mut self) -> Option<JoinHandle<Result<TnkiEvent, TnkiEvent>>> {
-        self.handle.take()
+    pub fn progress_sender(&self) -> &Sender<ProgressData> {
+        &self.render_progress.0
     }
 
     pub fn is_running(&self) -> bool {
-        self.handle.is_some()
+        self.is_running
+    }
+
+    pub fn set_running(&mut self, is_running: bool) {
+        self.is_running = is_running;
     }
 
     /// Get the number of blocks times max sample count (only suited for progress indication)
@@ -223,44 +218,6 @@ impl ActiveRenderJob {
 
     pub fn scene_config(&self) -> &SceneConfig {
         &self.scene_config
-    }
-
-    pub fn sampler_configurable_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::CtxRef) {
-        let mut scene_edits = HashMap::new();
-        egui::CollapsingHeader::new("Sampler")
-            .default_open(true)
-            .show(ui, |ui| match &mut self.scene_config.sampler {
-                SamplerConfig::Independent(config) => {
-                    config.configurable_ui(ui, ctx, &mut scene_edits)
-                }
-            });
-
-        if let Some(job) = self.try_job_mut() {
-            for (config_id, scene_edit) in scene_edits.drain() {
-                job.scene_edit(scene_edit, config_id)
-            }
-            job.update_num_blocks_samples();
-        }
-    }
-
-    /// Terminates the active render job by setting should_stop and joining.
-    /// This might block for a very small time while the render thread is joined if it wasn't stopped before
-    pub fn end_and_join(&mut self) {
-        self.job.set_should_stop(true);
-        // Join the thread to terminate the job
-        if let Some(handle) = self.handle.take() {
-            if let Ok(join_result) = handle.join() {
-                match join_result {
-                    Ok(TnkiEvent::RenderSuccess) => {}
-                    Err(TnkiEvent::RenderInterrupted) => warn!(
-                        "The render was interrupted, only a partial result will be written to disk"
-                    ),
-                    other => error!("Unspecified event handling for {:?}", other),
-                }
-            } else {
-                error!("Could not join active render job")
-            }
-        }
     }
 
     /// Write the content of the film to disk

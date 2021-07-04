@@ -22,6 +22,7 @@ ctrlc = "3.1.7"
 egui = "0.13.0"
 egui_glium = "0.13.1"
 toml = "0.5.8"
+crossbeam-channel = "0.5.1"
 futures = { version="0.3.15", features=["thread-pool"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

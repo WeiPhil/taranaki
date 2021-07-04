@@ -184,7 +184,7 @@ mod gui {
                     (NormalMap,"Normal Mapped"),
                     (DoubleSided,"Double Sided"),
                     (Sellmeier,"Sellmeier")
-                ); 
+                );
 
                 let mut bsdf_replace = bsdf_initial_type.clone();
 

@@ -1,10 +1,9 @@
-use futures::executor::ThreadPool;
-use std::thread::ThreadId;
-use std::time::{Duration, Instant};
-use std::{sync::Arc, thread::JoinHandle};
-use taranaki_core::base::bbox::Bbox2i;
+use futures::executor::ThreadPool; 
+use std::time::{Duration, Instant}; 
 use taranaki_core::base::logger::error;
 use taranaki_core::base::vector::Vector2f;
+use taranaki_core::renderer;
+use taranaki_core::renderer::ProgressData;
 
 use glium::glutin::event_loop::EventLoopProxy;
 use glium::{self};
@@ -79,7 +78,6 @@ impl Gui {
         &self.egui
     }
 
-
     pub fn egui_mut(&mut self) -> &mut egui_glium::EguiGlium {
         &mut self.egui
     }
@@ -93,11 +91,16 @@ impl Gui {
 
         self.update_render_panel();
 
+        if self.should_update_render_frame() {
+            self.update_render_texture();
+        }
+
+        self.update_render_progress();
+
         self.active_render_job = self.scene_editor.update(
-            self.egui.ctx(),
-            self.event_loop_proxy.clone(),
+            self.egui.ctx(), 
             self.active_render_job.take(),
-            &mut self.render_frame.render_texture_padding,
+            &mut self.render_frame,
             &self.executor,
         );
 
@@ -108,7 +111,7 @@ impl Gui {
         self.render_frame.draw(
             self.display.gl_window().window(),
             &mut frame,
-            film_aspect_ratio, 
+            film_aspect_ratio,
         );
 
         // Then the gui on top of it
@@ -118,6 +121,90 @@ impl Gui {
         frame.finish().unwrap();
 
         needs_redraw
+    }
+
+    fn update_render_progress(&mut self) {
+        if let Some(receiver) = self
+            .active_render_job
+            .as_ref()
+            .map(|active| active.progress_receiver())
+        {
+            for progress_data in receiver.try_iter() {
+                match progress_data {
+                    ProgressData::StartBlock((block_bounds, thread_id)) => {
+                        if let Some(film) = self.active_film() {
+                            // println!("bbox {:?}",bbox);
+                            let extent = block_bounds.extent();
+                            let quad_scale = Vector2f::new(
+                                extent.x as f32 / film.resolution.x as f32,
+                                extent.y as f32 / film.resolution.y as f32,
+                            );
+                            let quad_translate = Vector2f::new(
+                                -1.0 + (quad_scale.x * 0.5
+                                    + block_bounds.min.x as f32 / film.resolution.x as f32)
+                                    * 2.0,
+                                -1.0 + (quad_scale.y * 0.5
+                                    + block_bounds.min.y as f32 / film.resolution.y as f32)
+                                    * 2.0,
+                            );
+                            #[rustfmt::skip]
+                            let block_transform = [
+                                [quad_scale.x, 0.0, 0.0, 0.0],
+                                [0.0, quad_scale.y, 0.0, 0.0],
+                                [0.0, 0.0, 1.0, 0.0],
+                                [quad_translate.x, -quad_translate.y, 0.0, 1.0f32],
+                            ];
+                            self.render_frame
+                                .progress_quads_transforms
+                                .insert(thread_id, block_transform);
+                        }
+                    }
+                    ProgressData::EndBlock((samples_per_block, thread_id)) => {
+                        self.render_frame
+                            .progress_quads_transforms
+                            .remove(&thread_id);
+                        self.render_progress += samples_per_block;
+                    }
+                }
+            }
+        }
+    }
+
+    fn should_update_render_frame(&mut self) -> bool {
+        // Check if enough time passed to update the render texture again
+        (self.active_render_job_running() || self.preview_mode()) && self.render_frame.update_render_texture
+            && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
+    }
+
+
+
+    fn update_render_texture(&mut self) {
+        // Until the texture update is done, ignore any other
+        self.render_frame.update_render_texture = false;
+        if let Some(active_render_job) = self.active_render_job.as_ref() {
+            let render_job = active_render_job.job.clone();
+            let event_loop_proxy = self.event_loop_proxy.clone();
+            self.executor.spawn_ok(async move {
+                let texture_data = render_job
+                    .film()
+                    .pixel_data()
+                    .iter()
+                    .flat_map(|pixel| match pixel.try_read() {
+                        Some(pix_mut) => vec![
+                            pix_mut.radiance_estimate.x as f32,
+                            pix_mut.radiance_estimate.y as f32,
+                            pix_mut.radiance_estimate.z as f32,
+                            pix_mut.filter_weights as f32,
+                        ],
+                        _ => vec![0.0, 0.0, 0.0, 0.0],
+                    })
+                    .collect::<Vec<f32>>();
+
+                event_loop_proxy
+                    .send_event(TnkiEvent::TextureUpdate(texture_data))
+                    .ok();
+            });
+        }
     }
 
     fn update_menu(&mut self) {
@@ -138,11 +225,11 @@ impl Gui {
                         self.scene_editor.set_visible(true);
                     }
                 });
-                if let Some(render_job) = self.active_render_job() {
+                if let Some(active) = self.active_render_job.as_ref() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
-                            render_job.scene_filename.display()
+                            active.job.scene_filename.display()
                         ));
                     });
                 }
@@ -154,7 +241,7 @@ impl Gui {
     }
 
     fn update_render_panel(&mut self) {
-        let mut is_job_running = self.active_job_running();
+        let mut is_job_running = self.active_render_job_running();
 
         let left_pannel_rect = egui::SidePanel::left("Render Panel")
             .max_width(LEFT_PANEL_DEFAULT_WIDTH)
@@ -167,8 +254,8 @@ impl Gui {
                     ui.label("Select a scene :");
                     egui::ComboBox::from_id_source("Scene Selector")
                         .width(ui.available_width())
-                        .selected_text(self.active_render_job().map_or("None", |job| {
-                            &job.scene_filename.file_name().unwrap().to_str().unwrap()
+                        .selected_text(self.active_render_job.as_ref().map_or("None", |active| {
+                            &active.job.scene_filename.file_name().unwrap().to_str().unwrap()
                         }))
                         .show_ui(ui, |ui| {
                             let mut selected_value = 0;
@@ -215,27 +302,46 @@ impl Gui {
                                 ui.set_enabled(!is_job_running && self.active_render_job.is_some());
                                 if ui.button("▶ Start").clicked() {
                                     // Clear film and set preview mode off
-                                    if let Some(render_job) = self.active_render_job.as_mut().unwrap().try_job_mut()
-                                    {
-                                        render_job.set_preview_mode(false);
-                                        render_job.film_mut().clear();
-                                    } else{
-                                        error!("Could not clear the film : there are more than one reference to the active job!");
+                                    if let Some(active) = self.active_render_job.as_mut(){
+                                        
+                                        if let Some(render_job) = active.try_job_mut(){
+                                            render_job.set_preview_mode(false);
+                                            render_job.film_mut().clear();
+                                        }else{
+                                            error!("Could not clear the film : there are more than one reference to the active job!");
+                                        }
+
+                                        active.set_running(true);
+                                        self.render_progress = 0;
+                                        let render_job = active.job.clone();
+                                        let event_loop_proxy = self.event_loop_proxy.clone();
+                                        let sender = active.progress_sender().clone();
+                                        self.executor.spawn_ok(async move {
+                                            render_job.set_should_stop(false);
+                                            match renderer::render(render_job, None, Some(sender)) {
+                                                Ok(TnkiEvent::RenderSuccess) => {
+                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd).ok();
+                                                }
+                                                Err(TnkiEvent::RenderInterrupted) => {
+                                                    warn!("The render was interrupted");
+                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd).ok();
+                                                }
+                                                Err(TnkiEvent::ReceiverDisconnected) => {
+                                                    warn!("The receiver was disconnected")
+                                                }
+                                                _ => (),
+                                            }
+                                        });
+                                        is_job_running = true;
                                     }
-
-                                    self.event_loop_proxy.send_event(
-                                        TnkiEvent::StartRenderJob(self.active_render_job.as_ref().unwrap().job.clone())
-                                    ).ok();
-                                    // The handle for the active render job is only assigned at the next frame.
-                                    // For conistency we manually set the is_job_running for this frame
-                                    is_job_running = true;
-
                                 }
                             });
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(is_job_running);
-                                if ui.button("⏹ Stop").clicked() { 
-                                    self.event_loop_proxy.send_event(TnkiEvent::EndRenderJob).ok();
+                                if ui.button("⏹ Stop").clicked() {
+                                    if let Some(active) = &mut self.active_render_job {
+                                        active.job.set_should_stop(true);
+                                    }
                                 }
                             });
                         });
@@ -292,7 +398,7 @@ impl Gui {
                             if ui.button(" ✏ Scene Editor ").clicked() {
                                 self.scene_editor.set_visible(true);
                             }
-                        });                      
+                        });
 
                         ui.separator();
 
@@ -327,6 +433,62 @@ impl Gui {
             left_pannel_rect.max.x - left_pannel_rect.min.x + 1.0;
     }
 
+    pub fn render_job_end(&mut self){
+        if let Some(active_render_job) = self.active_render_job.as_mut() {
+            let event_loop_proxy = self.event_loop_proxy.clone();
+            let render_job = active_render_job.job.clone();
+            // Do a last (blocking) read of the film without try_lock
+            self.executor.spawn_ok(async move {
+                let texture_data = render_job
+                    .film()
+                    .pixel_data()
+                    .iter()
+                    .flat_map(|pixel| {
+                        let pixel = pixel.read();
+                        vec![
+                            pixel.radiance_estimate.x as f32,
+                            pixel.radiance_estimate.y as f32,
+                            pixel.radiance_estimate.z as f32,
+                            pixel.filter_weights as f32,
+                        ]
+                    })
+                    .collect::<Vec<f32>>();
+
+                event_loop_proxy
+                    .send_event(TnkiEvent::TextureUpdate(texture_data))
+                    .ok();
+            });
+            active_render_job.set_running(false);
+            active_render_job.write_bitmap();
+            self.render_frame.progress_quads_transforms.clear();
+        }
+    }
+
+    pub fn update_render_frame_texture(&mut self, texture_data : Vec<f32>){
+        if let Some(film) = self.active_film() {
+            if texture_data.len()
+                == (film.resolution.x * film.resolution.y * 4) as usize
+            {
+                self.render_frame.render_texture = glium::texture::Texture2d::with_format(
+                    &self.display,
+                    glium::texture::RawImage2d::from_raw_rgba(
+                        texture_data,
+                        (film.resolution.x as u32, film.resolution.y as u32),
+                    ),
+                    glium::texture::UncompressedFloatFormat::F32F32F32F32,
+                    glium::texture::MipmapsOption::NoMipmap,
+                )
+                .unwrap();
+                self.render_frame.update_render_texture = true;
+                self.render_frame.render_texture_update_time = Instant::now();
+            } else if !self.preview_mode() {
+                // We only panic if not in preview mode, udpdates
+                // can be slower than the change in resolution in that case
+                panic!("Texture data size mismatch");
+            }
+        }
+    }
+    
     // Both native_dialog and rdf are multi-plateform however both have some downsides.
     // On linux system rfd uses gtk which is a huge dependency, native-dialog does not rely on gtk
     // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only
@@ -339,8 +501,16 @@ impl Gui {
         let event_loop_proxy = self.event_loop_proxy.clone();
         self.executor.spawn_ok(async move {
             if let Ok(Some(file_handle)) = file_dialog {
+                let filename = file_handle.path().to_path_buf();
+                let mut output_filename = filename.clone();
+                output_filename.set_extension("exr");
+
                 event_loop_proxy
-                    .send_event(TnkiEvent::LoadNewScene(file_handle))
+                    .send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
+                        filename,
+                        output_filename,
+                        false,
+                    ))))
                     .ok();
             }
         });
@@ -354,15 +524,23 @@ impl Gui {
         let event_loop_proxy = self.event_loop_proxy.clone();
         self.executor.spawn_ok(async move {
             if let Some(file_handle) = file_dialog.await {
+                let filename = file_handle.path().to_path_buf();
+                let mut output_filename = filename.clone();
+                output_filename.set_extension("exr");
+
                 event_loop_proxy
-                    .send_event(TnkiEvent::LoadNewScene(file_handle.path().to_path_buf()))
+                    .send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
+                        filename,
+                        output_filename,
+                        false,
+                    ))))
                     .ok();
             }
         });
     }
 
     /// Returns wether we are running in preview mode
-    pub fn preview_mode(&self)-> bool{
+    pub fn preview_mode(&self) -> bool {
         self.scene_editor.preview_mode()
     }
 
@@ -371,81 +549,17 @@ impl Gui {
         self.active_render_job.as_ref().map(|job| job.film())
     }
 
-    /// Ends the active job and write the result to disk
-    pub fn end_active_render_job(&mut self) {
-        if let Some(active) = self.active_render_job.as_mut() {
-            if active.is_running() {
-                active.end_and_join();
-                active.write_bitmap();
-            }
-            // Clear progress quads
-            self.render_frame.progress_quads_transforms.clear();
-        }
-    }
-
-    /// Adds to the render progress and clears the progress quad of the associated thread
-    pub fn add_render_progress_from_thread(
-        &mut self,
-        samples_per_block: usize,
-        thread_id: ThreadId,
-    ) {
-        self.render_frame
-            .progress_quads_transforms
-            .remove(&thread_id);
-        self.render_progress += samples_per_block;
-    }
-
-    /// Sets the render block progress for a block
-    pub fn render_block_started_from_thread(&mut self, block_bounds: Bbox2i, thread_id: ThreadId) {
-        if let Some(film) = self.active_film() {
-            // println!("bbox {:?}",bbox);
-            let extent = block_bounds.extent();
-            let quad_scale = Vector2f::new(
-                extent.x as f32 / film.resolution.x as f32,
-                extent.y as f32 / film.resolution.y as f32,
-            );
-            let quad_translate = Vector2f::new(
-                -1.0 + (quad_scale.x * 0.5 + block_bounds.min.x as f32 / film.resolution.x as f32)
-                    * 2.0,
-                -1.0 + (quad_scale.y * 0.5 + block_bounds.min.y as f32 / film.resolution.y as f32)
-                    * 2.0,
-            );
-            #[rustfmt::skip]
-            let block_transform = [
-                [quad_scale.x, 0.0, 0.0, 0.0],
-                [0.0, quad_scale.y, 0.0, 0.0],
-                [0.0, 0.0, 1.0, 0.0],
-                [quad_translate.x, -quad_translate.y, 0.0, 1.0f32],
-            ];
-            self.render_frame
-                .progress_quads_transforms
-                .insert(thread_id, block_transform);
-        }
-    }
-
-    pub fn update_render_frame(&mut self, render_texture: glium::texture::Texture2d) {
-        self.render_frame.render_texture = render_texture;
-        self.render_frame.render_texture_update_time = Instant::now();
-        self.render_frame.update_render_texture = true;
-    }
-
-    pub fn should_update_render_frame(&mut self) -> Option<&Arc<RenderJob>> {
-        if self.render_frame.update_render_texture
-            && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
-        {
-            self.render_frame.update_render_texture = false;
-            self.active_render_job()
-        } else {
-            None
-        }
+    /// Returns a reference to the active render job
+    pub fn active_render_job(&self) -> Option<&ActiveRenderJob> {
+        self.active_render_job.as_ref()
     }
 
     /// Returns a reference to the active render job
-    pub fn active_render_job(&self) -> Option<&Arc<RenderJob>> {
-        self.active_render_job.as_ref().map(|active| &active.job)
+    pub fn active_render_job_mut(&mut self) -> Option<&mut ActiveRenderJob> {
+        self.active_render_job.as_mut()
     }
 
-    pub fn active_job_running(&self) -> bool {
+    pub fn active_render_job_running(&self) -> bool {
         self.active_render_job
             .as_ref()
             .map_or(false, |active| active.is_running())
@@ -463,27 +577,6 @@ impl Gui {
             .set_active_render_job(&new_active_render_job);
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
-    }
-
-    pub fn set_active_render_job_handle(
-        &mut self,
-        handle: JoinHandle<Result<TnkiEvent, TnkiEvent>>,
-    ) {
-        // We only update this when we start a render to keep the last progress on screen
-        if let Some(active) = self.active_render_job.as_mut() {
-            active
-                .try_job_mut()
-                .map(|job| job.update_num_blocks_samples());
-            active.set_handle(handle);
-            // Clear progress quads
-            self.render_frame.update_render_texture = true;
-            self.reset_progress();
-            self.render_frame.progress_quads_transforms.clear();
-        }
-    }
-
-    pub fn reset_progress(&mut self){
-        self.render_progress = 0;
     }
 
     pub fn remove_active_render_job(&mut self) {

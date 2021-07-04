@@ -1,23 +1,24 @@
 use std::collections::HashMap;
 
 use futures::executor::ThreadPool;
-use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::{
-        bbox::Bbox2f,
         configparsing::{ConfigurableUi, TnkiConfigId},
-        logger,
+        logger::{self, warn},
     },
-    renderer::TnkiEvent,
+    renderer::{self},
     renderjob::ActiveRenderJob,
     scene::SceneEdit,
 };
+
+use crate::renderframe::RenderFrame;
 
 pub struct SceneEditor {
     scene_config_text: String,
     editor_visible: bool,
     detached: bool,
     preview_mode: bool,
+    display_block_progress: bool,
     scene_edits: HashMap<TnkiConfigId, SceneEdit>,
 }
 
@@ -28,6 +29,7 @@ impl SceneEditor {
             detached: false,
             scene_config_text: String::from("Load a scene to edit it"),
             preview_mode: false,
+            display_block_progress: false,
             scene_edits: HashMap::new(),
         }
     }
@@ -51,9 +53,8 @@ impl SceneEditor {
     pub fn update(
         &mut self,
         ctx: &egui::CtxRef,
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
         mut active_render_job: Option<ActiveRenderJob>,
-        render_texture_padding: &mut Bbox2f,
+        render_frame: &mut RenderFrame,
         executor: &ThreadPool,
     ) -> Option<ActiveRenderJob> {
         let attached = !self.detached;
@@ -61,24 +62,44 @@ impl SceneEditor {
         let editor_visible = &mut self.editor_visible;
         let detached = &mut self.detached;
         let preview_mode = &mut self.preview_mode;
+        let display_block_progress = &mut self.display_block_progress;
         let scene_edits = &mut self.scene_edits;
 
         let mut editor_content = |ui: &mut egui::Ui| {
-            if ui.checkbox(preview_mode, "Preview Mode").changed() {
-                if *preview_mode {
-                    logger::set_error_level();
-                    if let Some(active) = &mut active_render_job {
-                        if let Some(job) = active.try_job_mut() {
+            ui.vertical(|ui| {
+                if ui.checkbox(preview_mode, "Preview Mode").clicked() {
+                    if *preview_mode {
+                        warn!("info! and warn! logging disabled");
+                        logger::set_error_level();
+                        if let Some(job) = active_render_job
+                            .as_mut()
+                            .and_then(|active| active.try_job_mut())
+                        {
                             job.set_preview_mode(true);
-                            event_loop_proxy
-                                .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
-                                .ok();
+                            // Dummy edit to trigger a redraw
+                            scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
                         }
+                    } else {
+                        logger::set_initial_level();
                     }
-                } else {
-                    logger::set_initial_level();
                 }
-            }
+                if *preview_mode {
+                    ui.indent("preview_mod_block_display", |ui| {
+                        if ui
+                            .checkbox(display_block_progress, "Display Block Progress")
+                            .clicked()
+                        {
+                            // Dummy edit to trigger a redraw
+                            scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
+                            // And make sure we consume any pending progress updates
+                            active_render_job.as_ref().map(|active| {
+                                active.progress_receiver().try_iter().for_each(|_| ());
+                            });
+                            render_frame.progress_quads_transforms.clear();
+                        }
+                    });
+                }
+            });
 
             ui.vertical_centered_justified(|ui| {
                 // Reserve space for the detach button in attached mode
@@ -146,21 +167,15 @@ impl SceneEditor {
                     .rect;
                 right_padding = editor_rect.max.x - editor_rect.min.x + 1.0;
             }
-            render_texture_padding.max.x = right_padding;
+            render_frame.render_texture_padding.max.x = right_padding;
         }
 
         if let Some(active) = &mut active_render_job {
             // If in preview mode and there were changes, stop the previous job
             // and update the scene while clearing the film
             if self.preview_mode && !self.scene_edits.is_empty() {
+                // if active.is_running() && !active.job.should_stop() {
                 active.job.set_should_stop(true);
-                // Join the thread to terminate the job
-                let active_handle = active.take_handle();
-                if let Some(handle) = active_handle {
-                    executor.spawn_ok(async move {
-                        handle.join().ok();
-                    });
-                }
 
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
@@ -169,10 +184,17 @@ impl SceneEditor {
                     job.film_mut().clear();
                     job.update_num_blocks_samples();
 
-                    job.set_preview_mode(true);
-                    event_loop_proxy
-                        .send_event(TnkiEvent::StartRenderJob(active.job.clone()))
-                        .ok();
+                    // Make sure we reset the stop flag
+                    let render_job = active.job.clone();
+                    let sender = if self.display_block_progress {
+                        Some(active.progress_sender().clone())
+                    } else {
+                        None
+                    };
+                    executor.spawn_ok(async move {
+                        render_job.set_should_stop(false);
+                        renderer::render(render_job, None, sender).ok();
+                    });
                 }
             }
             if !self.preview_mode && !self.scene_edits.is_empty() {
