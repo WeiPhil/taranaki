@@ -16,7 +16,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use slab::Slab;
-use std::{fmt::Debug, path::PathBuf};
+use std::{env, fmt::Debug, path::PathBuf};
 
 pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId)>;
 
@@ -131,7 +131,7 @@ impl Scene {
         let current_working_dir = std::env::current_dir().unwrap();
 
         // Set the working directory to the scene filename
-        std::env::set_current_dir(
+        env::set_current_dir(
             self.filename
                 .parent()
                 .expect("Scene filepath has no parent directory!"),
@@ -140,10 +140,14 @@ impl Scene {
 
         let scene = Scene::new(config, self.filename.clone());
 
-        std::env::set_current_dir(current_working_dir)
-            .expect("Could not set saved working directory");
+        env::set_current_dir(current_working_dir).expect("Could not set saved working directory");
 
         scene
+    }
+
+    pub fn rebuild_acceleration(&mut self) {
+        self.kdtree.rebuild();
+        self.invalid = false;
     }
 
     /// Initializes the scene components, builds the acceleration datastructure
@@ -188,6 +192,22 @@ impl Scene {
             }
         }
         Err("Failed replacing bsdf")
+    }
+
+    pub fn replace_shape(
+        &mut self,
+        config_id: TnkiConfigId,
+        new_config: ShapeConfig,
+    ) -> Result<(), &str> {
+        for (shape_key, shape) in self.kdtree.shapes() {
+            if shape.config_id() == config_id {
+                *self.kdtree.shape_mut(shape_key) = new_config.into();
+                self.invalid = true;
+                return Ok(());
+            }
+        }
+
+        Err("Failed replacing shape")
     }
 
     pub fn invalid(&self) -> bool {

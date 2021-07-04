@@ -352,6 +352,17 @@ impl KdTree {
         (shape_idx, prim_idx)
     }
 
+    /// Rebuilds the KdTree assuming all the shapes have been added and a list of
+    /// primitive ids has been generated and no new shapes has been added
+    pub fn rebuild(&mut self) {
+        self.nodes = vec![Default::default(); 512];
+        self.next_free_node = 0;
+        self.primitive_indices = Vec::new();
+        self.bbox = None;
+
+        self.build();
+    }
+
     /// Builds the KdTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated
     pub fn build(&mut self) {

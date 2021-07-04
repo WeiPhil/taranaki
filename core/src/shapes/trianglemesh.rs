@@ -841,7 +841,9 @@ mod gui {
                 }
             });
 
-            update_parent
+            // TODO : way to edit trianglemeshes
+            false
+            //update_parent
         }
     }
 }

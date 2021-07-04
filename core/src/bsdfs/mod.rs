@@ -57,25 +57,6 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     DoubleSided as "doublesided" : DoubleSidedConfig,
     Sellmeier as "sellmeier" : SellmeierConfig,
 });
-
-impl Configurable for BsdfConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            BsdfConfig::Dielectric(config) => config.id(),
-            BsdfConfig::RoughDielectric(config) => config.id(),
-            BsdfConfig::Diffuse(config) => config.id(),
-            BsdfConfig::RoughPlastic(config) => config.id(),
-            BsdfConfig::Conductor(config) => config.id(),
-            BsdfConfig::RoughConductor(config) => config.id(),
-            BsdfConfig::Null(config) => config.id(),
-            BsdfConfig::BumpMap(config) => config.id(),
-            BsdfConfig::NormalMap(config) => config.id(),
-            BsdfConfig::DoubleSided(config) => config.id(),
-            BsdfConfig::Sellmeier(config) => config.id(),
-        }
-    }
-}
-
 #[enum_dispatch]
 pub trait BsdfPlugin {
     /**     
@@ -111,6 +92,24 @@ pub trait BsdfPlugin {
 
     /// Returns the unique id of the configuration used to create the bsdf
     fn config_id(&self) -> TnkiConfigId;
+}
+
+impl Configurable for BsdfConfig {
+    fn id(&self) -> TnkiConfigId {
+        match &self {
+            BsdfConfig::Dielectric(config) => config.id(),
+            BsdfConfig::RoughDielectric(config) => config.id(),
+            BsdfConfig::Diffuse(config) => config.id(),
+            BsdfConfig::RoughPlastic(config) => config.id(),
+            BsdfConfig::Conductor(config) => config.id(),
+            BsdfConfig::RoughConductor(config) => config.id(),
+            BsdfConfig::Null(config) => config.id(),
+            BsdfConfig::BumpMap(config) => config.id(),
+            BsdfConfig::NormalMap(config) => config.id(),
+            BsdfConfig::DoubleSided(config) => config.id(),
+            BsdfConfig::Sellmeier(config) => config.id(),
+        }
+    }
 }
 
 #[cfg(feature = "gui")]

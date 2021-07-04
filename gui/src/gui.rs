@@ -1,5 +1,5 @@
-use futures::executor::ThreadPool; 
-use std::time::{Duration, Instant}; 
+use futures::executor::ThreadPool;
+use std::time::{Duration, Instant};
 use taranaki_core::base::logger::error;
 use taranaki_core::base::vector::Vector2f;
 use taranaki_core::renderer;
@@ -98,10 +98,11 @@ impl Gui {
         self.update_render_progress();
 
         self.active_render_job = self.scene_editor.update(
-            self.egui.ctx(), 
+            self.egui.ctx(),
             self.active_render_job.take(),
             &mut self.render_frame,
             &self.executor,
+            &mut self.render_progress,
         );
 
         let (needs_redraw, shapes) = self.egui.end_frame(&self.display);
@@ -172,11 +173,10 @@ impl Gui {
 
     fn should_update_render_frame(&mut self) -> bool {
         // Check if enough time passed to update the render texture again
-        (self.active_render_job_running() || self.preview_mode()) && self.render_frame.update_render_texture
+        (self.active_render_job_running() || self.preview_mode())
+            && self.render_frame.update_render_texture
             && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
     }
-
-
 
     fn update_render_texture(&mut self) {
         // Until the texture update is done, ignore any other
@@ -299,11 +299,11 @@ impl Gui {
                         ui.separator();
                         ui.vertical_centered_justified(|ui| {
                             ui.vertical_centered_justified(|ui| {
-                                ui.set_enabled(!is_job_running && self.active_render_job.is_some());
-                                if ui.button("▶ Start").clicked() {
+                                ui.set_enabled(!is_job_running && self.active_render_job.is_some() && !self.preview_mode());
+                                if ui.button("▶ Start").on_disabled_hover_text("A render job is already running").clicked() {
                                     // Clear film and set preview mode off
                                     if let Some(active) = self.active_render_job.as_mut(){
-                                        
+
                                         if let Some(render_job) = active.try_job_mut(){
                                             render_job.set_preview_mode(false);
                                             render_job.film_mut().clear();
@@ -405,7 +405,7 @@ impl Gui {
                         // Soon with : https://github.com/emilk/egui/pull/531
                         ui.vertical(|ui|{
 
-                            ui.set_enabled(!is_job_running && self.active_render_job.is_some());
+                            ui.set_enabled(!is_job_running && self.active_render_job.is_some() && !self.preview_mode());
                             ui.label("Output filename").on_hover_text("Supported formats are : exr/hdr or tiff/png/jpg/gif");
                             let mut output_filename = if let Some(active) = self.active_render_job.as_mut(){
                                 active.job.output_filename.display().to_string()
@@ -433,7 +433,7 @@ impl Gui {
             left_pannel_rect.max.x - left_pannel_rect.min.x + 1.0;
     }
 
-    pub fn render_job_end(&mut self){
+    pub fn render_job_end(&mut self) {
         if let Some(active_render_job) = self.active_render_job.as_mut() {
             let event_loop_proxy = self.event_loop_proxy.clone();
             let render_job = active_render_job.job.clone();
@@ -464,11 +464,9 @@ impl Gui {
         }
     }
 
-    pub fn update_render_frame_texture(&mut self, texture_data : Vec<f32>){
+    pub fn update_render_frame_texture(&mut self, texture_data: Vec<f32>) {
         if let Some(film) = self.active_film() {
-            if texture_data.len()
-                == (film.resolution.x * film.resolution.y * 4) as usize
-            {
+            if texture_data.len() == (film.resolution.x * film.resolution.y * 4) as usize {
                 self.render_frame.render_texture = glium::texture::Texture2d::with_format(
                     &self.display,
                     glium::texture::RawImage2d::from_raw_rgba(
@@ -488,7 +486,7 @@ impl Gui {
             }
         }
     }
-    
+
     // Both native_dialog and rdf are multi-plateform however both have some downsides.
     // On linux system rfd uses gtk which is a huge dependency, native-dialog does not rely on gtk
     // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only

@@ -19,6 +19,7 @@ pub struct SceneEditor {
     detached: bool,
     preview_mode: bool,
     display_block_progress: bool,
+    auto_rebuild: bool,
     scene_edits: HashMap<TnkiConfigId, SceneEdit>,
 }
 
@@ -29,7 +30,8 @@ impl SceneEditor {
             detached: false,
             scene_config_text: String::from("Load a scene to edit it"),
             preview_mode: false,
-            display_block_progress: false,
+            display_block_progress: true,
+            auto_rebuild: false,
             scene_edits: HashMap::new(),
         }
     }
@@ -56,6 +58,7 @@ impl SceneEditor {
         mut active_render_job: Option<ActiveRenderJob>,
         render_frame: &mut RenderFrame,
         executor: &ThreadPool,
+        render_progress: &mut usize,
     ) -> Option<ActiveRenderJob> {
         let attached = !self.detached;
         let editor_text = &mut self.scene_config_text;
@@ -63,13 +66,14 @@ impl SceneEditor {
         let detached = &mut self.detached;
         let preview_mode = &mut self.preview_mode;
         let display_block_progress = &mut self.display_block_progress;
+        let auto_rebuild = &mut self.auto_rebuild;
         let scene_edits = &mut self.scene_edits;
 
         let mut editor_content = |ui: &mut egui::Ui| {
             ui.vertical(|ui| {
                 if ui.checkbox(preview_mode, "Preview Mode").clicked() {
                     if *preview_mode {
-                        warn!("info! and warn! logging disabled");
+                        warn!("Running in preview mode : info! and warn! logging disabled");
                         logger::set_error_level();
                         if let Some(job) = active_render_job
                             .as_mut()
@@ -97,9 +101,44 @@ impl SceneEditor {
                             });
                             render_frame.progress_quads_transforms.clear();
                         }
+                        ui.horizontal(|ui| {
+                            ui.checkbox(auto_rebuild, "Auto-rebuild invalid scene")
+                                .on_hover_ui(|ui| {
+                                    ui.colored_label(
+                                        egui::Color32::from_rgb(245, 182, 66),
+                                        "This should only be used for simple scenes",
+                                    );
+                                });
+                        });
                     });
                 }
             });
+
+            if let Some(active) = active_render_job.as_ref() {
+                if active.job.scene().invalid() {
+                    if !*auto_rebuild {
+                        ui.vertical_centered_justified(|ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new("🔨 Invalid Scene! Click to rebuild 🔨")
+                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                )
+                                .clicked()
+                            {
+                                scene_edits.insert(
+                                    TnkiConfigId::invalid(),
+                                    Box::new(move |scene, _| scene.rebuild_acceleration()),
+                                );
+                            }
+                        });
+                    } else {
+                        scene_edits.insert(
+                            TnkiConfigId::invalid(),
+                            Box::new(move |scene, _| scene.rebuild_acceleration()),
+                        );
+                    }
+                }
+            }
 
             ui.vertical_centered_justified(|ui| {
                 // Reserve space for the detach button in attached mode
@@ -183,6 +222,7 @@ impl SceneEditor {
                     }
                     job.film_mut().clear();
                     job.update_num_blocks_samples();
+                    *render_progress = 0;
 
                     // Make sure we reset the stop flag
                     let render_job = active.job.clone();
