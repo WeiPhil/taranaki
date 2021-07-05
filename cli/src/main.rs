@@ -1,19 +1,13 @@
+use std::sync::atomic::Ordering;
+
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::{
     base::{
         bitmap::DataFormat,
         logger::{self, error, info, warn},
     },
-    renderer::{render, TnkiEvent},
+    renderer::{render, ProgressData, TnkiEvent},
     renderjob::ActiveRenderJob,
-};
-
-use std::{
-    sync::{
-        atomic::{AtomicUsize, Ordering as AtomicOrdering},
-        Arc,
-    },
-    thread, time,
 };
 
 fn main() {
@@ -24,23 +18,25 @@ fn main() {
     info!("Running in CLI mode");
 
     let ctrlhandler_should_stop = render_job.clone_should_stop();
+    let end_render_stop = render_job.clone_should_stop();
 
     ctrlc::set_handler(move || {
-        ctrlhandler_should_stop.store(true, AtomicOrdering::Relaxed);
+        ctrlhandler_should_stop.store(true, Ordering::Relaxed);
     })
     .unwrap();
-
-    let progress = Arc::new(AtomicUsize::new(0));
-    let render_progress = progress.clone();
 
     // Compute total number of blocks
     let num_blocks_samples = render_job.num_blocks_samples();
 
-    let mut active_render_job = ActiveRenderJob::new(render_job);
+    let active_render_job = ActiveRenderJob::new(render_job);
     let render_job_clone = active_render_job.job.clone();
+    let render_progress_sender = active_render_job.progress_sender().clone();
     // Spawn the main rendering thread
-    let handle = std::thread::spawn(move || render(render_job_clone, Some(render_progress), None));
-    active_render_job.set_handle(handle);
+    let handle = std::thread::spawn(move || {
+        let result = render(render_job_clone, Some(render_progress_sender));
+        end_render_stop.store(true, Ordering::Relaxed);
+        result
+    });
 
     let pb = indicatif::ProgressBar::new(num_blocks_samples as u64);
     pb.set_style(
@@ -51,8 +47,15 @@ fn main() {
 
     let mut increment;
     let mut last_processed = 0;
+    let mut processed = 0;
     loop {
-        let processed = progress.load(AtomicOrdering::Relaxed);
+        processed =
+            if let Ok(ProgressData::EndBlock(spp)) = active_render_job.progress_receiver().recv() {
+                processed += spp;
+                processed
+            } else {
+                processed
+            };
         increment = processed - last_processed;
         last_processed = processed;
         pb.inc(increment as u64);
@@ -66,9 +69,7 @@ fn main() {
                 info!("Done in {}s", elapsed_time);
             }
 
-            if let Some(Ok(join_result)) =
-                active_render_job.take_handle().map(|handle| handle.join())
-            {
+            if let Ok(join_result) = handle.join() {
                 match join_result {
                     Ok(TnkiEvent::RenderSuccess) => info!(
                         "Writting {:?} to disk...",
@@ -94,6 +95,5 @@ fn main() {
 
             break;
         }
-        thread::sleep(time::Duration::from_millis(500));
     }
 }

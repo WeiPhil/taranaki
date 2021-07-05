@@ -1,7 +1,7 @@
-use std::{sync::Arc, thread::ThreadId, time::Instant};
+use std::{sync::Arc, time::Instant};
 
 use crate::{
-    base::{bbox::Bbox2i, spectrum::Spectrum, vector::*, Float},
+    base::{spectrum::Spectrum, vector::*, Float},
     film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     renderjob::RenderJob,
@@ -10,17 +10,21 @@ use crate::{
     sensors::SensorPlugin,
 };
 
-use crossbeam_channel::{Sender, TrySendError};
+use crossbeam_channel::Sender;
 use log::info;
 use rayon::prelude::*;
-use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+
+#[cfg(feature = "gui")]
+use std::thread::ThreadId;
+
+#[cfg(feature = "gui")]
+use crate::base::bbox::Bbox2i;
 
 pub struct Renderer {
     /// The render job to execute.
     /// We use an Arc to allow convenient read-only access from other threads
     pub render_job: Arc<RenderJob>,
     /// A simple progress sender (number of blocks completeded * samples count per block)
-    cli_progress: Option<Arc<AtomicUsize>>,
     // An optional event sender when the gui is used with the renderer
     progress_sender: Option<Sender<ProgressData>>,
 }
@@ -38,21 +42,23 @@ pub enum TnkiEvent {
     Exit,
 }
 
+#[cfg(feature = "gui")]
 pub enum ProgressData {
     StartBlock((Bbox2i, ThreadId)),
     EndBlock((usize, ThreadId)),
+}
+#[cfg(not(feature = "gui"))]
+pub enum ProgressData {
+    EndBlock(usize),
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
 pub fn render(
     render_job: Arc<RenderJob>,
-    cli_progress: Option<Arc<AtomicUsize>>,
-    // proxy: Option<EventLoopProxy<TnkiEvent>>,
     progress_sender: Option<Sender<ProgressData>>,
 ) -> Result<TnkiEvent, TnkiEvent> {
     let renderer = Renderer {
         render_job,
-        cli_progress,
         progress_sender,
     };
     renderer.render()
@@ -90,9 +96,10 @@ impl Renderer {
                                     .render_block(film_block, sampler, integrator, inv_res, spp)?;
 
                                 self.film().merge_film_block(rendered_block);
-                                if let Some(progress) = &self.cli_progress {
-                                    progress.fetch_add(spp, AtomicOrdering::Relaxed);
-                                }
+                                #[cfg(not(feature = "gui"))]
+                                self.progress_sender
+                                    .as_ref()
+                                    .map(|sender| sender.send(ProgressData::EndBlock(spp)));
 
                                 Ok(())
                             },
@@ -107,9 +114,10 @@ impl Renderer {
                                     .render_block(film_block, sampler, integrator, inv_res, spp)?;
 
                                 self.film().merge_film_block(rendered_block);
-                                if let Some(progress) = &self.cli_progress {
-                                    progress.fetch_add(spp, AtomicOrdering::Relaxed);
-                                }
+                                #[cfg(not(feature = "gui"))]
+                                self.progress_sender
+                                    .as_ref()
+                                    .map(|sender| sender.send(ProgressData::EndBlock(spp)));
 
                                 Ok(())
                             },
@@ -144,20 +152,16 @@ impl Renderer {
         inv_res: Vector2f, // TODO:remove
         spp: usize,
     ) -> Result<FilmBlock<'film>, TnkiEvent> {
+        // Send progress info to gui
+        #[cfg(feature = "gui")]
         let thread_id = std::thread::current().id();
-        // Send progress info
-        if let Some(sender) = self.progress_sender.as_ref() {
-            match sender.try_send(ProgressData::StartBlock((
+        #[cfg(feature = "gui")]
+        self.progress_sender.as_ref().map(|sender| {
+            sender.try_send(ProgressData::StartBlock((
                 film_block.bounds.clone(),
                 thread_id,
-            ))) {
-                Ok(_) => (),
-                Err(try_send_error) => match try_send_error {
-                    TrySendError::Full(_) => (),
-                    TrySendError::Disconnected(_) => return Err(TnkiEvent::ReceiverDisconnected),
-                },
-            }
-        }
+            )))
+        });
 
         for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
             for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
@@ -186,15 +190,10 @@ impl Renderer {
             }
         }
         // Send progress confirmation
-        if let Some(sender) = self.progress_sender.as_ref() {
-            match sender.try_send(ProgressData::EndBlock((spp, thread_id))) {
-                Ok(_) => (),
-                Err(try_send_error) => match try_send_error {
-                    TrySendError::Full(_) => (),
-                    TrySendError::Disconnected(_) => return Err(TnkiEvent::ReceiverDisconnected),
-                },
-            }
-        }
+        #[cfg(feature = "gui")]
+        self.progress_sender
+            .as_ref()
+            .map(|sender| sender.try_send(ProgressData::EndBlock((spp, thread_id))));
 
         Ok(film_block)
     }

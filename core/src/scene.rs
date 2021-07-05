@@ -292,7 +292,7 @@ mod gui {
     impl Default for SceneConfigUiState {
         fn default() -> Self {
             SceneConfigUiState {
-                open_panel: Panel::Integrator,
+                open_panel: Panel::Sampler,
             }
         }
     }

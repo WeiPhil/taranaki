@@ -330,7 +330,7 @@ impl Gui {
                                         let sender = active.progress_sender().clone();
                                         self.executor.spawn_ok(async move {
                                             render_job.set_should_stop(false);
-                                            match renderer::render(render_job, None, Some(sender)) {
+                                            match renderer::render(render_job, Some(sender)) {
                                                 Ok(TnkiEvent::RenderSuccess) => {
                                                     event_loop_proxy.send_event(TnkiEvent::RenderJobEnd(true)).ok();
                                                 }

@@ -254,7 +254,7 @@ impl SceneEditor {
                     };
                     executor.spawn_ok(async move {
                         render_job.set_should_stop(false);
-                        renderer::render(render_job, None, sender).ok();
+                        renderer::render(render_job, sender).ok();
                     });
                 }
             }
