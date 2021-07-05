@@ -291,6 +291,18 @@ impl Gui {
                     ).on_hover_text("Removes the active scene from the list of loaded scenes").clicked(){
                         self.remove_active_render_job();
                     };
+                    if ui.button("⟳").on_hover_text("Reload the active scene from disk").clicked(){
+                        
+                        if let Some(active) =  self.active_render_job.take(){
+                            self.event_loop_proxy.send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
+                                active.job.scene_filename.clone(),
+                                active.job.output_filename.clone(),
+                                active.job.single_threaded,
+                            ))))
+                            .ok();
+                        }
+                        self.remove_active_render_job();
+                    }
                 });
 
                 ui.group(|ui| {
@@ -320,11 +332,11 @@ impl Gui {
                                             render_job.set_should_stop(false);
                                             match renderer::render(render_job, None, Some(sender)) {
                                                 Ok(TnkiEvent::RenderSuccess) => {
-                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd).ok();
+                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd(true)).ok();
                                                 }
                                                 Err(TnkiEvent::RenderInterrupted) => {
                                                     warn!("The render was interrupted");
-                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd).ok();
+                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd(true)).ok();
                                                 }
                                                 Err(TnkiEvent::ReceiverDisconnected) => {
                                                     warn!("The receiver was disconnected")
@@ -339,7 +351,10 @@ impl Gui {
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(is_job_running);
                                 if ui.button("⏹ Stop").clicked() {
-                                    if let Some(active) = &mut self.active_render_job {
+                                    if self.preview_mode(){
+                                        self.scene_editor.stop_preview(self.active_render_job.as_mut());
+                                        self.render_frame.progress_quads_transforms.clear();
+                                    }else if let Some(active) = self.active_render_job.as_mut() {
                                         active.job.set_should_stop(true);
                                     }
                                 }
@@ -433,7 +448,7 @@ impl Gui {
             left_pannel_rect.max.x - left_pannel_rect.min.x + 1.0;
     }
 
-    pub fn render_job_end(&mut self) {
+    pub fn render_job_end(&mut self, write_bitmap: bool) {
         if let Some(active_render_job) = self.active_render_job.as_mut() {
             let event_loop_proxy = self.event_loop_proxy.clone();
             let render_job = active_render_job.job.clone();
@@ -459,7 +474,9 @@ impl Gui {
                     .ok();
             });
             active_render_job.set_running(false);
-            active_render_job.write_bitmap();
+            if write_bitmap {
+                active_render_job.write_bitmap();
+            }
             self.render_frame.progress_quads_transforms.clear();
         }
     }

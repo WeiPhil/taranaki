@@ -80,6 +80,9 @@ pub struct TriangleMesh {
 
     /// A unique id in sync with the configuration
     config_id: TnkiConfigId,
+
+    /// The transform applied to the loaded mesh
+    to_world: Transform3,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -205,7 +208,57 @@ impl TriangleMesh {
             bsdf,
             config.geometric_normals,
             config_id,
+            to_world,
         )
+    }
+
+    /// Updates a loaded mesh with a new config (therefore avoiding any useless mesh reloading)
+    pub fn update_from(&mut self, config: TriangleMeshConfig) {
+        // This should not have changed
+        debug_assert_eq!(self.config_id, config.id());
+        let to_world = Transform3::from(config.to_world);
+
+        // Compute the new transform resulting from cancelling
+        // the previous one and applying the new one
+        let prev_to_world_inv = self.to_world.inverse();
+        let prev_to_world_transpose = self.to_world.transpose();
+        let to_world_vertex = to_world * prev_to_world_inv;
+
+        self.to_world = to_world;
+        // Apply the new transform to the mesh
+        self.vertex_positions
+            .iter_mut()
+            .for_each(|pos| *pos = to_world_vertex * *pos);
+
+        if let Some(normals) = self.vertex_normals.as_mut() {
+            // We need to multiply the old normals by the transpose of the old transform
+            // and finally apply the inverse transpose of the new transform
+            let to_world_normal = to_world.inverse().transpose() * prev_to_world_transpose;
+            normals
+                .iter_mut()
+                .for_each(|normal| *normal = to_world_normal * *normal);
+        }
+        self.bbox = TriangleMesh::compute_bbox(&self.vertex_positions);
+
+        // Rebuild the pmf to sample a triangle proportional to its area
+        let mut area_dist = Pmf::new(self.face_count);
+        for triangle in self.triangles.iter().take(self.face_count) {
+            area_dist.add_value(triangle.area(&self.vertex_positions));
+        }
+        area_dist.normalize();
+        self.area = area_dist.sum();
+        self.inv_area = 1.0 / self.area;
+
+        self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
+            Some(TriangleMesh::compute_tangents(
+                &self.triangles,
+                &self.vertex_positions,
+                vt,
+            ))
+        } else {
+            warn!("Couldn't compute vertex tangents: missing texture coordinates");
+            None
+        };
     }
 
     pub fn compute_tangents(
@@ -267,6 +320,7 @@ impl TriangleMesh {
         bsdf: Bsdf,
         geometric_normals: bool,
         config_id: TnkiConfigId,
+        to_world: Transform3,
     ) -> TriangleMesh {
         let face_count = triangles.len();
         let vertex_count = vertex_positions.len();
@@ -309,6 +363,7 @@ impl TriangleMesh {
             area_dist,
             geometric_normals,
             config_id,
+            to_world,
         }
     }
 
@@ -841,9 +896,7 @@ mod gui {
                 }
             });
 
-            // TODO : way to edit trianglemeshes
-            false
-            //update_parent
+            update_parent
         }
     }
 }

@@ -33,7 +33,7 @@ pub enum TnkiEvent {
     AddRenderJob(Box<RenderJob>),
     RenderInterrupted,
     ReceiverDisconnected,
-    RenderJobEnd,
+    RenderJobEnd(bool), // write bitmap to disk?
     RenderSuccess,
     Exit,
 }

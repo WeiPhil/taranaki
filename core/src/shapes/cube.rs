@@ -98,6 +98,7 @@ impl Cube {
             config.bsdf.into(),
             false,
             config_id,
+            to_world,
         );
 
         Cube(mesh)

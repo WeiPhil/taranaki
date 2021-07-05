@@ -18,7 +18,7 @@ impl TnkiEventHandler {
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 gui.update_render_frame_texture(render_texture_data);
             }
-            TnkiEvent::RenderJobEnd => gui.render_job_end(),
+            TnkiEvent::RenderJobEnd(write_bitmap) => gui.render_job_end(write_bitmap),
             TnkiEvent::Exit => {
                 if let Some(active_render_job) = gui.active_render_job() {
                     active_render_job.job.set_should_stop(true);

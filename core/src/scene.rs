@@ -191,7 +191,7 @@ impl Scene {
                 return Ok(());
             }
         }
-        Err("Failed replacing bsdf")
+        Err("Failed replacing bsdf, no matching configuration id found")
     }
 
     pub fn replace_shape(
@@ -201,13 +201,24 @@ impl Scene {
     ) -> Result<(), &str> {
         for (shape_key, shape) in self.kdtree.shapes() {
             if shape.config_id() == config_id {
-                *self.kdtree.shape_mut(shape_key) = new_config.into();
+                let shape_ref = self.kdtree.shape_mut(shape_key);
+
+                // Triangles meshes are updated without reloading the original geometry from the disk
+                if let Shape::TriangleMesh(triangle_mesh) = shape_ref {
+                    if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
+                        triangle_mesh.update_from(new_trimesh_config);
+                    } else {
+                        return Err("Configuration and Shape types don't match!");
+                    }
+                } else {
+                    *shape_ref = new_config.into();
+                }
                 self.invalid = true;
                 return Ok(());
             }
         }
 
-        Err("Failed replacing shape")
+        Err("Failed replacing shape, no matching configuration id found")
     }
 
     pub fn invalid(&self) -> bool {

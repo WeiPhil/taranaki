@@ -1,8 +1,13 @@
 pub use transform2::{Matrix3f, Transform2, Transform2Config};
 pub use transform3::{Matrix4f, Transform3, Transform3Config};
 
+use crate::base::Float;
+
+const REGUL_EPSILON: Float = 1e-6;
+
 // We separate the transform definition into two submodule to avoid name collision in the macros
 mod transform3 {
+
     use std::{
         fmt::Display,
         ops::{Mul, MulAssign},
@@ -21,6 +26,8 @@ mod transform3 {
     };
 
     use na::{Matrix4, Projective3, Rotation3, Unit};
+
+    use super::REGUL_EPSILON;
 
     // Typedefs for 3D Transforms
     pub type Matrix4f = Matrix4<Float>;
@@ -64,6 +71,24 @@ mod transform3 {
             transform
         }
 
+        // we apply a simple trick to make non-invertible matrices invertible
+        // by adding some epsilon*I. This works i -epsilon is not an eigenvalue
+        // of the original matrix. We can just apply the logic until finding a
+        // valid inverse.
+        fn regularise(matrix: &mut Matrix4f, keep_homogenous: bool) {
+            if matrix.try_inverse().is_none() {
+                warn!("Regularised non-invertible transform");
+                while let None = matrix.try_inverse() {
+                    matrix[(0, 0)] += REGUL_EPSILON;
+                    matrix[(1, 1)] += REGUL_EPSILON;
+                    matrix[(2, 2)] += REGUL_EPSILON;
+                    if !keep_homogenous {
+                        matrix[(3, 3)] -= REGUL_EPSILON;
+                    }
+                }
+            }
+        }
+
         pub fn matrix(&self) -> &Matrix4f {
             &self.matrix
         }
@@ -91,8 +116,10 @@ mod transform3 {
             }
         }
 
-        pub fn raw(matrix: Matrix4f) -> Transform3 {
+        pub fn raw(mut matrix: Matrix4f) -> Transform3 {
+            Transform3::regularise(&mut matrix, false);
             let transform = Transform3f::from_matrix_unchecked(matrix);
+
             Transform3 {
                 matrix,
                 inv_matrix: transform.inverse().into_inner(),
@@ -117,23 +144,30 @@ mod transform3 {
         }
 
         pub fn scale(scale: Vector3f) -> Transform3 {
+            let mut matrix = Matrix4f::from_rows(&[
+                [scale.x, 0.0, 0.0, 0.0].into(),
+                [0.0, scale.y, 0.0, 0.0].into(),
+                [0.0, 0.0, scale.z, 0.0].into(),
+                [0.0, 0.0, 0.0, 1.0].into(),
+            ]);
+            Transform3::regularise(&mut matrix, true);
+
             Transform3 {
-                matrix: Matrix4f::from_rows(&[
-                    [scale.x, 0.0, 0.0, 0.0].into(),
-                    [0.0, scale.y, 0.0, 0.0].into(),
-                    [0.0, 0.0, scale.z, 0.0].into(),
-                    [0.0, 0.0, 0.0, 1.0].into(),
-                ]),
+                matrix,
                 inv_matrix: Matrix4f::from_rows(&[
-                    [1.0 / scale.x, 0.0, 0.0, 0.0].into(),
-                    [0.0, 1.0 / scale.y, 0.0, 0.0].into(),
-                    [0.0, 0.0, 1.0 / scale.z, 0.0].into(),
+                    [1.0 / matrix[(0, 0)], 0.0, 0.0, 0.0].into(),
+                    [0.0, 1.0 / matrix[(1, 1)], 0.0, 0.0].into(),
+                    [0.0, 0.0, 1.0 / matrix[(2, 2)], 0.0].into(),
                     [0.0, 0.0, 0.0, 1.0].into(),
                 ]),
             }
         }
 
-        pub fn uniform_scale(scale: Float) -> Transform3 {
+        pub fn uniform_scale(mut scale: Float) -> Transform3 {
+            if scale == 0.0 {
+                warn!("Regularised non-invertible transform");
+                scale += REGUL_EPSILON;
+            }
             Transform3::scale(Vector3f::new(scale, scale, scale))
         }
 
@@ -345,6 +379,8 @@ mod transform2 {
 
     use na::{Matrix3, Projective2, Rotation2};
 
+    use super::REGUL_EPSILON;
+
     #[derive(Debug, Clone, Copy)]
     pub struct Transform2 {
         matrix: Matrix3f,
@@ -376,6 +412,23 @@ mod transform2 {
             }
 
             transform
+        }
+
+        // we apply a simple trick to make non-invertible matrices invertible
+        // by adding some epsilon*I. This works i -epsilon is not an eigenvalue
+        // of the original matrix. We can just apply the logic until finding a
+        // valid inverse.
+        fn regularise(matrix: &mut Matrix3f, keep_homogenous: bool) {
+            if matrix.try_inverse().is_none() {
+                warn!("Regularised non-invertible transform");
+                while let None = matrix.try_inverse() {
+                    matrix[(0, 0)] += REGUL_EPSILON;
+                    matrix[(1, 1)] += REGUL_EPSILON;
+                    if !keep_homogenous {
+                        matrix[(2, 2)] -= REGUL_EPSILON;
+                    }
+                }
+            }
         }
 
         pub fn matrix(&self) -> &Matrix3f {
@@ -421,21 +474,28 @@ mod transform2 {
         }
 
         pub fn scale(scale: Vector2f) -> Transform2 {
+            let mut matrix = Matrix3f::from_rows(&[
+                [scale.x, 0.0, 0.0].into(),
+                [0.0, scale.y, 0.0].into(),
+                [0.0, 0.0, 1.0].into(),
+            ]);
+            Transform2::regularise(&mut matrix, true);
+
             Transform2 {
-                matrix: Matrix3f::from_rows(&[
-                    [scale.x, 0.0, 0.0].into(),
-                    [0.0, scale.y, 0.0].into(),
-                    [0.0, 0.0, 1.0].into(),
-                ]),
+                matrix,
                 inv_matrix: Matrix3f::from_rows(&[
-                    [1.0 / scale.x, 0.0, 0.0].into(),
-                    [0.0, 1.0 / scale.y, 0.0].into(),
+                    [1.0 / matrix[(0, 0)], 0.0, 0.0].into(),
+                    [0.0, 1.0 / matrix[(1, 1)], 0.0].into(),
                     [0.0, 0.0, 1.0].into(),
                 ]),
             }
         }
 
-        pub fn uniform_scale(scale: Float) -> Transform2 {
+        pub fn uniform_scale(mut scale: Float) -> Transform2 {
+            if scale == 0.0 {
+                warn!("Regularised non-invertible transform");
+                scale += REGUL_EPSILON;
+            }
             Transform2::scale(Vector2f::new(scale, scale))
         }
 

@@ -52,6 +52,20 @@ impl SceneEditor {
         self.preview_mode
     }
 
+    pub fn display_block_progress(&self) -> bool {
+        self.display_block_progress
+    }
+
+    pub fn stop_preview(&mut self, active_render_job: Option<&mut ActiveRenderJob>) {
+        if self.preview_mode {
+            if let Some(active) = active_render_job {
+                active.job.set_should_stop(true);
+                active.set_running(false);
+                self.preview_mode = false;
+            }
+        }
+    }
+
     pub fn update(
         &mut self,
         ctx: &egui::CtxRef,
@@ -72,6 +86,8 @@ impl SceneEditor {
         let mut editor_content = |ui: &mut egui::Ui| {
             ui.vertical(|ui| {
                 if ui.checkbox(preview_mode, "Preview Mode").clicked() {
+                    // This part cannot be abstracted in the set_preview_mode function because
+                    // the closure needs a single access on self
                     if *preview_mode {
                         warn!("Running in preview mode : info! and warn! logging disabled");
                         logger::set_error_level();
@@ -85,6 +101,10 @@ impl SceneEditor {
                         }
                     } else {
                         logger::set_initial_level();
+                        if let Some(active) = active_render_job.as_mut() {
+                            active.job.set_should_stop(true);
+                            active.set_running(false);
+                        }
                     }
                 }
                 if *preview_mode {
@@ -223,6 +243,7 @@ impl SceneEditor {
                     job.film_mut().clear();
                     job.update_num_blocks_samples();
                     *render_progress = 0;
+                    active.set_running(true);
 
                     // Make sure we reset the stop flag
                     let render_job = active.job.clone();
