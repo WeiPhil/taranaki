@@ -233,7 +233,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -250,28 +253,28 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("max depth");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.max_depth)
                                 .clamp_range(-1..=Int::MAX)
                                 .speed(1),
                         )
-                        .on_hover_text("'-1' indicates an unbounded max depth")
-                        .changed()
-                        || update_parent;
+                        .on_hover_text("'-1' indicates an unbounded max depth"),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("russian roulette start depth");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.rr_start_depth)
                                 .clamp_range(-1..=Int::MAX)
                                 .speed(1),
                         )
-                        .on_hover_text("'-1' desactivates the russian roulette")
-                        .changed()
-                        || update_parent;
+                        .on_hover_text("'-1' desactivates the russian roulette"),
+                        &mut update_parent,
+                    );
                 });
             });
             update_parent

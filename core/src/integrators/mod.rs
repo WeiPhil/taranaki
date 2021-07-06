@@ -88,7 +88,7 @@ mod gui {
     use super::*;
 
     use crate::{
-        base::configparsing::ConfigurableUi,
+        base::configparsing::ui::ConfigurableUi,
         scene::{Scene, SceneEdit},
     };
 

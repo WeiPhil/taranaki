@@ -164,7 +164,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -181,48 +184,48 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("field of view");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.fov)
                                 .clamp_range(0.0001..=Float::MAX)
                                 .speed(0.05),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("aperture");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.aperture)
                                 .clamp_range(0.0001..=Float::MAX)
                                 .speed(0.005),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("shutter");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.shutter_start)
                                 .clamp_range(0.0001..=Float::MAX)
                                 .speed(0.005)
                                 .prefix("start:"),
-                        )
-                        .changed()
-                        || update_parent;
-                    update_parent = ui
-                        .add(
+                        ),
+                        &mut update_parent,
+                    );
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.shutter_end)
                                 .clamp_range(self.shutter_start..=Float::MAX)
                                 .speed(0.005)
                                 .prefix("end:"),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
 

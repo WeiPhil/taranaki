@@ -289,7 +289,7 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     impl ConfigurableUi for RectangleConfig {
         fn configurable_ui(
@@ -314,8 +314,9 @@ mod gui {
                         ui.add_space(-4.0);
                         ui.separator();
                         ui.vertical(|ui| {
-                            update_parent = self.to_world.configurable_ui(ui, ctx, scene_edits)
-                                || update_parent;
+                            if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
                         });
                     });
 

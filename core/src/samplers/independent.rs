@@ -103,7 +103,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -120,38 +123,39 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("sample count");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.sample_count)
                                 .clamp_range(1..=usize::MAX)
                                 .speed(1),
-                        )
-                        .changed();
+                        ),
+                        &mut update_parent,
+                    )
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("samples per progression");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.samples_per_progression)
                                 .clamp_range(1..=self.sample_count)
                                 .speed(1),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("seed")
                         .on_hover_text("The value used to seed the sampler");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.seed)
                                 .clamp_range(0..=u64::MAX)
                                 .speed(1),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
 

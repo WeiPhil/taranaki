@@ -1,13 +1,10 @@
+#[cfg(feature = "gui")]
+pub mod ui;
 pub mod variants;
 
 use serde::{Deserialize, Serialize};
 use std::cmp::PartialEq;
 use std::sync::atomic::{AtomicUsize, Ordering};
-
-#[cfg(feature = "gui")]
-use crate::scene::SceneEdit;
-#[cfg(feature = "gui")]
-use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct TnkiConfigId(usize);
@@ -17,20 +14,6 @@ pub struct TnkiConfigId(usize);
 /// Note that all structures generated through the generation macros automatically implement this trait
 pub trait Configurable {
     fn id(&self) -> TnkiConfigId;
-}
-
-/// A trait that can be implemented to provide a configurable user interface when a gui is used
-#[cfg(feature = "gui")]
-pub trait ConfigurableUi {
-    /// Updates the ui and the passed scene file if the configuration changed.
-    /// If the return value is true the caller needs to update the scene because of the change
-    /// This is helpfull when the caller has control over the underlying data, e.g. a BsdfPlugin
-    fn configurable_ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
-        scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-    ) -> bool;
 }
 
 impl TnkiConfigId {

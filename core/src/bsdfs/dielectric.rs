@@ -208,7 +208,10 @@ impl BsdfPlugin for Dielectric {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
 
     impl ConfigurableUi for DielectricConfig {
@@ -223,26 +226,26 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("external IOR");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.ext_ior)
                                 .clamp_range(1.0..=Float::MAX)
                                 .speed(0.001),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("interior IOR");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.int_ior)
                                 .clamp_range(1.0..=Float::MAX)
                                 .speed(0.001),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
             update_parent

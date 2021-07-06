@@ -177,7 +177,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::{configparsing::ConfigurableUi, spectrum::rgb::RgbSpectrum},
+        base::{configparsing::ui::ConfigurableUi, spectrum::rgb::RgbSpectrum},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -197,14 +197,14 @@ mod gui {
                     match &mut self.albedo {
                         TextureConfig::Constant(config) => match &mut config.value {
                             RgbSpectrum::Reflectance { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
-                                        || update_parent;
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
                             }
                             RgbSpectrum::Illuminant { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
-                                        || update_parent;
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
                             }
                         },
                         _ => {

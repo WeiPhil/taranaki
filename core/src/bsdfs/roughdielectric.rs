@@ -339,7 +339,10 @@ impl BsdfPlugin for RoughDielectric {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
 
     impl ConfigurableUi for RoughDielectricConfig {
@@ -354,26 +357,26 @@ mod gui {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("external IOR");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.ext_ior)
                                 .clamp_range(1.0..=Float::MAX)
                                 .speed(0.001),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
                     ui.label("interior IOR");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.int_ior)
                                 .clamp_range(1.0..=Float::MAX)
                                 .speed(0.001),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.horizontal(|ui| {
@@ -382,25 +385,25 @@ mod gui {
 
                 ui.horizontal(|ui| {
                     ui.label("roughness (alpha)");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.alpha[0])
                                 .speed(0.0005)
                                 .clamp_range(0.0001..=10.0)
                                 .prefix("x: "),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
 
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.alpha[1])
                                 .speed(0.0005)
                                 .clamp_range(0.0001..=10.0)
                                 .prefix("y: "),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
             update_parent

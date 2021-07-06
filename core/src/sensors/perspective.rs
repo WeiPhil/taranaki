@@ -120,7 +120,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -137,14 +140,14 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("field of view");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.fov)
                                 .clamp_range(0.0001..=Float::MAX)
                                 .speed(0.05),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
 
@@ -152,7 +155,9 @@ mod gui {
                 ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tfilm");
                 ui.add_space(-4.0);
                 ui.separator();
-                update_parent = self.film.configurable_ui(ui, ctx, scene_edits) || update_parent;
+                if self.film.configurable_ui(ui, ctx, scene_edits) {
+                    update_parent = true;
+                }
             });
             ui.add_space(4.0);
             ui.group(|ui| {
@@ -160,8 +165,9 @@ mod gui {
                 ui.add_space(-4.0);
                 ui.separator();
                 ui.vertical(|ui| {
-                    update_parent =
-                        self.to_world.configurable_ui(ui, ctx, scene_edits) || update_parent;
+                    if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
                 });
             });
 

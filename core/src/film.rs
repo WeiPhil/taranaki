@@ -736,7 +736,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -753,25 +756,25 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("resolution");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.width)
                                 .speed(1)
                                 .clamp_range(1..=UInt::MAX)
                                 .prefix("width: "),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
 
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.height)
                                 .speed(1)
                                 .clamp_range(1..=UInt::MAX)
                                 .prefix("height: "),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
 
                 ui.vertical(|ui| {
@@ -797,48 +800,44 @@ mod gui {
                                 ui.label("top left:");
                                 ui.add_space(31.0);
 
-                                update_parent = ui
-                                    .add(
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
                                         egui::DragValue::new(&mut crop_region.min[0])
                                             .speed(5)
-                                            .clamp_range(0..=crop_region.max[0] - 1)
-                                            .prefix(""),
-                                    )
-                                    .changed()
-                                    || update_parent;
+                                            .clamp_range(0..=crop_region.max[0] - 1),
+                                    ),
+                                    &mut update_parent,
+                                );
 
-                                update_parent = ui
-                                    .add(
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
                                         egui::DragValue::new(&mut crop_region.min[1])
                                             .speed(5)
-                                            .clamp_range(0..=crop_region.max[1] - 1)
-                                            .prefix(""),
-                                    )
-                                    .changed()
-                                    || update_parent;
+                                            .clamp_range(0..=crop_region.max[1] - 1),
+                                    ),
+                                    &mut update_parent,
+                                );
                             });
 
                             ui.horizontal(|ui| {
                                 ui.label("bottom right:");
-                                update_parent = ui
-                                    .add(
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
                                         egui::DragValue::new(&mut crop_region.max[0])
                                             .speed(5)
-                                            .clamp_range(crop_region.min[0]..=width)
-                                            .prefix(""),
-                                    )
-                                    .changed()
-                                    || update_parent;
+                                            .clamp_range(crop_region.min[0]..=width),
+                                    ),
+                                    &mut update_parent,
+                                );
 
-                                update_parent = ui
-                                    .add(
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
                                         egui::DragValue::new(&mut crop_region.max[1])
                                             .speed(5)
-                                            .clamp_range(crop_region.min[1]..=height)
-                                            .prefix(""),
-                                    )
-                                    .changed()
-                                    || update_parent;
+                                            .clamp_range(crop_region.min[1]..=height),
+                                    ),
+                                    &mut update_parent,
+                                );
                             });
                         });
                     }

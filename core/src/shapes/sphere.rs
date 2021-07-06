@@ -366,7 +366,10 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::{ui::update_on_drag_or_lost_focus, ui::ConfigurableUi},
+        scene::SceneEdit,
+    };
 
     impl ConfigurableUi for SphereConfig {
         fn configurable_ui(
@@ -381,37 +384,37 @@ mod gui {
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label("center");
-                        update_parent = ui
-                            .add(
+                        update_on_drag_or_lost_focus(
+                            ui.add(
                                 egui::DragValue::new(&mut self.center[0])
                                     .speed(0.5)
                                     .prefix("x: "),
-                            )
-                            .changed()
-                            || update_parent;
-                        update_parent = ui
-                            .add(
+                            ),
+                            &mut update_parent,
+                        );
+                        update_on_drag_or_lost_focus(
+                            ui.add(
                                 egui::DragValue::new(&mut self.center[1])
                                     .speed(0.5)
                                     .prefix("y: "),
-                            )
-                            .changed()
-                            || update_parent;
-                        update_parent = ui
-                            .add(
+                            ),
+                            &mut update_parent,
+                        );
+                        update_on_drag_or_lost_focus(
+                            ui.add(
                                 egui::DragValue::new(&mut self.center[2])
                                     .speed(0.5)
                                     .prefix("z: "),
-                            )
-                            .changed()
-                            || update_parent;
+                            ),
+                            &mut update_parent,
+                        );
                     });
                     ui.horizontal(|ui| {
                         ui.label("radius");
-                        update_parent = ui
-                            .add(egui::DragValue::new(&mut self.radius).speed(0.5).prefix(""))
-                            .changed()
-                            || update_parent;
+                        update_on_drag_or_lost_focus(
+                            ui.add(egui::DragValue::new(&mut self.radius).speed(0.5).prefix("")),
+                            &mut update_parent,
+                        );
                     });
                     ui.add_space(4.0);
                     ui.group(|ui| {

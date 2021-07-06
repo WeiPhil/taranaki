@@ -237,7 +237,7 @@ impl ActiveRenderJob {
 mod gui {
 
     use super::*;
-    use crate::base::configparsing::ConfigurableUi;
+    use crate::base::configparsing::ui::ConfigurableUi;
     use std::collections::HashMap;
 
     impl ConfigurableUi for ActiveRenderJob {

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use futures::executor::ThreadPool;
 use taranaki_core::{
     base::{
-        configparsing::{ConfigurableUi, TnkiConfigId},
+        configparsing::{ui::ConfigurableUi, TnkiConfigId},
         logger::{self, warn},
     },
     renderer::{self},

@@ -193,7 +193,7 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     impl ConfigurableUi for CubeConfig {
         fn configurable_ui(

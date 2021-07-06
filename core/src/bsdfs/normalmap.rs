@@ -276,7 +276,7 @@ fn from_normal_map_strategy<'de, D: Deserializer<'de>>(
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ConfigurableUi, scene::SceneEdit};
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
     use std::collections::HashMap;
 
     impl ConfigurableUi for NormalMapConfig {

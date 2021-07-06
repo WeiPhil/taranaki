@@ -234,7 +234,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::{configparsing::ConfigurableUi, spectrum::rgb::RgbSpectrum},
+        base::{
+            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            spectrum::rgb::RgbSpectrum,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -254,14 +257,14 @@ mod gui {
                     match &mut self.eta {
                         TextureConfig::Constant(config) => match &mut config.value {
                             RgbSpectrum::Reflectance { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
-                                        || update_parent;
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
                             }
                             RgbSpectrum::Illuminant { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
-                                        || update_parent;
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
                             }
                         },
                         _ => {
@@ -274,14 +277,14 @@ mod gui {
                     match &mut self.kappa {
                         TextureConfig::Constant(config) => match &mut config.value {
                             RgbSpectrum::Reflectance { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
-                                        || update_parent;
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
                             }
                             RgbSpectrum::Illuminant { rgb } => {
-                                update_parent =
-                                    ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed()
-                                        || update_parent;
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
                             }
                         },
                         _ => {
@@ -295,25 +298,25 @@ mod gui {
 
                 ui.horizontal(|ui| {
                     ui.label("roughness (alpha)");
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.alpha[0])
                                 .speed(0.0005)
                                 .clamp_range(0.0001..=10.0)
                                 .prefix("x: "),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
 
-                    update_parent = ui
-                        .add(
+                    update_on_drag_or_lost_focus(
+                        ui.add(
                             egui::DragValue::new(&mut self.alpha[1])
                                 .speed(0.0005)
                                 .clamp_range(0.0001..=10.0)
                                 .prefix("y: "),
-                        )
-                        .changed()
-                        || update_parent;
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
             update_parent

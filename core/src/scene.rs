@@ -273,7 +273,7 @@ impl Debug for Scene {
 #[cfg(feature = "gui")]
 mod gui {
     use super::*;
-    use crate::base::configparsing::{ConfigurableUi, TnkiConfigId};
+    use crate::base::configparsing::{ui::ConfigurableUi, TnkiConfigId};
     use std::collections::HashMap;
 
     #[derive(PartialEq, Eq, Clone, Debug)]
