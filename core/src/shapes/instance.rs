@@ -254,6 +254,7 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
+            let mut update_parent = false;
             egui::CollapsingHeader::new("Instance")
                 .id_source(self.id)
                 .show(ui, |ui| {
@@ -265,7 +266,9 @@ mod gui {
                         ui.add_space(-4.0);
                         ui.separator();
                         ui.vertical(|ui| {
-                            self.to_world.configurable_ui(ui, ctx, scene_edits);
+                            if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
                         });
                     });
 

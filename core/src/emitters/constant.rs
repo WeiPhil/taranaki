@@ -138,3 +138,44 @@ impl Debug for Constant {
         write!(fmt, "ConstantEmitter [ radiance = {:?} ]", self.intensity)
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+
+    impl ConfigurableUi for ConstantConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            egui::CollapsingHeader::new(format!("Constant",))
+                .id_source(self.id)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("intensity");
+                        match &mut self.intensity {
+                            RgbSpectrum::Reflectance { rgb } => {
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
+                            }
+                            RgbSpectrum::Illuminant { rgb } => {
+                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
+                                    update_parent = true;
+                                }
+                            }
+                        }
+                    });
+                });
+
+            update_parent
+        }
+    }
+}

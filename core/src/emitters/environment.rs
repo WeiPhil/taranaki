@@ -82,6 +82,13 @@ impl Environment {
         }
     }
 
+    /// Updates a loaded environment map with a new config (and avoiding any bitmap reloading)
+    pub fn update_from(&mut self, config: EnvironmentConfig) {
+        self.env_to_world = config.to_world.into();
+        self.world_to_env = self.env_to_world.inverse();
+        self.env_map.set_rescale(config.rescale);
+    }
+
     pub fn configure(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
         self.scene_radius = Some((scene_bbox.max - scene_center).norm());
@@ -209,5 +216,86 @@ impl EmitterPlugin for Environment {
 
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::{
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        scene::SceneEdit,
+    };
+
+    impl ConfigurableUi for EnvironmentConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            egui::CollapsingHeader::new(format!("Environment",))
+                .id_source(self.id)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label("filename");
+                            let mut filename_str = self.filename.display().to_string();
+                            let response = ui.text_edit_singleline(&mut filename_str);
+                            self.filename = std::path::PathBuf::from(filename_str);
+                            if response.lost_focus() && self.filename.exists() {
+                                update_parent = true
+                            } else if !self.filename.exists() {
+                                ui.indent(format!("filename_env_{:?}", self.id), |ui| {
+                                    ui.colored_label(
+                                        egui::Color32::from_rgb(200, 100, 100),
+                                        "File does not exist",
+                                    );
+                                });
+                            }
+                        })
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("rescale");
+                        update_on_drag_or_lost_focus(
+                            ui.add(
+                                egui::DragValue::new(&mut self.rescale)
+                                    .speed(0.01)
+                                    .clamp_range(0.0..=Float::MAX)
+                                    .prefix("x: "),
+                            ),
+                            &mut update_parent,
+                        );
+                    });
+                    ui.add_space(4.0);
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tto_world");
+                        ui.add_space(-4.0);
+                        ui.separator();
+                        ui.vertical(|ui| {
+                            if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
+                        });
+                    });
+                    ui.add_space(4.0);
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
+                        ui.add_space(-4.0);
+                        ui.separator();
+                        ui.vertical(|ui| {
+                            if self.uv_transform.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
+                        });
+                    });
+                });
+
+            update_parent
+        }
     }
 }

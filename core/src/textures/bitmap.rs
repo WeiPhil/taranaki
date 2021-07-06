@@ -57,6 +57,10 @@ impl Bitmap {
     pub fn storage(&self) -> &BitmapStorage {
         &self.bitmap
     }
+
+    pub fn set_rescale(&mut self, rescale: Float) {
+        self.rescale = rescale;
+    }
 }
 
 impl TexturePlugin for Bitmap {

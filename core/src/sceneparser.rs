@@ -56,18 +56,16 @@ impl SceneParser {
         )
         .expect("Could not set new working directory");
 
-        let config: SceneConfig = toml::from_str(&toml_string).unwrap();
-        let scene_config = config.clone();
-        let scene_name = config.name.clone();
+        let mut scene_config: SceneConfig = toml::from_str(&toml_string).unwrap();
 
-        let scene = Scene::new(config, filename.to_path_buf());
+        let scene = Scene::new(&mut scene_config, filename.to_path_buf());
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
         env::set_current_dir(static_working_dir().unwrap())
             .expect("Could not set saved working directory");
 
-        match scene_name.as_ref() {
+        match scene_config.name.as_ref() {
             "" => info!("Scene loaded!"),
             name => info!("Scene loaded! ({})", name),
         }
@@ -103,14 +101,13 @@ impl SceneParser {
 
         let mut scenes = Vec::new();
 
-        let multi_scene_config: MultiSceneConfig =
+        let mut multi_scene_config: MultiSceneConfig =
             toml::from_str(&toml_string).expect("Couldn't load multiples scenes. The file must describe an array of [[scene]] at the top level.");
 
-        for config in multi_scene_config.scene {
-            let scene_name = config.name.clone();
-            let scene = Scene::new(config, filename.to_path_buf());
+        for scene_config in &mut multi_scene_config.scene {
+            let scene = Scene::new(scene_config, filename.to_path_buf());
 
-            match scene_name.as_ref() {
+            match scene_config.name.as_ref() {
                 "" => info!("Scene loaded!"),
                 name => info!("Scene loaded! ({})", name),
             }
@@ -124,8 +121,11 @@ impl SceneParser {
         scenes
     }
 
-    pub fn parse_shape_config(
-        shape_config: ShapeConfig,
+    /// Parses a shape while setting every cross reference between shapes, emitters and instances
+    /// Note that the underlying configurations in ShapeConfig are also updated to contain correct
+    /// keys referencing to the instance/emitter the point to.
+    pub fn parse_and_update_shape_config(
+        shape_config: &mut ShapeConfig,
         shapes: &mut ShapeSlab,
         emitters: &mut EmitterSlab,
         shape_keys: &mut Vec<ShapeKey>,
@@ -139,15 +139,15 @@ impl SceneParser {
                 match shape_config {
                     $(ShapeConfig::$shapevariant(config) => {
                         let mut emitter_key = None;
-                        if let Some(emitter_config) = config.emitter {
+                        if let Some(emitter_config) = config.emitter.as_mut() {
                             let key = match emitter_config {
-                                EmitterConfig::Area(mut area_config) => {
+                                EmitterConfig::Area(area_config) => {
                                     area_config.shape = shape_key;
-                                    emitters.insert(Emitter::Area(area_config.into()))
+                                    emitters.insert(Emitter::Area(area_config.clone().into()))
                                 }
-                                EmitterConfig::Collimated(mut collimated_config) => {
+                                EmitterConfig::Collimated(collimated_config) => {
                                     collimated_config.shape = shape_key;
-                                    emitters.insert(Emitter::Collimated(collimated_config.into()))
+                                    emitters.insert(Emitter::Collimated(collimated_config.clone().into()))
                                 }
                                 _ => panic!("Only area or collimated emitters can be associated to shapes"),
                             };
@@ -158,11 +158,11 @@ impl SceneParser {
                             emitter_key = Some(key)
                         };
 
-                        if let Some(configs) = config.instances {
+                        if let Some(configs) = config.instances.as_mut() {
                             for mut instance_config in configs {
                                 instance_config.shape = shape_key;
                                 instance_config.emitter = emitter_key;
-                                let instance_key = shapes.insert(Shape::Instance(instance_config.into()));
+                                let instance_key = shapes.insert(Shape::Instance(instance_config.clone().into()));
                                 shape_keys.push(instance_key);
                             }
                         }

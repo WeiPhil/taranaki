@@ -160,3 +160,72 @@ impl Debug for Area {
         )
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::{
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        scene::SceneEdit,
+    };
+
+    impl ConfigurableUi for AreaConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            egui::CollapsingHeader::new(format!("Area",))
+                .id_source(self.id)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("radiance");
+                        match &mut self.radiance {
+                            TextureConfig::Constant(config) => {
+                                let rgb_radiance = match &mut config.value {
+                                    RgbSpectrum::Reflectance { rgb } => rgb,
+                                    RgbSpectrum::Illuminant { rgb } => rgb,
+                                };
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
+                                        egui::DragValue::new(&mut rgb_radiance.data.0[0][0])
+                                            .speed(0.1)
+                                            .prefix("r: "),
+                                    ),
+                                    &mut update_parent,
+                                );
+
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
+                                        egui::DragValue::new(&mut rgb_radiance.data.0[0][1])
+                                            .speed(0.1)
+                                            .prefix("g: "),
+                                    ),
+                                    &mut update_parent,
+                                );
+
+                                update_on_drag_or_lost_focus(
+                                    ui.add(
+                                        egui::DragValue::new(&mut rgb_radiance.data.0[0][2])
+                                            .speed(0.1)
+                                            .prefix("b: "),
+                                    ),
+                                    &mut update_parent,
+                                );
+                            }
+                            _ => {
+                                ui.label("todo");
+                            }
+                        }
+                    });
+                });
+
+            update_parent
+        }
+    }
+}

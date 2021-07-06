@@ -5,7 +5,7 @@ use crate::{
         vector::Point3f,
     },
     bsdfs::{BsdfConfig, BsdfPlugin},
-    emitters::{Emitter, EmitterConfig},
+    emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterPlugin},
     integrators::{Integrator, SamplingIntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
@@ -16,7 +16,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use slab::Slab;
-use std::{env, fmt::Debug, path::PathBuf};
+use std::{fmt::Debug, path::PathBuf};
 
 pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId)>;
 
@@ -77,11 +77,12 @@ pub struct MultiSceneConfig {
 }
 
 impl Scene {
-    /// Creates a new scene from a scene configuration
-    pub fn new(config: SceneConfig, filename: PathBuf) -> Scene {
-        let sensor: Sensor = config.sensor.into();
-        let integrator = Integrator::Sampling(config.integrator.into());
-        let sampler = config.sampler.into();
+    /// Creates a new scene from a scene configuration and updates the scene configuration with
+    /// the created references between shapes and emitters
+    pub fn new(config: &mut SceneConfig, filename: PathBuf) -> Scene {
+        let sensor: Sensor = config.sensor.clone().into();
+        let integrator = Integrator::Sampling(config.integrator.clone().into());
+        let sampler = config.sampler.clone().into();
 
         // Parse all shapes and associated instances
         let mut shapes = ShapeSlab::new();
@@ -89,8 +90,8 @@ impl Scene {
         let mut shape_keys = Vec::new();
         let mut emitter_keys = Vec::new();
 
-        for shape_config in config.shape {
-            SceneParser::parse_shape_config(
+        for shape_config in &mut config.shape {
+            SceneParser::parse_and_update_shape_config(
                 shape_config,
                 &mut shapes,
                 &mut emitters,
@@ -100,9 +101,9 @@ impl Scene {
         }
 
         // Parse and add all emitters (which are not associated with a shape)
-        if let Some(emitter_configs) = config.emitter {
+        if let Some(emitter_configs) = &config.emitter {
             for emitter_config in emitter_configs {
-                emitter_keys.push(emitters.insert(emitter_config.into()));
+                emitter_keys.push(emitters.insert(emitter_config.clone().into()));
             }
         }
 
@@ -111,7 +112,7 @@ impl Scene {
         let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
 
         let mut scene = Scene {
-            name: config.name,
+            name: config.name.clone(),
             sensor,
             integrator,
             sampler,
@@ -122,25 +123,6 @@ impl Scene {
         };
 
         scene.init();
-
-        scene
-    }
-
-    pub fn rebuild_with(&self, config: SceneConfig) -> Scene {
-        // Save the current working directory
-        let current_working_dir = std::env::current_dir().unwrap();
-
-        // Set the working directory to the scene filename
-        env::set_current_dir(
-            self.filename
-                .parent()
-                .expect("Scene filepath has no parent directory!"),
-        )
-        .expect("Could not set new working directory");
-
-        let scene = Scene::new(config, self.filename.clone());
-
-        env::set_current_dir(current_working_dir).expect("Could not set saved working directory");
 
         scene
     }
@@ -221,6 +203,65 @@ impl Scene {
         Err("Failed replacing shape, no matching configuration id found")
     }
 
+    pub fn replace_emitter(
+        &mut self,
+        config_id: TnkiConfigId,
+        new_config: EmitterConfig,
+    ) -> Result<(), &str> {
+        for (emitter_key, emitter) in self.lighthierarchy.emitters() {
+            if emitter.config_id() == config_id {
+                debug_assert!(
+                    if emitter.shape(&self).is_some() {
+                        if let EmitterConfig::Area(config) = &new_config {
+                            config.shape
+                        } else if let EmitterConfig::Collimated(config) = &new_config {
+                            config.shape
+                        } else {
+                            0
+                        }
+                    } else {
+                        0
+                    } != std::usize::MAX,
+                    "The shape reference was not set on the emitter config!"
+                );
+
+                *self.lighthierarchy.emitter_mut(emitter_key) = new_config.into();
+
+                return Ok(());
+            }
+        }
+        Err("Failed replacing emitter, no matching configuration id found")
+    }
+
+    pub fn replace_environment(
+        &mut self,
+        config_id: TnkiConfigId,
+        new_config: EnvironmentConfig,
+        changed_filepath: bool,
+    ) -> Result<(), &str> {
+        let mut env_key = None;
+        for (emitter_key, emitter) in self.lighthierarchy.emitters() {
+            if emitter.config_id() == config_id {
+                env_key = Some(emitter_key);
+            }
+        }
+        if let Some(env_key) = env_key {
+            let scene_bbox = self.bbox().unwrap();
+            let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
+
+            if let Emitter::Environment(environment) = self.lighthierarchy.emitter_mut(env_key) {
+                if changed_filepath {
+                    *environment = new_config.into();
+                } else {
+                    environment.update_from(new_config);
+                }
+                environment.configure(scene_bbox, scene_center);
+                return Ok(());
+            }
+        }
+        Err("Failed replacing environment emitter, no matching configuration id found")
+    }
+
     pub fn invalid(&self) -> bool {
         self.invalid
     }
@@ -251,6 +292,10 @@ impl Scene {
 
     pub fn shapes(&self) -> &ShapeSlab {
         self.kdtree.shapes()
+    }
+
+    pub fn filename(&self) -> &PathBuf {
+        &self.filename
     }
 }
 
@@ -347,14 +392,19 @@ mod gui {
                             }
                         }
                         Panel::Emitters => {
-                            if let Some(emitters) = &self.emitter {
-                                for emitter_config in emitters {
-                                    ui.label(format!("{:?}", emitter_config));
+                            if let Some(emitters) = self.emitter.as_mut() {
+                                let num_emitters = emitters.len();
+                                for (idx, emitter_config) in &mut emitters.iter_mut().enumerate() {
+                                    emitter_config.configurable_ui(ui, ctx, scene_edits);
+                                    if idx < num_emitters - 1 {
+                                        ui.separator();
+                                    }
                                 }
                             }
                         }
                     });
                 });
+                ui.add_space(100.0);
             });
 
             false

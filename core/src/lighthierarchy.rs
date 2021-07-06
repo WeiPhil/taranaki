@@ -46,6 +46,11 @@ impl LightHierarchy {
         }
     }
 
+    /// Returns a reference to the emitters
+    pub fn emitters(&self) -> &EmitterSlab {
+        &self.emitters
+    }
+
     /// Returns a reference to a shape from a key without any check (unsafe)
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
         unsafe { self.emitters.get_unchecked(emitter_key) }

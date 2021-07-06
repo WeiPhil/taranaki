@@ -860,8 +860,14 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
+            let emitter = if self.emitter.is_none() {
+                ""
+            } else {
+                " emitter"
+            };
             egui::CollapsingHeader::new(format!(
-                "Triangle Mesh ({})",
+                "Triangle Mesh{} ({})",
+                emitter,
                 self.filename.file_name().unwrap().to_str().unwrap()
             ))
             .id_source(self.id)
@@ -883,6 +889,16 @@ mod gui {
                         }
                     });
                 });
+
+                if let Some(emitter_config) = &mut self.emitter {
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\temitter");
+                        ui.add_space(-4.0);
+                        ui.separator();
+
+                        emitter_config.configurable_ui(ui, ctx, scene_edits);
+                    });
+                }
 
                 if let Some(instances) = &mut self.instances {
                     ui.group(|ui| {

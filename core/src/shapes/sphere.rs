@@ -379,7 +379,12 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
-            egui::CollapsingHeader::new(format!("Sphere",))
+            let emitter = if self.emitter.is_none() {
+                ""
+            } else {
+                " emitter"
+            };
+            egui::CollapsingHeader::new(format!("Sphere{}", emitter))
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -429,10 +434,21 @@ mod gui {
                         ui.add_space(-4.0);
                         ui.separator();
                         ui.vertical(|ui| {
-                            update_parent = self.to_world.configurable_ui(ui, ctx, scene_edits)
-                                || update_parent;
+                            if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
                         });
                     });
+
+                    if let Some(emitter_config) = &mut self.emitter {
+                        ui.group(|ui| {
+                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\temitter");
+                            ui.add_space(-4.0);
+                            ui.separator();
+
+                            emitter_config.configurable_ui(ui, ctx, scene_edits);
+                        });
+                    }
 
                     if let Some(instances) = &mut self.instances {
                         ui.group(|ui| {

@@ -6,7 +6,13 @@ pub mod point;
 
 use crate::{
     base::records::{DirectLightRecord, PositionRecord},
-    base::{configparsing::TnkiConfigId, ray::Ray, spectrum::Spectrum, vector::*, Float},
+    base::{
+        configparsing::{Configurable, TnkiConfigId},
+        ray::Ray,
+        spectrum::Spectrum,
+        vector::*,
+        Float,
+    },
     gen_enum_config,
     scene::Scene,
     shapes::Shape,
@@ -96,4 +102,94 @@ pub trait EmitterPlugin {
 
     /// Returns the unique id of the configuration used to create the bsdf
     fn config_id(&self) -> TnkiConfigId;
+}
+
+impl Configurable for EmitterConfig {
+    fn id(&self) -> TnkiConfigId {
+        match &self {
+            EmitterConfig::Area(config) => config.id(),
+            EmitterConfig::Collimated(config) => config.id(),
+            EmitterConfig::Constant(config) => config.id(),
+            EmitterConfig::Environment(config) => config.id(),
+            EmitterConfig::Point(config) => config.id(),
+        }
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for EmitterConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            ui.set_width(ui.available_width());
+            let mut new_config_tuple = None;
+            match self {
+                EmitterConfig::Area(config) => {
+                    if config.configurable_ui(ui, ctx, scene_edits) {
+                        new_config_tuple = Some((EmitterConfig::Area(config.clone()), config.id()));
+                    }
+                }
+                EmitterConfig::Collimated(config) => {
+                    if config.configurable_ui(ui, ctx, scene_edits) {
+                        new_config_tuple =
+                            Some((EmitterConfig::Collimated(config.clone()), config.id()));
+                    }
+                }
+                EmitterConfig::Constant(config) => {
+                    if config.configurable_ui(ui, ctx, scene_edits) {
+                        new_config_tuple =
+                            Some((EmitterConfig::Constant(config.clone()), config.id()));
+                    }
+                }
+                EmitterConfig::Environment(config) => {
+                    // Environment map are treated separately to lazily load from disk
+                    let prev_filename = config.filename.clone();
+                    if config.configurable_ui(ui, ctx, scene_edits) {
+                        let filename = config.filename.clone();
+                        let new_config = config.clone();
+                        scene_edits.insert(
+                            config.id(),
+                            Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
+                                if let Err(message) = scene.replace_environment(
+                                    id,
+                                    new_config,
+                                    filename != prev_filename,
+                                ) {
+                                    error!("{}", message);
+                                }
+                            }),
+                        );
+                    }
+                }
+                EmitterConfig::Point(config) => {
+                    if config.configurable_ui(ui, ctx, scene_edits) {
+                        new_config_tuple =
+                            Some((EmitterConfig::Point(config.clone()), config.id()));
+                    }
+                }
+            };
+
+            if let Some((new_config, config_id)) = new_config_tuple {
+                scene_edits.insert(
+                    config_id,
+                    Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
+                        if let Err(message) = scene.replace_emitter(id, new_config) {
+                            error!("{}", message);
+                        }
+                    }),
+                );
+            }
+
+            false
+        }
+    }
 }

@@ -1074,15 +1074,6 @@ mod gui {
                     );
                     update_on_drag_or_lost_focus(
                         ui.add(
-                            egui::DragValue::new(&mut self.axis[0])
-                                .speed(1.0)
-                                .prefix("x: "),
-                        ),
-                        &mut update_parent,
-                    );
-
-                    update_on_drag_or_lost_focus(
-                        ui.add(
                             egui::DragValue::new(&mut self.axis[1])
                                 .speed(1.0)
                                 .prefix("y: "),
@@ -1101,11 +1092,7 @@ mod gui {
                 ui.horizontal(|ui| {
                     ui.label("angle");
                     update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.axis[2])
-                                .speed(1.0)
-                                .suffix("°"),
-                        ),
+                        ui.add(egui::DragValue::new(&mut self.angle).speed(1.0).suffix("°")),
                         &mut update_parent,
                     );
                 });
