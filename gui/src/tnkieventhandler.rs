@@ -1,7 +1,17 @@
 use glium::glutin::event_loop::ControlFlow;
-use taranaki_core::renderer::TnkiEvent;
+use taranaki_core::renderjob::RenderJob;
 
 use crate::gui::Gui;
+
+/// Different types of events that are used to handle asyncronous jobs in the ui
+#[derive(Debug)]
+pub enum TnkiEvent {
+    TextureUpdate(Vec<f32>),
+    AddRenderJob(Box<RenderJob>),
+    RenderJobEnd(bool), // write bitmap to disk?
+    WakeUp,
+    Exit,
+}
 
 pub struct TnkiEventHandler;
 
@@ -17,6 +27,7 @@ impl TnkiEventHandler {
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 gui.update_render_frame_texture(render_texture_data);
+                gui.display().gl_window().window().request_redraw();
             }
             TnkiEvent::RenderJobEnd(write_bitmap) => gui.render_job_end(write_bitmap),
             TnkiEvent::Exit => {
@@ -25,9 +36,7 @@ impl TnkiEventHandler {
                 }
                 *control_flow = ControlFlow::Exit;
             }
-            TnkiEvent::RenderInterrupted => todo!(),
-            TnkiEvent::RenderSuccess => todo!(),
-            TnkiEvent::ReceiverDisconnected => todo!(),
+            TnkiEvent::WakeUp => gui.display().gl_window().window().request_redraw(),
         }
     }
 }

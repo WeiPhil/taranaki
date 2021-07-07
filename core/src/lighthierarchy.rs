@@ -51,6 +51,12 @@ impl LightHierarchy {
         &self.emitters
     }
 
+    /// Returns a reference to the emitters and associated keys
+    /// Use this function with care and make sure the scene state is not invalidated!
+    pub(crate) fn emitters_and_keys_mut(&mut self) -> (&mut EmitterSlab, &mut Vec<EmitterKey>) {
+        (&mut self.emitters, &mut self.emitter_keys)
+    }
+
     /// Returns a reference to a shape from a key without any check (unsafe)
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
         unsafe { self.emitters.get_unchecked(emitter_key) }

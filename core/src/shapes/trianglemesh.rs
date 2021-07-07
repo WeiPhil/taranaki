@@ -868,10 +868,31 @@ mod gui {
             egui::CollapsingHeader::new(format!(
                 "Triangle Mesh{} ({})",
                 emitter,
-                self.filename.file_name().unwrap().to_str().unwrap()
+                self.filename
+                    .file_name()
+                    .map_or(Some("empty filename"), |f| f.to_str())
+                    .unwrap()
             ))
             .id_source(self.id)
             .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label("filename");
+                        let mut filename_str = self.filename.display().to_string();
+                        let response = ui.text_edit_singleline(&mut filename_str);
+                        self.filename = std::path::PathBuf::from(filename_str);
+                        if response.lost_focus() && self.filename.exists() {
+                            update_parent = true
+                        } else if !self.filename.exists() {
+                            ui.indent(format!("filename_env_{:?}", self.id), |ui| {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(200, 100, 100),
+                                    "File does not exist",
+                                );
+                            });
+                        }
+                    })
+                });
                 ui.group(|ui| {
                     ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
                     ui.add_space(-4.0);

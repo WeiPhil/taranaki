@@ -127,6 +127,41 @@ impl Scene {
         scene
     }
 
+    pub fn add_shape(&mut self, mut shape_config: ShapeConfig) {
+        let (emitters, emitter_keys) = self.lighthierarchy.emitters_and_keys_mut();
+        let (shapes, shape_keys) = self.kdtree.shapes_and_keys_mut();
+        SceneParser::parse_and_update_shape_config(
+            &mut shape_config,
+            shapes,
+            emitters,
+            shape_keys,
+            emitter_keys,
+        );
+        self.invalid = true;
+    }
+
+    pub fn add_emitter(&mut self, emitter_config: EmitterConfig) {
+        match emitter_config {
+            EmitterConfig::Area(_) | EmitterConfig::Collimated(_) => {
+                error!("Shape associated emitters are not yet supported");
+                return;
+            }
+            _ => (),
+        }
+        let emitter_key = self.lighthierarchy.add_emitter(emitter_config.into());
+        let (_, emitter_keys) = self.lighthierarchy.emitters_and_keys_mut();
+        emitter_keys.push(emitter_key);
+
+        // Configure if the emitter is an environment map
+        let scene_bbox = self.bbox().unwrap();
+        let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
+        match self.lighthierarchy.emitter_mut(emitter_key) {
+            Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
+            Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
+            _ => (),
+        }
+    }
+
     pub fn rebuild_acceleration(&mut self) {
         self.kdtree.rebuild();
         self.invalid = false;
@@ -319,6 +354,9 @@ impl Debug for Scene {
 mod gui {
     use super::*;
     use crate::base::configparsing::{ui::ConfigurableUi, TnkiConfigId};
+    use crate::emitters::{ConstantEmitterConfig, EnvironmentEmitterConfig, PointEmitterConfig};
+    use crate::shapes::{CubeConfig, RectangleConfig, SphereConfig, TriangleMeshConfig};
+
     use std::collections::HashMap;
 
     #[derive(PartialEq, Eq, Clone, Debug)]
@@ -329,15 +367,275 @@ mod gui {
         Shapes,
         Emitters,
     }
+
+    #[derive(PartialEq, Eq, Debug, Clone)]
+    enum ShapeType {
+        TriangleMesh,
+        Rectangle,
+        Cube,
+        Sphere,
+    }
+
+    #[derive(PartialEq, Eq, Debug, Clone)]
+    enum EmitterType {
+        Environment,
+        Constant,
+        Point,
+    }
+
     #[derive(Debug, Clone)]
     pub struct SceneConfigUiState {
         open_panel: Panel,
+        shape_creation: Option<ShapeConfig>,
+        emitter_creation: Option<EmitterConfig>,
     }
 
     impl Default for SceneConfigUiState {
         fn default() -> Self {
             SceneConfigUiState {
                 open_panel: Panel::Sampler,
+                shape_creation: None,
+                emitter_creation: None,
+            }
+        }
+    }
+
+    impl SceneConfig {
+        fn shape_creation_window(
+            &mut self,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) {
+            let mut open_window = self.scene_ui_state.shape_creation.is_some();
+            egui::Window::new("Add Shape")
+                .resizable(true)
+                .open(&mut open_window)
+                .show(ctx, |ui| {
+                    if let Some(shape_config) = self.scene_ui_state.shape_creation.as_mut() {
+                        let (mut shape_type, shape_text) = match shape_config {
+                            ShapeConfig::TriangleMesh(_) => {
+                                (ShapeType::TriangleMesh, "Triangle Mesh")
+                            }
+                            ShapeConfig::Sphere(_) => (ShapeType::Sphere, "Sphere"),
+                            ShapeConfig::Cube(_) => (ShapeType::Cube, "Cube"),
+                            ShapeConfig::Rectangle(_) => (ShapeType::Rectangle, "Rectangle"),
+                        };
+                        let current_shape_type = shape_type.clone();
+                        ui.vertical_centered_justified(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label("Shape type: ");
+                                egui::ComboBox::from_id_source("change_shape_combobox")
+                                    .selected_text(shape_text)
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::TriangleMesh,
+                                            "Triangle Mesh",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Rectangle,
+                                            "Rectangle",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Cube,
+                                            "Cube",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Sphere,
+                                            "Sphere",
+                                        );
+                                    });
+                            })
+                        });
+                        if current_shape_type != shape_type {
+                            match shape_type {
+                                ShapeType::TriangleMesh => {
+                                    *shape_config =
+                                        ShapeConfig::TriangleMesh(TriangleMeshConfig::default());
+                                }
+                                ShapeType::Rectangle => {
+                                    *shape_config =
+                                        ShapeConfig::Rectangle(RectangleConfig::default());
+                                }
+                                ShapeType::Cube => {
+                                    *shape_config = ShapeConfig::Cube(CubeConfig::default());
+                                }
+                                ShapeType::Sphere => {
+                                    *shape_config = ShapeConfig::Sphere(SphereConfig::default());
+                                }
+                            }
+                        }
+                        let mut dummy_scene_edits = HashMap::new();
+                        shape_config.configurable_ui(ui, ctx, &mut dummy_scene_edits);
+                    }
+                    ui.separator();
+
+                    ui.vertical_centered_justified(|ui| {
+                        if ui
+                            .add(
+                                egui::Button::new("✔ Ok")
+                                    .text_color(egui::Color32::from_rgb(65, 150, 60)),
+                            )
+                            .clicked()
+                        {
+                            if let Some(new_shape_config) =
+                                self.scene_ui_state.shape_creation.take()
+                            {
+                                self.shape.push(new_shape_config.clone());
+                                scene_edits.insert(
+                                    TnkiConfigId::invalid(),
+                                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                                        scene.add_shape(new_shape_config);
+                                    }),
+                                );
+                            }
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new("✖ Cancel")
+                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                            )
+                            .clicked()
+                        {
+                            self.scene_ui_state.shape_creation = None;
+                        }
+                    });
+                });
+
+            if !open_window {
+                self.scene_ui_state.shape_creation = None;
+            }
+        }
+
+        fn emitter_creation_window(
+            &mut self,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) {
+            let mut open_window = self.scene_ui_state.emitter_creation.is_some();
+            egui::Window::new("Add Emitter")
+                .resizable(true)
+                .open(&mut open_window)
+                .show(ctx, |ui| {
+                    // Check if an environment map is already present
+                    let mut environment_present = false;
+                    if let Some(emitters) = self.emitter.as_ref() {
+                        for emitter_config in emitters.iter() {
+                            match emitter_config {
+                                EmitterConfig::Environment(_) | EmitterConfig::Constant(_) => {
+                                    environment_present = true;
+                                    break;
+                                }
+                                _ => (),
+                            }
+                        }
+                    }
+
+                    if let Some(emitter_config) = self.scene_ui_state.emitter_creation.as_mut() {
+                        let (mut emitter_type, emitter_text) = match emitter_config {
+                            EmitterConfig::Environment(_) => {
+                                (EmitterType::Environment, "Environment Emitter")
+                            }
+                            EmitterConfig::Constant(_) => {
+                                (EmitterType::Constant, "Constant Emitter")
+                            }
+                            EmitterConfig::Point(_) => (EmitterType::Point, "Point Light"),
+                            _ => panic!("Can't create emitters that need a shape"),
+                        };
+                        let current_emitter_type = emitter_type.clone();
+                        ui.vertical_centered_justified(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label("Emitter type: ");
+                                egui::ComboBox::from_id_source("change_emitter_combobox")
+                                    .selected_text(emitter_text)
+                                    .width(140.0)
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut emitter_type,
+                                            EmitterType::Environment,
+                                            "Environment Emitter",
+                                        );
+                                        ui.selectable_value(
+                                            &mut emitter_type,
+                                            EmitterType::Constant,
+                                            "Constant Emitter",
+                                        );
+                                        ui.selectable_value(
+                                            &mut emitter_type,
+                                            EmitterType::Point,
+                                            "Point Light",
+                                        );
+                                    });
+                            })
+                        });
+                        if current_emitter_type != emitter_type {
+                            match emitter_type {
+                                EmitterType::Environment => {
+                                    *emitter_config = EmitterConfig::Environment(
+                                        EnvironmentEmitterConfig::default(),
+                                    );
+                                }
+                                EmitterType::Constant => {
+                                    *emitter_config =
+                                        EmitterConfig::Constant(ConstantEmitterConfig::default());
+                                }
+                                EmitterType::Point => {
+                                    *emitter_config =
+                                        EmitterConfig::Point(PointEmitterConfig::default());
+                                }
+                            }
+                        }
+                        let mut dummy_scene_edits = HashMap::new();
+                        emitter_config.configurable_ui(ui, ctx, &mut dummy_scene_edits);
+                    }
+                    ui.separator();
+
+                    ui.vertical_centered_justified(|ui| {
+                        ui.set_enabled(!environment_present);
+                        if environment_present {
+                            ui.colored_label(
+                                egui::Color32::from_rgb(200, 100, 100),
+                                "Only one environment emitter can be used in the scene",
+                            );
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new("✔ Ok")
+                                    .text_color(egui::Color32::from_rgb(65, 150, 60)),
+                            )
+                            .clicked()
+                        {
+                            if let Some(new_emitter_config) =
+                                self.scene_ui_state.emitter_creation.take()
+                            {
+                                if let Some(emitters) = self.emitter.as_mut() {
+                                    emitters.push(new_emitter_config.clone());
+                                    scene_edits.insert(
+                                        TnkiConfigId::invalid(),
+                                        Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                                            scene.add_emitter(new_emitter_config);
+                                        }),
+                                    );
+                                }
+                            }
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new("✖ Cancel")
+                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                            )
+                            .clicked()
+                        {
+                            self.scene_ui_state.emitter_creation = None;
+                        }
+                    });
+                });
+
+            if !open_window {
+                self.scene_ui_state.emitter_creation = None;
             }
         }
     }
@@ -349,6 +647,9 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
+            self.shape_creation_window(ctx, scene_edits);
+            self.emitter_creation_window(ctx, scene_edits);
+
             ui.separator();
             ui.horizontal(|ui| {
                 ui.selectable_value(
@@ -383,22 +684,28 @@ mod gui {
                             self.sensor.configurable_ui(ui, ctx, scene_edits);
                         }
                         Panel::Shapes => {
-                            let num_shapes = self.shape.len();
-                            for (idx, shape_config) in &mut self.shape.iter_mut().enumerate() {
+                            for shape_config in &mut self.shape.iter_mut() {
                                 shape_config.configurable_ui(ui, ctx, scene_edits);
-                                if idx < num_shapes - 1 {
-                                    ui.separator();
-                                }
+                                ui.separator();
+                            }
+                            if ui.button("➕").on_hover_text("Add a new Shape").clicked()
+                                && self.scene_ui_state.shape_creation.is_none()
+                            {
+                                self.scene_ui_state.shape_creation =
+                                    Some(ShapeConfig::Sphere(SphereConfig::default()));
                             }
                         }
                         Panel::Emitters => {
                             if let Some(emitters) = self.emitter.as_mut() {
-                                let num_emitters = emitters.len();
-                                for (idx, emitter_config) in &mut emitters.iter_mut().enumerate() {
+                                for emitter_config in &mut emitters.iter_mut() {
                                     emitter_config.configurable_ui(ui, ctx, scene_edits);
-                                    if idx < num_emitters - 1 {
-                                        ui.separator();
-                                    }
+                                    ui.separator();
+                                }
+                                if ui.button("➕").on_hover_text("Add a new Emitter").clicked()
+                                    && self.scene_ui_state.emitter_creation.is_none()
+                                {
+                                    self.scene_ui_state.emitter_creation =
+                                        Some(EmitterConfig::Point(PointEmitterConfig::default()));
                                 }
                             }
                         }

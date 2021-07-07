@@ -29,17 +29,11 @@ pub struct Renderer {
     progress_sender: Option<Sender<ProgressData>>,
 }
 
-/// Different types of events that can either be used to transmit info or
-/// or handle specific errors/interrupts during rendering
-#[derive(Debug)]
-pub enum TnkiEvent {
-    TextureUpdate(Vec<f32>),
-    AddRenderJob(Box<RenderJob>),
-    RenderInterrupted,
-    ReceiverDisconnected,
-    RenderJobEnd(bool), // write bitmap to disk?
-    RenderSuccess,
-    Exit,
+/// The result of a successfull render
+pub struct RenderSuccess;
+/// The result of an incomplete render
+pub enum RenderError {
+    Interrupted,
 }
 
 #[cfg(feature = "gui")]
@@ -56,7 +50,7 @@ pub enum ProgressData {
 pub fn render(
     render_job: Arc<RenderJob>,
     progress_sender: Option<Sender<ProgressData>>,
-) -> Result<TnkiEvent, TnkiEvent> {
+) -> Result<RenderSuccess, RenderError> {
     let renderer = Renderer {
         render_job,
         progress_sender,
@@ -65,7 +59,7 @@ pub fn render(
 }
 
 impl Renderer {
-    pub fn render(&self) -> Result<TnkiEvent, TnkiEvent> {
+    pub fn render(&self) -> Result<RenderSuccess, RenderError> {
         info!("Rendering... ");
 
         let render_time = Instant::now();
@@ -90,7 +84,7 @@ impl Renderer {
                         // Single-Threaded
                         Iterator::try_for_each(
                             &mut film_block_generator,
-                            |(film_block, sampler, spp)| -> Result<(), TnkiEvent> {
+                            |(film_block, sampler, spp)| -> Result<(), RenderError> {
                                 // Render a progression for a block
                                 let rendered_block = self
                                     .render_block(film_block, sampler, integrator, inv_res, spp)?;
@@ -108,7 +102,7 @@ impl Renderer {
                         // Multi-Threaded
                         ParallelIterator::try_for_each(
                             film_block_generator,
-                            |(film_block, sampler, spp)| -> Result<(), TnkiEvent> {
+                            |(film_block, sampler, spp)| -> Result<(), RenderError> {
                                 // Render a single progression for a block
                                 let rendered_block = self
                                     .render_block(film_block, sampler, integrator, inv_res, spp)?;
@@ -124,11 +118,11 @@ impl Renderer {
                         )
                     };
 
-                    if let Err(TnkiEvent::RenderInterrupted) = result {
+                    if let Err(RenderError::Interrupted) = result {
                         warn!("Received interrupt signal : render incomplete.");
-                        Err(TnkiEvent::RenderInterrupted)
+                        Err(RenderError::Interrupted)
                     } else {
-                        Ok(TnkiEvent::RenderSuccess)
+                        Ok(RenderSuccess)
                     }
                 }
             }
@@ -151,13 +145,14 @@ impl Renderer {
         integrator: &SamplingIntegrator,
         inv_res: Vector2f, // TODO:remove
         spp: usize,
-    ) -> Result<FilmBlock<'film>, TnkiEvent> {
+    ) -> Result<FilmBlock<'film>, RenderError> {
         // Send progress info to gui
         #[cfg(feature = "gui")]
         let thread_id = std::thread::current().id();
         #[cfg(feature = "gui")]
         self.progress_sender.as_ref().map(|sender| {
-            sender.try_send(ProgressData::StartBlock((
+            // We assume an unbounded channel hence send never blocks.
+            sender.send(ProgressData::StartBlock((
                 film_block.bounds.clone(),
                 thread_id,
             )))
@@ -185,7 +180,7 @@ impl Renderer {
                 }
 
                 if self.render_job.should_stop() {
-                    return Err(TnkiEvent::RenderInterrupted);
+                    return Err(RenderError::Interrupted);
                 }
             }
         }
@@ -193,7 +188,7 @@ impl Renderer {
         #[cfg(feature = "gui")]
         self.progress_sender
             .as_ref()
-            .map(|sender| sender.try_send(ProgressData::EndBlock((spp, thread_id))));
+            .map(|sender| sender.send(ProgressData::EndBlock((spp, thread_id))));
 
         Ok(film_block)
     }

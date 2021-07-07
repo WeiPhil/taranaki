@@ -6,7 +6,7 @@ use taranaki_core::{
         bitmap::DataFormat,
         logger::{self, error, info, warn},
     },
-    renderer::{render, ProgressData, TnkiEvent},
+    renderer::{render, ProgressData, RenderError, RenderSuccess, TnkiEvent},
     renderjob::ActiveRenderJob,
 };
 
@@ -71,15 +71,14 @@ fn main() {
 
             if let Ok(join_result) = handle.join() {
                 match join_result {
-                    Ok(TnkiEvent::RenderSuccess) => info!(
+                    Ok(RenderSuccess) => info!(
                         "Writting {:?} to disk...",
                         active_render_job.job.output_filename
                     ),
-                    Err(TnkiEvent::RenderInterrupted) => warn!(
+                    Err(RenderError::Interrupted) => warn!(
                         "Writting partial result {:?} to disk...",
                         active_render_job.job.output_filename
                     ),
-                    other => error!("Unspecified event handling for {:?}", other),
                 }
 
                 let mut bitmap = active_render_job.film().create_bitmap_from_film();

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use futures::executor::ThreadPool;
+use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
@@ -11,28 +12,28 @@ use taranaki_core::{
     scene::SceneEdit,
 };
 
-use crate::renderframe::RenderFrame;
+use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
 
 pub struct SceneEditor {
     scene_config_text: String,
     editor_visible: bool,
     detached: bool,
     preview_mode: bool,
-    display_block_progress: bool,
     auto_rebuild: bool,
     scene_edits: HashMap<TnkiConfigId, SceneEdit>,
+    event_loop_proxy: EventLoopProxy<TnkiEvent>,
 }
 
 impl SceneEditor {
-    pub fn new() -> SceneEditor {
+    pub fn new(event_loop_proxy: EventLoopProxy<TnkiEvent>) -> SceneEditor {
         SceneEditor {
             editor_visible: false,
             detached: false,
             scene_config_text: String::from("Load a scene to edit it"),
             preview_mode: false,
-            display_block_progress: true,
             auto_rebuild: false,
             scene_edits: HashMap::new(),
+            event_loop_proxy,
         }
     }
 
@@ -52,16 +53,15 @@ impl SceneEditor {
         self.preview_mode
     }
 
-    pub fn display_block_progress(&self) -> bool {
-        self.display_block_progress
-    }
-
     pub fn stop_preview(&mut self, active_render_job: Option<&mut ActiveRenderJob>) {
         if self.preview_mode {
             if let Some(active) = active_render_job {
                 active.job.set_should_stop(true);
                 active.set_running(false);
                 self.preview_mode = false;
+                self.event_loop_proxy
+                    .send_event(TnkiEvent::RenderJobEnd(false))
+                    .ok();
             }
         }
     }
@@ -79,9 +79,9 @@ impl SceneEditor {
         let editor_visible = &mut self.editor_visible;
         let detached = &mut self.detached;
         let preview_mode = &mut self.preview_mode;
-        let display_block_progress = &mut self.display_block_progress;
         let auto_rebuild = &mut self.auto_rebuild;
         let scene_edits = &mut self.scene_edits;
+        let event_loop_proxy = &self.event_loop_proxy;
 
         let mut editor_content = |ui: &mut egui::Ui| {
             ui.vertical(|ui| {
@@ -104,23 +104,14 @@ impl SceneEditor {
                         if let Some(active) = active_render_job.as_mut() {
                             active.job.set_should_stop(true);
                             active.set_running(false);
+                            event_loop_proxy
+                                .send_event(TnkiEvent::RenderJobEnd(false))
+                                .ok();
                         }
                     }
                 }
                 if *preview_mode {
-                    ui.indent("preview_mod_block_display", |ui| {
-                        if ui
-                            .checkbox(display_block_progress, "Display Block Progress")
-                            .clicked()
-                        {
-                            // Dummy edit to trigger a redraw
-                            scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
-                            // And make sure we consume any pending progress updates
-                            active_render_job.as_ref().map(|active| {
-                                active.progress_receiver().try_iter().for_each(|_| ());
-                            });
-                            render_frame.progress_quads_transforms.clear();
-                        }
+                    ui.indent("preview_mod_settings", |ui| {
                         ui.horizontal(|ui| {
                             ui.checkbox(auto_rebuild, "Auto-rebuild invalid scene")
                                 .on_hover_ui(|ui| {
@@ -247,14 +238,10 @@ impl SceneEditor {
 
                     // Make sure we reset the stop flag
                     let render_job = active.job.clone();
-                    let sender = if self.display_block_progress {
-                        Some(active.progress_sender().clone())
-                    } else {
-                        None
-                    };
+                    let sender = active.progress_sender().clone();
                     executor.spawn_ok(async move {
                         render_job.set_should_stop(false);
-                        renderer::render(render_job, sender).ok();
+                        renderer::render(render_job, Some(sender)).ok();
                     });
                 }
             }

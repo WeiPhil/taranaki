@@ -328,6 +328,12 @@ impl KdTree {
         &self.shapes
     }
 
+    /// Returns a mutable reference to the shapes and associated keys
+    /// Use this function with care and make sure the scene state is not invalidated!
+    pub(crate) fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
+        (&mut self.shapes, &mut self.shape_keys)
+    }
+
     /// Returns the bbox of the top node, i.e. the boundaries of the scene
     pub fn bbox(&self) -> Option<Bbox3f> {
         self.bbox.clone()
@@ -355,6 +361,20 @@ impl KdTree {
     /// Rebuilds the KdTree assuming all the shapes have been added and a list of
     /// primitive ids has been generated and no new shapes has been added
     pub fn rebuild(&mut self) {
+        let mut shape_offsets = vec![0];
+
+        // Create adequate shape offsets for the registered shapes
+        for (_, shape) in &self.shapes {
+            let num_prim_before = *shape_offsets.last().unwrap();
+            let num_prim_after = num_prim_before
+                + match &shape {
+                    Shape::Instance(instance) => self.shapes[instance.shape].get_num_primitives(),
+                    _ => shape.get_num_primitives(),
+                };
+            shape_offsets.push(num_prim_after);
+        }
+
+        self.shape_offsets = shape_offsets;
         self.nodes = vec![Default::default(); 512];
         self.next_free_node = 0;
         self.primitive_indices = Vec::new();

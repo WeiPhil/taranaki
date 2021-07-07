@@ -29,11 +29,13 @@ impl Mean {
 
 impl RecFilterPlugin for Mean {
     /// Evaluate the mean filter (box filter). Every sample is equally weighted.
+    #[inline(always)]
     fn eval(&self, _d: Float) -> Float {
         1.0
     }
 
     /// Returns the radius of the filter
+    #[inline(always)]
     fn radius(&self) -> Float {
         self.radius
     }

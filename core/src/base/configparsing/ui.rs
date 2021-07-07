@@ -21,7 +21,7 @@ pub trait ConfigurableUi {
 /// if the widget was either dragged or we lost focus (finished typing, clicked somewhere else)
 #[inline(always)]
 pub fn update_on_drag_or_lost_focus(response: egui::Response, update_parent: &mut bool) {
-    if response.dragged() || response.lost_focus() {
+    if (response.dragged() && response.changed()) || response.lost_focus() {
         *update_parent = true;
     }
 }

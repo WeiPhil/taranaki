@@ -740,7 +740,7 @@ mod gui {
                         }
                     }
 
-                    if ui.button("+").clicked() {
+                    if ui.button("➕").clicked() {
                         self.0.push(Transform3VariantConfig::RawMatrix(
                             RawMatrixConfig::default(),
                         ));
