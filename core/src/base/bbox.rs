@@ -55,7 +55,14 @@ where
 
 impl<T, const R: usize> Bbox<T, R>
 where
-    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product + Product<T>,
+    T: Scalar
+        + SimdPartialOrd
+        + ClosedAdd
+        + ClosedSub
+        + ClosedMul
+        + Product
+        + Product<T>
+        + PartialOrd,
 {
     /// Creates a new bounding box from two positions (no check is made regarding the validity of the bbox)
     pub fn new(min: Point<T, R>, max: Point<T, R>) -> Bbox<T, R> {
@@ -106,6 +113,26 @@ where
     pub fn expand_with(&mut self, p: &Point<T, R>) {
         self.min = self.min.inf(p);
         self.max = self.max.sup(p);
+    }
+
+    /// Checks if a given point is inside the bbox (including the bounds)
+    pub fn contains_inclusive(&mut self, p: &Point<T, R>) -> bool {
+        for ((min, max), component) in self.min.iter().zip(self.max.iter()).zip(p.iter()) {
+            if component <= min || component >= max {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Checks if a given point is inside the bbox (excluding the bounds)
+    pub fn contains_exclusive(&mut self, p: &Point<T, R>) -> bool {
+        for ((min, max), component) in self.min.iter().zip(self.max.iter()).zip(p.iter()) {
+            if component < min || component > max {
+                return false;
+            }
+        }
+        true
     }
 }
 

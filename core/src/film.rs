@@ -356,7 +356,7 @@ impl<'film> FilmBlock<'film> {
         self.film
     }
 
-    fn add_contribution(
+    pub fn add_contribution(
         &mut self,
         pos: Point2i,
         weighted_radiance_estimate: Color3f,
