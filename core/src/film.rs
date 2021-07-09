@@ -25,8 +25,11 @@ use crate::{
     samplers::SamplerPlugin,
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use std::cmp::Ordering;
 use std::fmt::Debug;
+use std::{
+    cmp::Ordering,
+    sync::atomic::{AtomicBool, Ordering as AtomicOrdering},
+};
 
 /// Film block size
 pub const BLOCK_SIZE: UInt = 32;
@@ -60,6 +63,8 @@ pub struct Film {
     pub output_format: DataFormat,
     /// Pixel filter extent of the underlying filter
     filter_extent: usize,
+    /// Has a new block been merged into the film since the last pixel buffer update?
+    merged_new_block: AtomicBool,
 }
 
 gen_struct_config!(FilmConfig for Film, {
@@ -90,6 +95,7 @@ impl Clone for Film {
             filter_table: self.filter_table.clone(),
             output_format: self.output_format,
             filter_extent: self.filter_extent,
+            merged_new_block: AtomicBool::new(false),
         }
     }
 }
@@ -152,6 +158,7 @@ impl Film {
             filter_table,
             filter_extent,
             output_format: config.output_format,
+            merged_new_block: AtomicBool::new(false),
         }
     }
 
@@ -180,6 +187,7 @@ impl Film {
             filter_table: self.filter_table.clone(),
             output_format: self.output_format,
             filter_extent: self.filter_extent,
+            merged_new_block: AtomicBool::new(false),
         }
     }
 
@@ -211,6 +219,10 @@ impl Film {
         )
     }
 
+    pub fn updated(&self) -> bool {
+        self.merged_new_block.load(AtomicOrdering::Relaxed)
+    }
+
     /// Consumes a FilmBlock and writes its content to the main film
     pub fn merge_film_block(&self, film_block: FilmBlock) {
         let film_block_min_x = film_block.bounds.min.x as usize;
@@ -233,11 +245,53 @@ impl Film {
                 column_processed += 1;
             }
         }
+        self.merged_new_block.store(true, AtomicOrdering::Relaxed);
     }
 
-    /// Returns the raw data stored in the film, storing the weights in the alpha channel
-    pub fn pixel_data(&self) -> &Vec<RwLock<Pixel>> {
-        &self.pixels
+    /// Lazily copies the framebuffer to a the raw pixel buffer if a new block was merged in the film
+    /// This function will never block and will put black pixels in the buffer if there are concurrent
+    /// acceses to the pixel being read.
+    pub fn pixel_data(&self) -> Vec<f32> {
+        self.pixels
+            .iter()
+            .flat_map(|pixel| {
+                let pixel = pixel.read();
+                vec![
+                    pixel.radiance_estimate.x as f32,
+                    pixel.radiance_estimate.y as f32,
+                    pixel.radiance_estimate.z as f32,
+                    pixel.filter_weights as f32,
+                ]
+            })
+            .collect::<Vec<f32>>()
+    }
+
+    /// Copies the framebuffer to a the raw pixel buffer
+    /// In opposition to `pixels_to_buffer_lazy` this function guarantees a perfect copy of the
+    /// curent film's pixel buffer and will not check if a new block was merged into the film.
+    /// This is mainly usefull if the render process is not ongoing and a correct pixel buffer needs to be displayed
+    pub fn pixel_data_lazy(&self) -> Option<Vec<f32>> {
+        if self.merged_new_block.swap(false, AtomicOrdering::Relaxed) {
+            Some(
+                self.pixels
+                    .iter()
+                    .flat_map(|pixel| {
+                        if let Some(pixel) = pixel.try_read() {
+                            vec![
+                                pixel.radiance_estimate.x as f32,
+                                pixel.radiance_estimate.y as f32,
+                                pixel.radiance_estimate.z as f32,
+                                pixel.filter_weights as f32,
+                            ]
+                        } else {
+                            vec![0.0; 4]
+                        }
+                    })
+                    .collect::<Vec<f32>>(),
+            )
+        } else {
+            None
+        }
     }
 
     /// Returns the extent of pixel filter used
@@ -479,7 +533,6 @@ impl From<isize> for BlockDirection {
 pub struct FilmBlockGenerator<'film> {
     film: &'film Film,
     sampler: &'film Sampler,
-    filter: RecFilter,
     sampling_bounds: Bbox2i,
     film_bounds: Bbox2i,
     /// The currently processed block, using signed integer for boundary
@@ -517,9 +570,9 @@ impl<'film> FilmBlockGenerator<'film> {
                     mut_data.current_direction = (mut_data.current_direction + 1) % 4;
 
                     if mut_data.current_direction == 0 || mut_data.current_direction == 2 {
-                        mut_data.nexmax_t_steps += 1;
+                        mut_data.next_max_steps += 1;
                     }
-                    mut_data.left_steps = mut_data.nexmax_t_steps;
+                    mut_data.left_steps = mut_data.next_max_steps;
                 }
 
                 if mut_data.processed_block.x >= 0
@@ -537,13 +590,13 @@ impl<'film> FilmBlockGenerator<'film> {
             mut_data.processed_block.x = self.num_blocks.x as Int / 2;
             mut_data.processed_block.y = self.num_blocks.y as Int / 2;
             mut_data.current_direction = 0;
-            mut_data.nexmax_t_steps = 1;
+            mut_data.next_max_steps = 1;
             mut_data.left_steps = 1;
         }
     }
 }
 
-/// Internal data structure to hold
+/// Internal structure to hold the mutable data needed to generate film blocks
 #[derive(Debug)]
 struct FilmBlockGeneratorMutData {
     pub processed_block: Point2i,
@@ -555,7 +608,7 @@ struct FilmBlockGeneratorMutData {
     // Directions : 0 = left, 1 = down, 2 = right, 3 = up
     pub current_direction: u8,
     pub left_steps: UInt,
-    pub nexmax_t_steps: UInt,
+    pub next_max_steps: UInt,
     pub round_blocks_left: UInt,
 }
 
@@ -563,7 +616,6 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
     pub fn new(
         film: &'sampler Film,
         sampler: &'sampler Sampler,
-        filter: RecFilter,
         sampling_bounds: Bbox2i,
         film_bounds: Bbox2i,
     ) -> FilmBlockGenerator<'sampler> {
@@ -586,7 +638,6 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
         FilmBlockGenerator {
             film,
             sampler,
-            filter,
             sampling_bounds,
             film_bounds,
             num_blocks,
@@ -596,7 +647,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
                 num_rounds_left: num_rounds,
                 current_direction: 0,
                 left_steps: 1,
-                nexmax_t_steps: 1,
+                next_max_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
             }),
         }
@@ -606,7 +657,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
     fn next_block(&self, pixel_bounds: Bbox2i) -> FilmBlock<'sampler> {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Vector2f::new(0.5, 0.5);
-        let filter_radius = Vector2f::new(self.filter.radius(), self.filter.radius());
+        let filter_radius = Vector2f::new(self.film.filter.radius(), self.film.filter.radius());
         let min_bound: Vector2f =
             Vector2f::new(pixel_bounds.min.x as Float, pixel_bounds.min.y as Float)
                 - half_pixel
@@ -658,8 +709,8 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
 
             let (x, y) = (mut_data.processed_block.x, mut_data.processed_block.y);
             let x_min = self.sampling_bounds.min.x + (x * BLOCK_SIZE as Int);
-            let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
             let y_min = self.sampling_bounds.min.y + (y * BLOCK_SIZE as Int);
+            let x_max = std::cmp::min(x_min + BLOCK_SIZE as Int, self.sampling_bounds.max.x);
             let y_max = std::cmp::min(y_min + BLOCK_SIZE as Int, self.sampling_bounds.max.y);
             let pixel_area_bounds =
                 Bbox2i::new(Point2i::new(x_min, y_min), Point2i::new(x_max, y_max));

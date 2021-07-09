@@ -6,10 +6,15 @@ use crate::gui::Gui;
 /// Different types of events that are used to handle asyncronous jobs in the ui
 #[derive(Debug)]
 pub enum TnkiEvent {
+    /// A new texture update for the renderframe
     TextureUpdate(Vec<f32>),
+    /// Adds a new render job to the gui
     AddRenderJob(Box<RenderJob>),
-    RenderJobEnd(bool), // write bitmap to disk?
+    /// Pass true if we should write the bitmap to the disk
+    RenderJobEnd(bool),
+    /// Wakes up and updates the gui (if any change)
     WakeUp,
+    /// Stops any ongoing job and exits the gui
     Exit,
 }
 
@@ -27,7 +32,6 @@ impl TnkiEventHandler {
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 gui.update_render_frame_texture(render_texture_data);
-                gui.display().gl_window().window().request_redraw();
             }
             TnkiEvent::RenderJobEnd(write_bitmap) => gui.render_job_end(write_bitmap),
             TnkiEvent::Exit => {

@@ -6,7 +6,7 @@ use taranaki_core::{
         bitmap::DataFormat,
         logger::{self, error, info, warn},
     },
-    renderer::{render, ProgressData, RenderError, RenderSuccess, TnkiEvent},
+    renderer::{render, ProgressData, RenderError, RenderSuccess},
     renderjob::ActiveRenderJob,
 };
 
@@ -33,6 +33,7 @@ fn main() {
     let render_progress_sender = active_render_job.progress_sender().clone();
     // Spawn the main rendering thread
     let handle = std::thread::spawn(move || {
+        info!("Rendering... ");
         let result = render(render_job_clone, Some(render_progress_sender));
         end_render_stop.store(true, Ordering::Relaxed);
         result
@@ -62,7 +63,7 @@ fn main() {
         if active_render_job.job.should_stop() || processed == num_blocks_samples {
             pb.finish_and_clear();
 
-            let elapsed_time = pb.elapsed().as_secs();
+            let elapsed_time = active_render_job.last_render_time().as_secs();
             if elapsed_time > 60 {
                 info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
             } else {

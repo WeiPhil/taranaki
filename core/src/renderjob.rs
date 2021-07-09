@@ -4,6 +4,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
+    time::{Duration, Instant},
 };
 
 use crossbeam_channel::{unbounded, Receiver, Sender};
@@ -26,7 +27,7 @@ pub struct RenderJob {
     pub output_filename: PathBuf,
     /// The scene to render
     scene: Scene,
-    /// The configuration of the scene to render
+    /// The configuration of the scene to render (passed to the active render job when running)
     scene_config: Option<SceneConfig>,
     /// Use single threaded? (debug)
     pub single_threaded: bool,
@@ -148,8 +149,9 @@ impl RenderJob {
 pub struct ActiveRenderJob {
     pub job: Arc<RenderJob>,
     render_progress: (Sender<ProgressData>, Receiver<ProgressData>),
-    is_running: bool,
     scene_config: SceneConfig,
+    last_render_time: Duration,
+    start_render_time: Option<Instant>,
 }
 
 impl ActiveRenderJob {
@@ -161,14 +163,15 @@ impl ActiveRenderJob {
         ActiveRenderJob {
             job: Arc::new(render_job),
             render_progress: unbounded(),
-            is_running: false,
             scene_config,
+            last_render_time: Duration::from_secs(0),
+            start_render_time: None,
         }
     }
 
     /// Returns the interior job if no handle exists and only one mutable reference exists, otherwise panics
     pub fn unwrap_render_job(self) -> RenderJob {
-        if self.is_running {
+        if self.is_running() {
             panic!("Tried unwrapping a running render job!");
         } else {
             let render_job_res = Arc::try_unwrap(self.job);
@@ -199,11 +202,20 @@ impl ActiveRenderJob {
     }
 
     pub fn is_running(&self) -> bool {
-        self.is_running
+        self.start_render_time.is_some()
     }
 
     pub fn set_running(&mut self, is_running: bool) {
-        self.is_running = is_running;
+        if is_running {
+            self.start_render_time = Some(Instant::now());
+        } else if let Some(start) = self.start_render_time {
+            self.last_render_time = start.elapsed();
+            self.start_render_time = None;
+        }
+    }
+
+    pub fn last_render_time(&self) -> Duration {
+        self.last_render_time
     }
 
     /// Get the number of blocks times max sample count (only suited for progress indication)

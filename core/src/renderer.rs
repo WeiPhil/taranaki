@@ -1,7 +1,7 @@
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 use crate::{
-    base::{spectrum::Spectrum, vector::*, Float, Int},
+    base::{spectrum::Spectrum, vector::*, Float},
     film::{Film, FilmBlock, FilmBlockGenerator},
     integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
     renderjob::RenderJob,
@@ -11,7 +11,6 @@ use crate::{
 };
 
 use crossbeam_channel::Sender;
-use log::info;
 use rayon::prelude::*;
 
 #[cfg(feature = "gui")]
@@ -60,10 +59,6 @@ pub fn render(
 
 impl Renderer {
     pub fn render(&self) -> Result<RenderSuccess, RenderError> {
-        info!("Rendering... ");
-
-        let render_time = Instant::now();
-
         // Render using either progressive or batch rendering
         let render_result = {
             let inv_res = self.film().inv_resolution;
@@ -71,7 +66,6 @@ impl Renderer {
             let mut film_block_generator = FilmBlockGenerator::new(
                 self.film(),
                 &self.scene().sampler,
-                self.film().filter.clone(),
                 self.film().sampling_bounds.clone(),
                 self.film().bounds.clone(),
             );
@@ -128,13 +122,6 @@ impl Renderer {
             }
         };
 
-        let elapsed_time = render_time.elapsed().as_secs();
-        if elapsed_time > 60 {
-            info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
-        } else {
-            info!("Done in {}s", elapsed_time);
-        }
-
         render_result
     }
 
@@ -158,11 +145,8 @@ impl Renderer {
             )))
         });
 
-        let pixel_step = if self.render_job.preview_mode { 16 } else { 1 };
-
-        for y in (film_block.pixel_area.min.y..film_block.pixel_area.max.y).step_by(pixel_step) {
-            for x in (film_block.pixel_area.min.x..film_block.pixel_area.max.x).step_by(pixel_step)
-            {
+        for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
+            for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
                 for _ in 0..spp {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
@@ -179,26 +163,16 @@ impl Renderer {
                     #[cfg(feature = "rgb")]
                     let radiance_estimate = radiance_estimate.to_xyz();
 
-                    if self.render_job.preview_mode {
-                        // Loop over filter support and update pixel values with filtered sample contribution
-                        for idx_y in 0..pixel_step {
-                            for idx_x in 0..pixel_step {
-                                let pixel_pos = Point2i::new(x + idx_x as Int, y + idx_y as Int);
-                                if film_block.bounds.contains_inclusive(&pixel_pos) {
-                                    film_block.add_contribution(
-                                        Point2i::new(x + idx_x as Int, y + idx_y as Int),
-                                        radiance_estimate,
-                                        1.0,
-                                    );
-                                }
-                            }
-                        }
-                    } else {
-                        film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
-                    }
+                    film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
                 }
 
                 if self.render_job.should_stop() {
+                    // A last signal to wake up the receiving end
+                    #[cfg(not(feature = "gui"))]
+                    self.progress_sender
+                        .as_ref()
+                        .map(|sender| sender.send(ProgressData::EndBlock(0)));
+
                     return Err(RenderError::Interrupted);
                 }
             }

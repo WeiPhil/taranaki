@@ -3,8 +3,8 @@ name = "Multiple materials"
 
 [sampler]
 type = "independent"
-sample_count = 32
-samples_per_progression = 32
+sample_count = 2
+samples_per_progression = 1
 
 [integrator]
 type = "path"

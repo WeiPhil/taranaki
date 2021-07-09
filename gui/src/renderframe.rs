@@ -25,7 +25,7 @@ pub struct RenderFrame {
     pub render_texture: glium::texture::Texture2d,
     pub update_render_texture: bool,
     pub render_texture_update_time: Instant,
-    // Progress quads program and index buffer
+    /// Progress quads program and index buffer
     pub progress_quad_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
     pub progress_quads_transforms: HashMap<ThreadId, [[f32; 4]; 4]>,
 }
@@ -41,7 +41,6 @@ impl RenderFrame {
             glium::texture::RawImage2d::from_raw_rgb(vec![0.0, 0.0, 0.0], (1, 1)),
         )
         .unwrap();
-        let update_render_texture = true;
         let render_texture_update_time = Instant::now();
 
         // Progress quads program and index buffer
@@ -52,10 +51,10 @@ impl RenderFrame {
             render_texture_padding,
             render_texture_draw_data,
             render_texture,
-            update_render_texture,
             render_texture_update_time,
             progress_quad_draw_data,
             progress_quads_transforms,
+            update_render_texture: true,
         }
     }
 

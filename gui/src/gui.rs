@@ -1,6 +1,6 @@
 use futures::executor::ThreadPool;
 use std::time::{Duration, Instant};
-use taranaki_core::base::logger::error;
+use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f;
 use taranaki_core::renderer::ProgressData;
 use taranaki_core::renderer::{self, RenderError, RenderSuccess};
@@ -93,9 +93,7 @@ impl Gui {
 
         self.update_render_panel();
 
-        if self.should_update_render_frame() {
-            self.update_render_texture();
-        }
+        self.lazy_render_frame_update();
 
         self.update_render_progress();
 
@@ -247,6 +245,7 @@ impl Gui {
                                         let event_loop_proxy = self.event_loop_proxy.clone();
                                         let sender = active.progress_sender().clone();
                                         self.executor.spawn_ok(async move {
+                                            info!("Rendering... ");
                                             render_job.set_should_stop(false);
                                             match renderer::render(render_job, Some(sender)) {
                                                 Ok(RenderSuccess) => {
@@ -276,7 +275,8 @@ impl Gui {
                     });
 
                     ui.vertical_centered_justified(|ui| {
-                        if let Some(num_blocks_samples) = self.active_render_job.as_ref().map(|active|active.num_blocks_samples()) {
+                        if let Some(active) =  self.active_render_job.as_ref(){
+                            let num_blocks_samples = active.num_blocks_samples();
                             let percentage =
                                 100.0 * self.render_progress as f32 / num_blocks_samples as f32;
 
@@ -302,18 +302,19 @@ impl Gui {
                                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                                 );
                             }
-                            ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
-                        } else {
-                            let (rect, _response) =
-                                ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
-                            ui.painter().rect(
-                                rect,
-                                5.0,
-                                egui::Color32::from_gray(64),
-                                egui::Stroke::new(2.0, egui::Color32::WHITE),
-                            );
-                            ui.label("⏳ Progress : 0.0% \t");
-                        };
+                            
+                            if is_job_running{
+                                ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
+                            }else{
+                                let elapsed_time = active.last_render_time().as_secs();
+                                if elapsed_time > 60 {
+                                    ui.label(format!("✅ Rendered in {}m{}", elapsed_time / 60, elapsed_time % 60));
+                                } else {
+                                    ui.label(format!("✅ Rendered in {}s", elapsed_time));
+                                }
+                            }
+                            
+                        }
                     });
                 });
 
@@ -412,66 +413,37 @@ impl Gui {
         }
     }
 
-    fn should_update_render_frame(&self) -> bool {
+    fn lazy_render_frame_update(&mut self) {
         // Check if enough time passed to update the render texture again
-        (self.active_render_job_running() || self.preview_mode())
+        if (self.preview_mode() || self.active_render_job_running())
             && self.render_frame.update_render_texture
-            && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(68)
-    }
-
-    fn update_render_texture(&mut self) {
-        // Until the texture update is done, ignore any other
-        self.render_frame.update_render_texture = false;
-        if let Some(active_render_job) = self.active_render_job.as_ref() {
-            let render_job = active_render_job.job.clone();
-            let event_loop_proxy = self.event_loop_proxy.clone();
-            self.executor.spawn_ok(async move {
-                let texture_data = render_job
-                    .film()
-                    .pixel_data()
-                    .iter()
-                    .flat_map(|pixel| match pixel.try_read() {
-                        Some(pix_mut) => vec![
-                            pix_mut.radiance_estimate.x as f32,
-                            pix_mut.radiance_estimate.y as f32,
-                            pix_mut.radiance_estimate.z as f32,
-                            pix_mut.filter_weights as f32,
-                        ],
-                        _ => vec![0.0, 0.0, 0.0, 0.0],
-                    })
-                    .collect::<Vec<f32>>();
-
-                event_loop_proxy
-                    .send_event(TnkiEvent::TextureUpdate(texture_data))
-                    .ok();
-            });
+            && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
+        {
+            if let Some(active_render_job) = self.active_render_job.as_ref() {
+                // Avoid any extra copy of the framebuffer if we have not received the previous udpate yet
+                if active_render_job.film().updated() {
+                    self.render_frame.update_render_texture = false;
+                    let render_job = active_render_job.job.clone();
+                    let event_loop_proxy = self.event_loop_proxy.clone();
+                    self.executor.spawn_ok(async move {
+                        if let Some(data) = render_job.film().pixel_data_lazy() {
+                            event_loop_proxy
+                                .send_event(TnkiEvent::TextureUpdate(data))
+                                .ok();
+                        }
+                    });
+                }
+            }
         }
     }
 
     pub fn render_job_end(&mut self, write_bitmap: bool) {
         if let Some(active_render_job) = self.active_render_job.as_mut() {
-            let event_loop_proxy = self.event_loop_proxy.clone();
+            // let event_loop_proxy = self.event_loop_proxy.clone();
             let render_job = active_render_job.job.clone();
             // Do a last (blocking) read of the film without try_lock
             self.executor.spawn_ok(async move {
-                let texture_data = render_job
-                    .film()
-                    .pixel_data()
-                    .iter()
-                    .flat_map(|pixel| {
-                        let pixel = pixel.read();
-                        vec![
-                            pixel.radiance_estimate.x as f32,
-                            pixel.radiance_estimate.y as f32,
-                            pixel.radiance_estimate.z as f32,
-                            pixel.filter_weights as f32,
-                        ]
-                    })
-                    .collect::<Vec<f32>>();
-
-                event_loop_proxy
-                    .send_event(TnkiEvent::TextureUpdate(texture_data))
-                    .ok();
+                render_job.film().pixel_data();
             });
             active_render_job.set_running(false);
             if write_bitmap {
@@ -494,13 +466,13 @@ impl Gui {
                     glium::texture::MipmapsOption::NoMipmap,
                 )
                 .unwrap();
+                self.render_frame.update_render_texture = true;
+                self.render_frame.render_texture_update_time = Instant::now();
             } else if !self.preview_mode() {
                 // We only panic if not in preview mode, udpdates
                 // can be slower than the change in resolution in that case
                 panic!("Texture data size mismatch");
             }
-            self.render_frame.update_render_texture = true;
-            self.render_frame.render_texture_update_time = Instant::now();
         }
     }
 
