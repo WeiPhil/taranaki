@@ -35,8 +35,8 @@ pub struct RenderJob {
     num_blocks_samples: usize,
     /// Indicator if the job should be stopped or not
     should_stop: Arc<AtomicBool>,
-    /// Is this a job run in preview mode?
-    pub preview_mode: bool,
+    /// Indicates if a job is running in preview mode and if yes how many progressive steps are used?
+    preview_mode: Option<i8>,
 }
 
 impl RenderJob {
@@ -51,7 +51,7 @@ impl RenderJob {
         let num_blocks_samples = (scene
             .sensor
             .film()
-            .sampling_bounds
+            .sampling_bounds()
             .extent()
             .fold(1, |acc, val| {
                 acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
@@ -66,16 +66,20 @@ impl RenderJob {
             single_threaded,
             num_blocks_samples,
             should_stop: Arc::new(AtomicBool::new(false)),
-            preview_mode: false,
+            preview_mode: None,
         }
     }
 
     pub fn preview_mode(&self) -> bool {
+        self.preview_mode.is_some()
+    }
+
+    pub fn preview_mode_steps(&self) -> Option<i8> {
         self.preview_mode
     }
 
-    pub fn set_preview_mode(&mut self, preview_mode: bool) {
-        self.preview_mode = preview_mode;
+    pub fn set_preview_mode(&mut self, preview_steps: Option<i8>) {
+        self.preview_mode = preview_steps;
     }
 
     pub fn clone_should_stop(&self) -> Arc<AtomicBool> {
@@ -121,7 +125,7 @@ impl RenderJob {
             .scene
             .sensor
             .film()
-            .sampling_bounds
+            .sampling_bounds()
             .extent()
             .fold(1, |acc, val| {
                 acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)

@@ -66,8 +66,7 @@ impl Renderer {
             let mut film_block_generator = FilmBlockGenerator::new(
                 self.film(),
                 &self.scene().sampler,
-                self.film().sampling_bounds.clone(),
-                self.film().bounds.clone(),
+                self.render_job.preview_mode_steps(),
             );
 
             match &self.scene().integrator {
@@ -138,15 +137,13 @@ impl Renderer {
         let thread_id = std::thread::current().id();
         #[cfg(feature = "gui")]
         self.progress_sender.as_ref().map(|sender| {
-            // We assume an unbounded channel hence send never blocks.
-            sender.send(ProgressData::StartBlock((
-                film_block.bounds.clone(),
-                thread_id,
-            )))
+            // We assume an unbounded channel hence send never blocks
+            sender.send(ProgressData::StartBlock((film_block.bounds(), thread_id)))
         });
 
-        for y in film_block.pixel_area.min.y..film_block.pixel_area.max.y {
-            for x in film_block.pixel_area.min.x..film_block.pixel_area.max.x {
+        let (x_positions, y_positions) = film_block.pixel_area_iter();
+        for y in y_positions {
+            for x in x_positions.clone() {
                 for _ in 0..spp {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 

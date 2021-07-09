@@ -67,8 +67,6 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut new_config_tuple = None;
-
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
                 let sensor_initial_type;
@@ -79,12 +77,7 @@ mod gui {
                             .default_open(true)
                             .id_source(config.id())
                             .show(ui, |ui| {
-                                if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        SensorConfig::Perspective(config.clone()),
-                                        config.id(),
-                                    ));
-                                }
+                                config.configurable_ui(ui, ctx, scene_edits);
                             });
                     }
                     SensorConfig::Thinlens(config) => {
@@ -93,10 +86,7 @@ mod gui {
                             .default_open(true)
                             .id_source(config.id())
                             .show(ui, |ui| {
-                                if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple =
-                                        Some((SensorConfig::Thinlens(config.clone()), config.id()));
-                                }
+                                config.configurable_ui(ui, ctx, scene_edits);
                             });
                     }
                 };
@@ -120,21 +110,16 @@ mod gui {
                         }
                         SensorType::Thinlens => SensorConfig::Thinlens(ThinlensConfig::default()),
                     };
-                    new_config_tuple = Some((new_default_integrator.clone(), self.id()));
-                    *self = new_default_integrator;
+                    *self = new_default_integrator.clone();
+                    scene_edits.insert(
+                        self.id(),
+                        Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                            scene.replace_sensor(new_default_integrator)
+                        }),
+                    );
                 }
             });
 
-            if let Some((new_config, config_id)) = new_config_tuple {
-                scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                        if let Err(message) = scene.replace_sensor(new_config) {
-                            error!("{}", message);
-                        }
-                    }),
-                );
-            }
             false
         }
     }

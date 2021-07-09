@@ -103,39 +103,13 @@ mod gui {
                             });
                     }
                 };
-
-                // Place holder when more than one sampler are available
-                // let mut sampler_replace = sampler_initial_type.clone();
-
-                // egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
-                //     .selected_text("Replace Sampler")
-                //     .width(145.0)
-                //     .show_ui(ui, |ui| {
-                //         ui.selectable_value(
-                //             &mut sampler_replace,
-                //             IntegratorType::Path,
-                //             "Independent",
-                //         );
-                //     });
-
-                // if sampler_replace != sampler_initial_type {
-                //     let new_default_integrator = match sampler_replace {
-                //         IntegratorType::Path => {
-                //             SamplingIntegratorConfig::Path(PathIntegratorConfig::default())
-                //         }
-                //     };
-                //     new_config_tuple = Some((new_default_integrator.clone(), self.id()));
-                //     *self = new_default_integrator;
-                // }
             });
 
             if let Some((new_config, config_id)) = new_config_tuple {
                 scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                        if let Err(message) = scene.replace_sampler(new_config) {
-                            error!("{}", message);
-                        }
+                        scene.replace_sampler(new_config)
                     }),
                 );
             }

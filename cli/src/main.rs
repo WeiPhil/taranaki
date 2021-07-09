@@ -63,7 +63,7 @@ fn main() {
         if active_render_job.job.should_stop() || processed == num_blocks_samples {
             pb.finish_and_clear();
 
-            let elapsed_time = active_render_job.last_render_time().as_secs();
+            let elapsed_time = pb.elapsed().as_secs();
             if elapsed_time > 60 {
                 info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
             } else {

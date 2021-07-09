@@ -33,6 +33,6 @@ void main() {
   // Retrieve stored radiance sample and weights
   vec4 tex_color = texture(tex, tex_coord);
   // Divide the radiance values by the alpha channel representing the weights
-  tex_color.xyz /= tex_color.w;
+  tex_color.xyz /= abs(tex_color.w);
   color = vec4(xyz_to_linear(tex_color.xyz), 1.0);
 }

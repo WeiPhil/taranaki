@@ -159,13 +159,7 @@ mod gui {
                         scene_edits.insert(
                             config.id(),
                             Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                                if let Err(message) = scene.replace_environment(
-                                    id,
-                                    new_config,
-                                    filename != prev_filename,
-                                ) {
-                                    error!("{}", message);
-                                }
+                                scene.replace_environment(id, new_config, filename != prev_filename)
                             }),
                         );
                     }
@@ -182,9 +176,7 @@ mod gui {
                 scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        if let Err(message) = scene.replace_emitter(id, new_config) {
-                            error!("{}", message);
-                        }
+                        scene.replace_emitter(id, new_config)
                     }),
                 );
             }

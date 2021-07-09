@@ -7,6 +7,7 @@ use taranaki_core::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
         logger::{self, warn},
     },
+    film::BLOCK_SIZE,
     renderer::{self},
     renderjob::ActiveRenderJob,
     scene::SceneEdit,
@@ -19,6 +20,7 @@ pub struct SceneEditor {
     editor_visible: bool,
     detached: bool,
     preview_mode: bool,
+    preview_steps: i8,
     auto_rebuild: bool,
     scene_edits: HashMap<TnkiConfigId, SceneEdit>,
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
@@ -31,10 +33,15 @@ impl SceneEditor {
             detached: false,
             scene_config_text: String::from("Load a scene to edit it"),
             preview_mode: false,
+            preview_steps: 3,
             auto_rebuild: false,
             scene_edits: HashMap::new(),
             event_loop_proxy,
         }
+    }
+
+    pub fn visible(&self) -> bool {
+        self.editor_visible
     }
 
     pub fn set_visible(&mut self, visible: bool) {
@@ -58,7 +65,6 @@ impl SceneEditor {
             if let Some(active) = active_render_job {
                 active.job.set_should_stop(true);
                 active.set_running(false);
-                self.preview_mode = false;
                 self.event_loop_proxy
                     .send_event(TnkiEvent::RenderJobEnd(false))
                     .ok();
@@ -82,6 +88,7 @@ impl SceneEditor {
         let auto_rebuild = &mut self.auto_rebuild;
         let scene_edits = &mut self.scene_edits;
         let event_loop_proxy = &self.event_loop_proxy;
+        let preview_steps = &mut self.preview_steps;
 
         let mut editor_content = |ui: &mut egui::Ui| {
             ui.vertical(|ui| {
@@ -95,7 +102,7 @@ impl SceneEditor {
                             .as_mut()
                             .and_then(|active| active.try_job_mut())
                         {
-                            job.set_preview_mode(true);
+                            job.set_preview_mode(Some(*preview_steps));
                             // Dummy edit to trigger a redraw
                             scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
                         }
@@ -103,6 +110,9 @@ impl SceneEditor {
                         logger::set_initial_level();
                         if let Some(active) = active_render_job.as_mut() {
                             active.job.set_should_stop(true);
+                            if let Some(job) = active.try_job_mut() {
+                                job.set_preview_mode(None);
+                            }
                             active.set_running(false);
                             event_loop_proxy
                                 .send_event(TnkiEvent::RenderJobEnd(false))
@@ -112,6 +122,21 @@ impl SceneEditor {
                 }
                 if *preview_mode {
                     ui.indent("preview_mod_settings", |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Progressive steps ").on_hover_text("How many progressions at (adaptively) smaller resolutions should be rendered before using the full resolution");
+                            if ui
+                                .add(
+                                    egui::DragValue::new(preview_steps)
+                                        .speed(1)
+                                        .clamp_range(0..=((BLOCK_SIZE as f32).log(2.0) as i8 - 1)),
+                                )
+                                .changed()
+                            {
+                                // Dummy edit to trigger a redraw
+                                scene_edits
+                                    .insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
+                            }
+                        });
                         ui.horizontal(|ui| {
                             ui.checkbox(auto_rebuild, "Auto-rebuild invalid scene")
                                 .on_hover_ui(|ui| {
@@ -217,14 +242,13 @@ impl SceneEditor {
                     .rect;
                 right_padding = editor_rect.max.x - editor_rect.min.x + 1.0;
             }
-            render_frame.render_texture_padding.max.x = right_padding;
         }
+        render_frame.render_texture_padding.max.x = right_padding;
 
         if let Some(active) = &mut active_render_job {
             // If in preview mode and there were changes, stop the previous job
             // and update the scene while clearing the film
             if self.preview_mode && !self.scene_edits.is_empty() {
-                // if active.is_running() && !active.job.should_stop() {
                 active.job.set_should_stop(true);
 
                 if let Some(job) = active.try_job_mut() {
@@ -233,6 +257,7 @@ impl SceneEditor {
                     }
                     job.film_mut().clear();
                     job.update_num_blocks_samples();
+                    job.set_preview_mode(Some(self.preview_steps));
                     *render_progress = 0;
                     active.set_running(true);
 

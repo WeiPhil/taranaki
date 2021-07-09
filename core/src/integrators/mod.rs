@@ -221,9 +221,7 @@ mod gui {
                 scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                        if let Err(message) = scene.replace_sampling_integrator(new_config) {
-                            error!("{}", message);
-                        }
+                        scene.replace_sampling_integrator(new_config)
                     }),
                 );
             }

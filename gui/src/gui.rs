@@ -168,7 +168,7 @@ impl Gui {
 
                 ui.horizontal(|ui| {
                     ui.set_enabled(!is_job_running);
-                    ui.label("Select a scene :");
+                    ui.label("Select a scene ");
                     egui::ComboBox::from_id_source("Scene Selector")
                         .width(ui.available_width())
                         .selected_text(self.active_render_job.as_ref().map_or("None", |active| {
@@ -223,7 +223,7 @@ impl Gui {
 
                 ui.group(|ui| {
                     ui.vertical_centered(|ui| {
-                        ui.heading("Scene Render");
+                        ui.heading("📺 Scene Render");
                         ui.separator();
                         ui.vertical_centered_justified(|ui| {
                             ui.vertical_centered_justified(|ui| {
@@ -233,7 +233,7 @@ impl Gui {
                                     if let Some(active) = self.active_render_job.as_mut(){
 
                                         if let Some(render_job) = active.try_job_mut(){
-                                            render_job.set_preview_mode(false);
+                                            render_job.set_preview_mode(None);
                                             render_job.film_mut().clear();
                                         }else{
                                             error!("Could not clear the film : there are more than one reference to the active job!");
@@ -264,6 +264,9 @@ impl Gui {
                             ui.vertical_centered_justified(|ui| {
                                 ui.set_enabled(is_job_running);
                                 if ui.button("⏹ Stop").clicked() {
+                                    // In very rare cases one might kill a job while a texture has not be processed
+                                    // Setting this to true avoids any possible problem
+                                    self.render_frame.update_render_texture = true;
                                     if self.preview_mode(){
                                         self.scene_editor.stop_preview(self.active_render_job.as_mut());
                                     }else if let Some(active) = self.active_render_job.as_mut() {
@@ -325,7 +328,7 @@ impl Gui {
                     .show(ui, |ui| {
                         ui.vertical_centered_justified(|ui|{
                             if ui.button(" ✏ Scene Editor ").clicked() {
-                                self.scene_editor.set_visible(true);
+                                self.scene_editor.set_visible(!self.scene_editor.visible());
                             }
                         });
 

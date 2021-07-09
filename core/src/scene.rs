@@ -178,44 +178,49 @@ impl Scene {
         self.lighthierarchy.build(scene_bbox, scene_center);
     }
 
-    pub fn replace_sampling_integrator(
-        &mut self,
-        new_config: SamplingIntegratorConfig,
-    ) -> Result<(), &str> {
+    pub fn replace_sampling_integrator(&mut self, new_config: SamplingIntegratorConfig) {
         self.integrator = Integrator::Sampling(new_config.into());
-        Ok(())
     }
 
-    pub fn replace_sampler(&mut self, new_config: SamplerConfig) -> Result<(), &str> {
+    pub fn replace_sampler(&mut self, new_config: SamplerConfig) {
         self.sampler = new_config.into();
-        Ok(())
     }
 
-    pub fn replace_sensor(&mut self, new_config: SensorConfig) -> Result<(), &str> {
+    pub fn replace_sensor(&mut self, new_config: SensorConfig) {
         self.sensor = new_config.into();
-        Ok(())
     }
 
-    pub fn replace_bsdf(
-        &mut self,
-        config_id: TnkiConfigId,
-        new_config: BsdfConfig,
-    ) -> Result<(), &str> {
+    pub fn update_sensor_except_film(&mut self, new_config: SensorConfig) {
+        match &mut self.sensor {
+            Sensor::Perspective(perspective) => {
+                if let SensorConfig::Perspective(config) = new_config {
+                    perspective.update_except_film_from(config);
+                } else {
+                    error!("Incompatible sensor type");
+                }
+            }
+            Sensor::Thinlens(thinlens) => {
+                if let SensorConfig::Thinlens(config) = new_config {
+                    thinlens.update_except_film_from(config);
+                } else {
+                    error!("Incompatible sensor type");
+                }
+            }
+        }
+    }
+
+    pub fn replace_bsdf(&mut self, config_id: TnkiConfigId, new_config: BsdfConfig) {
         for (shape_key, shape) in self.kdtree.shapes() {
             let bsdf = shape.bsdf();
             if bsdf.config_id() == config_id {
                 *self.kdtree.shape_mut(shape_key).bsdf_mut() = new_config.into();
-                return Ok(());
+                return;
             }
         }
-        Err("Failed replacing bsdf, no matching configuration id found")
+        error!("Failed replacing bsdf, no matching configuration id found")
     }
 
-    pub fn replace_shape(
-        &mut self,
-        config_id: TnkiConfigId,
-        new_config: ShapeConfig,
-    ) -> Result<(), &str> {
+    pub fn replace_shape(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
         for (shape_key, shape) in self.kdtree.shapes() {
             if shape.config_id() == config_id {
                 let shape_ref = self.kdtree.shape_mut(shape_key);
@@ -225,24 +230,21 @@ impl Scene {
                     if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
                         triangle_mesh.update_from(new_trimesh_config);
                     } else {
-                        return Err("Configuration and Shape types don't match!");
+                        error!("Configuration and Shape types don't match!");
+                        return;
                     }
                 } else {
                     *shape_ref = new_config.into();
                 }
                 self.invalid = true;
-                return Ok(());
+                return;
             }
         }
 
-        Err("Failed replacing shape, no matching configuration id found")
+        error!("Failed replacing shape, no matching configuration id found")
     }
 
-    pub fn replace_emitter(
-        &mut self,
-        config_id: TnkiConfigId,
-        new_config: EmitterConfig,
-    ) -> Result<(), &str> {
+    pub fn replace_emitter(&mut self, config_id: TnkiConfigId, new_config: EmitterConfig) {
         for (emitter_key, emitter) in self.lighthierarchy.emitters() {
             if emitter.config_id() == config_id {
                 debug_assert!(
@@ -262,10 +264,10 @@ impl Scene {
 
                 *self.lighthierarchy.emitter_mut(emitter_key) = new_config.into();
 
-                return Ok(());
+                return;
             }
         }
-        Err("Failed replacing emitter, no matching configuration id found")
+        error!("Failed replacing emitter, no matching configuration id found")
     }
 
     pub fn replace_environment(
@@ -273,7 +275,7 @@ impl Scene {
         config_id: TnkiConfigId,
         new_config: EnvironmentConfig,
         changed_filepath: bool,
-    ) -> Result<(), &str> {
+    ) {
         let mut env_key = None;
         for (emitter_key, emitter) in self.lighthierarchy.emitters() {
             if emitter.config_id() == config_id {
@@ -291,10 +293,10 @@ impl Scene {
                     environment.update_from(new_config);
                 }
                 environment.configure(scene_bbox, scene_center);
-                return Ok(());
+                return;
             }
         }
-        Err("Failed replacing environment emitter, no matching configuration id found")
+        error!("Failed replacing environment emitter, no matching configuration id found");
     }
 
     pub fn invalid(&self) -> bool {
@@ -655,19 +657,27 @@ mod gui {
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
                     Panel::Integrator,
-                    "Integrator",
+                    "∑ Integrator",
                 );
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
                     Panel::Sampler,
-                    "Sampler",
+                    "🎲 Sampler",
                 );
-                ui.selectable_value(&mut self.scene_ui_state.open_panel, Panel::Sensor, "Sensor");
-                ui.selectable_value(&mut self.scene_ui_state.open_panel, Panel::Shapes, "Shapes");
+                ui.selectable_value(
+                    &mut self.scene_ui_state.open_panel,
+                    Panel::Sensor,
+                    "📷 Sensor",
+                );
+                ui.selectable_value(
+                    &mut self.scene_ui_state.open_panel,
+                    Panel::Shapes,
+                    "⬟ Shapes",
+                );
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
                     Panel::Emitters,
-                    "Emitters",
+                    "💡 Emitters",
                 );
             });
             ui.separator();

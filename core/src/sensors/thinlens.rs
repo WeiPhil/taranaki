@@ -77,10 +77,33 @@ impl Thinlens {
         }
     }
 
-    pub fn with_time(mut self, start: Float, end: Float) -> Thinlens {
-        self.shutter_start = start;
-        self.shutter_end = end;
-        self
+    pub fn update_except_film_from(&mut self, config: ThinlensConfig) {
+        let z_near = 0.0001;
+        let z_far = 10000.0;
+
+        // A perspective projection transform to transform the perspective frustum into a cube
+        let perspective = Transform3::perspective(
+            self.film.aspect_ratio,
+            config.fov.to_radians(),
+            z_near,
+            z_far,
+        );
+
+        // After projecting into clip space we rescale the image space between 0 and 1 and make sure
+        // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
+        let to_ndc = Transform3::scale(Vector3f::new(-0.5, -0.5, 1.0))
+            * Transform3::translation(Vector3f::new(-1.0, -1.0, 0.0));
+
+        /* Applies a perspective projection followed by a translation and
+        scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
+        self.camera_to_sample = to_ndc * perspective;
+        self.sample_to_camera = self.camera_to_sample.inverse();
+
+        self.lens_radius = config.aperture * 0.5;
+        self.focus_dist = config.focus_dist;
+        self.camera_to_world = config.to_world.into();
+        self.shutter_start = config.shutter_start;
+        self.shutter_end = config.shutter_end;
     }
 }
 
@@ -169,6 +192,7 @@ mod gui {
             TnkiConfigId,
         },
         scene::SceneEdit,
+        sensors::SensorConfig,
     };
     use std::collections::HashMap;
 
@@ -179,7 +203,7 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut update_sensor_except_film = false;
 
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
@@ -190,7 +214,7 @@ mod gui {
                                 .clamp_range(0.0001..=Float::MAX)
                                 .speed(0.05),
                         ),
-                        &mut update_parent,
+                        &mut update_sensor_except_film,
                     );
                 });
 
@@ -202,7 +226,7 @@ mod gui {
                                 .clamp_range(0.0001..=Float::MAX)
                                 .speed(0.005),
                         ),
-                        &mut update_parent,
+                        &mut update_sensor_except_film,
                     );
                 });
 
@@ -215,7 +239,7 @@ mod gui {
                                 .speed(0.005)
                                 .prefix("start:"),
                         ),
-                        &mut update_parent,
+                        &mut update_sensor_except_film,
                     );
                     update_on_drag_or_lost_focus(
                         ui.add(
@@ -224,7 +248,7 @@ mod gui {
                                 .speed(0.005)
                                 .prefix("end:"),
                         ),
-                        &mut update_parent,
+                        &mut update_sensor_except_film,
                     );
                 });
             });
@@ -233,7 +257,13 @@ mod gui {
                 ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tfilm");
                 ui.add_space(-4.0);
                 ui.separator();
-                update_parent = self.film.configurable_ui(ui, ctx, scene_edits) || update_parent;
+                if self.film.configurable_ui(ui, ctx, scene_edits) {
+                    let config = self.clone();
+                    scene_edits.insert(
+                        self.id,
+                        Box::new(|scene, _id| scene.replace_sensor(SensorConfig::Thinlens(config))),
+                    );
+                }
             });
             ui.add_space(4.0);
             ui.group(|ui| {
@@ -241,12 +271,20 @@ mod gui {
                 ui.add_space(-4.0);
                 ui.separator();
                 ui.vertical(|ui| {
-                    update_parent =
-                        self.to_world.configurable_ui(ui, ctx, scene_edits) || update_parent;
+                    if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                        update_sensor_except_film = true;
+                    }
                 });
             });
 
-            update_parent
+            if update_sensor_except_film {
+                let sensor_config = SensorConfig::Thinlens(self.clone());
+                scene_edits.insert(
+                    self.id,
+                    Box::new(|scene, _id| scene.update_sensor_except_film(sensor_config)),
+                );
+            }
+            false
         }
     }
 }
