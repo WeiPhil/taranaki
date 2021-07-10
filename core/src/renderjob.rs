@@ -45,7 +45,7 @@ impl RenderJob {
         output_filename: PathBuf,
         single_threaded: bool,
     ) -> RenderJob {
-        let (scene, scene_config) = SceneParser::parse_scene_from_file(&scene_filename);
+        let (scene, scene_config) = SceneParser::parse_scene_from_file(scene_filename.clone());
 
         // This is only used to get an estimate of the overall progress and should not be used for other purpose
         let num_blocks_samples = (scene
@@ -60,6 +60,51 @@ impl RenderJob {
 
         RenderJob {
             scene_filename,
+            output_filename,
+            scene,
+            scene_config: Some(scene_config),
+            single_threaded,
+            num_blocks_samples,
+            should_stop: Arc::new(AtomicBool::new(false)),
+            preview_mode: None,
+        }
+    }
+
+    pub fn new_from_config(
+        mut scene_config: SceneConfig,
+        output_filename: PathBuf,
+        single_threaded: bool,
+    ) -> RenderJob {
+        // Save the current working directory
+        let current_working_dir = std::env::current_dir().unwrap();
+
+        // Set the working directory to the scene filename
+        std::env::set_current_dir(
+            scene_config
+                .filename
+                .parent()
+                .expect("Scene filepath has no parent directory!"),
+        )
+        .expect("Could not set new working directory");
+
+        let scene = Scene::new(&mut scene_config);
+
+        std::env::set_current_dir(current_working_dir)
+            .expect("Could not set saved working directory");
+
+        // This is only used to get an estimate of the overall progress and should not be used for other purpose
+        let num_blocks_samples = (scene
+            .sensor
+            .film()
+            .sampling_bounds()
+            .extent()
+            .fold(1, |acc, val| {
+                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
+            })
+            * scene.sampler.sample_count() as UInt) as usize;
+
+        RenderJob {
+            scene_filename: scene_config.filename.clone(),
             output_filename,
             scene,
             scene_config: Some(scene_config),

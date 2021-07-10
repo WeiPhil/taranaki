@@ -49,11 +49,14 @@ pub struct Scene {
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
-    /// The scene filename on disk
-    filename: PathBuf,
-
     /// Indicates wether the scene was invalidated through a scene edit and needs reconstruction
-    invalid: bool,
+    invalid_acceleration: bool,
+
+    /// Indicates wether the scene can be rendered or not (at least one shape and emitter
+    /// with a built acceleration data-structure for all shapes). Note that the acceleration
+    /// data-structure is not necesarly valid but should not crash as it was built at least
+    /// once for all the present shapes. Additionally check `invalid_acceleration` if this is not desired.
+    valid: bool,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -68,6 +71,8 @@ pub struct SceneConfig {
     #[cfg(feature = "gui")]
     #[serde(skip)]
     pub scene_ui_state: gui::SceneConfigUiState,
+    #[serde(skip)]
+    pub filename: PathBuf,
 }
 
 /// Structure used to parse multiples scenes in a single file
@@ -79,7 +84,7 @@ pub struct MultiSceneConfig {
 impl Scene {
     /// Creates a new scene from a scene configuration and updates the scene configuration with
     /// the created references between shapes and emitters
-    pub fn new(config: &mut SceneConfig, filename: PathBuf) -> Scene {
+    pub fn new(config: &mut SceneConfig) -> Scene {
         let sensor: Sensor = config.sensor.clone().into();
         let integrator = Integrator::Sampling(config.integrator.clone().into());
         let sampler = config.sampler.clone().into();
@@ -118,8 +123,8 @@ impl Scene {
             sampler,
             kdtree,
             lighthierarchy,
-            filename,
-            invalid: false,
+            invalid_acceleration: false,
+            valid: false,
         };
 
         scene.init();
@@ -137,7 +142,8 @@ impl Scene {
             shape_keys,
             emitter_keys,
         );
-        self.invalid = true;
+        self.invalid_acceleration = true;
+        self.valid = false;
     }
 
     pub fn add_emitter(&mut self, emitter_config: EmitterConfig) {
@@ -153,18 +159,25 @@ impl Scene {
         emitter_keys.push(emitter_key);
 
         // Configure if the emitter is an environment map
-        let scene_bbox = self.bbox().unwrap();
+        let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+            Point3f::new(-1.0, -1.0, -1.0),
+            Point3f::new(1.0, 1.0, 1.0),
+        ));
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
         match self.lighthierarchy.emitter_mut(emitter_key) {
             Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
             Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
             _ => (),
         }
+        // The scene might actually have been valid even with an invalid acceleration but
+        // as we can't figure it out we make sure it is aswell.
+        self.valid = !self.invalid_acceleration && !self.kdtree.shapes().is_empty();
     }
 
     pub fn rebuild_acceleration(&mut self) {
         self.kdtree.rebuild();
-        self.invalid = false;
+        self.invalid_acceleration = false;
+        self.valid = !self.kdtree.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
 
     /// Initializes the scene components, builds the acceleration datastructure
@@ -176,6 +189,8 @@ impl Scene {
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
         self.lighthierarchy.build(scene_bbox, scene_center);
+        self.invalid_acceleration = false;
+        self.valid = !self.kdtree.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
 
     pub fn replace_sampling_integrator(&mut self, new_config: SamplingIntegratorConfig) {
@@ -236,12 +251,34 @@ impl Scene {
                 } else {
                     *shape_ref = new_config.into();
                 }
-                self.invalid = true;
+                self.invalid_acceleration = true;
                 return;
             }
         }
 
         error!("Failed replacing shape, no matching configuration id found")
+    }
+
+    pub fn remove_shape(&mut self, config_id: TnkiConfigId) {
+        let mut shape_key = None;
+        for (key, shape) in self.kdtree.shapes() {
+            if shape.config_id() == config_id {
+                shape_key = Some(key);
+                let shape_ref = self.kdtree.shape(key);
+                // Remove the corresponding emitter if any
+                if let Some(emitter_key) = shape_ref.emitter_key() {
+                    self.lighthierarchy.remove_emitter(emitter_key);
+                }
+                break;
+            }
+        }
+        if let Some(key) = shape_key {
+            self.kdtree.remove_shape(key);
+            self.invalid_acceleration = true;
+            self.valid = false;
+        } else {
+            error!("Failed removing shape, no matching configuration id found")
+        }
     }
 
     pub fn replace_emitter(&mut self, config_id: TnkiConfigId, new_config: EmitterConfig) {
@@ -268,6 +305,22 @@ impl Scene {
             }
         }
         error!("Failed replacing emitter, no matching configuration id found")
+    }
+
+    pub fn remove_emitter(&mut self, config_id: TnkiConfigId) {
+        let mut emitter_key = None;
+        for (key, emitter) in self.lighthierarchy.emitters() {
+            if emitter.config_id() == config_id {
+                emitter_key = Some(key);
+                break;
+            }
+        }
+        if let Some(key) = emitter_key {
+            self.lighthierarchy.remove_emitter(key);
+        } else {
+            error!("Failed removing emitter, no matching configuration id found")
+        }
+        self.valid = self.valid && !self.lighthierarchy.emitters().is_empty();
     }
 
     pub fn replace_environment(
@@ -299,12 +352,12 @@ impl Scene {
         error!("Failed replacing environment emitter, no matching configuration id found");
     }
 
-    pub fn invalid(&self) -> bool {
-        self.invalid
+    pub fn valid(&self) -> bool {
+        self.valid
     }
 
-    pub fn set_invalid(&mut self, invalid: bool) {
-        self.invalid = invalid;
+    pub fn invalid_acceleration(&self) -> bool {
+        self.invalid_acceleration
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
@@ -330,10 +383,6 @@ impl Scene {
     pub fn shapes(&self) -> &ShapeSlab {
         self.kdtree.shapes()
     }
-
-    pub fn filename(&self) -> &PathBuf {
-        &self.filename
-    }
 }
 
 impl Debug for Scene {
@@ -355,7 +404,7 @@ impl Debug for Scene {
 #[cfg(feature = "gui")]
 mod gui {
     use super::*;
-    use crate::base::configparsing::{ui::ConfigurableUi, TnkiConfigId};
+    use crate::base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId};
     use crate::emitters::{ConstantEmitterConfig, EnvironmentEmitterConfig, PointEmitterConfig};
     use crate::shapes::{CubeConfig, RectangleConfig, SphereConfig, TriangleMeshConfig};
 
@@ -409,8 +458,9 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) {
             let mut open_window = self.scene_ui_state.shape_creation.is_some();
-            egui::Window::new("Add Shape")
+            egui::Window::new("Shape Creation")
                 .resizable(true)
+                .scroll(true)
                 .open(&mut open_window)
                 .show(ctx, |ui| {
                     if let Some(shape_config) = self.scene_ui_state.shape_creation.as_mut() {
@@ -518,8 +568,9 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) {
             let mut open_window = self.scene_ui_state.emitter_creation.is_some();
-            egui::Window::new("Add Emitter")
+            egui::Window::new("Emitter Creation")
                 .resizable(true)
+                .scroll(true)
                 .open(&mut open_window)
                 .show(ctx, |ui| {
                     // Check if an environment map is already present
@@ -657,7 +708,7 @@ mod gui {
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
                     Panel::Integrator,
-                    "∑ Integrator",
+                    "∫ Integrator",
                 );
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
@@ -694,11 +745,35 @@ mod gui {
                             self.sensor.configurable_ui(ui, ctx, scene_edits);
                         }
                         Panel::Shapes => {
-                            for shape_config in &mut self.shape.iter_mut() {
-                                shape_config.configurable_ui(ui, ctx, scene_edits);
+                            // We make the reasonable assumption than only one shape can be removed per frame
+                            let mut shape_to_delete = None;
+                            for (shape_idx, shape_config) in &mut self.shape.iter_mut().enumerate()
+                            {
+                                ui.horizontal(|ui| {
+                                    if ui
+                                        .add(
+                                            egui::Button::new("🗑")
+                                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                        )
+                                        .clicked()
+                                    {
+                                        let shape_id = shape_config.id();
+                                        scene_edits.insert(
+                                            shape_id,
+                                            Box::new(|scene, config_id| {
+                                                scene.remove_shape(config_id)
+                                            }),
+                                        );
+                                        shape_to_delete = Some(shape_idx);
+                                    }
+                                    shape_config.configurable_ui(ui, ctx, scene_edits);
+                                });
                                 ui.separator();
                             }
-                            if ui.button("➕").on_hover_text("Add a new Shape").clicked()
+                            if let Some(shape_idx) = shape_to_delete {
+                                self.shape.remove(shape_idx);
+                            }
+                            if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
                                 && self.scene_ui_state.shape_creation.is_none()
                             {
                                 self.scene_ui_state.shape_creation =
@@ -707,11 +782,40 @@ mod gui {
                         }
                         Panel::Emitters => {
                             if let Some(emitters) = self.emitter.as_mut() {
-                                for emitter_config in &mut emitters.iter_mut() {
-                                    emitter_config.configurable_ui(ui, ctx, scene_edits);
+                                // We make the reasonable assumption than only one emitter can be removed per frame
+                                let mut emitter_to_delete = None;
+                                for (emitter_idx, emitter_config) in
+                                    &mut emitters.iter_mut().enumerate()
+                                {
+                                    ui.horizontal(|ui| {
+                                        if ui
+                                            .add(
+                                                egui::Button::new("🗑").text_color(
+                                                    egui::Color32::from_rgb(200, 100, 100),
+                                                ),
+                                            )
+                                            .clicked()
+                                        {
+                                            let emitter_id = emitter_config.id();
+                                            scene_edits.insert(
+                                                emitter_id,
+                                                Box::new(|scene, config_id| {
+                                                    scene.remove_emitter(config_id)
+                                                }),
+                                            );
+                                            emitter_to_delete = Some(emitter_idx);
+                                        }
+                                        emitter_config.configurable_ui(ui, ctx, scene_edits);
+                                    });
                                     ui.separator();
                                 }
-                                if ui.button("➕").on_hover_text("Add a new Emitter").clicked()
+                                if let Some(emitter_idx) = emitter_to_delete {
+                                    emitters.remove(emitter_idx);
+                                }
+                                if ui
+                                    .button("➕ 💡")
+                                    .on_hover_text("Add a new Emitter")
+                                    .clicked()
                                     && self.scene_ui_state.emitter_creation.is_none()
                                 {
                                     self.scene_ui_state.emitter_creation =

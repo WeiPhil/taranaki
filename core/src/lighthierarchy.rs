@@ -94,6 +94,22 @@ impl LightHierarchy {
         emitter_key
     }
 
+    /// Removes an emitter from the light hierarchy
+    pub fn remove_emitter(&mut self, emitter_key: EmitterKey) {
+        self.emitters.remove(emitter_key);
+        if let Some(key) = self.env_emitter {
+            if key == emitter_key {
+                self.env_emitter = None;
+            }
+        }
+        self.emitter_keys.remove(
+            self.emitter_keys
+                .iter()
+                .position(|x| *x == emitter_key)
+                .unwrap(),
+        );
+    }
+
     /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
     pub fn build(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
         self.set_environment_emitter();

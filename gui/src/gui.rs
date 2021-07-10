@@ -41,13 +41,10 @@ impl Gui {
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
         executor: ThreadPool,
     ) -> Self {
-        let mut scene_editor = SceneEditor::new(event_loop_proxy.clone());
+        let scene_editor = SceneEditor::new(event_loop_proxy.clone());
         let active_render_job = queued_render_jobs
             .pop()
             .map(|job| ActiveRenderJob::new(job));
-        if let Some(active) = &active_render_job {
-            scene_editor.set_active_render_job(&active)
-        }
 
         // Creates the frame that will display our render
         let render_frame = RenderFrame::new(&display);
@@ -55,7 +52,7 @@ impl Gui {
         // Setting up egui
         let egui = egui_glium::EguiGlium::new(&display);
         let mut new_style = (*egui.ctx().style()).clone();
-        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0); 
         egui.ctx().set_style(new_style);
 
         Gui {
@@ -98,7 +95,7 @@ impl Gui {
         self.update_render_progress();
 
         self.active_render_job = self.scene_editor.update(
-            self.egui.ctx(),
+            &self.egui.ctx().clone(),
             self.active_render_job.take(),
             &mut self.render_frame,
             &self.executor,
@@ -225,17 +222,25 @@ impl Gui {
                     ui.vertical_centered(|ui| {
                         ui.heading("📺 Scene Render");
                         ui.separator();
-                        ui.vertical_centered_justified(|ui| {
-                            ui.vertical_centered_justified(|ui| {
-                                ui.set_enabled(!is_job_running && self.active_render_job.is_some() && !self.preview_mode());
-                                if ui.button("▶ Start").on_disabled_hover_text("A render job is already running").clicked() {
-                                    // Clear film and set preview mode off
-                                    if let Some(active) = self.active_render_job.as_mut(){
+                        ui.vertical_centered_justified(|ui| { 
+                            let valid_scene = self
+                                .active_render_job
+                                .as_ref()
+                                .map_or(false, |active| active.job.scene().valid());
 
-                                        if let Some(render_job) = active.try_job_mut(){
+                            if !valid_scene {
+                                ui.colored_label(egui::Color32::from_rgb(200, 100, 100),"🔨 Invalid Scene! 🔨").on_hover_text("You need at least one emitter and a shape");
+                            }
+                            ui.scope(|ui| {
+                                ui.set_enabled(!is_job_running && valid_scene && !self.preview_mode());
+                                if ui.button("▶ Start").on_disabled_hover_text("A render job is already running or the scene is invalid").clicked()
+                                {
+                                    // Clear film and set preview mode off
+                                    if let Some(active) = self.active_render_job.as_mut() {
+                                        if let Some(render_job) = active.try_job_mut() {
                                             render_job.set_preview_mode(None);
                                             render_job.film_mut().clear();
-                                        }else{
+                                        } else {
                                             error!("Could not clear the film : there are more than one reference to the active job!");
                                         }
 
@@ -249,11 +254,15 @@ impl Gui {
                                             render_job.set_should_stop(false);
                                             match renderer::render(render_job, Some(sender)) {
                                                 Ok(RenderSuccess) => {
-                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd(true)).ok();
+                                                    event_loop_proxy
+                                                        .send_event(TnkiEvent::RenderJobEnd(true))
+                                                        .ok();
                                                 }
                                                 Err(RenderError::Interrupted) => {
                                                     warn!("The render was interrupted");
-                                                    event_loop_proxy.send_event(TnkiEvent::RenderJobEnd(true)).ok();
+                                                    event_loop_proxy
+                                                        .send_event(TnkiEvent::RenderJobEnd(true))
+                                                        .ok();
                                                 }
                                             }
                                         });
@@ -261,7 +270,7 @@ impl Gui {
                                     }
                                 }
                             });
-                            ui.vertical_centered_justified(|ui| {
+                            ui.scope(|ui| {
                                 ui.set_enabled(is_job_running);
                                 if ui.button("⏹ Stop").clicked() {
                                     // In very rare cases one might kill a job while a texture has not be processed
@@ -272,7 +281,7 @@ impl Gui {
                                     }else if let Some(active) = self.active_render_job.as_mut() {
                                         active.job.set_should_stop(true);
                                     }
-                                }
+                                } 
                             });
                         });
                     });
@@ -305,7 +314,7 @@ impl Gui {
                                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                                 );
                             }
-                            
+    
                             if is_job_running{
                                 ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
                             }else{
@@ -316,7 +325,6 @@ impl Gui {
                                     ui.label(format!("✅ Rendered in {}s", elapsed_time));
                                 }
                             }
-                            
                         }
                     });
                 });
@@ -561,9 +569,7 @@ impl Gui {
         if let Some(active) = self.active_render_job.take() {
             self.queued_render_jobs.push(active.unwrap_render_job());
         }
-
-        self.scene_editor
-            .set_active_render_job(&new_active_render_job);
+ 
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
     }
@@ -571,14 +577,12 @@ impl Gui {
     pub fn remove_active_render_job(&mut self) {
         let queued_render_job = self.queued_render_jobs.pop();
 
-        // Simply take it to remove it
+        // Simply take the active job to remove it
         self.active_render_job.take();
 
         // And replace it with the next render job from the queue if available
         if let Some(render_job) = queued_render_job {
-            let new_active_render_job = ActiveRenderJob::new(render_job);
-            self.scene_editor
-                .set_active_render_job(&new_active_render_job);
+            let new_active_render_job = ActiveRenderJob::new(render_job); 
             self.active_render_job = Some(new_active_render_job);
         }
     }
@@ -589,9 +593,7 @@ impl Gui {
         if let Some(active) = self.active_render_job.take() {
             self.queued_render_jobs.push(active.unwrap_render_job());
         }
-
-        self.scene_editor
-            .set_active_render_job(&new_active_render_job);
+ 
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
     }

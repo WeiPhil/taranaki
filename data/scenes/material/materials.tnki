@@ -12,14 +12,14 @@ max_depth = 5
 
 [sensor]
 type = "perspective"
-to_world = [{ type = "lookat", origin = [20, 7, 10], target = [0.5, 0.5, -1], up = [0.0, 1.0, 0.0] }]
+to_world = [{ type="lookat", origin=[20, 7, 10], target=[0.5, 0.5, -1], up=[0.0, 1.0, 0.0] }]
 fov = 30
 
   [sensor.film]
   width = 960
   height = 540
-  # [sensor.film.crop_region]                                                                                                                                                                                                                                                  
-# min = [340, 120]                                                                                                                                                                                                                                                  
+  # [sensor.film.crop_region]                                                                                                                                                                                                                                                        
+# min = [340, 120]                                                                                                                                                                                                                                                        
 # max = [550, 300]
 
 [[shape]]
@@ -39,11 +39,19 @@ type = "sphere"
   type = "roughconductor"
   eta = [0.27732, 0.332, 0.47732]
   kappa = [2.4278, 0.41, 0.4]
-  alpha = [0.1,0.05]
+  alpha = [0.1, 0.05]
 
 [[shape]]
 type = "sphere"
-to_world = [{ type = "translation", translate = [2.0, 0, -2.0] }]
+to_world = [
+  { type="translation", translate=[2.0, 0, -2.0] },
+  { type="raw", matrix=[
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+  ] },
+]
 
   [shape.bsdf]
   type = "dielectric"
@@ -51,13 +59,13 @@ to_world = [{ type = "translation", translate = [2.0, 0, -2.0] }]
 [[shape]]
 type = "rectangle"
 to_world = [
-  { type = "rotation", axis = [1, 0, 0], angle = 30.0 },
-  { type = "translation", translate = [3, 6.90386, 0] },
+  { type="rotation", axis=[1, 0, 0], angle=30.0 },
+  { type="translation", translate=[3, 6.90386, 0] },
 ]
 
 [[shape]]
 type = "sphere"
-to_world = [{ type = "translation", translate = [-2.0, 0, -3.0] }]
+to_world = [{ type="translation", translate=[-2.0, 0, -3.0] }]
 
   [shape.bsdf]
   type = "diffuse"
@@ -66,7 +74,7 @@ to_world = [{ type = "translation", translate = [-2.0, 0, -3.0] }]
 
 [[shape]]
 type = "cube"
-to_world = [{ type = "translation", translate = [1.0, 0, -6.0] }]
+to_world = [{ type="translation", translate=[1.0, 0, -6.0] }]
 
   [shape.bsdf]
   type = "conductor"
@@ -75,7 +83,7 @@ to_world = [{ type = "translation", translate = [1.0, 0, -6.0] }]
 
 [[shape]]
 type = "cube"
-to_world = [{ type = "translation", translate = [-4.0, 0, 1.0] }]
+to_world = [{ type="translation", translate=[-4.0, 0, 1.0] }]
 
   [shape.bsdf]
   type = "roughplastic"
@@ -85,8 +93,8 @@ to_world = [{ type = "translation", translate = [-4.0, 0, 1.0] }]
 [[shape]]
 type = "rectangle"
 to_world = [
-  { type = "rotation", axis = [1, 0, 0], angle = 30.0 },
-  { type = "translation", translate = [3, 6.90386, 0] },
+  { type="rotation", axis=[1, 0, 0], angle=30.0 },
+  { type="translation", translate=[3, 6.90386, 0] },
 ]
 
   [shape.bsdf]
@@ -100,8 +108,8 @@ to_world = [
 [[shape]]
 type = "rectangle"
 to_world = [
-  { type = "rotation", axis = [1, 0, 0], angle = -60.0 },
-  { type = "translation", translate = [0, 5.90386, -20] },
+  { type="rotation", axis=[1, 0, 0], angle=-60.0 },
+  { type="translation", translate=[0, 5.90386, -20] },
 ]
 
   [shape.bsdf]

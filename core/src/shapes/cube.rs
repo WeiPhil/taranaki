@@ -136,6 +136,10 @@ impl ShapePlugin for Cube {
         self.0.is_emitter()
     }
 
+    fn emitter_key(&self) -> Option<EmitterKey> {
+        self.0.emitter_key()
+    }
+
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
         self.0.emitter(scene)
     }

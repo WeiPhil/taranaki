@@ -5,18 +5,18 @@ use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
-        logger::{self, warn},
+        logger::{self, error, warn},
     },
     film::BLOCK_SIZE,
     renderer::{self},
-    renderjob::ActiveRenderJob,
-    scene::SceneEdit,
+    renderjob::{ActiveRenderJob, RenderJob},
+    scene::{SceneConfig, SceneEdit},
 };
 
 use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
 
 pub struct SceneEditor {
-    scene_config_text: String,
+    raw_scene_config_text: Option<String>,
     editor_visible: bool,
     detached: bool,
     preview_mode: bool,
@@ -31,7 +31,7 @@ impl SceneEditor {
         SceneEditor {
             editor_visible: false,
             detached: false,
-            scene_config_text: String::from("Load a scene to edit it"),
+            raw_scene_config_text: None,
             preview_mode: false,
             preview_steps: 3,
             auto_rebuild: false,
@@ -46,10 +46,6 @@ impl SceneEditor {
 
     pub fn set_visible(&mut self, visible: bool) {
         self.editor_visible = visible;
-    }
-
-    pub fn set_active_render_job(&mut self, active_render_job: &ActiveRenderJob) {
-        self.scene_config_text = toml::to_string_pretty(active_render_job.scene_config()).unwrap();
     }
 
     pub fn scene_edits_mut(&mut self) -> &mut HashMap<TnkiConfigId, SceneEdit> {
@@ -72,6 +68,99 @@ impl SceneEditor {
         }
     }
 
+    pub fn update_raw_scene_editor(
+        ctx: &egui::CtxRef,
+        raw_scene_config_text: &mut Option<String>,
+        event_loop_proxy: &EventLoopProxy<TnkiEvent>,
+        active_render_job: &mut Option<ActiveRenderJob>,
+    ) {
+        let mut some_raw_scene = raw_scene_config_text.is_some();
+        egui::Window::new("📝 Raw Scene Editor")
+            .open(&mut some_raw_scene)
+            .resizable(true)
+            .scroll(true)
+            .default_height(700.0)
+            .show(ctx, |ui| {
+                ui.vertical(|ui| {
+                    ui.label("Here you can edit the current scene manually.\nHowever, note that, when the changes are applied, the scene is entirely reloaded and will replace the active one.");
+                    ui.separator();
+                    egui::ScrollArea::from_max_height(500.0).show(ui, |ui| {
+                        let raw_scene_editable_string = raw_scene_config_text.as_mut().unwrap();
+                        let num_lines = raw_scene_editable_string.lines().count();
+                        ui.horizontal(|ui|{
+                            let available_width = ui.available_width();
+                            if num_lines > 1000{
+                                ui.set_width(35.0);
+                            }else{
+                                ui.set_width(30.0);
+                            }
+                            ui.with_layout(egui::Layout::top_down(egui::Align::Max),|ui| { 
+                                ui.add_space(3.0);
+                                (0..num_lines).for_each(|idx| { 
+                                    ui.monospace(format!("{}",idx+1));
+                                    // That trick works up to approximately 10000 lines only
+                                    ui.add_space(-4.8575);
+                                }); 
+                            });
+                            ui.set_width(available_width-45.0);
+                            ui.vertical_centered_justified(|ui| {
+                                ui.text_edit_multiline(raw_scene_config_text.as_mut().unwrap());
+                            }); 
+                        });
+                    });
+                    ui.separator();
+                    ui.vertical_centered_justified(|ui| {
+                        let mut valid_config = true;
+                        if let Err(error) = toml::from_str::<SceneConfig>(raw_scene_config_text.as_ref().unwrap()){
+                            ui.group(|ui|
+                                ui.colored_label(egui::Color32::from_rgb(245, 182, 66), format!("Invalid configuration : {:}",error))
+                            );
+                            valid_config = false;
+                        }
+                        ui.scope(|ui| {
+                            ui.set_enabled(valid_config);
+                            if ui
+                                .add(egui::Button::new("✔ Ok").text_color(egui::Color32::from_rgb(65, 150, 60)))
+                                .on_disabled_hover_text("Invalid Configuration")
+                                .clicked()
+                            {
+                                match toml::from_str::<SceneConfig>(&raw_scene_config_text.take().unwrap()) {
+                                    Ok(mut scene_config) => {
+                                        let active = active_render_job.take().unwrap();
+                                        active.job.set_should_stop(true);
+                        
+                                        scene_config.filename = active.job.scene_filename.clone();
+                                        let output_filename = active.job.output_filename.clone();
+                                        // Simply load a new job and remove the active job
+                                        event_loop_proxy
+                                            .send_event(TnkiEvent::AddRenderJob(Box::new(
+                                                RenderJob::new_from_config(scene_config, output_filename, false),
+                                            )))
+                                            .ok();
+                                    }
+                                    Err(error) => {
+                                        error!("{:}", error)
+                                    }
+                                };
+                            }
+                        });
+                        if ui
+                            .add(
+                                egui::Button::new("✖ Cancel")
+                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                            )
+                            .clicked()
+                        {
+                            raw_scene_config_text.take();
+                        }
+                    });
+                });
+            });
+        if !some_raw_scene {
+            raw_scene_config_text.take();
+        }
+    }
+
     pub fn update(
         &mut self,
         ctx: &egui::CtxRef,
@@ -81,7 +170,6 @@ impl SceneEditor {
         render_progress: &mut usize,
     ) -> Option<ActiveRenderJob> {
         let attached = !self.detached;
-        let editor_text = &mut self.scene_config_text;
         let editor_visible = &mut self.editor_visible;
         let detached = &mut self.detached;
         let preview_mode = &mut self.preview_mode;
@@ -89,6 +177,7 @@ impl SceneEditor {
         let scene_edits = &mut self.scene_edits;
         let event_loop_proxy = &self.event_loop_proxy;
         let preview_steps = &mut self.preview_steps;
+        let raw_scene_config_text = &mut self.raw_scene_config_text;
 
         let mut editor_content = |ui: &mut egui::Ui| {
             ui.vertical(|ui| {
@@ -150,47 +239,42 @@ impl SceneEditor {
                 }
             });
 
-            if let Some(active) = active_render_job.as_ref() {
-                if active.job.scene().invalid() {
-                    if !*auto_rebuild {
-                        ui.vertical_centered_justified(|ui| {
-                            if ui
-                                .add(
-                                    egui::Button::new("🔨 Invalid Scene! Click to rebuild 🔨")
-                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                )
-                                .clicked()
-                            {
-                                scene_edits.insert(
-                                    TnkiConfigId::invalid(),
-                                    Box::new(move |scene, _| scene.rebuild_acceleration()),
-                                );
-                            }
-                        });
-                    } else {
-                        scene_edits.insert(
-                            TnkiConfigId::invalid(),
-                            Box::new(move |scene, _| scene.rebuild_acceleration()),
-                        );
-                    }
-                }
-            }
-
             ui.vertical_centered_justified(|ui| {
                 // Reserve space for the detach button in attached mode
                 if attached {
                     ui.set_max_height(ui.available_size().y - 45.0);
                 }
-                egui::CollapsingHeader::new("Scene Configuration File").show(ui, |ui| {
-                    egui::ScrollArea::auto_sized().show(ui, |ui| {
-                        ui.add(
-                            egui::TextEdit::multiline(editor_text)
-                                .code_editor()
-                                .lock_focus(true),
-                        );
-                    });
-                });
-                if let Some(active) = &mut active_render_job {
+
+                if let Some(active) = active_render_job.as_mut() {
+                    if ui.button("📝 Raw Scene Editor").clicked() {
+                        *raw_scene_config_text =
+                            Some(toml::to_string_pretty(active.scene_config()).unwrap());
+                    }
+
+                    if active.job.scene().invalid_acceleration() {
+                        if !*auto_rebuild {
+                            ui.vertical_centered_justified(|ui| {
+                                if ui
+                                    .add(
+                                        egui::Button::new("🔨 Invalid Scene! Click to rebuild 🔨")
+                                            .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                    )
+                                    .clicked()
+                                {
+                                    scene_edits.insert(
+                                        TnkiConfigId::invalid(),
+                                        Box::new(move |scene, _| scene.rebuild_acceleration()),
+                                    );
+                                }
+                            });
+                        } else {
+                            scene_edits.insert(
+                                TnkiConfigId::invalid(),
+                                Box::new(move |scene, _| scene.rebuild_acceleration()),
+                            );
+                        }
+                    }
+
                     active.configurable_ui(ui, ctx, scene_edits);
                 }
             })
@@ -248,7 +332,7 @@ impl SceneEditor {
         if let Some(active) = &mut active_render_job {
             // If in preview mode and there were changes, stop the previous job
             // and update the scene while clearing the film
-            if self.preview_mode && !self.scene_edits.is_empty() {
+            if self.preview_mode && !self.scene_edits.is_empty() && active.job.scene().valid() {
                 active.job.set_should_stop(true);
 
                 if let Some(job) = active.try_job_mut() {
@@ -270,8 +354,8 @@ impl SceneEditor {
                     });
                 }
             }
-            if !self.preview_mode && !self.scene_edits.is_empty() {
-                // If not in preview mode also apply the changes to the scene if possible
+            if (!self.preview_mode || !active.job.scene().valid()) && !self.scene_edits.is_empty() {
+                // If not in preview mode or the scene is currently invalid also apply the changes to the scene if possible
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
                         job.scene_edit(scene_edit, config_id)
@@ -280,6 +364,14 @@ impl SceneEditor {
                 }
             }
         }
+        // The raw scene editor window
+        Self::update_raw_scene_editor(
+            ctx,
+            raw_scene_config_text,
+            &self.event_loop_proxy,
+            &mut active_render_job,
+        );
+
         active_render_job
     }
 }

@@ -1,8 +1,4 @@
-use std::{
-    env, fs,
-    path::{Path, PathBuf},
-    sync::Once,
-};
+use std::{env, fs, path::PathBuf, sync::Once};
 
 use crate::{
     emitters::{Emitter, EmitterConfig},
@@ -35,11 +31,11 @@ impl SceneParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn parse_scene_from_file(filename: &Path) -> (Scene, SceneConfig) {
-        info!("Loading scene from {:?}..", &filename);
+    pub fn parse_scene_from_file(filename: PathBuf) -> (Scene, SceneConfig) {
+        info!("Loading scene from {:}..", filename.display());
 
         let toml_string =
-            fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
+            fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
 
         // This is a (dirty) safety measure to ensure we never parse a scene config from two different directories
         // It essentially emulates a mutex on the set_current_dir function call
@@ -57,8 +53,10 @@ impl SceneParser {
         .expect("Could not set new working directory");
 
         let mut scene_config: SceneConfig = toml::from_str(&toml_string).unwrap();
+        // Set filename of the scene that created this config
+        scene_config.filename = filename;
 
-        let scene = Scene::new(&mut scene_config, filename.to_path_buf());
+        let scene = Scene::new(&mut scene_config);
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
@@ -79,11 +77,11 @@ impl SceneParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn parse_multi_scene_from_file(filename: &Path) -> Vec<Scene> {
-        info!("Loading multiple scenes from {:?}..", &filename);
+    pub fn parse_multi_scene_from_file(filename: PathBuf) -> Vec<Scene> {
+        info!("Loading multiple scenes from {:}..", filename.display());
 
         let toml_string =
-            fs::read_to_string(filename).expect("The specified scene file couldn't be loaded!");
+            fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
 
         // This is a (dirty) safety measure to ensure we never parse a scene config from two different directories
         if env::current_dir().unwrap() != static_working_dir().unwrap() {
@@ -105,7 +103,9 @@ impl SceneParser {
             toml::from_str(&toml_string).expect("Couldn't load multiples scenes. The file must describe an array of [[scene]] at the top level.");
 
         for scene_config in &mut multi_scene_config.scene {
-            let scene = Scene::new(scene_config, filename.to_path_buf());
+            let scene = Scene::new(scene_config);
+            // Set filename of the scene that created this config
+            scene_config.filename = filename.clone();
 
             match scene_config.name.as_ref() {
                 "" => info!("Scene loaded!"),

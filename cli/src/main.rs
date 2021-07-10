@@ -17,6 +17,11 @@ fn main() {
 
     info!("Running in CLI mode");
 
+    if !render_job.scene().valid() {
+        error!("At least one emitter and shape need to be present in the scene!");
+        return;
+    }
+
     let ctrlhandler_should_stop = render_job.clone_should_stop();
     let end_render_stop = render_job.clone_should_stop();
 

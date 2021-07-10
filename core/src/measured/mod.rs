@@ -24,7 +24,7 @@ pub fn from_material<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Material, D::Error> {
     match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.as_ref() {
+        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
             "bk7" => Ok(Material::Bk7),
             "chrome" => Ok(Material::Chrome),
             "copper" => Ok(Material::Copper),
@@ -54,7 +54,7 @@ pub fn from_optional_material<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Option<Material>, D::Error> {
     match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.as_ref() {
+        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
             "bk7" => Ok(Some(Material::Bk7)),
             "chrome" => Ok(Some(Material::Chrome)),
             "copper" => Ok(Some(Material::Copper)),

@@ -258,7 +258,7 @@ fn from_normal_map_strategy<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<NormalMapStrategy, D::Error> {
     match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.as_ref() {
+        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
             "auto" => Ok(NormalMapStrategy::Auto),
             "unaltered" => Ok(NormalMapStrategy::Unaltered),
             "flip" => Ok(NormalMapStrategy::Flip),

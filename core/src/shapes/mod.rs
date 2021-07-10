@@ -77,6 +77,9 @@ pub trait ShapePlugin {
     /// Is this an emitter ?
     fn is_emitter(&self) -> bool;
 
+    /// The emitter reference key if any
+    fn emitter_key(&self) -> Option<EmitterKey>;
+
     /// Returns a reference to the associated emitter or None if none are associated
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter>;
 
@@ -177,6 +180,16 @@ impl ShapePlugin for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.is_emitter(),
             ShapeRef::Cube(shape) => shape.is_emitter(),
             ShapeRef::Instance(shape) => shape.is_emitter(),
+        }
+    }
+
+    fn emitter_key(&self) -> Option<EmitterKey> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.emitter_key(),
+            ShapeRef::Sphere(shape) => shape.emitter_key(),
+            ShapeRef::Rectangle(shape) => shape.emitter_key(),
+            ShapeRef::Cube(shape) => shape.emitter_key(),
+            ShapeRef::Instance(shape) => shape.emitter_key(),
         }
     }
 

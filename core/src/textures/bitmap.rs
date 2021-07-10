@@ -35,9 +35,26 @@ gen_struct_config!(BitmapConfig for Bitmap, {
 });
 
 impl Bitmap {
-    /// Create a new constant texture with the given color
+    /// Create a new bitmap texture from the given configuration file
     pub fn new(config: BitmapConfig) -> Bitmap {
-        let bitmap = BitmapStorage::load_from_file(&config.filename, config.format);
+        let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
+            Ok(bitmap) => bitmap,
+            Err(error) => {
+                error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
+                let mut bitmap = BitmapStorage::from_float3(
+                    vec![Vector3f::zeros()],
+                    Vector2s::new(1, 1),
+                    DataFormat::Raw3,
+                );
+                bitmap.convert_into(config.format);
+                return Bitmap {
+                    bitmap,
+                    transform: config.transform.into(),
+                    mean: Vector3f::new(1.0, 1.0, 1.0),
+                    rescale: config.rescale,
+                };
+            }
+        };
         let mean = bitmap
             .data()
             .chunks_exact(3)

@@ -111,7 +111,7 @@ fn mipmap_construction() {
     let mut filename = root_path.clone();
     filename.push("tests/data/test_ibl.hdr");
 
-    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb).unwrap();
 
     let mipmap = Mipmap::new(&bitmap, true);
 
@@ -159,7 +159,7 @@ fn level_normalization() {
     let mut filename = root_path.clone();
     filename.push("tests/data/test_ibl.hdr");
 
-    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Auto);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Auto).unwrap();
 
     let mipmap = Mipmap::new(&bitmap, true);
 

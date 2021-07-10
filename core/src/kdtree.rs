@@ -334,6 +334,18 @@ impl KdTree {
         (&mut self.shapes, &mut self.shape_keys)
     }
 
+    /// Removes a shape from the kdtree given its shape key
+    pub fn remove_shape(&mut self, shape_key: ShapeKey) {
+        self.shapes.remove(shape_key);
+        self.shape_keys.remove(
+            self.shape_keys
+                .iter()
+                .position(|x| *x == shape_key)
+                .unwrap(),
+        );
+        // self.rebuild()
+    }
+
     /// Returns the bbox of the top node, i.e. the boundaries of the scene
     pub fn bbox(&self) -> Option<Bbox3f> {
         self.bbox.clone()
@@ -391,6 +403,10 @@ impl KdTree {
             self.shape_offsets.last().unwrap(),
             self.shapes.len()
         );
+        if self.shapes.is_empty() {
+            warn!("Can't build an empty acceleration data-structure!");
+            return;
+        }
 
         let build_time = Instant::now();
 

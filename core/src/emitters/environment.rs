@@ -248,7 +248,7 @@ mod gui {
                             let response = ui.text_edit_singleline(&mut filename_str);
                             self.filename = std::path::PathBuf::from(filename_str);
                             if response.lost_focus() && self.filename.exists() {
-                                update_parent = true
+                                update_parent = true;
                             } else if !self.filename.exists() {
                                 ui.indent(format!("filename_env_{:?}", self.id), |ui| {
                                     ui.colored_label(

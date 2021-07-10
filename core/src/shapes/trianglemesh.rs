@@ -478,6 +478,10 @@ impl ShapePlugin for TriangleMesh {
         self.emitter.is_some()
     }
 
+    fn emitter_key(&self) -> Option<EmitterKey> {
+        self.emitter
+    }
+
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
         self.emitter.map(|key| scene.emitter(key))
     }

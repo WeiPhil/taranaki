@@ -11,21 +11,6 @@ use serde::de;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-/// This allows a more intuitive 4x4 matrices deserialisation in scene files
-pub fn rows<'de, D>(deserializer: D) -> Result<Matrix4f, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let s: [[Float; 4]; 4] = Deserialize::deserialize(deserializer)?;
-    // do better hex decoding than this
-    Ok(Matrix4f::from_rows(&[
-        s[0].into(),
-        s[1].into(),
-        s[2].into(),
-        s[3].into(),
-    ]))
-}
-
 /// This specialized deserializer can both handle generic TextureConfigs as well as
 /// a reflectance spectra which is converted to a constant textures
 pub fn texture_or_reflectance_spectrum<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
@@ -255,4 +240,32 @@ pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ve
             ))
         }
     })
+}
+
+/// This allows a more intuitive 4x4 matrices deserialisation in scene files
+pub fn matrix_4x4<'de, D>(deserializer: D) -> Result<Matrix4f, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Matrix4x4 {
+        ArrayOfArray([[Float; 4]; 4]),
+        Array([Float; 16]),
+    }
+
+    let res: Result<Matrix4x4, _> = Deserialize::deserialize(deserializer);
+
+    let matrix = match res {
+        Ok(Matrix4x4::ArrayOfArray(array_of_arrays)) => {
+            Matrix4f::from_iterator(array_of_arrays.iter().flat_map(|a| a.to_vec()))
+        }
+        Ok(Matrix4x4::Array(array)) => Matrix4f::from_iterator(array.to_vec().into_iter()),
+        Err(_) => {
+            return Err(de::Error::custom(
+                "Expected a 4x4 matrix as a vector of arrays or a single array in row major",
+            ))
+        }
+    };
+    Ok(matrix)
 }

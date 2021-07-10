@@ -14,7 +14,7 @@ mod transform3 {
     };
 
     use crate::{
-        base::configparsing::variants::{array3f_or_float, rows},
+        base::configparsing::variants::{array3f_or_float, matrix_4x4},
         base::ray::Ray,
         base::Float,
         base::{
@@ -333,7 +333,7 @@ mod transform3 {
 
     // A raw matrix
     gen_struct_config!(RawMatrixConfig, {
-        #[serde(deserialize_with = "rows")]
+        #[serde(deserialize_with = "matrix_4x4")]
         matrix : Matrix4f where "default_matrix" = Matrix4f::identity()
     });
 

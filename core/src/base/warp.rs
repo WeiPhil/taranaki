@@ -230,7 +230,7 @@ fn hierachical_sampling() {
 
     filename.push("tests/data/color_5x7.exr");
 
-    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb).unwrap();
 
     let mut sampler = Sampler::from(Independent::new(IndependentConfig::default()));
 

@@ -1,11 +1,16 @@
 use super::{color, spectrum::Spectrum};
 use crate::base::{vector::*, Float};
 use core::panic;
-use exr::prelude as exrs;
-use exr::prelude::*;
+use exr::{
+    image::SpecificChannels,
+    math::Vec2,
+    prelude::WritableImage,
+    {image::RgbaChannels, prelude as exrs},
+};
 use image::codecs::hdr;
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{
+    error::Error,
     ffi::OsStr,
     fmt::Debug,
     fs::File,
@@ -218,11 +223,15 @@ impl BitmapStorage {
     /// Create a bitmap from an image file and stores it in the given pixel format, the uncompress_gamma flag
     /// indicates wether ldr format should be automatically converted to linear colors if the format allows it
     /// or read as-is, this should usually be set to true.
-    pub fn load_from_file(filename: &Path, data_format: DataFormat) -> BitmapStorage {
+    pub fn load_from_file(
+        filename: &Path,
+        data_format: DataFormat,
+    ) -> Result<BitmapStorage, Box<dyn Error>> {
         // Check if file exists
         if !filename.exists() {
-            error!("The specified image doesn't exist on disk : {:?}", filename);
-            std::process::exit(1);
+            return Err(
+                format!("The specified image doesn't exist on disk : {:?}", filename).into(),
+            );
         }
 
         let one_of_png_gif_jpg_tiff =
@@ -233,22 +242,22 @@ impl BitmapStorage {
             .map(|ext| ext == "exr")
             .unwrap_or(false)
         {
-            BitmapStorage::load_exr(filename, data_format)
+            BitmapStorage::load_exr(filename, data_format)?
         } else if filename.extension().and_then(OsStr::to_str) == Some("hdr") {
-            BitmapStorage::load_hdr(filename, data_format)
+            BitmapStorage::load_hdr(filename, data_format)?
         } else if filename
             .extension()
             .map(one_of_png_gif_jpg_tiff)
             .unwrap_or(false)
         {
-            BitmapStorage::load_png_gif_jpg_tiff(filename, data_format)
+            BitmapStorage::load_png_gif_jpg_tiff(filename, data_format)?
         } else {
             panic!("Unsupported image file format {:#?}!", filename.extension());
         };
 
         info!("Successfully loaded bitmap: {:?}", bitmap);
 
-        bitmap
+        Ok(bitmap)
     }
 
     /// Returns the underlying pixel format in which the data is stored
@@ -640,9 +649,12 @@ impl BitmapStorage {
     /// Only Data formats of size three (or fours if an alpha channel is present) are valid
     /// data formats. If a conversion is needed, e.g. to luminance, the `convert` function should
     /// be used instead after the bitmap was created.
-    fn load_png_gif_jpg_tiff(filename: &Path, mut data_format: DataFormat) -> BitmapStorage {
+    fn load_png_gif_jpg_tiff(
+        filename: &Path,
+        mut data_format: DataFormat,
+    ) -> Result<BitmapStorage, Box<dyn Error>> {
         if data_format == DataFormat::WavelengthSpectrum {
-            panic!("Loading spectral data is not possible using a bitmap!")
+            return Err("Loading spectral data is not possible using a bitmap!".into());
         }
         let file = File::open(filename).expect("Problem opening the image file");
 
@@ -659,7 +671,7 @@ impl BitmapStorage {
         } else if extension == Some("hdr") {
             image::ImageFormat::Hdr
         } else {
-            panic!("Unsupported image file format {:#?}!", extension);
+            return Err(format!("Unsupported image file format {:?}!", extension).into());
         };
 
         let buf = BufReader::new(file);
@@ -720,12 +732,12 @@ impl BitmapStorage {
             })
             .collect();
 
-        BitmapStorage {
+        Ok(BitmapStorage {
             data,
             resolution,
             data_format,
             element_size: data_format.element_size(),
-        }
+        })
     }
 
     /// Writes png, gif, jpg and tiff files to the disk in sRgb
@@ -769,9 +781,12 @@ impl BitmapStorage {
     /// Only Data formats of size three (or fours if an alpha channel is present) are valid
     /// data formats. If a conversion is needed, e.g. to luminance, the `convert` function should
     /// be used instead after the bitmap was created.
-    fn load_exr(filename: &Path, mut data_format: DataFormat) -> BitmapStorage {
+    fn load_exr(
+        filename: &Path,
+        mut data_format: DataFormat,
+    ) -> Result<BitmapStorage, Box<dyn Error>> {
         if data_format == DataFormat::WavelengthSpectrum {
-            panic!("Loading spectral data is not possible using a bitmap!")
+            return Err("Loading spectral data is not possible using a bitmap!".into());
         }
         if let DataFormat::Auto = data_format {
             data_format = DataFormat::Rgb;
@@ -816,12 +831,12 @@ impl BitmapStorage {
         let (data, res) = image.layer_data.channel_data.pixels;
         let resolution = Vector2s::new(res.0, res.1);
 
-        BitmapStorage {
+        Ok(BitmapStorage {
             data,
             resolution,
             data_format,
             element_size: data_format.element_size(),
-        }
+        })
     }
 
     /// Writes an openexr image to the specified filename on disk
@@ -841,7 +856,7 @@ impl BitmapStorage {
                 );
 
                 layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
-                layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
+                layer.attributes.comments = Some(exrs::Text::from("Rendered with Taranaki"));
 
                 exrs::Image::from_layer(layer)
                     .write()
@@ -867,7 +882,7 @@ impl BitmapStorage {
                 );
 
                 layer.attributes.owner = Some(exrs::Text::from("Philippe Weier"));
-                layer.attributes.comments = Some(exrs::Text::from("Rendered in Taranaki"));
+                layer.attributes.comments = Some(exrs::Text::from("Rendered with Taranaki"));
 
                 exrs::Image::from_layer(layer)
                     .write()
@@ -885,9 +900,12 @@ impl BitmapStorage {
     /// data formats, however alpha channels are not supported and simply set to 1.0.
     /// If a conversion is needed, e.g. to luminance, the `convert` function should
     /// be used instead after the bitmap was created.
-    fn load_hdr(filename: &Path, mut data_format: DataFormat) -> BitmapStorage {
+    fn load_hdr(
+        filename: &Path,
+        mut data_format: DataFormat,
+    ) -> Result<BitmapStorage, Box<dyn Error>> {
         if data_format == DataFormat::WavelengthSpectrum {
-            panic!("Loading spectral data is not possible using a bitmap!")
+            return Err("Loading spectral data is not possible using a bitmap!".into());
         }
         if let DataFormat::Auto = data_format {
             data_format = DataFormat::Rgb;
@@ -917,16 +935,16 @@ impl BitmapStorage {
                         1.0,
                     ])
                 }
-                _ => panic!("Unsupported data_format {:?}", data_format),
+                _ => return Err(format!("Unsupported data_format {:?}", data_format).into()),
             }
         }
 
-        BitmapStorage {
+        Ok(BitmapStorage {
             data,
             resolution,
             data_format,
             element_size: data_format.element_size(),
-        }
+        })
     }
 
     /// Writes an hdr image from the specified filename on disk
@@ -979,7 +997,7 @@ pub fn from_data_format<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<DataFormat, D::Error> {
     match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.as_ref() {
+        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
             "auto" => Ok(DataFormat::Auto),
             "rgb" => Ok(DataFormat::Rgb),
             "rgba" => Ok(DataFormat::Rgba),
@@ -1012,7 +1030,7 @@ fn bitmap_at_pos() {
     let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     filename.push("tests/data/color_5x7.exr");
 
-    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb);
+    let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb).unwrap();
 
     assert_eq!(bitmap.float3_at(0, 0), Color3f::new(1.0, 0.0, 0.0));
     assert_eq!(bitmap.float3_at(1, 0), Color3f::new(0.0, 0.0, 0.0));
@@ -1035,7 +1053,7 @@ fn read_write() {
     let mut input_filename = root_path.clone();
     input_filename.push("tests/data/color_5x7.exr");
 
-    let bitmap = BitmapStorage::load_from_file(&input_filename, DataFormat::Rgb);
+    let bitmap = BitmapStorage::load_from_file(&input_filename, DataFormat::Rgb).unwrap();
     let input_data = bitmap.data.clone();
 
     let mut output_filename = root_path.clone();
@@ -1044,7 +1062,7 @@ fn read_write() {
     BitmapStorage::new(bitmap.data, bitmap.resolution, DataFormat::Rgb)
         .write(&output_filename, true);
 
-    let bitmap = BitmapStorage::load_from_file(&output_filename, DataFormat::Auto);
+    let bitmap = BitmapStorage::load_from_file(&output_filename, DataFormat::Auto).unwrap();
     let output_data = bitmap.data.clone();
     std::fs::remove_file(output_filename).expect("Couldn't delete test output file");
     assert_eq!(input_data, output_data);
