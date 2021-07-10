@@ -235,9 +235,7 @@ impl Film {
         for pixel in film_block.data {
             let mut pixel_mutex = self.pixels[running_index].write();
             // In preview mode we use negative weights to indicate temporary values
-            if film_block.preview_steps_left.map_or(false, |steps| {
-                steps == 0 && pixel_mutex.filter_weights < 0.0
-            }) {
+            if pixel_mutex.filter_weights < 0.0 {
                 pixel_mutex.radiance_estimate = pixel.radiance_estimate;
                 pixel_mutex.filter_weights = pixel.filter_weights;
             } else {
@@ -480,33 +478,19 @@ impl<'film> FilmBlock<'film> {
     /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras (1.0 for thinlens/perspective camera)
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
         if self.preview_steps_left.map_or(false, |steps| steps > 0) {
-            let filter_radius = (2 << (self.preview_steps_left.unwrap() + 1)) as Float;
-            // Compute discrete pixel bounds to which samples can contribute to
-            let half_pixel = Vector2f::new(0.5, 0.5);
-            let filter_radius = Vector2f::new(filter_radius, filter_radius);
-            let min_bound = pos - half_pixel - filter_radius;
-            let max_bound = pos - half_pixel + filter_radius;
+            // We use a simple box filter and splat the values to the full resolution film
+            let pixel_range = 2 << (self.preview_steps_left.unwrap() + 1);
 
-            let block_bounds = Bbox2i::new(
-                Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),
-                Point2i::new(
-                    max_bound.x.floor() as Int + 1,
-                    max_bound.y.floor() as Int + 1,
-                ),
-            );
+            let discrete_pixel = Point2i::new(pos.x as Int, pos.y as Int);
 
-            // Clip to the block bounds
-            let pos_bbox = block_bounds.intersect(&self.bounds);
-
-            // Loop over filter support and update pixel values with filtered sample contribution
-            for y in pos_bbox.min.y..pos_bbox.max.y {
-                for x in pos_bbox.min.x..pos_bbox.max.x {
-                    // We use NEGATIVE weights to indicate an invalid pixel buffer
-                    self.add_contribution(
-                        Point2i::new(x, y),
-                        radiance_estimate * sample_weight,
-                        -1.0,
-                    );
+            // Loop over pixel range of current preview step
+            for y in discrete_pixel.y..(discrete_pixel.y + pixel_range) {
+                for x in discrete_pixel.x..(discrete_pixel.x + pixel_range) {
+                    // We use NEGATIVE weights to indicate an invalid pixel buffer that needs to be overwritten
+                    let pos = Point2i::new(x, y);
+                    if self.bounds.contains_exclusive(&pos) {
+                        self.add_contribution(pos, radiance_estimate * sample_weight, -1.0);
+                    }
                 }
             }
         } else {
@@ -757,7 +741,13 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
     ) -> FilmBlock<'sampler> {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Vector2f::new(0.5, 0.5);
-        let filter_radius = Vector2f::new(self.film.filter.radius(), self.film.filter.radius());
+        let filter_radius = if preview_steps_left.map_or(false, |steps| steps > 0) {
+            // We use a simple box filter for the progressive preview steps
+            Vector2f::new(0.5, 0.5)
+        } else {
+            Vector2f::new(self.film.filter.radius(), self.film.filter.radius())
+        };
+
         let min_bound: Vector2f =
             Vector2f::new(pixel_bounds.min.x as Float, pixel_bounds.min.y as Float)
                 - half_pixel

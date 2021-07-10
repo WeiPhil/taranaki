@@ -116,9 +116,9 @@ where
     }
 
     /// Checks if a given point is inside the bbox (including the bounds)
-    pub fn contains_inclusive(&mut self, p: &Point<T, R>) -> bool {
+    pub fn contains_inclusive(&self, p: &Point<T, R>) -> bool {
         for ((min, max), component) in self.min.iter().zip(self.max.iter()).zip(p.iter()) {
-            if component <= min || component >= max {
+            if component < min || component > max {
                 return false;
             }
         }
@@ -126,9 +126,9 @@ where
     }
 
     /// Checks if a given point is inside the bbox (excluding the bounds)
-    pub fn contains_exclusive(&mut self, p: &Point<T, R>) -> bool {
+    pub fn contains_exclusive(&self, p: &Point<T, R>) -> bool {
         for ((min, max), component) in self.min.iter().zip(self.max.iter()).zip(p.iter()) {
-            if component < min || component > max {
+            if component <= min || component >= max {
                 return false;
             }
         }
@@ -284,4 +284,31 @@ fn bbox_intersect() {
     let intersected = Bbox::new(Point2f::new(1.0, 0.5), Point2f::new(10.0, 6.0));
 
     assert_eq!(a.intersect(&b), intersected);
+}
+
+#[test]
+fn bbox_inclustion() {
+    use crate::base::vector::{Point2f, Point2i};
+
+    let a = Bbox::new(Point2f::new(0.0, 0.0), Point2f::new(10.0, 8.0));
+
+    assert!(!a.contains_exclusive(&Point2f::new(0.0, 0.0)));
+    assert!(a.contains_inclusive(&Point2f::new(0.0, 0.0)));
+    assert!(!a.contains_exclusive(&Point2f::new(10.0, 8.0)));
+    assert!(a.contains_inclusive(&Point2f::new(10.0, 8.0)));
+    assert!(a.contains_exclusive(&Point2f::new(0.0004, 5.0)));
+    assert!(a.contains_inclusive(&Point2f::new(0.0004, 5.0)));
+    assert!(a.contains_exclusive(&Point2f::new(9.0, 3.0)));
+    assert!(a.contains_inclusive(&Point2f::new(9.0, 3.0)));
+
+    let a = Bbox::new(Point2i::new(0, 0), Point2i::new(10, 8));
+
+    assert!(!a.contains_exclusive(&Point2i::new(0, 0)));
+    assert!(a.contains_inclusive(&Point2i::new(0, 0)));
+    assert!(!a.contains_exclusive(&Point2i::new(10, 8)));
+    assert!(a.contains_inclusive(&Point2i::new(10, 8)));
+    assert!(a.contains_exclusive(&Point2i::new(1, 5)));
+    assert!(a.contains_inclusive(&Point2i::new(1, 5)));
+    assert!(a.contains_exclusive(&Point2i::new(9, 3)));
+    assert!(a.contains_inclusive(&Point2i::new(9, 3)));
 }
