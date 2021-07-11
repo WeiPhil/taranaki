@@ -129,7 +129,7 @@ impl SceneEditor {
                                         let active = active_render_job.take().unwrap();
                                         active.job.set_should_stop(true);
                         
-                                        scene_config.filename = active.job.scene_filename.clone();
+                                        scene_config.filename = active.scene_filename().clone();
                                         let output_filename = active.job.output_filename.clone();
                                         // Simply load a new job and remove the active job
                                         event_loop_proxy
@@ -256,7 +256,7 @@ impl SceneEditor {
                             ui.vertical_centered_justified(|ui| {
                                 if ui
                                     .add(
-                                        egui::Button::new("🔨 Invalid Scene! Click to rebuild 🔨")
+                                        egui::Button::new("🔨 Invalid Scene : Click to rebuild 🔨")
                                             .text_color(egui::Color32::from_rgb(200, 100, 100)),
                                     )
                                     .clicked()
@@ -273,6 +273,13 @@ impl SceneEditor {
                                 Box::new(move |scene, _| scene.rebuild_acceleration()),
                             );
                         }
+                    }
+                    if !active.job.scene().invalid_acceleration() && !active.job.scene().valid() {
+                        ui.colored_label(
+                            egui::Color32::from_rgb(200, 100, 100),
+                            "🔨 Incomplete Scene 🔨",
+                        )
+                        .on_hover_text("You need at least one emitter and a shape");
                     }
 
                     active.configurable_ui(ui, ctx, scene_edits);
@@ -332,26 +339,29 @@ impl SceneEditor {
         if let Some(active) = &mut active_render_job {
             // If in preview mode and there were changes, stop the previous job
             // and update the scene while clearing the film
-            if self.preview_mode && !self.scene_edits.is_empty() && active.job.scene().valid() {
+            if self.preview_mode && !self.scene_edits.is_empty() {
                 active.job.set_should_stop(true);
 
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
                         job.scene_edit(scene_edit, config_id)
                     }
-                    job.film_mut().clear();
-                    job.update_num_blocks_samples();
-                    job.set_preview_mode(Some(self.preview_steps));
-                    *render_progress = 0;
-                    active.set_running(true);
+                    // Once the scene edits have been applied make sure the scene is still valid
+                    if job.scene().valid(){
+                        job.film_mut().clear();
+                        job.update_num_blocks_samples();
+                        job.set_preview_mode(Some(self.preview_steps));
+                        *render_progress = 0;
+                        active.set_running(true);
 
-                    // Make sure we reset the stop flag
-                    let render_job = active.job.clone();
-                    let sender = active.progress_sender().clone();
-                    executor.spawn_ok(async move {
-                        render_job.set_should_stop(false);
-                        renderer::render(render_job, Some(sender)).ok();
-                    });
+                        let render_job = active.job.clone();
+                        let sender = active.progress_sender().clone();
+                        executor.spawn_ok(async move {
+                            // Make sure we reset the stop flag
+                            render_job.set_should_stop(false);
+                            renderer::render(render_job, Some(sender)).ok();
+                        });
+                    }
                 }
             }
             if (!self.preview_mode || !active.job.scene().valid()) && !self.scene_edits.is_empty() {

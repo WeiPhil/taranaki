@@ -75,6 +75,26 @@ pub struct SceneConfig {
     pub filename: PathBuf,
 }
 
+impl Default for SceneConfig {
+    fn default() -> Self {
+        use crate::integrators::path::PathIntegratorConfig;
+        use crate::samplers::independent::IndependentConfig;
+        use crate::sensors::perspective::PerspectiveConfig;
+
+        SceneConfig {
+            name: String::from("Empty Scene"),
+            shape: Vec::new(),
+            emitter: Some(Vec::new()),
+            sampler: SamplerConfig::Independent(IndependentConfig::default()),
+            integrator: SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
+            sensor: SensorConfig::Perspective(PerspectiveConfig::default()),
+            filename: PathBuf::from("./empty_scene.tnki"),
+            #[cfg(feature = "gui")]
+            scene_ui_state: gui::SceneConfigUiState::default(),
+        }
+    }
+}
+
 /// Structure used to parse multiples scenes in a single file
 #[derive(Deserialize, Serialize, Debug)]
 pub struct MultiSceneConfig {
@@ -185,7 +205,11 @@ impl Scene {
     pub fn init(&mut self) {
         self.kdtree.build();
 
-        let scene_bbox = self.bbox().unwrap();
+        // We provide a default bbox in case the scene is empty
+        let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+            Point3f::new(-1.0, -1.0, -1.0),
+            Point3f::new(1.0, 1.0, 1.0),
+        ));
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
         self.lighthierarchy.build(scene_bbox, scene_center);

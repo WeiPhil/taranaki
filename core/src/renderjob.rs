@@ -21,8 +21,6 @@ use crate::{
 
 #[derive(Debug)]
 pub struct RenderJob {
-    /// Scene filename
-    pub scene_filename: PathBuf,
     /// Ouput path of the render
     pub output_filename: PathBuf,
     /// The scene to render
@@ -45,7 +43,7 @@ impl RenderJob {
         output_filename: PathBuf,
         single_threaded: bool,
     ) -> RenderJob {
-        let (scene, scene_config) = SceneParser::parse_scene_from_file(scene_filename.clone());
+        let (scene, scene_config) = SceneParser::parse_scene_from_file(scene_filename);
 
         // This is only used to get an estimate of the overall progress and should not be used for other purpose
         let num_blocks_samples = (scene
@@ -59,7 +57,6 @@ impl RenderJob {
             * scene.sampler.sample_count() as UInt) as usize;
 
         RenderJob {
-            scene_filename,
             output_filename,
             scene,
             scene_config: Some(scene_config),
@@ -104,7 +101,6 @@ impl RenderJob {
             * scene.sampler.sample_count() as UInt) as usize;
 
         RenderJob {
-            scene_filename: scene_config.filename.clone(),
             output_filename,
             scene,
             scene_config: Some(scene_config),
@@ -240,6 +236,14 @@ impl ActiveRenderJob {
     /// strong reference to the render job. Otherwise, returns None
     pub fn try_job_mut(&mut self) -> Option<&mut RenderJob> {
         Arc::get_mut(&mut self.job)
+    }
+
+    pub fn set_scene_filename(&mut self, scene_filename: PathBuf) {
+        self.scene_config.filename = scene_filename;
+    }
+
+    pub fn scene_filename(&self) -> &PathBuf {
+        &self.scene_config.filename
     }
 
     pub fn progress_receiver(&self) -> &Receiver<ProgressData> {

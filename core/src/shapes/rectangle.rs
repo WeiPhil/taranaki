@@ -19,7 +19,7 @@ use crate::{
 };
 use std::fmt::Debug;
 
-/// A z axis aligned rectangle in [-1,1] x [-1,1]
+/// A [-1,1] x [-1,1] rectangle on the xz plane  
 #[derive(Clone)]
 pub struct Rectangle {
     bsdf: Bsdf,

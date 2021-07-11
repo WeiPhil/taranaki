@@ -1,4 +1,5 @@
 use futures::executor::ThreadPool;
+use taranaki_core::scene::SceneConfig;
 use std::time::{Duration, Instant};
 use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f;
@@ -127,23 +128,42 @@ impl Gui {
             egui::menu::bar(ui, |ui| {
                 ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
                 egui::menu::menu(ui, "File", |ui| {
+                    ui.add_space(1.0);
+                    if ui.button(" 🗋 New Empty Scene ").clicked() { 
+                        self.event_loop_proxy
+                            .send_event(TnkiEvent::AddRenderJob(Box::new(
+                                RenderJob::new_from_config(SceneConfig::default(), "./empty_scene.exr".into(), false)
+                            )))
+                            .ok();
+                    }
                     if ui.button(" 🗁 Open Scene ").clicked() {
                         self.open_scene();
                     }
-                    if ui.button(" 💾 Save As.. ").clicked() {
-                        warn!("TODO: we will need to keep the finished job to save the bitmap");
-                    }
+                    ui.add_space(-3.0);
+                    ui.separator();
+                    ui.add_space(-3.0);
+                    ui.scope(|ui|{
+                        ui.set_enabled(self.active_render_job.is_some());
+                        if ui.button(" 🖹 Save Scene As.. ").clicked() {
+                            self.save_scene();
+                        }
+                        if ui.button(" 🖻 Save Image As.. ").clicked() {
+                            self.save_bitmap();
+                        } 
+                    });
                 });
                 egui::menu::menu(ui, "Tools", |ui| {
+                    ui.set_enabled(self.active_render_job.is_some());
+                     
                     if ui.button(" ✏ Scene Editor ").clicked() {
-                        self.scene_editor.set_visible(true);
-                    }
+                        self.scene_editor.set_visible(!self.scene_editor.visible());
+                    } 
                 });
                 if let Some(active) = self.active_render_job.as_ref() {
                     ui.centered_and_justified(|ui| {
                         ui.label(format!(
                             "Loaded Scene : {}",
-                            active.job.scene_filename.display()
+                            active.scene_filename().display()
                         ));
                     });
                 }
@@ -169,37 +189,39 @@ impl Gui {
                     egui::ComboBox::from_id_source("Scene Selector")
                         .width(ui.available_width())
                         .selected_text(self.active_render_job.as_ref().map_or("None", |active| {
-                            &active.job.scene_filename.file_name().unwrap().to_str().unwrap()
+                            &active.scene_filename().file_name().unwrap().to_str().unwrap()
                         }))
                         .show_ui(ui, |ui| {
                             let mut selected_value = 0;
-                            if let Some(active_job) =
-                                self.active_render_job.as_ref().map(|active| &active.job)
+                            if let Some(active) = self.active_render_job.as_ref()
                             {
                                 ui.selectable_value(
                                     &mut selected_value,
                                     0,
-                                    active_job
-                                        .scene_filename
+                                    active
+                                        .scene_filename()
                                         .file_name()
                                         .unwrap()
                                         .to_str()
                                         .unwrap(),
                                 )
-                                .on_hover_text(active_job.scene_filename.display());
+                                .on_hover_text(active.scene_filename().display());
                             }
                             for (job_idx, job) in self.queued_render_jobs.iter().enumerate() {
-                                ui.selectable_value(
-                                    &mut selected_value,
-                                    job_idx + 1,
-                                    job.scene_filename.file_name().unwrap().to_str().unwrap(),
-                                )
-                                .on_hover_text(job.scene_filename.display());
+                                if let Some(config) = job.scene_config(){
+                                    ui.selectable_value(
+                                        &mut selected_value,
+                                        job_idx + 1,
+                                        config.filename.file_name().unwrap().to_str().unwrap(),
+                                    )
+                                    .on_hover_text(config.filename.display());
+                                }
                             }
                             if selected_value > 0 {
                                 self.set_active_render_job(selected_value - 1);
                             }
                         });
+
                     if ui.add(
                         egui::Button::new("🗑").text_color(egui::Color32::from_rgb(200, 100, 100))
                     ).on_hover_text("Removes the active scene from the list of loaded scenes").clicked(){
@@ -208,7 +230,7 @@ impl Gui {
                     if ui.button("⟳").on_hover_text("Reload the active scene from disk").clicked(){
                         if let Some(active) =  self.active_render_job.take(){
                             self.event_loop_proxy.send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
-                                active.job.scene_filename.clone(),
+                                active.scene_filename().clone(),
                                 active.job.output_filename.clone(),
                                 active.job.single_threaded,
                             ))))
@@ -228,8 +250,12 @@ impl Gui {
                                 .as_ref()
                                 .map_or(false, |active| active.job.scene().valid());
 
-                            if !valid_scene {
-                                ui.colored_label(egui::Color32::from_rgb(200, 100, 100),"🔨 Invalid Scene! 🔨").on_hover_text("You need at least one emitter and a shape");
+                            if !(valid_scene || self.active_render_job().is_none()) {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(200, 100, 100),
+                                    "🔨 Incomplete Scene 🔨",
+                                )
+                                .on_hover_text("You need at least one emitter and a shape");
                             }
                             ui.scope(|ui| {
                                 ui.set_enabled(!is_job_running && valid_scene && !self.preview_mode());
@@ -331,10 +357,11 @@ impl Gui {
 
                 ui.separator();
 
-                egui::CollapsingHeader::new("Render Configuration")
+                egui::CollapsingHeader::new("Scene Configuration")
                     .default_open(true)
                     .show(ui, |ui| {
                         ui.vertical_centered_justified(|ui|{
+                            ui.set_enabled(self.active_render_job.is_some());
                             if ui.button(" ✏ Scene Editor ").clicked() {
                                 self.scene_editor.set_visible(!self.scene_editor.visible());
                             }
@@ -346,6 +373,21 @@ impl Gui {
                         ui.vertical(|ui|{
 
                             ui.set_enabled(!is_job_running && self.active_render_job.is_some() && !self.preview_mode());
+                            ui.label("Scene filename").on_hover_text("Rename the scene filename (internally only)");
+                            let mut scene_filename = if let Some(active) = self.active_render_job.as_mut(){
+                                String::from(active.scene_filename().file_name().unwrap().to_str().unwrap())
+                            } else{
+                                String::from("no scene loaded")
+                            };
+
+                            if ui.text_edit_singleline(&mut scene_filename).changed(){
+                                if let Some(active) = self.active_render_job.as_mut(){
+                                    if !scene_filename.is_empty(){
+                                        active.set_scene_filename(active.scene_filename().parent().unwrap().join(scene_filename));
+                                    }
+                                }
+                            }
+
                             ui.label("Output filename").on_hover_text("Supported formats are : exr/hdr or tiff/png/jpg/gif");
                             let mut output_filename = if let Some(active) = self.active_render_job.as_mut(){
                                 active.job.output_filename.display().to_string()
@@ -494,7 +536,7 @@ impl Gui {
     #[cfg(target_os = "linux")]
     fn open_scene(&self) {
         let file_dialog = native_dialog::FileDialog::new()
-            .add_filter("taranaki", &["tnki"])
+            .add_filter("taranaki scene file", &["tnki"])
             .show_open_single_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
         self.executor.spawn_ok(async move {
@@ -516,7 +558,7 @@ impl Gui {
     #[cfg(not(target_os = "linux"))]
     fn open_scene(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
-            .add_filter("taranaki", &["tnki"])
+            .add_filter("taranaki scene file", &["tnki"])
             .pick_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
         self.executor.spawn_ok(async move {
@@ -531,6 +573,70 @@ impl Gui {
                         output_filename,
                         false,
                     ))))
+                    .ok();
+            }
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    fn save_bitmap(&self) {
+        let file_dialog = native_dialog::FileDialog::new()
+            .add_filter("hdr image", &["exr","hdr"])
+            .add_filter("ldr image", &["png","tiff","jpg","gif"])
+            .show_save_single_file();
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        self.executor.spawn_ok(async move {
+            if let Ok(Some(filename)) = file_dialog {
+                event_loop_proxy
+                    .send_event(TnkiEvent::SaveBitmapAs(filename))
+                    .ok();
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn save_bitmap(&self) {
+        let file_dialog = rfd::AsyncFileDialog::new()
+            .add_filter("hdr image", &["exr","hdr"])
+            .add_filter("ldr image", &["png","tiff","jpg","gif"])
+            .save_file();
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        self.executor.spawn_ok(async move {
+            if let Some(file_handle) = file_dialog.await {
+                let filename = file_handle.path().to_path_buf();
+                event_loop_proxy
+                    .send_event(TnkiEvent::SaveBitmapAs(filename))
+                    .ok();
+            }
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    fn save_scene(&self) {
+        let file_dialog = native_dialog::FileDialog::new()
+            .add_filter("taranaki scene file", &["tnki"])
+            .show_save_single_file();
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        self.executor.spawn_ok(async move {
+            if let Ok(Some(filename)) = file_dialog {
+                event_loop_proxy
+                    .send_event(TnkiEvent::SaveSceneAs(filename))
+                    .ok();
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn save_scene(&self) {
+        let file_dialog = rfd::AsyncFileDialog::new()
+            .add_filter("taranaki scene file", &["tnki"])
+            .save_file();
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        self.executor.spawn_ok(async move {
+            if let Some(file_handle) = file_dialog.await {
+                let filename = file_handle.path().to_path_buf();
+                event_loop_proxy
+                    .send_event(TnkiEvent::SaveSceneAs(filename))
                     .ok();
             }
         });

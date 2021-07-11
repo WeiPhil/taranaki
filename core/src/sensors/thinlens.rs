@@ -1,7 +1,7 @@
 use super::SensorPlugin;
 use crate::{
     base::ray::Ray,
-    base::transform::{Transform3, Transform3Config},
+    base::transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
     base::{vector::*, warp, Float},
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -40,7 +40,7 @@ gen_struct_config!(ThinlensConfig for Thinlens, {
     shutter_start: Float where "default_shutter_start" = 0.0,
     shutter_end: Float where "default_shutter_end" = 1.0,
     film: FilmConfig where "default_film" = FilmConfig::default(),
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
 
 impl Thinlens {

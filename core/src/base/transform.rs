@@ -1,5 +1,5 @@
-pub use transform2::{Matrix3f, Transform2, Transform2Config};
-pub use transform3::{Matrix4f, Transform3, Transform3Config};
+pub use transform2::*;
+pub use transform3::*;
 
 use crate::base::Float;
 
@@ -799,73 +799,73 @@ mod gui {
             let mut update_parent = false;
             ui.horizontal(|ui| {
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 0)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 0)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 1)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 1)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 2)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 2)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 3)]).speed(0.1)),
-                    &mut update_parent,
-                );
-            });
-            ui.horizontal(|ui| {
-                update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 0)]).speed(0.1)),
-                    &mut update_parent,
-                );
-                update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 1)]).speed(0.1)),
-                    &mut update_parent,
-                );
-                update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 2)]).speed(0.1)),
-                    &mut update_parent,
-                );
-                update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 3)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(0, 3)]).speed(0.01)),
                     &mut update_parent,
                 );
             });
             ui.horizontal(|ui| {
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 0)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 0)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 1)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 1)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 2)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 2)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 3)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(1, 3)]).speed(0.01)),
                     &mut update_parent,
                 );
             });
             ui.horizontal(|ui| {
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 0)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 0)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 1)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 1)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 2)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 2)]).speed(0.01)),
                     &mut update_parent,
                 );
                 update_on_drag_or_lost_focus(
-                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 3)]).speed(0.1)),
+                    ui.add(egui::DragValue::new(&mut self.matrix[(2, 3)]).speed(0.01)),
+                    &mut update_parent,
+                );
+            });
+            ui.horizontal(|ui| {
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 0)]).speed(0.01)),
+                    &mut update_parent,
+                );
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 1)]).speed(0.01)),
+                    &mut update_parent,
+                );
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 2)]).speed(0.01)),
+                    &mut update_parent,
+                );
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.matrix[(3, 3)]).speed(0.01)),
                     &mut update_parent,
                 );
             });
@@ -983,7 +983,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.translate[0])
-                            .speed(0.1)
+                            .speed(0.01)
                             .prefix("x: "),
                     ),
                     &mut update_parent,
@@ -992,7 +992,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.translate[1])
-                            .speed(0.1)
+                            .speed(0.01)
                             .prefix("y: "),
                     ),
                     &mut update_parent,
@@ -1001,7 +1001,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.translate[2])
-                            .speed(0.1)
+                            .speed(0.01)
                             .prefix("z: "),
                     ),
                     &mut update_parent,
@@ -1024,7 +1024,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.scale[0])
-                            .speed(0.1)
+                            .speed(0.01)
                             .prefix("x: "),
                     ),
                     &mut update_parent,
@@ -1033,7 +1033,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.scale[1])
-                            .speed(0.1)
+                            .speed(0.01)
                             .prefix("y: "),
                     ),
                     &mut update_parent,
@@ -1042,7 +1042,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.scale[2])
-                            .speed(0.1)
+                            .speed(0.01)
                             .prefix("z: "),
                     ),
                     &mut update_parent,

@@ -69,8 +69,8 @@ pub struct Film {
 }
 
 gen_struct_config!(FilmConfig for Film, {
-    height: UInt where "default_height" = 512,
-    width: UInt where "default_width" = 512,
+    width: UInt where "default_width" = 960,
+    height: UInt where "default_height" = 540,
     #[serde(deserialize_with="from_data_format")]
     output_format: DataFormat where "default_output_format" = DataFormat::Auto,
     crop_region: Option<Bbox2uConfig> where "default_crop_region" = None,

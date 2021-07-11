@@ -2,7 +2,7 @@ use super::SensorPlugin;
 use crate::{
     base::{
         ray::Ray,
-        transform::{Transform3, Transform3Config},
+        transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
         Float,
     },
@@ -32,7 +32,7 @@ pub struct Perspective {
 gen_struct_config!(PerspectiveConfig for Perspective, {
     fov : Float where "default_fov" = 30.0,
     film : FilmConfig where "default_film" = FilmConfig::default(),
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    to_world: Transform3Config where "default_to_world" = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
 
 impl Perspective {
