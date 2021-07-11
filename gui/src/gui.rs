@@ -372,7 +372,7 @@ impl Gui {
                         // Soon with : https://github.com/emilk/egui/pull/531
                         ui.vertical(|ui|{
 
-                            ui.set_enabled(!is_job_running && self.active_render_job.is_some() && !self.preview_mode());
+                            ui.set_enabled(!is_job_running && self.active_render_job.is_some());
                             ui.label("Scene filename").on_hover_text("Rename the scene filename (internally only)");
                             let mut scene_filename = if let Some(active) = self.active_render_job.as_mut(){
                                 String::from(active.scene_filename().file_name().unwrap().to_str().unwrap())

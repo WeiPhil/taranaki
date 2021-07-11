@@ -54,13 +54,13 @@ impl Rectangle {
         let world_to_object: Transform3 = object_to_world.inverse();
 
         let dpdu = object_to_world * Vector3f::new(2.0, 0.0, 0.0);
-        let dpdv = object_to_world * Vector3f::new(0.0, 2.0, 0.0);
+        let dpdv = object_to_world * Vector3f::new(0.0, 0.0, 2.0);
 
         let area = dpdu.norm() * dpdv.norm();
         let inv_area = 1.0 / area;
 
         // We precalculate the frame as it never changes and store it
-        let n: Normal3f = object_to_world.transform_normal(&Normal3f::new(0.0, 0.0, 1.0));
+        let n: Normal3f = object_to_world.transform_normal(&Normal3f::new(0.0, 1.0, 0.0));
         let frame = Frame {
             s: dpdu.normalize(),
             t: dpdv.normalize(),
@@ -96,7 +96,7 @@ impl ShapePlugin for Rectangle {
         // Transform ray from world to object coordinates
         let local_ray = self.world_to_object * ray;
 
-        let t = -local_ray.origin.z / local_ray.dir.z;
+        let t = -local_ray.origin.y / local_ray.dir.y;
 
         if t < local_ray.min_t || t > local_ray.max_t {
             return None;
@@ -104,11 +104,11 @@ impl ShapePlugin for Rectangle {
 
         let local_p = local_ray.at(t);
 
-        if local_p.x.abs() > 1.0 || local_p.y.abs() > 1.0 {
+        if local_p.x.abs() > 1.0 || local_p.z.abs() > 1.0 {
             return None;
         }
 
-        let uv = 0.5 * (local_p.xy() + Vector2f::repeat(1.0));
+        let uv = 0.5 * (local_p.xz() + Vector2f::repeat(1.0));
 
         // Both the shading and geometric frame are equivalent for rectangles
         let sh_frame = self.frame.clone();
@@ -151,7 +151,7 @@ impl ShapePlugin for Rectangle {
         // Transform ray from world to object coordinates
         let local_ray = self.world_to_object * ray;
 
-        let t = -local_ray.origin.z / local_ray.dir.z;
+        let t = -local_ray.origin.y / local_ray.dir.y;
 
         if t < local_ray.min_t || t > local_ray.max_t {
             return false;
@@ -159,14 +159,14 @@ impl ShapePlugin for Rectangle {
 
         let local_p = local_ray.at(t);
 
-        local_p.x.abs() <= 1.0 && local_p.y.abs() <= 1.0
+        local_p.x.abs() <= 1.0 && local_p.z.abs() <= 1.0
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, -1.0, 0.0));
-        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 1.0, 0.0)));
-        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, -1.0, 0.0)));
-        bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 1.0, 0.0)));
+        let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
+        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, 1.0)));
+        bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, -1.0)));
+        bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 0.0, 1.0)));
         Some(bbox)
     }
 
@@ -195,9 +195,9 @@ impl ShapePlugin for Rectangle {
     }
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
-        // Sample a position between in [-1,1] x [-1,1] and apply the transformation to world
+        // Sample a position in [-1,1] x [-1,1] and apply the transformation to world
         let pos =
-            self.object_to_world * Point3f::new(2.0 * sample.x - 1.0, 2.0 * sample.y - 1.0, 0.0);
+            self.object_to_world * Point3f::new(2.0 * sample.x - 1.0, 0.0, 2.0 * sample.y - 1.0);
         PositionRecord::new(pos, self.frame.n)
             .with_measure(Measure::Area)
             .with_pdf(self.inv_area)

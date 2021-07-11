@@ -145,7 +145,10 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        scene::SceneEdit,
+    };
 
     impl ConfigurableUi for ConstantConfig {
         fn configurable_ui(
@@ -159,19 +162,47 @@ mod gui {
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label("intensity");
-                        match &mut self.intensity {
-                            RgbSpectrum::Reflectance { rgb } => {
-                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
-                                    update_parent = true;
+                        ui.horizontal(|ui| {
+                            let rgb_intensity: &mut Color3f;
+                            let rgb_type;
+                            match &mut self.intensity {
+                                RgbSpectrum::Reflectance { rgb } => {
+                                    rgb_intensity = rgb;
+                                    rgb_type = "reflectance";
+                                }
+                                RgbSpectrum::Illuminant { rgb } => {
+                                    rgb_intensity = rgb;
+                                    rgb_type = "illuminant";
                                 }
                             }
-                            RgbSpectrum::Illuminant { rgb } => {
-                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
-                                    update_parent = true;
-                                }
-                            }
-                        }
+                            ui.label(format!("intensity ({})", rgb_type));
+                            update_on_drag_or_lost_focus(
+                                ui.add(
+                                    egui::DragValue::new(&mut rgb_intensity.data.0[0][0])
+                                        .speed(0.1)
+                                        .prefix("r: "),
+                                ),
+                                &mut update_parent,
+                            );
+
+                            update_on_drag_or_lost_focus(
+                                ui.add(
+                                    egui::DragValue::new(&mut rgb_intensity.data.0[0][1])
+                                        .speed(0.1)
+                                        .prefix("g: "),
+                                ),
+                                &mut update_parent,
+                            );
+
+                            update_on_drag_or_lost_focus(
+                                ui.add(
+                                    egui::DragValue::new(&mut rgb_intensity.data.0[0][2])
+                                        .speed(0.1)
+                                        .prefix("b: "),
+                                ),
+                                &mut update_parent,
+                            );
+                        });
                     });
                 });
 

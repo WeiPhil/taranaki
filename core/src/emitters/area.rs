@@ -183,44 +183,42 @@ mod gui {
             egui::CollapsingHeader::new(format!("Area",))
                 .id_source(self.id)
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("radiance");
-                        match &mut self.radiance {
-                            TextureConfig::Constant(config) => {
-                                let rgb_radiance = match &mut config.value {
-                                    RgbSpectrum::Reflectance { rgb } => rgb,
-                                    RgbSpectrum::Illuminant { rgb } => rgb,
-                                };
-                                update_on_drag_or_lost_focus(
-                                    ui.add(
-                                        egui::DragValue::new(&mut rgb_radiance.data.0[0][0])
-                                            .speed(0.1)
-                                            .prefix("r: "),
-                                    ),
-                                    &mut update_parent,
-                                );
+                    ui.horizontal(|ui| match &mut self.radiance {
+                        TextureConfig::Constant(config) => {
+                            let (rgb_radiance, rgb_type) = match &mut config.value {
+                                RgbSpectrum::Reflectance { rgb } => (rgb, "reflectance"),
+                                RgbSpectrum::Illuminant { rgb } => (rgb, "illuminant"),
+                            };
+                            ui.label(format!("radiance ({})", rgb_type));
+                            update_on_drag_or_lost_focus(
+                                ui.add(
+                                    egui::DragValue::new(&mut rgb_radiance.data.0[0][0])
+                                        .speed(0.1)
+                                        .prefix("r: "),
+                                ),
+                                &mut update_parent,
+                            );
 
-                                update_on_drag_or_lost_focus(
-                                    ui.add(
-                                        egui::DragValue::new(&mut rgb_radiance.data.0[0][1])
-                                            .speed(0.1)
-                                            .prefix("g: "),
-                                    ),
-                                    &mut update_parent,
-                                );
+                            update_on_drag_or_lost_focus(
+                                ui.add(
+                                    egui::DragValue::new(&mut rgb_radiance.data.0[0][1])
+                                        .speed(0.1)
+                                        .prefix("g: "),
+                                ),
+                                &mut update_parent,
+                            );
 
-                                update_on_drag_or_lost_focus(
-                                    ui.add(
-                                        egui::DragValue::new(&mut rgb_radiance.data.0[0][2])
-                                            .speed(0.1)
-                                            .prefix("b: "),
-                                    ),
-                                    &mut update_parent,
-                                );
-                            }
-                            _ => {
-                                ui.label("todo");
-                            }
+                            update_on_drag_or_lost_focus(
+                                ui.add(
+                                    egui::DragValue::new(&mut rgb_radiance.data.0[0][2])
+                                        .speed(0.1)
+                                        .prefix("b: "),
+                                ),
+                                &mut update_parent,
+                            );
+                        }
+                        _ => {
+                            ui.label("todo");
                         }
                     });
                 });

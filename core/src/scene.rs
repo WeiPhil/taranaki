@@ -325,6 +325,19 @@ impl Scene {
 
                 *self.lighthierarchy.emitter_mut(emitter_key) = new_config.into();
 
+                let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+                    Point3f::new(-1.0, -1.0, -1.0),
+                    Point3f::new(1.0, 1.0, 1.0),
+                ));
+                let scene_center =
+                    Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
+
+                match self.lighthierarchy.emitter_mut(emitter_key) {
+                    Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
+                    Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
+                    _ => (),
+                }
+
                 return;
             }
         }
@@ -347,6 +360,7 @@ impl Scene {
         self.valid = self.valid && !self.lighthierarchy.emitters().is_empty();
     }
 
+    /// Faster replace variant for environment maps that avoids reloading the bitmap if not changed
     pub fn replace_environment(
         &mut self,
         config_id: TnkiConfigId,
@@ -360,7 +374,11 @@ impl Scene {
             }
         }
         if let Some(env_key) = env_key {
-            let scene_bbox = self.bbox().unwrap();
+            // We provide a default bbox in case the scene is empty
+            let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+                Point3f::new(-1.0, -1.0, -1.0),
+                Point3f::new(1.0, 1.0, 1.0),
+            ));
             let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
             if let Emitter::Environment(environment) = self.lighthierarchy.emitter_mut(env_key) {
@@ -369,6 +387,10 @@ impl Scene {
                 } else {
                     environment.update_from(new_config);
                 }
+                environment.configure(scene_bbox, scene_center);
+                return;
+            } else if let Emitter::Constant(environment) = self.lighthierarchy.emitter_mut(env_key)
+            {
                 environment.configure(scene_bbox, scene_center);
                 return;
             }

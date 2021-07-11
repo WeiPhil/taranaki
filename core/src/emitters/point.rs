@@ -146,15 +146,18 @@ mod gui {
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let rgb_intensity: &mut Color3f;
+                        let rgb_type;
                         match &mut self.intensity {
                             RgbSpectrum::Reflectance { rgb } => {
                                 rgb_intensity = rgb;
+                                rgb_type = "reflectance";
                             }
                             RgbSpectrum::Illuminant { rgb } => {
                                 rgb_intensity = rgb;
+                                rgb_type = "illuminant";
                             }
                         }
-                        ui.label("intensity");
+                        ui.label(format!("intensity ({})", rgb_type));
                         update_on_drag_or_lost_focus(
                             ui.add(
                                 egui::DragValue::new(&mut rgb_intensity.data.0[0][0])
