@@ -1028,7 +1028,7 @@ fn bitmap_at_pos() {
     use std::path::PathBuf;
     // Reading a file and writing a file should result in the same image
     let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    filename.push("tests/data/color_5x7.exr");
+    filename.push("tests/data/color_5x3.exr");
 
     let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb).unwrap();
 
@@ -1042,6 +1042,11 @@ fn bitmap_at_pos() {
     assert_eq!(bitmap.float3_at(2, 1), Color3f::new(0.0, 1.0, 1.0));
     assert_eq!(bitmap.float3_at(3, 1), Color3f::new(1.0, 1.0, 1.0));
     assert_eq!(bitmap.float3_at(4, 1), Color3f::new(1.0, 0.0, 1.0));
+    assert_eq!(bitmap.float3_at(0, 2), Color3f::new(0.0, 1.0, 0.0));
+    assert_eq!(bitmap.float3_at(1, 2), Color3f::new(1.0, 0.0, 1.0));
+    assert_eq!(bitmap.float3_at(2, 2), Color3f::new(0.0, 1.0, 0.0));
+    assert_eq!(bitmap.float3_at(3, 2), Color3f::new(1.0, 0.0, 1.0));
+    assert_eq!(bitmap.float3_at(4, 2), Color3f::new(1.0, 0.0, 0.0));
 }
 
 #[test]
@@ -1051,13 +1056,13 @@ fn read_write() {
     let root_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
     let mut input_filename = root_path.clone();
-    input_filename.push("tests/data/color_5x7.exr");
+    input_filename.push("tests/data/color_5x3.exr");
 
     let bitmap = BitmapStorage::load_from_file(&input_filename, DataFormat::Rgb).unwrap();
     let input_data = bitmap.data.clone();
 
     let mut output_filename = root_path.clone();
-    output_filename.push("tests/data/color_5x7_out.exr");
+    output_filename.push("tests/data/color_5x3_out.exr");
 
     BitmapStorage::new(bitmap.data, bitmap.resolution, DataFormat::Rgb)
         .write(&output_filename, true);
