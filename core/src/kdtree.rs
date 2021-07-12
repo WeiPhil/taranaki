@@ -5,7 +5,7 @@ use crate::{
     base::{ray::ShadowRay, Float, Int},
     scene::{ShapeKey, ShapeSlab},
     shapes::PrimIdx as InternalPrimIdx,
-    shapes::{Shape, ShapePlugin},
+    shapes::{Shape, ShapeInterface},
 };
 use crate::{base::ray::Ray, base::records::ItsRecord, superslice::Ext};
 

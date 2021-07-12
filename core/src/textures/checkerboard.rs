@@ -1,4 +1,4 @@
-use super::{ConstantTexture, TexturePlugin};
+use super::{ConstantTexture, TextureInterface};
 use crate::base::{
     configparsing::variants::reflectance_rgb_or_rgb_spectrum_config,
     records::ItsRecord,
@@ -40,7 +40,7 @@ impl Checkerboard {
     }
 }
 
-impl TexturePlugin for Checkerboard {
+impl TextureInterface for Checkerboard {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {

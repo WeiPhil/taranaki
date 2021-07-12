@@ -14,13 +14,13 @@ use crate::{
         configparsing::Configurable,
         records::{DirectLightRecord, Measure, PositionRecord},
     },
-    emitters::EmitterPlugin,
+    emitters::EmitterInterface,
     gen_struct_config,
     scene::{Scene, ShapeKey},
-    shapes::{Shape, ShapePlugin},
+    shapes::{Shape, ShapeInterface},
     textures::Texture,
     textures::TextureConfig,
-    textures::TexturePlugin,
+    textures::TextureInterface,
 };
 
 #[derive(Clone)]
@@ -55,7 +55,7 @@ impl Area {
     }
 }
 
-impl EmitterPlugin for Area {
+impl EmitterInterface for Area {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]

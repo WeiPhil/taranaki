@@ -8,7 +8,7 @@ use super::TnkiConfigId;
 pub trait ConfigurableUi {
     /// Updates the ui and the passed scene file if the configuration changed.
     /// If the return value is true the caller needs to update the scene because of the change
-    /// This is helpfull when the caller has control over the underlying data, e.g. a BsdfPlugin
+    /// This is helpfull when the caller has control over the underlying data, e.g. a BsdfInterface
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,

@@ -4,10 +4,10 @@ extern crate hypothesis;
 mod furnace {
     use hypothesis::TTest;
     use std::path::PathBuf;
-    use taranaki_core::samplers::SamplerPlugin;
-    use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
+    use taranaki_core::samplers::SamplerInterface;
+    use taranaki_core::{base::vector::Point2f, sensors::SensorInterface};
     use taranaki_core::{
-        integrators::{Integrator, SamplingIntegratorPlugin},
+        integrators::{Integrator, SamplingIntegratorInterface},
         renderjob::RenderJob,
     };
 

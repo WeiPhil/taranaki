@@ -27,8 +27,8 @@ use crate::{
 };
 use std::fmt::Debug;
 
-/// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
-#[enum_dispatch(BsdfPlugin)]
+/// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
+#[enum_dispatch(BsdfInterface)]
 #[derive(Debug, Clone)]
 pub enum Bsdf {
     Dielectric(Dielectric),
@@ -58,7 +58,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Sellmeier as "sellmeier" : SellmeierConfig,
 });
 #[enum_dispatch]
-pub trait BsdfPlugin {
+pub trait BsdfInterface {
     /**     
      *  Samples a direction from a BSDF and returns fr/pdf * cos(theta).
      *  (fr : reflection function)

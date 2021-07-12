@@ -4,7 +4,7 @@ use crate::{
     emitters::{Emitter, EmitterConfig},
     scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
     shapes::ShapeConfig,
-    shapes::{Shape, ShapePlugin},
+    shapes::{Shape, ShapeInterface},
 };
 
 pub struct SceneParser;

@@ -1,4 +1,4 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
@@ -9,7 +9,7 @@ use crate::{
             Configurable, TnkiConfigId,
         },
         frame::Frame,
-        microfacet::MicrofacetDistributionPlugin,
+        microfacet::MicrofacetDistributionInterface,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::{fresnel_complex_exact, reflect_around},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -17,8 +17,8 @@ use crate::{
         Float,
     },
     gen_struct_config,
-    samplers::{Sampler, SamplerPlugin},
-    textures::{Texture, TextureConfig, TexturePlugin},
+    samplers::{Sampler, SamplerInterface},
+    textures::{Texture, TextureConfig, TextureInterface},
 };
 
 use std::fmt::Debug;
@@ -78,7 +78,7 @@ impl RoughConductor {
     }
 }
 
-impl BsdfPlugin for RoughConductor {
+impl BsdfInterface for RoughConductor {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {

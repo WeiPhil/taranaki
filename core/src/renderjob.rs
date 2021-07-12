@@ -13,10 +13,10 @@ use crate::{
     base::{bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
     film::{Film, BLOCK_SIZE},
     renderer::ProgressData,
-    samplers::SamplerPlugin,
+    samplers::SamplerInterface,
     scene::{Scene, SceneConfig, SceneEdit},
     sceneparser::SceneParser,
-    sensors::SensorPlugin,
+    sensors::SensorInterface,
 };
 
 #[derive(Debug)]

@@ -30,7 +30,7 @@ gen_enum_config!(IntegratorConfig for Integrator, {
     Sampling as "sampling" : SamplingIntegratorConfig,
 });
 
-#[enum_dispatch(SamplingIntegratorPlugin)]
+#[enum_dispatch(SamplingIntegratorInterface)]
 #[derive(Debug, Clone)]
 pub enum SamplingIntegrator {
     Normals(NormalsIntegrator),
@@ -49,7 +49,7 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
 });
 
 #[enum_dispatch]
-pub trait SamplingIntegratorPlugin {
+pub trait SamplingIntegratorInterface {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum;
 }
 

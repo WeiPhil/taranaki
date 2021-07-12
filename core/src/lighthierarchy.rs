@@ -10,9 +10,9 @@ use crate::{
         spectrum::{Spectrum, Zero},
         vector::Point3f,
     },
-    emitters::{Emitter, EmitterPlugin},
+    emitters::{Emitter, EmitterInterface},
     samplers::Sampler,
-    samplers::SamplerPlugin,
+    samplers::SamplerInterface,
     scene::{EmitterKey, EmitterSlab, Scene},
 };
 

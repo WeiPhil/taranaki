@@ -1,4 +1,4 @@
-use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
+use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
@@ -56,7 +56,7 @@ impl DoubleSided {
     }
 }
 
-impl BsdfPlugin for DoubleSided {
+impl BsdfInterface for DoubleSided {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.sample(bsdf_rec, sampler)

@@ -4,15 +4,15 @@ use crate::{
         bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
         vector::Point3f,
     },
-    bsdfs::{BsdfConfig, BsdfPlugin},
-    emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterPlugin},
+    bsdfs::{BsdfConfig, BsdfInterface},
+    emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
     integrators::{Integrator, SamplingIntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{Sensor, SensorConfig},
-    shapes::{Shape, ShapeConfig, ShapePlugin},
+    shapes::{Shape, ShapeConfig, ShapeInterface},
 };
 use serde::{Deserialize, Serialize};
 use slab::Slab;

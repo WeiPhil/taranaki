@@ -1,4 +1,4 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
@@ -30,7 +30,7 @@ impl Null {
     }
 }
 
-impl BsdfPlugin for Null {
+impl BsdfInterface for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;

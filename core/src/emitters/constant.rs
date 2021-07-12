@@ -13,9 +13,9 @@ use crate::{
     scene::Scene,
 };
 use crate::{
-    emitters::EmitterPlugin,
+    emitters::EmitterInterface,
     gen_struct_config,
-    textures::{ConstantTexture, TexturePlugin},
+    textures::{ConstantTexture, TextureInterface},
 };
 use std::fmt::Debug;
 
@@ -51,7 +51,7 @@ impl Constant {
     }
 }
 
-impl EmitterPlugin for Constant {
+impl EmitterInterface for Constant {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]

@@ -19,10 +19,10 @@ use crate::{
         vector::{Point2f, Vector2f, Vector2u},
         Float, Int, UInt,
     },
-    filters::{RecFilter, RecFilterPlugin},
+    filters::{RecFilter, RecFilterInterface},
     gen_struct_config,
     samplers::Sampler,
-    samplers::SamplerPlugin,
+    samplers::SamplerInterface,
 };
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use std::{

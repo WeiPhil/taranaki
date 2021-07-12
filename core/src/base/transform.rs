@@ -887,7 +887,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.origin[0])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("x: "),
                         ),
                         &mut update_parent,
@@ -896,7 +896,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.origin[1])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("y: "),
                         ),
                         &mut update_parent,
@@ -904,7 +904,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.origin[2])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("z: "),
                         ),
                         &mut update_parent,
@@ -915,7 +915,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.target[0])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("x: "),
                         ),
                         &mut update_parent,
@@ -924,7 +924,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.target[1])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("y: "),
                         ),
                         &mut update_parent,
@@ -932,7 +932,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.target[2])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("z: "),
                         ),
                         &mut update_parent,
@@ -943,7 +943,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.up[0])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("x: "),
                         ),
                         &mut update_parent,
@@ -952,7 +952,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.up[1])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("y: "),
                         ),
                         &mut update_parent,
@@ -960,7 +960,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.up[2])
-                                .speed(1.0)
+                                .speed(0.01)
                                 .prefix("z: "),
                         ),
                         &mut update_parent,

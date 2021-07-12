@@ -685,6 +685,8 @@ impl Gui {
 
         // Simply take the active job to remove it
         self.active_render_job.take();
+        self.render_frame.reset_to_black(&self.display);
+        self.render_progress = 0;
 
         // And replace it with the next render job from the queue if available
         if let Some(render_job) = queued_render_job {
@@ -702,6 +704,7 @@ impl Gui {
  
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
+        self.render_progress = 0;
     }
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {

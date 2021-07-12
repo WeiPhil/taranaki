@@ -1,13 +1,13 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 
 use crate::base::configparsing::{Configurable, TnkiConfigId};
-use crate::samplers::{Sampler, SamplerPlugin};
+use crate::samplers::{Sampler, SamplerInterface};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         configparsing::variants::array2f_or_float,
         frame::Frame,
-        microfacet::MicrofacetDistributionPlugin,
+        microfacet::MicrofacetDistributionInterface,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::{fresnel, reflect_around, refract_around},
         spectrum::{Spectrum, Zero},
@@ -61,7 +61,7 @@ impl RoughDielectric {
     }
 }
 
-impl BsdfPlugin for RoughDielectric {
+impl BsdfInterface for RoughDielectric {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Sample the distribution of visible microfacet normal
         let m = self.micro_dist.sample(

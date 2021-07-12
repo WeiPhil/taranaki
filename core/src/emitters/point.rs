@@ -12,10 +12,10 @@ use crate::{
         spectrum::{rgb::RgbSpectrum, Spectrum},
         vector::*,
     },
-    emitters::EmitterPlugin,
+    emitters::EmitterInterface,
     gen_struct_config,
     scene::Scene,
-    textures::{ConstantTexture, TexturePlugin},
+    textures::{ConstantTexture, TextureInterface},
 };
 
 #[derive(Clone, Debug)]
@@ -44,7 +44,7 @@ impl Point {
     }
 }
 
-impl EmitterPlugin for Point {
+impl EmitterInterface for Point {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]

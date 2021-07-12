@@ -1,8 +1,8 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
-use crate::samplers::SamplerPlugin;
+use crate::samplers::SamplerInterface;
 use crate::{
     base::{
         frame::Frame,
@@ -44,7 +44,7 @@ impl Dielectric {
     }
 }
 
-impl BsdfPlugin for Dielectric {
+impl BsdfInterface for Dielectric {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) =

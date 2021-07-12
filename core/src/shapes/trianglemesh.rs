@@ -22,7 +22,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::{collections::HashMap, fmt::Debug, path::PathBuf};
 
-use super::{ItsRecord, PrimIdx, ShapePlugin, ShapeRef};
+use super::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef};
 
 /// A Mesh composed of triangle shapes   
 #[derive(Clone)]
@@ -248,6 +248,7 @@ impl TriangleMesh {
         area_dist.normalize();
         self.area = area_dist.sum();
         self.inv_area = 1.0 / self.area;
+        self.geometric_normals = config.geometric_normals;
 
         self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
             Some(TriangleMesh::compute_tangents(
@@ -424,7 +425,7 @@ impl TriangleMesh {
     }
 }
 
-impl ShapePlugin for TriangleMesh {
+impl ShapeInterface for TriangleMesh {
     fn get_num_primitives(&self) -> usize {
         self.face_count
     }
@@ -897,6 +898,12 @@ mod gui {
                         }
                     })
                 });
+                if ui
+                    .checkbox(&mut self.geometric_normals, "Use geometric normals")
+                    .clicked()
+                {
+                    update_parent = true;
+                }
                 ui.group(|ui| {
                     ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
                     ui.add_space(-4.0);

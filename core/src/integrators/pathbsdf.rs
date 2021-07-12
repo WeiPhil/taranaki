@@ -3,13 +3,13 @@ use crate::{
     base::records::{BsdfRecord, PositionRecord},
     base::spectrum::{Spectrum, Zero},
     base::Int,
-    bsdfs::BsdfPlugin,
-    emitters::EmitterPlugin,
+    bsdfs::BsdfInterface,
+    emitters::EmitterInterface,
     gen_struct_config,
-    integrators::SamplingIntegratorPlugin,
-    samplers::{Sampler, SamplerPlugin},
+    integrators::SamplingIntegratorInterface,
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
-    shapes::ShapePlugin,
+    shapes::ShapeInterface,
 };
 
 #[derive(Debug, Clone)]
@@ -34,7 +34,7 @@ impl PathBsdfIntegrator {
     }
 }
 
-impl SamplingIntegratorPlugin for PathBsdfIntegrator {
+impl SamplingIntegratorInterface for PathBsdfIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         let mut throughput = Spectrum::repeat(1.0);
         let mut depth = 1;

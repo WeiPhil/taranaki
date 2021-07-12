@@ -12,8 +12,8 @@ use crate::{
 };
 use std::{fmt::Debug, ops::Range};
 
-/// A generic Bsdf enum to store concrete types that implement the BsdfPlugin trait
-#[enum_dispatch(SamplerPlugin)]
+/// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
+#[enum_dispatch(SamplerInterface)]
 #[derive(Clone, Debug)]
 pub enum Sampler {
     Independent(Independent),
@@ -24,7 +24,7 @@ gen_enum_config!(SamplerConfig for Sampler, {
 });
 
 #[enum_dispatch]
-pub trait SamplerPlugin {
+pub trait SamplerInterface {
     /// Samples a uniform random number in [0,1) from the underlying sampler
     fn next(&mut self) -> Float;
 

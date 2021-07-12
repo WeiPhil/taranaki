@@ -1,4 +1,4 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 use crate::{
     base::{
         bitmap::DataFormat,
@@ -9,12 +9,12 @@ use crate::{
         vector::*,
         warp, Float, INV_PI,
     },
-    samplers::{Sampler, SamplerPlugin},
+    samplers::{Sampler, SamplerInterface},
 };
 use crate::{
     gen_struct_config,
     textures::TextureConfig,
-    textures::{Texture, TexturePlugin},
+    textures::{Texture, TextureInterface},
 };
 use core::fmt::Debug;
 
@@ -50,7 +50,7 @@ impl Diffuse {
     }
 }
 
-impl BsdfPlugin for Diffuse {
+impl BsdfInterface for Diffuse {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {

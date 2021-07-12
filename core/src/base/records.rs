@@ -1,10 +1,10 @@
-use crate::bsdfs::BsdfPlugin;
+use crate::bsdfs::BsdfInterface;
 use crate::scene::Scene;
 use crate::{
     base::{frame::Frame, vector::*, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
-    shapes::{ShapePlugin, ShapeRef},
+    shapes::{ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
 
@@ -93,6 +93,62 @@ impl<'its> BsdfRecord<'its> {
                 wo: None,
                 eta: 1.0,
                 sampled_lobe: BsdfLobe::empty(),
+                measure: Measure::SolidAngle,
+                wavelengths: its.wavelengths.clone(),
+            }
+        }
+    }
+
+    /// Fills the record with the specified outgoing direction
+    pub fn with_wo(mut self, wo: Vector3f) -> Self {
+        self.wo = Some(wo);
+        self
+    }
+
+    // Sets a measure for sampling
+    pub fn with_measure(mut self, measure: Measure) -> Self {
+        self.measure = measure;
+        self
+    }
+}
+
+#[derive(Clone)]
+pub struct PhaseRecord<'its> {
+    /// Reference to the intersection record
+    pub its: &'its ItsRecord<'its>,
+
+    /// Incident direction in local coordinates
+    pub wi: Vector3f,
+
+    /// Outgoing sampled direction in local coordinates
+    pub wo: Option<Vector3f>,
+
+    /// The associated measure with the record. If not specified defaults to SolidAngle
+    pub measure: Measure,
+
+    #[cfg(feature = "spectral")]
+    /// The incident wavelengths at the intersection
+    pub wavelengths: Wavelengths,
+}
+
+impl<'its> PhaseRecord<'its> {
+    /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
+    pub fn from_its(its: &'its ItsRecord) -> PhaseRecord<'its> {
+        #[cfg(feature = "rgb")]
+        {
+            PhaseRecord {
+                its,
+                wi: its.wi,
+                wo: None,
+                measure: Measure::SolidAngle,
+            }
+        }
+        #[cfg(feature = "spectral")]
+        {
+            BsdfRecord {
+                its,
+                wi: its.wi,
+                wo: None,
                 measure: Measure::SolidAngle,
                 wavelengths: its.wavelengths.clone(),
             }

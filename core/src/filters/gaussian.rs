@@ -1,4 +1,4 @@
-use super::RecFilterPlugin;
+use super::RecFilterInterface;
 use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
@@ -34,7 +34,7 @@ impl Gaussian {
     }
 }
 
-impl RecFilterPlugin for Gaussian {
+impl RecFilterInterface for Gaussian {
     /// Evaluate a 1d gaussian filter centered at 0
     fn eval(&self, d: Float) -> Float {
         let alpha = -1.0 / (2.0 * self.std_dev * self.std_dev);

@@ -1,4 +1,4 @@
-use super::{Bsdf, BsdfConfig, BsdfPlugin, DiffuseConfig};
+use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
@@ -15,7 +15,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
-    textures::{CheckerboardTextureConfig, Texture, TextureConfig, TexturePlugin},
+    textures::{CheckerboardTextureConfig, Texture, TextureConfig, TextureInterface},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::fmt::Debug;
@@ -107,7 +107,7 @@ impl NormalMap {
     }
 }
 
-impl BsdfPlugin for NormalMap {
+impl BsdfInterface for NormalMap {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame

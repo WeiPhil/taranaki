@@ -19,7 +19,7 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
-use super::{PrimIdx, ShapePlugin, Triangle, TriangleMesh};
+use super::{PrimIdx, ShapeInterface, Triangle, TriangleMesh};
 
 /// A cube defined to be initially in [-1,1] x [-1,1] x [-1,1]
 #[derive(Clone)]
@@ -110,7 +110,7 @@ impl Cube {
     }
 }
 
-impl ShapePlugin for Cube {
+impl ShapeInterface for Cube {
     fn get_num_primitives(&self) -> usize {
         self.0.get_num_primitives()
     }

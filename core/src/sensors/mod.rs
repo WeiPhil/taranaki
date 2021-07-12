@@ -8,8 +8,8 @@ use crate::base::configparsing::{Configurable, TnkiConfigId};
 use crate::{base::ray::Ray, samplers::Sampler};
 use crate::{base::vector::Point2f, film::Film, gen_enum_config};
 
-/// A generic Sensor enum to store concrete types that implement the SensorPlugin trait
-#[enum_dispatch(SensorPlugin)]
+/// A generic Sensor enum to store concrete types that implement the SensorInterface trait
+#[enum_dispatch(SensorInterface)]
 #[derive(Debug, Clone)]
 pub enum Sensor {
     Perspective(Perspective),
@@ -22,7 +22,7 @@ gen_enum_config!(SensorConfig for Sensor, {
 });
 
 #[enum_dispatch]
-pub trait SensorPlugin {
+pub trait SensorInterface {
     /// Samples a ray from the sensor
     fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray;
 

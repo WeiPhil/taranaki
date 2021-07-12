@@ -3,11 +3,11 @@ use std::sync::Arc;
 use crate::{
     base::{spectrum::Spectrum, vector::*, Float},
     film::{Film, FilmBlock, FilmBlockGenerator},
-    integrators::{Integrator, SamplingIntegrator, SamplingIntegratorPlugin},
+    integrators::{Integrator, SamplingIntegrator, SamplingIntegratorInterface},
     renderjob::RenderJob,
-    samplers::{Sampler, SamplerPlugin},
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
-    sensors::SensorPlugin,
+    sensors::SensorInterface,
 };
 
 use crossbeam_channel::Sender;

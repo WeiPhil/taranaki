@@ -16,11 +16,11 @@ use crate::{
         warp, INV_2PI, INV_PI, PI,
     },
     base::{configparsing::TnkiConfigId, records::PositionRecord},
-    emitters::EmitterPlugin,
+    emitters::EmitterInterface,
     gen_struct_config,
     scene::Scene,
     textures::BitmapTexture,
-    textures::{BitmapTextureConfig, TexturePlugin},
+    textures::{BitmapTextureConfig, TextureInterface},
 };
 use warp::HierarchicalWarp;
 
@@ -95,7 +95,7 @@ impl Environment {
     }
 }
 
-impl EmitterPlugin for Environment {
+impl EmitterInterface for Environment {
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         let dir = self.world_to_env * ray.dir;
         // Compute theta and phi in spherical coordinates from

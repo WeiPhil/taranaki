@@ -17,7 +17,7 @@ use crate::{
 use core::panic;
 use std::fmt::Debug;
 
-use crate::shapes::{PrimIdx, ShapePlugin, ShapeRef};
+use crate::shapes::{PrimIdx, ShapeInterface, ShapeRef};
 
 /// An instance of a shape
 #[derive(Clone)]
@@ -154,7 +154,7 @@ impl Instance {
     }
 }
 
-impl ShapePlugin for Instance {
+impl ShapeInterface for Instance {
     fn get_num_primitives(&self) -> usize {
         panic!("get_num_primitives not available for instances use get_num_primitives_instance instead");
     }

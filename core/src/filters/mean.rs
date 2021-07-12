@@ -1,4 +1,4 @@
-use super::RecFilterPlugin;
+use super::RecFilterInterface;
 use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
@@ -27,7 +27,7 @@ impl Mean {
     }
 }
 
-impl RecFilterPlugin for Mean {
+impl RecFilterInterface for Mean {
     /// Evaluate the mean filter (box filter). Every sample is equally weighted.
     #[inline(always)]
     fn eval(&self, _d: Float) -> Float {

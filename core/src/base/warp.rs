@@ -222,7 +222,7 @@ impl HierarchicalWarp {
 fn hierachical_sampling() {
     use super::bitmap::{BitmapStorage, DataFormat};
     use crate::samplers::Sampler;
-    use crate::samplers::SamplerPlugin;
+    use crate::samplers::SamplerInterface;
     use crate::samplers::{Independent, IndependentConfig};
     use std::path::PathBuf;
 

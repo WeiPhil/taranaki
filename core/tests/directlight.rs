@@ -4,10 +4,10 @@ extern crate hypothesis;
 mod directlight {
     use hypothesis::TTest;
     use std::path::PathBuf;
-    use taranaki_core::integrators::{Integrator, SamplingIntegratorPlugin};
-    use taranaki_core::samplers::SamplerPlugin;
+    use taranaki_core::integrators::{Integrator, SamplingIntegratorInterface};
+    use taranaki_core::samplers::SamplerInterface;
     use taranaki_core::sceneparser::SceneParser;
-    use taranaki_core::{base::vector::Point2f, sensors::SensorPlugin};
+    use taranaki_core::{base::vector::Point2f, sensors::SensorInterface};
 
     /// The following tests make use of the derivation described in Arvo's thesis (equations 3.1 to 3.3)
     /// to statistically test and compare the analytical integration of a diffuse bsdf  

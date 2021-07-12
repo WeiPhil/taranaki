@@ -6,7 +6,7 @@ use super::{
 
 use statrs::function::erf::*;
 
-#[enum_dispatch(MicrofacetDistributionPlugin)]
+#[enum_dispatch(MicrofacetDistributionInterface)]
 #[derive(Debug, Clone)]
 pub enum MicrofacetDistribution {
     Beckmann(BeckmannDistribtion),
@@ -39,7 +39,7 @@ fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
  *  be preferred as it greatly reduces the variance of the estimator.
  */
 #[enum_dispatch]
-pub trait MicrofacetDistributionPlugin {
+pub trait MicrofacetDistributionInterface {
     /// Evaluates the microfacet distribution for the given microfacet normal
     fn eval(&self, m: &Normal3f) -> Float;
 
@@ -167,7 +167,7 @@ impl BeckmannDistribtion {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
  *
 */
-impl MicrofacetDistributionPlugin for BeckmannDistribtion {
+impl MicrofacetDistributionInterface for BeckmannDistribtion {
     fn eval(&self, m: &Normal3f) -> Float {
         if Frame::cos_theta(m) <= 0.0 {
             return 0.0;
@@ -308,7 +308,7 @@ impl GgxDistribution {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014" and
  *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
 */
-impl MicrofacetDistributionPlugin for GgxDistribution {
+impl MicrofacetDistributionInterface for GgxDistribution {
     fn eval(&self, m: &Normal3f) -> Float {
         let cos_theta_sqr = Frame::cos_theta(m) * Frame::cos_theta(m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)

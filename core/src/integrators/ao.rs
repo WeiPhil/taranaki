@@ -1,4 +1,4 @@
-use super::SamplingIntegratorPlugin;
+use super::SamplingIntegratorInterface;
 use crate::samplers::Sampler;
 use crate::{
     base::ray::{Ray, ShadowRay},
@@ -6,7 +6,7 @@ use crate::{
         spectrum::{Spectrum, Zero},
         warp,
     },
-    samplers::SamplerPlugin,
+    samplers::SamplerInterface,
     scene::Scene,
 };
 use crate::{base::INF, gen_struct_config};
@@ -22,7 +22,7 @@ impl AmbientOcclusionIntegrator {
     }
 }
 
-impl SamplingIntegratorPlugin for AmbientOcclusionIntegrator {
+impl SamplingIntegratorInterface for AmbientOcclusionIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         if let Some(its) = scene.ray_intersect(ray) {
             let shadow_ray = ShadowRay::new(

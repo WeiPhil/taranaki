@@ -18,7 +18,7 @@ pub use constant::ConstantConfig as ConstantTextureConfig;
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
 
-#[enum_dispatch(TexturePlugin)]
+#[enum_dispatch(TextureInterface)]
 #[derive(Debug, Clone)]
 pub enum Texture {
     Constant(ConstantTexture),
@@ -40,7 +40,7 @@ impl From<RgbSpectrum> for TextureConfig {
 }
 
 #[enum_dispatch]
-pub trait TexturePlugin {
+pub trait TextureInterface {
     /// Evaluates the underlying texture at a the given intersection
     fn eval(&self, its: &ItsRecord) -> Spectrum;
 

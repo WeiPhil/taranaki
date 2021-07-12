@@ -5,14 +5,14 @@ use crate::{
         spectrum::{Spectrum, Zero},
         Float, Int,
     },
-    bsdfs::BsdfPlugin,
-    emitters::EmitterPlugin,
+    bsdfs::BsdfInterface,
+    emitters::EmitterInterface,
     gen_struct_config,
-    integrators::SamplingIntegratorPlugin,
+    integrators::SamplingIntegratorInterface,
     samplers::Sampler,
-    samplers::SamplerPlugin,
+    samplers::SamplerInterface,
     scene::Scene,
-    shapes::ShapePlugin,
+    shapes::ShapeInterface,
 };
 
 #[derive(Debug, Clone)]
@@ -61,7 +61,7 @@ fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
     }
 }
 
-impl SamplingIntegratorPlugin for PathIntegrator {
+impl SamplingIntegratorInterface for PathIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         let mut throughput = Spectrum::repeat(1.0);
 

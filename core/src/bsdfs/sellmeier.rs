@@ -1,4 +1,4 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
@@ -9,7 +9,7 @@ use crate::{
         vector::*,
         Float,
     },
-    samplers::{Sampler, SamplerPlugin},
+    samplers::{Sampler, SamplerInterface},
 };
 
 use crate::gen_struct_config;
@@ -90,7 +90,7 @@ impl Sellmeier {
     }
 }
 
-impl BsdfPlugin for Sellmeier {
+impl BsdfInterface for Sellmeier {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Compute the wavelength dependent ior
         let int_ior = self.sellmeier_ior(bsdf_rec.its);

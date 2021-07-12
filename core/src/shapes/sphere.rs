@@ -16,7 +16,7 @@ use crate::{
     emitters::Emitter,
     scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
-    shapes::{PrimIdx, ShapePlugin, ShapeRef},
+    shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
 #[derive(Clone)]
@@ -80,7 +80,7 @@ impl Sphere {
     }
 }
 
-impl ShapePlugin for Sphere {
+impl ShapeInterface for Sphere {
     fn get_num_primitives(&self) -> usize {
         1
     }

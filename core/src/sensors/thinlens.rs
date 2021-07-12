@@ -1,4 +1,4 @@
-use super::SensorPlugin;
+use super::SensorInterface;
 use crate::{
     base::ray::Ray,
     base::transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
@@ -6,7 +6,7 @@ use crate::{
     film::{Film, FilmConfig},
     gen_struct_config,
     samplers::Sampler,
-    samplers::SamplerPlugin,
+    samplers::SamplerInterface,
 };
 use std::fmt::Debug;
 
@@ -107,7 +107,7 @@ impl Thinlens {
     }
 }
 
-impl SensorPlugin for Thinlens {
+impl SensorInterface for Thinlens {
     fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
         // Point on the near plane (at z=0)
         let near_p: Point3f = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);

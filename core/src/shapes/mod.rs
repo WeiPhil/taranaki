@@ -23,8 +23,8 @@ use crate::{
 /// Primitive index inside a shape (non-unique)
 pub type PrimIdx = usize;
 
-/// A generic shape enum to store concrete types that implement the ShapePlugin trait
-#[enum_dispatch(ShapePlugin)]
+/// A generic shape enum to store concrete types that implement the ShapeInterface trait
+#[enum_dispatch(ShapeInterface)]
 #[derive(Debug, Clone)]
 pub enum Shape {
     TriangleMesh(TriangleMesh),
@@ -53,7 +53,7 @@ pub enum ShapeRef<'shape> {
 
 /// A trait that any shape should implement
 #[enum_dispatch]
-pub trait ShapePlugin {
+pub trait ShapeInterface {
     /// Returns the underlying idxs ids
     fn get_num_primitives(&self) -> usize;
 
@@ -121,7 +121,7 @@ pub trait ShapePlugin {
 /** Shape **/
 
 /// Manual dispatching of ShapeRefs to avoid the reimplementation of all the reference variants of the shapes
-impl ShapePlugin for ShapeRef<'_> {
+impl ShapeInterface for ShapeRef<'_> {
     fn get_num_primitives(&self) -> usize {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.get_num_primitives(),

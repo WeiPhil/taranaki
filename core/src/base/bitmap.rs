@@ -28,7 +28,7 @@ pub enum DataFormat {
     /// The auto format usually converts image read from disk into linear rgb.
     /// Howevever, normal maps and bump maps will automatically use the Raw3 representation
     /// and thus not apply any gamma-compression/decompression when reading from disk.
-    /// Plugins can use the same logic
+    /// Interfaces can use the same logic
     Auto,
     /// Gamma-compressed sRGB values in [0,1]^3
     SRgb,

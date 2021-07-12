@@ -15,7 +15,7 @@ use crate::{
     emitters::Emitter,
     gen_struct_config,
     scene::{EmitterKey, Scene},
-    shapes::{instance::InstanceConfig, PrimIdx, ShapePlugin, ShapeRef},
+    shapes::{instance::InstanceConfig, PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
 
@@ -82,7 +82,7 @@ impl Rectangle {
     }
 }
 
-impl ShapePlugin for Rectangle {
+impl ShapeInterface for Rectangle {
     fn get_num_primitives(&self) -> usize {
         1
     }

@@ -1,4 +1,4 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 use crate::{
     base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::{
@@ -7,7 +7,7 @@ use crate::{
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
-            MicrofacetDistributionPlugin,
+            MicrofacetDistributionInterface,
         },
         optics::{fresnel, reflect_around},
         spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
@@ -19,8 +19,8 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, Measure},
     },
     gen_struct_config,
-    samplers::{Sampler, SamplerPlugin},
-    textures::{Texture, TextureConfig, TexturePlugin},
+    samplers::{Sampler, SamplerInterface},
+    textures::{Texture, TextureConfig, TextureInterface},
 };
 use std::fmt::Debug;
 
@@ -89,7 +89,7 @@ impl RoughPlastic {
 }
 
 // TODO : Add naive sampling strategies
-impl BsdfPlugin for RoughPlastic {
+impl BsdfInterface for RoughPlastic {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {

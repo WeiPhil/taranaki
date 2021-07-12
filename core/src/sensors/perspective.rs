@@ -1,4 +1,4 @@
-use super::SensorPlugin;
+use super::SensorInterface;
 use crate::{
     base::{
         ray::Ray,
@@ -15,7 +15,7 @@ use std::fmt::Debug;
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
 #[cfg(feature = "spectral")]
-use crate::samplers::SamplerPlugin;
+use crate::samplers::SamplerInterface;
 
 #[derive(Clone)]
 pub struct Perspective {
@@ -89,7 +89,7 @@ impl Perspective {
     }
 }
 
-impl SensorPlugin for Perspective {
+impl SensorInterface for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
     #[allow(unused_variables)]
     fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {

@@ -11,7 +11,7 @@ use crate::{
 
 use self::{gaussian::*, mean::*};
 
-#[enum_dispatch(RecFilterPlugin)]
+#[enum_dispatch(RecFilterInterface)]
 #[derive(Debug, Clone)]
 pub enum RecFilter {
     Mean(Mean),
@@ -24,7 +24,7 @@ gen_enum_config!(RecFilterConfig for RecFilter, {
 });
 
 #[enum_dispatch]
-pub trait RecFilterPlugin {
+pub trait RecFilterInterface {
     /**
      * Assuming separable and radially symmetric filters evaluate
      * the filter at a distance d from a pixel's coordinate (x or y)

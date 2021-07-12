@@ -1,4 +1,4 @@
-use super::TexturePlugin;
+use super::TextureInterface;
 use crate::base::{
     bitmap::{from_data_format, BitmapStorage, DataFormat},
     records::ItsRecord,
@@ -80,7 +80,7 @@ impl Bitmap {
     }
 }
 
-impl TexturePlugin for Bitmap {
+impl TextureInterface for Bitmap {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {

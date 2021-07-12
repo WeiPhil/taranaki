@@ -28,8 +28,8 @@ pub use environment::EnvironmentConfig as EnvironmentEmitterConfig;
 pub use point::Point as PointEmitter;
 pub use point::PointConfig as PointEmitterConfig;
 
-/// A generic Emitter enum to store concrete types that implement the EmitterPlugin trait
-#[enum_dispatch(EmitterPlugin, ConfigureWithScene)]
+/// A generic Emitter enum to store concrete types that implement the EmitterInterface trait
+#[enum_dispatch(EmitterInterface, ConfigureWithScene)]
 #[derive(Debug, Clone)]
 pub enum Emitter {
     Constant(ConstantEmitter),
@@ -48,7 +48,7 @@ gen_enum_config!(EmitterConfig for Emitter, {
 });
 
 #[enum_dispatch]
-pub trait EmitterPlugin {
+pub trait EmitterInterface {
     /**
      *  Returns the radiance emitted for the given incoming ray.
      */

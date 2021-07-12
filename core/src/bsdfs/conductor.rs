@@ -1,4 +1,4 @@
-use super::BsdfPlugin;
+use super::BsdfInterface;
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
@@ -12,7 +12,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
-    textures::{Texture, TextureConfig, TexturePlugin},
+    textures::{Texture, TextureConfig, TextureInterface},
 };
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
@@ -44,7 +44,7 @@ impl Conductor {
     }
 }
 
-impl BsdfPlugin for Conductor {
+impl BsdfInterface for Conductor {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {

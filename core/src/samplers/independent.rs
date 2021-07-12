@@ -1,4 +1,4 @@
-use super::{Sampler, SamplerPlugin};
+use super::{Sampler, SamplerInterface};
 use crate::{
     base::{random::Pcg32, vector::*, Float},
     gen_struct_config,
@@ -42,7 +42,7 @@ impl Independent {
     }
 }
 
-impl SamplerPlugin for Independent {
+impl SamplerInterface for Independent {
     fn next(&mut self) -> Float {
         self.rng.gen::<Float>()
     }
