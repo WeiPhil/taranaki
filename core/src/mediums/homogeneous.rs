@@ -1,8 +1,15 @@
-use super::MediumInterface;
+use super::{MediumInterface, SampledDistance};
 use crate::{
-    base::{spectrum::Spectrum, vector::Color3f},
+    base::{
+        ray::Ray,
+        records::MediumRecord,
+        spectrum::{Spectrum, SPECTRUM_SAMPLES},
+        vector::{Color3f, Point3f},
+    },
     gen_struct_config,
+    mediums::MediumRef,
     phases::{isotropic::IsotropicConfig, PhaseFunction, PhaseFunctionConfig},
+    samplers::{Sampler, SamplerInterface},
 };
 use std::fmt::Debug;
 
@@ -50,6 +57,63 @@ impl Homogeneous {
 impl MediumInterface for Homogeneous {
     fn phase_function(&self) -> &PhaseFunction {
         &self.phase_function
+    }
+
+    /// If we sampled the volume : dist_pdf = p(t) = mu_t*exp(-mu_t*t)
+    /// If we did not sample the volume, we handle the interaction at the surface and return
+    /// the weighted transmittance : transmittance / P(t>s)
+    /// The probability of hitting the surface at distance s is equal to the probability of
+    /// sampling a random distance t beyond s which is simply the integral of p(t) from s to inf,
+    /// i.e. P(t > s) = T(s)
+    fn sample_distance(
+        &self,
+        ray: &Ray,
+        next_surface: &Point3f,
+        sampler: &mut Sampler,
+    ) -> SampledDistance {
+        let distance_to_surface = (next_surface - ray.origin).norm();
+
+        let sampled_channel = sampler.in_range(0..SPECTRUM_SAMPLES);
+
+        let sampled_distance = -(1.0 - sampler.next()).ln() / self.mu_t[sampled_channel];
+
+        let transmittance = (self.mu_t * (-sampled_distance)).exp();
+
+        if sampled_distance < distance_to_surface {
+            // We sampled a volume interaction
+            // Compute the probabality of the sampled distance p(t)
+            let mut dist_volume_pdf = 0.0;
+
+            for channel in 0..SPECTRUM_SAMPLES {
+                dist_volume_pdf += self.mu_s[channel] * transmittance[channel];
+            }
+
+            SampledDistance::InMedium(MediumRecord {
+                mu_a: self.mu_a,
+                mu_s: self.mu_s,
+                dist_pdf: dist_volume_pdf,
+                pos: ray.at(sampled_distance),
+                t: sampled_distance,
+                transmittance,
+                medium: MediumRef::Homogeneous(self),
+            })
+        } else {
+            // We did not sample the volume
+            // Compute the probabality of sampling the  sampled distance p(t)
+            let mut dist_surface_pdf = 0.0;
+
+            for channel in 0..SPECTRUM_SAMPLES {
+                dist_surface_pdf += transmittance[channel];
+            }
+
+            SampledDistance::OnSurface((dist_surface_pdf, transmittance))
+        }
+    }
+
+    fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum {
+        let distance = (to - from).norm();
+
+        (self.mu_t * (-distance)).exp()
     }
 }
 

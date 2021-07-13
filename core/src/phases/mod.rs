@@ -29,13 +29,13 @@ pub trait PhaseFunctionInterface {
      *  Samples a direction from the phase function and returns fr/pdf.
      *  (fr : reflection function)
      */
-    fn sample(&self, phase_rec: &mut PhaseRecord, sample: &mut Sampler) -> Spectrum;
+    fn sample(&self, phase_rec: &mut PhaseRecord, sample: &mut Sampler) -> Float;
 
     /**     
      *  Evaluates a given set of incoming and outgoing direction for the BSDF
      *  and returns fr * cos(theta).
      */
-    fn eval(&self, phase_rec: &PhaseRecord) -> Spectrum;
+    fn eval(&self, phase_rec: &PhaseRecord) -> Float;
 
     /**     
      *  Returns the probability density function value for the sampled outgoing direction.
@@ -46,11 +46,7 @@ pub trait PhaseFunctionInterface {
      *  Samples a direction from the phase function and returns the pdf as a byproduct.
      *  This is usefull when doing multiple importance sampling
      */
-    fn sample_and_pdf(
-        &self,
-        phase_rec: &mut PhaseRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, Float);
+    fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float);
 
     /// Returns the unique id of the configuration used to create the bsdf
     fn config_id(&self) -> TnkiConfigId;

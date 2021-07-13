@@ -1,4 +1,5 @@
 use crate::bsdfs::BsdfInterface;
+use crate::mediums::MediumRef;
 use crate::scene::Scene;
 use crate::{
     base::{frame::Frame, vector::*, Float},
@@ -8,6 +9,7 @@ use crate::{
 };
 use std::fmt::Debug;
 
+use super::spectrum::Spectrum;
 #[cfg(feature = "spectral")]
 use super::spectrum::Wavelengths;
 /// The different type of sampling measures used for query records
@@ -110,6 +112,28 @@ impl<'its> BsdfRecord<'its> {
         self.measure = measure;
         self
     }
+}
+
+/// Structure holding information about a medium interaction
+pub struct MediumRecord<'medium> {
+    /// Absorption coefficient of the collided particle
+    pub mu_a: Spectrum,
+    /// Scattering coefficient of the collided particle
+    pub mu_s: Spectrum,
+
+    /// The probability of sampling distance t in the volume
+    pub dist_pdf: Float,
+
+    /// The sampled position along the ray (in world coordinates)
+    pub pos: Point3f,
+
+    /// The sampled distance t
+    pub t: Float,
+
+    /// The sampled transmittance
+    pub transmittance: Spectrum,
+
+    pub medium: MediumRef<'medium>,
 }
 
 #[derive(Clone)]

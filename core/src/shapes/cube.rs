@@ -11,6 +11,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
+    mediums::{Medium, MediumConfig},
     scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
 };
@@ -46,6 +47,7 @@ gen_struct_config!(CubeConfig for Cube, {
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    medium : Option<MediumConfig> where "default_medium" = None,
 });
 
 #[rustfmt::skip]
@@ -99,6 +101,7 @@ impl Cube {
             false,
             config_id,
             to_world,
+            config.medium.map(|config| config.into()),
         );
 
         Cube(mesh)
@@ -156,6 +159,22 @@ impl ShapeInterface for Cube {
         self.0.area()
     }
 
+    fn bsdf(&self) -> &Bsdf {
+        self.0.bsdf()
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
+        self.0.bsdf_mut()
+    }
+
+    fn medium(&self) -> Option<&Medium> {
+        self.0.medium()
+    }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.0.config_id()
+    }
+
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         self.0.sample_position(sample)
     }
@@ -171,18 +190,6 @@ impl ShapeInterface for Cube {
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
         self.0.pdf_direct(direct_light_rec)
     }
-
-    fn bsdf(&self) -> &Bsdf {
-        self.0.bsdf()
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        self.0.bsdf_mut()
-    }
-
-    fn config_id(&self) -> TnkiConfigId {
-        self.0.config_id()
-    }
 }
 
 impl Debug for Cube {
@@ -197,7 +204,10 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::ConfigurableUi, mediums::homogeneous::HomogeneousConfig,
+        scene::SceneEdit,
+    };
 
     impl ConfigurableUi for CubeConfig {
         fn configurable_ui(
@@ -241,6 +251,45 @@ mod gui {
 
                             emitter_config.configurable_ui(ui, ctx, scene_edits);
                         });
+                    }
+
+                    if let Some(medium) = &mut self.medium {
+                        let mut remove_medium = false;
+                        ui.group(|ui| {
+                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
+                            ui.add_space(-4.0);
+                            ui.separator();
+
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add(
+                                        egui::Button::new("🗑")
+                                            .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                    )
+                                    .on_hover_text("Remove the participating medium")
+                                    .clicked()
+                                {
+                                    remove_medium = true;
+                                    update_parent = true;
+                                }
+                                if medium.configurable_ui(ui, ctx, scene_edits) {
+                                    update_parent = true;
+                                }
+                            });
+                        });
+                        if remove_medium {
+                            self.medium.take();
+                        }
+                    } else {
+                        if ui
+                            .button("➕ ☁")
+                            .on_hover_text("Add a participating medium")
+                            .clicked()
+                        {
+                            self.medium =
+                                Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
+                            update_parent = true;
+                        }
                     }
 
                     if let Some(instances) = &mut self.instances {

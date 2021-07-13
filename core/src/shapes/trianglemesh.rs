@@ -14,6 +14,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
+    mediums::{Medium, MediumConfig},
     scene::{EmitterKey, Scene},
     shapes::instance::InstanceConfig,
 };
@@ -78,11 +79,14 @@ pub struct TriangleMesh {
     /// Should we use geometric normals instead of shading normals
     geometric_normals: bool,
 
-    /// A unique id in sync with the configuration
-    config_id: TnkiConfigId,
-
     /// The transform applied to the loaded mesh
     to_world: Transform3,
+
+    /// An interior medium associated with the sphere
+    medium: Option<Medium>,
+
+    /// A unique id in sync with the configuration
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
@@ -92,6 +96,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    medium : Option<MediumConfig> where "default_medium" = None,
 });
 
 impl TriangleMesh {
@@ -209,6 +214,7 @@ impl TriangleMesh {
             config.geometric_normals,
             config_id,
             to_world,
+            config.medium.map(|config| config.into()),
         )
     }
 
@@ -262,6 +268,64 @@ impl TriangleMesh {
         };
     }
 
+    pub fn construct(
+        vertex_positions: Vec<Point3f>,
+        triangles: Vec<Triangle>,
+        vertex_normals: Option<Vec<Normal3f>>,
+        vertex_text_coords: Option<Vec<Point2f>>,
+        emitter: Option<EmitterKey>,
+        bsdf: Bsdf,
+        geometric_normals: bool,
+        config_id: TnkiConfigId,
+        to_world: Transform3,
+        medium: Option<Medium>,
+    ) -> TriangleMesh {
+        let face_count = triangles.len();
+        let vertex_count = vertex_positions.len();
+
+        let bbox = TriangleMesh::compute_bbox(&vertex_positions);
+
+        // Construct a pmf to sample a triangle proportional to its area
+        let mut area_dist = Pmf::new(face_count);
+        for triangle in triangles.iter().take(face_count) {
+            area_dist.add_value(triangle.area(&vertex_positions));
+        }
+        area_dist.normalize();
+        let area = area_dist.sum();
+        let inv_area = 1.0 / area;
+
+        let vertex_tangents = if let Some(vt) = vertex_text_coords.as_ref() {
+            Some(TriangleMesh::compute_tangents(
+                &triangles,
+                &vertex_positions,
+                vt,
+            ))
+        } else {
+            warn!("Couldn't compute vertex tangents: missing texture coordinates");
+            None
+        };
+
+        TriangleMesh {
+            triangles,
+            face_count,
+            vertex_count,
+            vertex_positions,
+            vertex_normals,
+            vertex_text_coords,
+            vertex_tangents,
+            emitter,
+            bsdf,
+            bbox,
+            area,
+            inv_area,
+            area_dist,
+            geometric_normals,
+            config_id,
+            to_world,
+            medium,
+        }
+    }
+
     pub fn compute_tangents(
         triangles: &[Triangle],
         vertex_positions: &[Point3f],
@@ -310,62 +374,6 @@ impl TriangleMesh {
         }
 
         vertex_tangents
-    }
-
-    pub fn construct(
-        vertex_positions: Vec<Point3f>,
-        triangles: Vec<Triangle>,
-        vertex_normals: Option<Vec<Normal3f>>,
-        vertex_text_coords: Option<Vec<Point2f>>,
-        emitter: Option<EmitterKey>,
-        bsdf: Bsdf,
-        geometric_normals: bool,
-        config_id: TnkiConfigId,
-        to_world: Transform3,
-    ) -> TriangleMesh {
-        let face_count = triangles.len();
-        let vertex_count = vertex_positions.len();
-
-        let bbox = TriangleMesh::compute_bbox(&vertex_positions);
-
-        // Construct a pmf to sample a triangle proportional to its area
-        let mut area_dist = Pmf::new(face_count);
-        for triangle in triangles.iter().take(face_count) {
-            area_dist.add_value(triangle.area(&vertex_positions));
-        }
-        area_dist.normalize();
-        let area = area_dist.sum();
-        let inv_area = 1.0 / area;
-
-        let vertex_tangents = if let Some(vt) = vertex_text_coords.as_ref() {
-            Some(TriangleMesh::compute_tangents(
-                &triangles,
-                &vertex_positions,
-                vt,
-            ))
-        } else {
-            warn!("Couldn't compute vertex tangents: missing texture coordinates");
-            None
-        };
-
-        TriangleMesh {
-            triangles,
-            face_count,
-            vertex_count,
-            vertex_positions,
-            vertex_normals,
-            vertex_text_coords,
-            vertex_tangents,
-            emitter,
-            bsdf,
-            bbox,
-            area,
-            inv_area,
-            area_dist,
-            geometric_normals,
-            config_id,
-            to_world,
-        }
     }
 
     /// Returns a reference to the triangles
@@ -499,6 +507,22 @@ impl ShapeInterface for TriangleMesh {
         self.area
     }
 
+    fn bsdf(&self) -> &Bsdf {
+        &self.bsdf
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
+        &mut self.bsdf
+    }
+
+    fn medium(&self) -> Option<&Medium> {
+        self.medium.as_ref()
+    }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
+    }
+
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         // First sample a triangle proportionally to its surface area
         let mut sample = sample;
@@ -591,18 +615,6 @@ impl ShapeInterface for TriangleMesh {
         } else {
             panic!("Can't convert the pdf to {:?}", rec.measure);
         }
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        &self.bsdf
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        &mut self.bsdf
-    }
-
-    fn config_id(&self) -> TnkiConfigId {
-        self.config_id
     }
 }
 
@@ -855,7 +867,10 @@ impl Debug for Triangle {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::ConfigurableUi, mediums::homogeneous::HomogeneousConfig,
+        scene::SceneEdit,
+    };
 
     impl ConfigurableUi for TriangleMeshConfig {
         fn configurable_ui(
@@ -930,6 +945,44 @@ mod gui {
 
                         emitter_config.configurable_ui(ui, ctx, scene_edits);
                     });
+                }
+
+                if let Some(medium) = &mut self.medium {
+                    let mut remove_medium = false;
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
+                        ui.add_space(-4.0);
+                        ui.separator();
+
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new("🗑")
+                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                )
+                                .on_hover_text("Remove the participating medium")
+                                .clicked()
+                            {
+                                remove_medium = true;
+                                update_parent = true;
+                            }
+                            if medium.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
+                        });
+                    });
+                    if remove_medium {
+                        self.medium.take();
+                    }
+                } else {
+                    if ui
+                        .button("➕ ☁")
+                        .on_hover_text("Add a participating medium")
+                        .clicked()
+                    {
+                        self.medium = Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
+                        update_parent = true;
+                    }
                 }
 
                 if let Some(instances) = &mut self.instances {

@@ -1,5 +1,6 @@
 use crate::base::configparsing::{Configurable, TnkiConfigId};
 use crate::emitters::EmitterConfig;
+use crate::mediums::Medium;
 use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
     base::{
@@ -194,6 +195,22 @@ impl ShapeInterface for Rectangle {
         self.area
     }
 
+    fn bsdf(&self) -> &Bsdf {
+        &self.bsdf
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
+        &mut self.bsdf
+    }
+
+    fn medium(&self) -> Option<&Medium> {
+        None
+    }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
+    }
+
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         // Sample a position in [-1,1] x [-1,1] and apply the transformation to world
         let pos =
@@ -260,18 +277,6 @@ impl ShapeInterface for Rectangle {
         } else {
             panic!("Can't convert the pdf to {:?}", rec.measure);
         }
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        &self.bsdf
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        &mut self.bsdf
-    }
-
-    fn config_id(&self) -> TnkiConfigId {
-        self.config_id
     }
 }
 

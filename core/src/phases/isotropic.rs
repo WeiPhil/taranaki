@@ -1,8 +1,8 @@
 use super::PhaseFunctionInterface;
 use crate::{
-    base::{configparsing::TnkiConfigId, records::PhaseRecord, spectrum::Spectrum, Float},
+    base::{configparsing::TnkiConfigId, records::PhaseRecord, spectrum::Spectrum, warp, Float},
     gen_struct_config,
-    samplers::Sampler,
+    samplers::{Sampler, SamplerInterface},
 };
 use std::fmt::Debug;
 
@@ -32,24 +32,25 @@ impl Isotropic {
 }
 
 impl PhaseFunctionInterface for Isotropic {
-    fn sample(&self, _phase_rec: &mut PhaseRecord, _sample: &mut Sampler) -> Spectrum {
-        todo!()
+    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
+        phase_rec.wo = Some(warp::square_to_uniform_sphere(sampler.next_2d()));
+
+        warp::square_to_uniform_sphere_pdf();
+        1.0
     }
 
-    fn eval(&self, _phase_rec: &PhaseRecord) -> Spectrum {
-        todo!()
+    fn eval(&self, _phase_rec: &PhaseRecord) -> Float {
+        warp::square_to_uniform_sphere_pdf()
     }
 
     fn pdf(&self, _phase_rec: &PhaseRecord) -> Float {
-        todo!()
+        warp::square_to_uniform_sphere_pdf()
     }
 
-    fn sample_and_pdf(
-        &self,
-        _phase_rec: &mut PhaseRecord,
-        _sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
-        todo!()
+    fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float) {
+        phase_rec.wo = Some(warp::square_to_uniform_sphere(sampler.next_2d()));
+
+        (1.0, warp::square_to_uniform_sphere_pdf())
     }
 
     fn config_id(&self) -> TnkiConfigId {

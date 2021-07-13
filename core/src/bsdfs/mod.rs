@@ -63,7 +63,7 @@ pub trait BsdfInterface {
      *  Samples a direction from a BSDF and returns fr/pdf * cos(theta).
      *  (fr : reflection function)
      */
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sample: &mut Sampler) -> Spectrum;
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum;
 
     /**     
      *  Evaluates a given set of incoming and outgoing direction for the BSDF

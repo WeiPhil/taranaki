@@ -1,9 +1,17 @@
 pub mod homogeneous;
 
 use crate::{
-    base::configparsing::{Configurable, TnkiConfigId},
+    base::{
+        configparsing::{Configurable, TnkiConfigId},
+        ray::Ray,
+        records::MediumRecord,
+        spectrum::Spectrum,
+        vector::Point3f,
+        Float,
+    },
     gen_enum_config,
     phases::PhaseFunction,
+    samplers::Sampler,
 };
 
 use self::homogeneous::*;
@@ -14,13 +22,65 @@ pub enum Medium {
     Homogeneous(Homogeneous),
 }
 
+#[derive(Debug, Clone)]
+pub enum MediumRef<'medium> {
+    Homogeneous(&'medium Homogeneous),
+}
+
 gen_enum_config!(MediumConfig for Medium, {
     Homogeneous as "homogeneous" : HomogeneousConfig,
 });
 
+pub enum SampledDistance<'a> {
+    // For a sampled distance in a medium we return the associated medium record
+    InMedium(MediumRecord<'a>),
+    // If we did not sample the medium we return the probability of sampling the surface
+    // and the transmittance
+    OnSurface((Float, Spectrum)),
+}
+
 #[enum_dispatch]
 pub trait MediumInterface {
+    /// Returns the phase function associated with this medium
     fn phase_function(&self) -> &PhaseFunction;
+
+    /// Samples the next medium interaction or return the weigthed transmittance of the
+    /// next surface point
+    fn sample_distance(
+        &self,
+        ray: &Ray,
+        next_surface: &Point3f,
+        sampler: &mut Sampler,
+    ) -> SampledDistance;
+
+    /// Evaluates the transmittance between the two given locations assuming they are inside the current medium
+    fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum;
+}
+
+// TODO : use enum dispatch when deref is stabilised
+impl<'medium> MediumInterface for MediumRef<'medium> {
+    fn phase_function(&self) -> &PhaseFunction {
+        match self {
+            MediumRef::Homogeneous(medium) => medium.phase_function(),
+        }
+    }
+
+    fn sample_distance(
+        &self,
+        ray: &Ray,
+        next_surface: &Point3f,
+        sampler: &mut Sampler,
+    ) -> SampledDistance {
+        match self {
+            MediumRef::Homogeneous(medium) => medium.sample_distance(ray, next_surface, sampler),
+        }
+    }
+
+    fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum {
+        match self {
+            MediumRef::Homogeneous(medium) => medium.eval_transmittance(from, to),
+        }
+    }
 }
 
 impl Configurable for MediumConfig {

@@ -17,6 +17,7 @@ use crate::{
     bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
+    mediums::Medium,
     scene::{EmitterKey, Scene},
 };
 
@@ -92,6 +93,17 @@ pub trait ShapeInterface {
     /// Returns the total surface area of the shape
     fn area(&self) -> Float;
 
+    /// Returns a reference to the bsdf
+    fn bsdf(&self) -> &Bsdf;
+
+    /// Returns a mutable reference to the bsdf
+    fn bsdf_mut(&mut self) -> &mut Bsdf;
+
+    fn medium(&self) -> Option<&Medium>;
+
+    /// Returns the unique id of the configuration used to create this shape
+    fn config_id(&self) -> TnkiConfigId;
+
     /**** Sampling logic *****/
 
     /** Uniformly samples a position on the shape and returns the sampled position,
@@ -107,15 +119,6 @@ pub trait ShapeInterface {
 
     /// Returns the probability of sampling the direct illumination on emitter shapes
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float;
-
-    /// Returns a reference to the bsdf
-    fn bsdf(&self) -> &Bsdf;
-
-    /// Returns a mutable reference to the bsdf
-    fn bsdf_mut(&mut self) -> &mut Bsdf;
-
-    /// Returns the unique id of the configuration used to create this shape
-    fn config_id(&self) -> TnkiConfigId;
 }
 
 /** Shape **/
@@ -224,6 +227,16 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.area(),
             ShapeRef::Cube(shape) => shape.area(),
             ShapeRef::Instance(shape) => shape.area(),
+        }
+    }
+
+    fn medium(&self) -> Option<&Medium> {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.medium(),
+            ShapeRef::Sphere(shape) => shape.medium(),
+            ShapeRef::Rectangle(shape) => shape.medium(),
+            ShapeRef::Cube(shape) => shape.medium(),
+            ShapeRef::Instance(shape) => shape.medium(),
         }
     }
 

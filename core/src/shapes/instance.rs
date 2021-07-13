@@ -12,6 +12,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     gen_struct_config,
+    mediums::Medium,
     scene::{EmitterKey, Scene, ShapeKey, ShapeSlab},
 };
 use core::panic;
@@ -200,22 +201,6 @@ impl ShapeInterface for Instance {
         panic!("Cannot use `area` through instances")
     }
 
-    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
-        panic!("Cannot use `sample_position` through instances")
-    }
-
-    fn pdf_position(&self, _pos_rec: &mut PositionRecord) -> Float {
-        panic!("Cannot use `pdf_position` through instances")
-    }
-
-    fn sample_direct(&self, _direct_light_rec: &mut DirectLightRecord, _sample: Vector2f) {
-        panic!("Cannot use `sample_direct` through instances")
-    }
-
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
-        panic!("Cannot use `pdf_direct` through instances")
-    }
-
     fn bsdf(&self) -> &Bsdf {
         if let Some(bsdf) = self.opt_bsdf.as_ref() {
             bsdf
@@ -232,8 +217,28 @@ impl ShapeInterface for Instance {
         }
     }
 
+    fn medium(&self) -> Option<&Medium> {
+        panic!("Cannot use `medium` through instances")
+    }
+
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
+    }
+
+    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
+        panic!("Cannot use `sample_position` through instances")
+    }
+
+    fn pdf_position(&self, _pos_rec: &mut PositionRecord) -> Float {
+        panic!("Cannot use `pdf_position` through instances")
+    }
+
+    fn sample_direct(&self, _direct_light_rec: &mut DirectLightRecord, _sample: Vector2f) {
+        panic!("Cannot use `sample_direct` through instances")
+    }
+
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
+        panic!("Cannot use `pdf_direct` through instances")
     }
 }
 

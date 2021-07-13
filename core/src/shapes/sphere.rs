@@ -1,6 +1,7 @@
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
 use crate::gen_struct_config;
+use crate::mediums::{Medium, MediumConfig};
 use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
 use crate::{
     base::{
@@ -37,6 +38,8 @@ pub struct Sphere {
     area: Float,
     /// The inverse of the surface area of the sphere
     inv_area: Float,
+    /// An interior medium associated with the sphere
+    medium: Option<Medium>,
     config_id: TnkiConfigId,
 }
 
@@ -47,6 +50,7 @@ gen_struct_config!(SphereConfig for Sphere, {
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    medium : Option<MediumConfig> where "default_medium" = None,
 });
 
 impl Sphere {
@@ -75,6 +79,7 @@ impl Sphere {
             object_to_world,
             area,
             inv_area: 1.0 / area,
+            medium: config.medium.map(|config| config.into()),
             config_id,
         }
     }
@@ -262,6 +267,22 @@ impl ShapeInterface for Sphere {
         self.area
     }
 
+    fn bsdf(&self) -> &Bsdf {
+        &self.bsdf
+    }
+
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
+        &mut self.bsdf
+    }
+
+    fn medium(&self) -> Option<&Medium> {
+        self.medium.as_ref()
+    }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
+    }
+
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         let dir = warp::square_to_uniform_sphere(sample);
         PositionRecord {
@@ -337,18 +358,6 @@ impl ShapeInterface for Sphere {
             panic!("Can't convert the pdf to {:?}", rec.measure);
         }
     }
-
-    fn bsdf(&self) -> &Bsdf {
-        &self.bsdf
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        &mut self.bsdf
-    }
-
-    fn config_id(&self) -> TnkiConfigId {
-        self.config_id
-    }
 }
 
 impl Debug for Sphere {
@@ -372,6 +381,7 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{ui::update_on_drag_or_lost_focus, ui::ConfigurableUi},
+        mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
 
@@ -452,6 +462,45 @@ mod gui {
 
                             emitter_config.configurable_ui(ui, ctx, scene_edits);
                         });
+                    }
+
+                    if let Some(medium) = &mut self.medium {
+                        let mut remove_medium = false;
+                        ui.group(|ui| {
+                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
+                            ui.add_space(-4.0);
+                            ui.separator();
+
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add(
+                                        egui::Button::new("🗑")
+                                            .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                    )
+                                    .on_hover_text("Remove the participating medium")
+                                    .clicked()
+                                {
+                                    remove_medium = true;
+                                    update_parent = true;
+                                }
+                                if medium.configurable_ui(ui, ctx, scene_edits) {
+                                    update_parent = true;
+                                }
+                            });
+                        });
+                        if remove_medium {
+                            self.medium.take();
+                        }
+                    } else {
+                        if ui
+                            .button("➕ ☁")
+                            .on_hover_text("Add a participating medium")
+                            .clicked()
+                        {
+                            self.medium =
+                                Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
+                            update_parent = true;
+                        }
                     }
 
                     if let Some(instances) = &mut self.instances {

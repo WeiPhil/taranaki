@@ -24,13 +24,10 @@ use self::smits::smits_uplift;
 
 pub use self::wavelength::{Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
 
-pub const WAVELENGTH_SAMPLES: usize = 1;
-pub const INV_WAVELENGTH_SAMPLES: Float = 1.0 / WAVELENGTH_SAMPLES as Float;
+pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 1 };
+pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
 
-#[cfg(feature = "rgb")]
-pub type Spectrum = GenericSpectrum<3>;
-#[cfg(feature = "spectral")]
-pub type Spectrum = GenericSpectrum<WAVELENGTH_SAMPLES>;
+pub type Spectrum = GenericSpectrum<SPECTRUM_SAMPLES>;
 
 /// Implementation of different conversion to and from a spectrum
 #[cfg(feature = "rgb")]
@@ -108,9 +105,8 @@ impl Spectrum {
         }
         // We rescale by the inverse of the integrated luminance Y to ensure that
         // a unit-valued spectrum integrates to unit luminance
-        xyz *= (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float
-            * CIE_Y_NORMALISATION
-            * INV_WAVELENGTH_SAMPLES;
+        xyz *=
+            (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float * CIE_Y_NORMALISATION * INV_SPECTRUM_SAMPLES;
         xyz
     }
 
@@ -145,6 +141,10 @@ impl<const N: usize> GenericSpectrum<N> {
 
     pub fn sqrt(&self) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(Float::sqrt))
+    }
+
+    pub fn exp(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::exp))
     }
 
     pub fn min(&self) -> Float {

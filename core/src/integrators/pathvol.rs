@@ -1,15 +1,18 @@
 use crate::{
     base::ray::Ray,
-    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
+    base::records::{
+        BsdfLobe, BsdfRecord, DirectLightRecord, ItsRecord, Measure, PhaseRecord, PositionRecord,
+    },
     base::{
         spectrum::{Spectrum, Zero},
         Float, Int,
     },
-    bsdfs::BsdfInterface,
+    bsdfs::{Bsdf, BsdfInterface},
     emitters::EmitterInterface,
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
-    mediums::{Medium, MediumConfig},
+    mediums::{Medium, MediumConfig, MediumInterface, SampledDistance},
+    phases::PhaseFunctionInterface,
     samplers::Sampler,
     samplers::SamplerInterface,
     scene::Scene,
@@ -66,6 +69,20 @@ fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
     }
 }
 
+impl PathVolIntegrator {
+    fn sample_surface(
+        &self,
+        ray: &mut Ray,
+        scene: &Scene,
+        sampler: &mut Sampler,
+        its: &mut ItsRecord,
+        current_medium: &mut Option<&Medium>,
+    ) {
+    }
+
+    fn sample_volume(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler, medium: &Medium) {}
+}
+
 impl SamplingIntegratorInterface for PathVolIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         let mut throughput = Spectrum::repeat(1.0);
@@ -77,6 +94,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
         // First intersection with the scene stored in an option
         let mut next_its = scene.ray_intersect(ray);
         let mut its;
+        let mut medium_its: Option<ItsRecord> = None;
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
 
@@ -109,112 +127,159 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                 break;
             }
 
-            // Prepare a direct lighting record for direct light sampling and evaluation
-            let mut direct_light_rec = DirectLightRecord::from(&its);
+            let medium_opt = medium_its.as_ref().map(|its| its.shape.medium().unwrap());
 
-            /**** Emitter Sampling ****/
+            match medium_opt.map_or(
+                SampledDistance::OnSurface((1.0, Spectrum::repeat(1.0))),
+                |medium| medium.sample_distance(ray, &its.pos, sampler),
+            ) {
+                SampledDistance::OnSurface((pdf_dist_surface, transmittance)) => {
+                    /**** Surface Sampling ****/
+                    // Scale with weighted transmittance if going through a volume
+                    throughput *= transmittance / pdf_dist_surface;
 
-            // Ignore emitter sampling for BSDFs that have no smooth lobes
-            if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
-                // Create a new direct sampling record
+                    // Prepare a direct lighting record for direct light sampling and evaluation
+                    let mut direct_light_rec = DirectLightRecord::from(&its);
 
-                // Sample a light
-                let emitted_rad =
-                    scene
-                        .lighthierarchy
-                        .sample_direct(scene, &mut direct_light_rec, true, sampler);
+                    /**** Emitter Sampling ****/
 
-                if !emitted_rad.is_zero() {
-                    // set the outgoing direction to point to the emitter
-                    let bsdf_rec = BsdfRecord::from_its(&its)
-                        .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
+                    // Ignore emitter sampling for BSDFs that have no smooth lobes
+                    if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
+                        // Create a new direct sampling record
 
-                    // The eval function takes into account the cosine factor for the geometric term
-                    // (the other cosine term is handled in the light hierarchy)
-                    let bsdf_eval = its.bsdf.eval(&bsdf_rec);
+                        // Sample a light
+                        let emitted_rad = scene.lighthierarchy.sample_direct(
+                            scene,
+                            &mut direct_light_rec,
+                            true,
+                            sampler,
+                        );
 
-                    if !bsdf_eval.is_zero() {
-                        // Compute the probability of hypothetically sampling this direction with bsdf sampling
-                        let bsdf_pdf = if direct_light_rec.measure == Measure::SolidAngle {
-                            its.bsdf.pdf(&bsdf_rec)
-                        } else {
+                        if !emitted_rad.is_zero() {
+                            // set the outgoing direction to point to the emitter
+                            let bsdf_rec = BsdfRecord::from_its(&its)
+                                .with_wo(its.sh_frame.to_local(&direct_light_rec.dir.unwrap()));
+
+                            // The eval function takes into account the cosine factor for the geometric term
+                            // (the other cosine term is handled in the light hierarchy)
+                            let bsdf_eval = its.bsdf.eval(&bsdf_rec);
+
+                            if !bsdf_eval.is_zero() {
+                                // Compute the probability of hypothetically sampling this direction with bsdf sampling
+                                let bsdf_pdf = if direct_light_rec.measure == Measure::SolidAngle {
+                                    its.bsdf.pdf(&bsdf_rec)
+                                } else {
+                                    0.0
+                                };
+
+                                // Get the probability that this direction was sampled
+                                let emitter_pdf = direct_light_rec.pdf;
+
+                                // add the MIS weightted light contribution to the final estimate
+                                incident_rad += mis_weight(emitter_pdf, bsdf_pdf)
+                                    * throughput
+                                    * emitted_rad
+                                    * bsdf_eval;
+                            }
+                        }
+                    }
+
+                    /**** BSDF Sampling ****/
+
+                    // Sample a new direction from the bsdf and update the throughput accordingly */
+                    let mut bsdf_rec = BsdfRecord::from_its(&its);
+                    // Get the probability of sampling the direction as a byproduct of the sampling
+                    let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
+
+                    if bsdf_value.is_zero() {
+                        break;
+                    }
+
+                    // Update the throughput of the ray
+                    throughput *= bsdf_value;
+
+                    // keep track of the relative index of refraction
+                    eta *= bsdf_rec.eta;
+
+                    // if an outgoing direction was successfully sampled update the ray
+                    // else, break out of the loop and return the current estimate
+                    if let Some(wo) = bsdf_rec.wo {
+                        ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
+                    } else {
+                        break;
+                    }
+
+                    // Check if the shape of the sampled bsdf has an associated medium
+                    if its.shape.medium().is_some() {
+                        // And if we enter the shape assign it
+                        if its.geo_frame.n.dot(&ray.dir) <= 0.0 {
+                            medium_its = Some(its.clone())
+                        }
+                    }
+
+                    // Get the next possible intersection
+                    next_its = scene.ray_intersect(ray);
+
+                    let mut emitter_value = Spectrum::zero();
+                    // Fill the direct light record and the value associated to it
+                    if let Some(emit_its) = next_its.as_ref() {
+                        if let Some(emitter) = emit_its.shape.emitter(scene) {
+                            // Fill in the direct light record to later get the pdf from the light hierarchy
+                            direct_light_rec = direct_light_rec
+                                .fill_with_emit_its(emit_its, scene)
+                                .with_measure(Measure::SolidAngle);
+
+                            emitter_value =
+                                emitter.eval(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
+                        }
+                    } else {
+                        // If no intersection was found we might still hit an environment map
+                        if let Some((value, env_emitter)) =
+                            scene.lighthierarchy.eval_environment(ray)
+                        {
+                            emitter_value = value;
+
+                            // Fill in the direct light record to later get the pdf from the light hierarchy
+                            direct_light_rec = direct_light_rec
+                                .fill_with_env_emitter(env_emitter, &ray.dir)
+                                .with_measure(Measure::SolidAngle);
+                        }
+                    }
+
+                    // Add an MIS weighted contribution if there is any contribution
+                    if !emitter_value.is_zero() {
+                        // The probability of sampling a dirac distribution using light sampling is 0
+                        let emitter_pdf = if !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty()
+                        {
                             0.0
+                        } else {
+                            scene.lighthierarchy.pdf_direct(&direct_light_rec, scene)
                         };
-
-                        // Get the probability that this direction was sampled
-                        let emitter_pdf = direct_light_rec.pdf;
-
-                        // add the MIS weightted light contribution to the final estimate
-                        incident_rad += mis_weight(emitter_pdf, bsdf_pdf)
-                            * throughput
-                            * emitted_rad
-                            * bsdf_eval;
+                        let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
+                        incident_rad += mis_weight * throughput * emitter_value;
                     }
                 }
-            }
+                SampledDistance::InMedium(medium_rec) => {
+                    /**** Volume Sampling ****/
 
-            /**** BSDF Sampling ****/
+                    throughput *= medium_rec.mu_s * medium_rec.transmittance / medium_rec.dist_pdf;
 
-            // Sample a new direction from the bsdf and update the throughput accordingly */
-            let mut bsdf_rec = BsdfRecord::from_its(&its);
-            // Get the probability of sampling the direction as a byproduct of the sampling
-            let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
+                    let mut phase_rec = PhaseRecord::from_its(medium_its.as_ref().unwrap());
 
-            if bsdf_value.is_zero() {
-                break;
-            }
+                    let phase_function = medium_rec.medium.phase_function();
+                    let phase_value = phase_function.sample(&mut phase_rec, sampler);
 
-            // Update the throughput of the ray
-            throughput *= bsdf_value;
+                    throughput *= phase_value;
 
-            // keep track of the relative index of refraction
-            eta *= bsdf_rec.eta;
+                    if let Some(wo) = phase_rec.wo {
+                        ray.update_with(medium_rec.pos, wo, true);
+                    } else {
+                        break;
+                    }
 
-            // if an outgoing direction was successfully sampled update the ray
-            // else, break out of the loop and return the current estimate
-            if let Some(wo) = bsdf_rec.wo {
-                ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
-            } else {
-                break;
-            }
-
-            // Get the next possible intersection
-            next_its = scene.ray_intersect(ray);
-
-            let mut emitter_value = Spectrum::zero();
-            // Fill the direct light record and the value associated to it
-            if let Some(emit_its) = next_its.as_ref() {
-                if let Some(emitter) = emit_its.shape.emitter(scene) {
-                    // Fill in the direct light record to later get the pdf from the light hierarchy
-                    direct_light_rec = direct_light_rec
-                        .fill_with_emit_its(emit_its, scene)
-                        .with_measure(Measure::SolidAngle);
-
-                    emitter_value =
-                        emitter.eval(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
+                    // Get the next possible intersection
+                    next_its = scene.ray_intersect(ray);
                 }
-            } else {
-                // If no intersection was found we might still hit an environment map
-                if let Some((value, env_emitter)) = scene.lighthierarchy.eval_environment(ray) {
-                    emitter_value = value;
-
-                    // Fill in the direct light record to later get the pdf from the light hierarchy
-                    direct_light_rec = direct_light_rec
-                        .fill_with_env_emitter(env_emitter, &ray.dir)
-                        .with_measure(Measure::SolidAngle);
-                }
-            }
-
-            // Add an MIS weighted contribution if there is any contribution
-            if !emitter_value.is_zero() {
-                // The probability of sampling a dirac distribution using light sampling is 0
-                let emitter_pdf = if !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty() {
-                    0.0
-                } else {
-                    scene.lighthierarchy.pdf_direct(&direct_light_rec, scene)
-                };
-                let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
-                incident_rad += mis_weight * throughput * emitter_value;
             }
 
             /*
