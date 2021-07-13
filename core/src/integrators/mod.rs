@@ -3,6 +3,7 @@ pub mod normals;
 pub mod path;
 pub mod pathbsdf;
 pub mod pathnee;
+pub mod pathvol;
 
 use crate::{
     base::{
@@ -20,6 +21,7 @@ use self::normals::*;
 use self::path::*;
 use self::pathbsdf::*;
 use self::pathnee::*;
+use self::pathvol::*;
 
 #[derive(Debug, Clone)]
 pub enum Integrator {
@@ -38,6 +40,7 @@ pub enum SamplingIntegrator {
     Path(PathIntegrator),
     PathBsdf(PathBsdfIntegrator),
     PathNee(PathNeeIntegrator),
+    PathVol(PathVolIntegrator),
 }
 
 gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
@@ -46,6 +49,7 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     Path as "path" : PathIntegratorConfig,
     PathBsdf as "pathbsdf" : PathBsdfIntegratorConfig,
     PathNee as "pathnee" : PathNeeIntegratorConfig,
+    PathVol as "pathvol" : PathVolIntegratorConfig,
 });
 
 #[enum_dispatch]
@@ -64,6 +68,7 @@ impl Configurable for IntegratorConfig {
 impl Configurable for SamplingIntegratorConfig {
     fn id(&self) -> TnkiConfigId {
         match &self {
+            SamplingIntegratorConfig::PathVol(config) => config.id(),
             SamplingIntegratorConfig::Path(config) => config.id(),
             SamplingIntegratorConfig::PathBsdf(config) => config.id(),
             SamplingIntegratorConfig::PathNee(config) => config.id(),
@@ -83,6 +88,7 @@ mod gui {
         Path,
         PathBsdf,
         PathNee,
+        PathVol,
     }
 
     use super::*;
@@ -157,6 +163,20 @@ mod gui {
                                 }
                             });
                     }
+                    SamplingIntegratorConfig::PathVol(config) => {
+                        integrator_initial_type = IntegratorType::Path;
+                        egui::CollapsingHeader::new("Volumetric Path Tracer")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple = Some((
+                                        SamplingIntegratorConfig::PathVol(config.clone()),
+                                        config.id(),
+                                    ));
+                                }
+                            });
+                    }
                 };
 
                 let mut integrator_replace = integrator_initial_type.clone();
@@ -182,6 +202,11 @@ mod gui {
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
+                            IntegratorType::PathVol,
+                            "Volumetric Path Tracer",
+                        );
+                        ui.selectable_value(
+                            &mut integrator_replace,
                             IntegratorType::AmbientOcclusion,
                             "Ambient Occlusion",
                         );
@@ -202,6 +227,9 @@ mod gui {
                         }
                         IntegratorType::PathNee => {
                             SamplingIntegratorConfig::PathNee(PathNeeIntegratorConfig::default())
+                        }
+                        IntegratorType::PathVol => {
+                            SamplingIntegratorConfig::PathVol(PathVolIntegratorConfig::default())
                         }
                         IntegratorType::AmbientOcclusion => {
                             SamplingIntegratorConfig::AmbientOcclusion(
