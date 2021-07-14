@@ -124,118 +124,118 @@ impl BsdfInterface for RoughDielectric {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if let Some(wo) = &bsdf_rec.wo {
-            if bsdf_rec.measure != Measure::SolidAngle {
-                return Spectrum::zero();
-            }
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
+        if bsdf_rec.measure != Measure::SolidAngle {
+            return Spectrum::zero();
+        }
 
-            // We evaluate the reflection/refraction based on which hemisphere both directions are
-            let mut wh = if reflected {
-                (bsdf_rec.wi + wo).normalize()
+        let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
+
+        // We evaluate the reflection/refraction based on which hemisphere both directions are
+        let mut wh = if reflected {
+            (bsdf_rec.wi + wo).normalize()
+        } else {
+            if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
+                (bsdf_rec.wi + self.eta * wo).normalize()
             } else {
-                if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-                    (bsdf_rec.wi + self.eta * wo).normalize()
-                } else {
-                    (bsdf_rec.wi + self.inv_eta * wo).normalize()
-                }
+                (bsdf_rec.wi + self.inv_eta * wo).normalize()
+            }
+        };
+
+        wh *= Frame::cos_theta(&wh).signum();
+
+        // Compute the fresnel to know if we should sample a reflection or a refraction
+        let (_, fresnel) = fresnel(wh.dot(&bsdf_rec.wi), self.eta, self.inv_eta);
+
+        let d = self.micro_dist.eval(&wh);
+
+        if d == 0.0 {
+            return Spectrum::zero();
+        }
+        let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
+
+        if reflected {
+            // The cos_theta(wo) factor in the denominator cancels out because
+            // we evalute eval * cos_theta(wo)
+            Spectrum::repeat(fresnel * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi).abs()))
+        } else {
+            // let compression;
+            let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
+                // compression = self.inv_eta;
+                self.eta
+            } else {
+                // compression = self.eta;
+                self.inv_eta
             };
 
-            wh *= Frame::cos_theta(&wh).signum();
+            let denom = bsdf_rec.wi.dot(&wh) + eta * wo.dot(&wh);
 
-            // Compute the fresnel to know if we should sample a reflection or a refraction
-            let (_, fresnel) = fresnel(wh.dot(&bsdf_rec.wi), self.eta, self.inv_eta);
+            // TODO: add eta factors and compression when not using radiance
 
-            let d = self.micro_dist.eval(&wh);
-
-            if d == 0.0 {
-                return Spectrum::zero();
-            }
-            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
-
-            if reflected {
-                // The cos_theta(wo) factor in the denominator cancels out because
-                // we evalute eval * cos_theta(wo)
-                Spectrum::repeat(fresnel * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi).abs()))
-            } else {
-                // let compression;
-                let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-                    // compression = self.inv_eta;
-                    self.eta
-                } else {
-                    // compression = self.eta;
-                    self.inv_eta
-                };
-
-                let denom = bsdf_rec.wi.dot(&wh) + eta * wo.dot(&wh);
-
-                // TODO: add eta factors and compression when not using radiance
-
-                Spectrum::repeat(
-                    (((1.0 - fresnel) * g * d * bsdf_rec.wi.dot(&wh) * wo.dot(&wh))
-                        / (Frame::cos_theta(&bsdf_rec.wi) * denom * denom))
-                        .abs(),
-                )
-            }
-        } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+            Spectrum::repeat(
+                (((1.0 - fresnel) * g * d * bsdf_rec.wi.dot(&wh) * wo.dot(&wh))
+                    / (Frame::cos_theta(&bsdf_rec.wi) * denom * denom))
+                    .abs(),
+            )
         }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if let Some(wo) = &bsdf_rec.wo {
-            if bsdf_rec.measure != Measure::SolidAngle {
-                return 0.0;
-            }
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
+        if bsdf_rec.measure != Measure::SolidAngle {
+            return 0.0;
+        }
 
-            // We evaluate the reflection/refraction based on which hemisphere both directions are
-            let mut wh = if reflected {
-                (bsdf_rec.wi + wo).normalize()
-            } else {
-                if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-                    (bsdf_rec.wi + self.eta * wo).normalize()
-                } else {
-                    (bsdf_rec.wi + self.inv_eta * wo).normalize()
-                }
-            };
+        let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
 
-            let jacobian = if reflected {
-                1.0 / (4.0 * wo.dot(&wh))
-            } else {
-                let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-                    self.eta
-                } else {
-                    self.inv_eta
-                };
-                let denom = bsdf_rec.wi.dot(&wh) + eta * wo.dot(&wh);
-
-                (eta * eta * wo.dot(&wh)) / (denom * denom)
-            };
-
-            // Flip to be on macrosurface side
-            wh *= Frame::cos_theta(&wh).signum();
-
-            let micro_facet_pdf = self.micro_dist.pdf(
-                &(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi),
-                &wh,
-            );
-
-            if micro_facet_pdf == 0.0 {
-                return 0.0;
-            }
-
-            let (_, fresnel) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
-
-            if reflected {
-                (fresnel * micro_facet_pdf * jacobian).abs()
-            } else {
-                ((1.0 - fresnel) * micro_facet_pdf * jacobian).abs()
-            }
+        // We evaluate the reflection/refraction based on which hemisphere both directions are
+        let mut wh = if reflected {
+            (bsdf_rec.wi + wo).normalize()
         } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+            if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
+                (bsdf_rec.wi + self.eta * wo).normalize()
+            } else {
+                (bsdf_rec.wi + self.inv_eta * wo).normalize()
+            }
+        };
+
+        let jacobian = if reflected {
+            1.0 / (4.0 * wo.dot(&wh))
+        } else {
+            let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
+                self.eta
+            } else {
+                self.inv_eta
+            };
+            let denom = bsdf_rec.wi.dot(&wh) + eta * wo.dot(&wh);
+
+            (eta * eta * wo.dot(&wh)) / (denom * denom)
+        };
+
+        // Flip to be on macrosurface side
+        wh *= Frame::cos_theta(&wh).signum();
+
+        let micro_facet_pdf = self.micro_dist.pdf(
+            &(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi),
+            &wh,
+        );
+
+        if micro_facet_pdf == 0.0 {
+            return 0.0;
+        }
+
+        let (_, fresnel) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
+
+        if reflected {
+            (fresnel * micro_facet_pdf * jacobian).abs()
+        } else {
+            ((1.0 - fresnel) * micro_facet_pdf * jacobian).abs()
         }
     }
 

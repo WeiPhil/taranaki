@@ -5,6 +5,7 @@ use crate::{
         records::MediumRecord,
         spectrum::{Spectrum, SPECTRUM_SAMPLES},
         vector::{Color3f, Point3f},
+        Float,
     },
     gen_struct_config,
     mediums::MediumRef,
@@ -73,6 +74,8 @@ impl MediumInterface for Homogeneous {
     ) -> SampledDistance {
         let distance_to_surface = (next_surface - ray.origin).norm();
 
+        // We have to make a decision which wavelenght/color channel should be sampled
+        // We use a simple uniform distribution
         let sampled_channel = sampler.in_range(0..SPECTRUM_SAMPLES);
 
         let sampled_distance = -(1.0 - sampler.next()).ln() / self.mu_t[sampled_channel];
@@ -88,6 +91,8 @@ impl MediumInterface for Homogeneous {
                 dist_volume_pdf += self.mu_s[channel] * transmittance[channel];
             }
 
+            dist_volume_pdf /= SPECTRUM_SAMPLES as Float;
+
             SampledDistance::InMedium(MediumRecord {
                 mu_a: self.mu_a,
                 mu_s: self.mu_s,
@@ -99,12 +104,14 @@ impl MediumInterface for Homogeneous {
             })
         } else {
             // We did not sample the volume
-            // Compute the probabality of sampling the  sampled distance p(t)
+            // Compute the probabality of hitting the surface at `next_surface`
             let mut dist_surface_pdf = 0.0;
 
             for channel in 0..SPECTRUM_SAMPLES {
                 dist_surface_pdf += transmittance[channel];
             }
+
+            dist_surface_pdf /= SPECTRUM_SAMPLES as Float;
 
             SampledDistance::OnSurface((dist_surface_pdf, transmittance))
         }

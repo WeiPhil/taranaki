@@ -125,55 +125,55 @@ impl BsdfInterface for BumpMap {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if let Some(wo) = &bsdf_rec.wo {
-            let mut displaced_its = bsdf_rec.its.clone();
-            // Set displaced frame
-            displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            // Transform local directions
-            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(wo));
-            displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+        let mut displaced_its = bsdf_rec.its.clone();
+        // Set displaced frame
+        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
 
-            // Create a new displaced query
-            let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+        // Transform local directions
+        let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(wo));
+        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
 
-            // Check if in the same hemisphere
-            if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Spectrum::zero()
-            } else {
-                displaced_bsdf_rec.eta = bsdf_rec.eta;
-                displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
+        // Create a new displaced query
+        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
 
-                self.bsdf.eval(&displaced_bsdf_rec)
-            }
+        // Check if in the same hemisphere
+        if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+            Spectrum::zero()
         } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+            displaced_bsdf_rec.eta = bsdf_rec.eta;
+            displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
+
+            self.bsdf.eval(&displaced_bsdf_rec)
         }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if let Some(wo) = &bsdf_rec.wo {
-            let mut displaced_its = bsdf_rec.its.clone();
-            // Set displaced frame
-            displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            // Transform local directions
-            let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(wo));
-            displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
+        let mut displaced_its = bsdf_rec.its.clone();
+        // Set displaced frame
+        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
 
-            // Create a new displaced query
-            let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+        // Transform local directions
+        let displaced_wo = displaced_its.to_local(&bsdf_rec.its.to_world(wo));
+        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
 
-            // Check if in the same hemisphere
-            if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                0.0
-            } else {
-                displaced_bsdf_rec.eta = bsdf_rec.eta;
-                displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
-                self.bsdf.pdf(&displaced_bsdf_rec)
-            }
+        // Create a new displaced query
+        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its).with_wo(displaced_wo);
+
+        // Check if in the same hemisphere
+        if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
+            0.0
         } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+            displaced_bsdf_rec.eta = bsdf_rec.eta;
+            displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
+            self.bsdf.pdf(&displaced_bsdf_rec)
         }
     }
 

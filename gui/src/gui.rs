@@ -269,9 +269,9 @@ impl Gui {
                                         } else {
                                             error!("Could not clear the film : there are more than one reference to the active job!");
                                         }
-
-                                        active.set_running(true);
+                                        self.render_frame.reset_to_black(&self.display);
                                         self.render_progress = 0;
+                                        active.set_running(true);
                                         let render_job = active.job.clone();
                                         let event_loop_proxy = self.event_loop_proxy.clone();
                                         let sender = active.progress_sender().clone();

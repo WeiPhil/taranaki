@@ -63,34 +63,34 @@ impl BsdfInterface for Diffuse {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if let Some(wo) = &bsdf_rec.wo {
-            // Check that we are on the correct side of the hemisphere
-            if bsdf_rec.measure != Measure::SolidAngle
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-            {
-                return Spectrum::zero();
-            }
-            self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
-        } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
+
+        // Check that we are on the correct side of the hemisphere
+        if bsdf_rec.measure != Measure::SolidAngle
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+        {
+            return Spectrum::zero();
         }
+        self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
     }
 
     /// Returns the pdf of sampling that BRDF
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
         // We importance sample the lambertian bsdf with a cosine weighted hemisphere pdf
-        if let Some(wo) = &bsdf_rec.wo {
-            if bsdf_rec.measure != Measure::SolidAngle
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-            {
-                return 0.0;
-            }
-            warp::square_to_cosine_hemisphere_pdf(wo)
-        } else {
-            panic!("Cannot evaluate the pdf for an unkown outgoing direction")
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
+
+        if bsdf_rec.measure != Measure::SolidAngle
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+        {
+            return 0.0;
         }
+        warp::square_to_cosine_hemisphere_pdf(wo)
     }
 
     fn sample_and_pdf(

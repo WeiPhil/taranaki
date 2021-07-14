@@ -4,7 +4,6 @@ use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
         records::PhaseRecord,
-        spectrum::Spectrum,
         Float,
     },
     gen_enum_config,
@@ -27,7 +26,7 @@ gen_enum_config!(PhaseFunctionConfig for PhaseFunction, {
 pub trait PhaseFunctionInterface {
     /**     
      *  Samples a direction from the phase function and returns fr/pdf.
-     *  (fr : reflection function)
+     *  (fr : phase function)
      */
     fn sample(&self, phase_rec: &mut PhaseRecord, sample: &mut Sampler) -> Float;
 

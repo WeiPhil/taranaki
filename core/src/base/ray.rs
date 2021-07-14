@@ -24,7 +24,7 @@ use crate::base::spectrum::Wavelengths;
 pub struct Ray {
     /// Ray origin
     pub origin: Point3f,
-    /// Ray direction
+    /// Ray direction in world coordinates.
     pub dir: Vector3f,
     /// Ray reciprocal direction
     pub inv_dir: Vector3f,
@@ -85,7 +85,7 @@ impl Ray {
         }
     }
 
-    /// Evalute the ray's position at t
+    /// Evalute the ray at position t as ray.origin + t * ray.dir
     pub fn at(&self, t: Float) -> Point3f {
         self.origin + t * self.dir
     }

@@ -1,13 +1,13 @@
 use crate::{
     base::ray::Ray,
     base::records::{
-        BsdfLobe, BsdfRecord, DirectLightRecord, ItsRecord, Measure, PhaseRecord, PositionRecord,
+        BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PhaseRecord, PositionRecord,
     },
     base::{
         spectrum::{Spectrum, Zero},
         Float, Int,
     },
-    bsdfs::{Bsdf, BsdfInterface},
+    bsdfs::BsdfInterface,
     emitters::EmitterInterface,
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
@@ -16,7 +16,7 @@ use crate::{
     samplers::Sampler,
     samplers::SamplerInterface,
     scene::Scene,
-    shapes::ShapeInterface,
+    shapes::{ShapeInterface, ShapeRef},
 };
 
 #[derive(Debug, Clone)]
@@ -69,20 +69,6 @@ fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
     }
 }
 
-impl PathVolIntegrator {
-    fn sample_surface(
-        &self,
-        ray: &mut Ray,
-        scene: &Scene,
-        sampler: &mut Sampler,
-        its: &mut ItsRecord,
-        current_medium: &mut Option<&Medium>,
-    ) {
-    }
-
-    fn sample_volume(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler, medium: &Medium) {}
-}
-
 impl SamplingIntegratorInterface for PathVolIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         let mut throughput = Spectrum::repeat(1.0);
@@ -94,11 +80,10 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
         // First intersection with the scene stored in an option
         let mut next_its = scene.ray_intersect(ray);
         let mut its;
-        let mut medium_its: Option<ItsRecord> = None;
+        // The medium associated with a shape that we are currently in
+        let mut active_medium_shape = None;
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
-
-        let mut current_medium = self.scene_medium.as_ref();
 
         loop {
             // If no intersection was found we might still hit an environment map at depth 1
@@ -127,9 +112,15 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                 break;
             }
 
-            let medium_opt = medium_its.as_ref().map(|its| its.shape.medium().unwrap());
+            let active_medium = if depth == 1 {
+                self.scene_medium.as_ref()
+            } else {
+                active_medium_shape
+                    .as_ref()
+                    .map(|shape: &ShapeRef| shape.medium().unwrap())
+            };
 
-            match medium_opt.map_or(
+            match active_medium.map_or(
                 SampledDistance::OnSurface((1.0, Spectrum::repeat(1.0))),
                 |medium| medium.sample_distance(ray, &its.pos, sampler),
             ) {
@@ -213,7 +204,8 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                     if its.shape.medium().is_some() {
                         // And if we enter the shape assign it
                         if its.geo_frame.n.dot(&ray.dir) <= 0.0 {
-                            medium_its = Some(its.clone())
+                            // Get a reference to the shape holding the medium
+                            active_medium_shape = Some(its.shape.clone());
                         }
                     }
 
@@ -264,7 +256,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                     throughput *= medium_rec.mu_s * medium_rec.transmittance / medium_rec.dist_pdf;
 
-                    let mut phase_rec = PhaseRecord::from_its(medium_its.as_ref().unwrap());
+                    let mut phase_rec = PhaseRecord::from_ray(ray);
 
                     let phase_function = medium_rec.medium.phase_function();
                     let phase_value = phase_function.sample(&mut phase_rec, sampler);
@@ -309,6 +301,7 @@ mod gui {
             ui::{update_on_drag_or_lost_focus, ConfigurableUi},
             TnkiConfigId,
         },
+        mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -317,8 +310,8 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
@@ -348,6 +341,45 @@ mod gui {
                         &mut update_parent,
                     );
                 });
+
+                if let Some(medium) = &mut self.scene_medium {
+                    let mut remove_medium = false;
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
+                        ui.add_space(-4.0);
+                        ui.separator();
+
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new("🗑")
+                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                )
+                                .on_hover_text("Remove the participating medium")
+                                .clicked()
+                            {
+                                remove_medium = true;
+                                update_parent = true;
+                            }
+                            if medium.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
+                        });
+                    });
+                    if remove_medium {
+                        self.scene_medium.take();
+                    }
+                } else {
+                    if ui
+                        .button("➕ ☁")
+                        .on_hover_text("Add a participating medium")
+                        .clicked()
+                    {
+                        self.scene_medium =
+                            Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
+                        update_parent = true;
+                    }
+                }
             });
             update_parent
         }

@@ -62,40 +62,40 @@ impl BsdfInterface for Conductor {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if let Some(wo) = &bsdf_rec.wo {
-            // The evaluation can only be non-zero if we explicitely requested for the discrete measure
-            if bsdf_rec.measure != Measure::Dirac
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-                || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
-            {
-                Spectrum::zero()
-            } else {
-                fresnel_complex_exact(
-                    Frame::cos_theta(&bsdf_rec.wi),
-                    &self.eta.eval(bsdf_rec.its),
-                    &self.kappa.eval(bsdf_rec.its),
-                )
-            }
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
+
+        // The evaluation can only be non-zero if we explicitely requested for the discrete measure
+        if bsdf_rec.measure != Measure::Dirac
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+            || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
+        {
+            Spectrum::zero()
         } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+            fresnel_complex_exact(
+                Frame::cos_theta(&bsdf_rec.wi),
+                &self.eta.eval(bsdf_rec.its),
+                &self.kappa.eval(bsdf_rec.its),
+            )
         }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if let Some(wo) = &bsdf_rec.wo {
-            // The pdf can only be non-zero if we explicitely requested for the discrete measure
-            if bsdf_rec.measure != Measure::Dirac
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-                || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
-            {
-                0.0
-            } else {
-                1.0
-            }
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
+
+        // The pdf can only be non-zero if we explicitely requested for the discrete measure
+        if bsdf_rec.measure != Measure::Dirac
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+            || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
+        {
+            0.0
         } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+            1.0
         }
     }
 

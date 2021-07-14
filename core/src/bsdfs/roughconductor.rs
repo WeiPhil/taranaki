@@ -116,60 +116,60 @@ impl BsdfInterface for RoughConductor {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if let Some(wo) = &bsdf_rec.wo {
-            // Check that we are on the correct side of the hemisphere
-            if bsdf_rec.measure != Measure::SolidAngle
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-            {
-                return Spectrum::zero();
-            }
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            // Compute half-vector
-            let wh = (bsdf_rec.wi + wo).normalize();
-
-            let d = self.micro_dist.eval(&wh);
-
-            if d == 0.0 {
-                return Spectrum::zero();
-            }
-            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
-            let f: Spectrum = fresnel_complex_exact(
-                bsdf_rec.wi.dot(&wh),
-                &self.eta.eval(bsdf_rec.its),
-                &self.kappa.eval(bsdf_rec.its),
-            );
-
-            // The cos_theta(wo) factor in the denominator cancels out because
-            // we evalute eval * cos_theta(wo)
-            f * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
-        } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        // Check that we are on the correct side of the hemisphere
+        if bsdf_rec.measure != Measure::SolidAngle
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+        {
+            return Spectrum::zero();
         }
+
+        // Compute half-vector
+        let wh = (bsdf_rec.wi + wo).normalize();
+
+        let d = self.micro_dist.eval(&wh);
+
+        if d == 0.0 {
+            return Spectrum::zero();
+        }
+        let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
+        let f: Spectrum = fresnel_complex_exact(
+            bsdf_rec.wi.dot(&wh),
+            &self.eta.eval(bsdf_rec.its),
+            &self.kappa.eval(bsdf_rec.its),
+        );
+
+        // The cos_theta(wo) factor in the denominator cancels out because
+        // we evalute eval * cos_theta(wo)
+        f * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if let Some(wo) = &bsdf_rec.wo {
-            if bsdf_rec.measure != Measure::SolidAngle
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-            {
-                return 0.0;
-            }
-            let m = (bsdf_rec.wi + wo).normalize();
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            let d = self.micro_dist.eval(&m);
-            let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
-
-            if d == 0.0 {
-                return 0.0;
-            }
-
-            // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-            d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
-        } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        if bsdf_rec.measure != Measure::SolidAngle
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+        {
+            return 0.0;
         }
+        let m = (bsdf_rec.wi + wo).normalize();
+
+        let d = self.micro_dist.eval(&m);
+        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+
+        if d == 0.0 {
+            return 0.0;
+        }
+
+        // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
+        d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
     }
 
     fn sample_and_pdf(

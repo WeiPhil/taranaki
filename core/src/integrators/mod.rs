@@ -164,7 +164,7 @@ mod gui {
                             });
                     }
                     SamplingIntegratorConfig::PathVol(config) => {
-                        integrator_initial_type = IntegratorType::Path;
+                        integrator_initial_type = IntegratorType::PathVol;
                         egui::CollapsingHeader::new("Volumetric Path Tracer")
                             .default_open(true)
                             .id_source(config.id())

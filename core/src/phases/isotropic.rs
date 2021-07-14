@@ -1,6 +1,10 @@
 use super::PhaseFunctionInterface;
 use crate::{
-    base::{configparsing::TnkiConfigId, records::PhaseRecord, spectrum::Spectrum, warp, Float},
+    base::{
+        configparsing::TnkiConfigId,
+        records::{Measure, PhaseRecord},
+        warp, Float,
+    },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
 };
@@ -39,11 +43,17 @@ impl PhaseFunctionInterface for Isotropic {
         1.0
     }
 
-    fn eval(&self, _phase_rec: &PhaseRecord) -> Float {
+    fn eval(&self, phase_rec: &PhaseRecord) -> Float {
+        if phase_rec.measure != Measure::SolidAngle {
+            return 0.0;
+        }
         warp::square_to_uniform_sphere_pdf()
     }
 
-    fn pdf(&self, _phase_rec: &PhaseRecord) -> Float {
+    fn pdf(&self, phase_rec: &PhaseRecord) -> Float {
+        if phase_rec.measure != Measure::SolidAngle {
+            return 0.0;
+        }
         warp::square_to_uniform_sphere_pdf()
     }
 

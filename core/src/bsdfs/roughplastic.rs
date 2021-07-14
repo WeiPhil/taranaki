@@ -140,58 +140,58 @@ impl BsdfInterface for RoughPlastic {
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if let Some(wo) = &bsdf_rec.wo {
-            // Check that we are on the correct side of the hemisphere
-            if bsdf_rec.measure != Measure::SolidAngle
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-            {
-                return Spectrum::zero();
-            }
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            // Compute half-vector
-            let wh = (bsdf_rec.wi + wo).normalize();
-
-            let d = self.micro_dist.eval(&wh);
-
-            // Only diffuse component
-            if d == 0.0 {
-                return self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo);
-            }
-            let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
-            let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
-
-            // Note that the cos_theta(wo) factor cancels out for the microfacet component
-            self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
-                + Spectrum::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
-        } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        // Check that we are on the correct side of the hemisphere
+        if bsdf_rec.measure != Measure::SolidAngle
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+        {
+            return Spectrum::zero();
         }
+
+        // Compute half-vector
+        let wh = (bsdf_rec.wi + wo).normalize();
+
+        let d = self.micro_dist.eval(&wh);
+
+        // Only diffuse component
+        if d == 0.0 {
+            return self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo);
+        }
+        let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
+        let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
+
+        // Note that the cos_theta(wo) factor cancels out for the microfacet component
+        self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
+            + Spectrum::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
-        if let Some(wo) = &bsdf_rec.wo {
-            if bsdf_rec.measure != Measure::SolidAngle
-                || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-                || Frame::cos_theta(wo) <= 0.0
-            {
-                return 0.0;
-            }
-            let m = (bsdf_rec.wi + wo).normalize();
+        let wo = &bsdf_rec
+            .wo
+            .expect("Cannot evaluate the record for an unkown outgoing direction");
 
-            let d = self.micro_dist.eval(&m);
-            let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
-
-            // Only diffuse component
-            if d == 0.0 {
-                return (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo);
-            }
-
-            self.ks * d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
-                + (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo)
-        } else {
-            panic!("Cannot evaluate the material for an unkown outgoing direction")
+        if bsdf_rec.measure != Measure::SolidAngle
+            || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
+        {
+            return 0.0;
         }
+        let m = (bsdf_rec.wi + wo).normalize();
+
+        let d = self.micro_dist.eval(&m);
+        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+
+        // Only diffuse component
+        if d == 0.0 {
+            return (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo);
+        }
+
+        self.ks * d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
+            + (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo)
     }
 
     fn sample_and_pdf(

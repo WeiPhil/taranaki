@@ -9,6 +9,7 @@ use crate::{
 };
 use std::fmt::Debug;
 
+use super::ray::Ray;
 use super::spectrum::Spectrum;
 #[cfg(feature = "spectral")]
 use super::spectrum::Wavelengths;
@@ -137,14 +138,11 @@ pub struct MediumRecord<'medium> {
 }
 
 #[derive(Clone)]
-pub struct PhaseRecord<'its> {
-    /// Reference to the intersection record
-    pub its: &'its ItsRecord<'its>,
-
-    /// Incident direction in local coordinates
+pub struct PhaseRecord {
+    /// Incident direction in world coordinates
     pub wi: Vector3f,
 
-    /// Outgoing sampled direction in local coordinates
+    /// Outgoing sampled direction in world coordinates
     pub wo: Option<Vector3f>,
 
     /// The associated measure with the record. If not specified defaults to SolidAngle
@@ -155,23 +153,21 @@ pub struct PhaseRecord<'its> {
     pub wavelengths: Wavelengths,
 }
 
-impl<'its> PhaseRecord<'its> {
-    /// Create a new BsdfRecord with an unitialized outgoing direction from an intersection record
-    pub fn from_its(its: &'its ItsRecord) -> PhaseRecord<'its> {
+impl PhaseRecord {
+    /// Create a new PhaseRecord with an unitialized outgoing direction constructed from a ray
+    pub fn from_ray(ray: &Ray) -> PhaseRecord {
         #[cfg(feature = "rgb")]
         {
             PhaseRecord {
-                its,
-                wi: its.wi,
+                wi: -ray.dir,
                 wo: None,
                 measure: Measure::SolidAngle,
             }
         }
         #[cfg(feature = "spectral")]
         {
-            BsdfRecord {
-                its,
-                wi: its.wi,
+            PhaseRecord {
+                wi: -ray.dir,
                 wo: None,
                 measure: Measure::SolidAngle,
                 wavelengths: its.wavelengths.clone(),
@@ -185,7 +181,7 @@ impl<'its> PhaseRecord<'its> {
         self
     }
 
-    // Sets a measure for sampling
+    // Sets a particalur measure for sampling
     pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self
