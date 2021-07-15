@@ -131,7 +131,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
             // Get the next possible intersection
             next_its = scene.ray_intersect(ray);
 
-            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting in the recursive call
+            // Only query the emitted radiance on emitter for Dirac BSDFs to avoid double counting contributions in the recursive call
             query_emitted_radiance = !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty();
 
             /*

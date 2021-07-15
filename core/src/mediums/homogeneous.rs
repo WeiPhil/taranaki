@@ -129,7 +129,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -146,15 +149,61 @@ mod gui {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("mu_a (absorption)");
-                    if ui.color_edit_button_rgb(&mut self.mu_a.data.0[0]).changed() {
-                        update_parent = true;
-                    }
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.mu_a.data.0[0][0])
+                                .speed(0.01)
+                                .prefix("r: "),
+                        ),
+                        &mut update_parent,
+                    );
+
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.mu_a.data.0[0][1])
+                                .speed(0.01)
+                                .prefix("g: "),
+                        ),
+                        &mut update_parent,
+                    );
+
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.mu_a.data.0[0][2])
+                                .speed(0.01)
+                                .prefix("b: "),
+                        ),
+                        &mut update_parent,
+                    );
                 });
                 ui.horizontal(|ui| {
                     ui.label("mu_s (scattering)");
-                    if ui.color_edit_button_rgb(&mut self.mu_s.data.0[0]).changed() {
-                        update_parent = true;
-                    }
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.mu_s.data.0[0][0])
+                                .speed(0.01)
+                                .prefix("r: "),
+                        ),
+                        &mut update_parent,
+                    );
+
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.mu_s.data.0[0][1])
+                                .speed(0.01)
+                                .prefix("g: "),
+                        ),
+                        &mut update_parent,
+                    );
+
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.mu_s.data.0[0][2])
+                                .speed(0.01)
+                                .prefix("b: "),
+                        ),
+                        &mut update_parent,
+                    );
                 });
             });
             update_parent

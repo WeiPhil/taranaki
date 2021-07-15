@@ -206,6 +206,9 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                         if its.geo_frame.n.dot(&ray.dir) <= 0.0 {
                             // Get a reference to the shape holding the medium
                             active_medium_shape = Some(its.shape.clone());
+                        } else {
+                            // We leave the medium
+                            active_medium_shape = None;
                         }
                     }
 

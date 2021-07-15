@@ -107,7 +107,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
 
             /**** Emitter Sampling ****/
 
-            // Ignore emitter sampling for BSDFs that have no smooth lobes
+            // Ignore emitter sampling for BSDFs that have no smooth lobes (e.g. dirac bsdfs)
             if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
                 // Create a new direct sampling record
 
@@ -128,6 +128,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
 
                     if !bsdf_eval.is_zero() {
                         // Compute the probability of hypothetically sampling this direction with bsdf sampling
+                        // (e.g. a point light has zero probability of beeing sampled)
                         let bsdf_pdf = if direct_light_rec.measure == Measure::SolidAngle {
                             its.bsdf.pdf(&bsdf_rec)
                         } else {

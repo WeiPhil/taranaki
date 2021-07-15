@@ -38,8 +38,7 @@ impl Isotropic {
 impl PhaseFunctionInterface for Isotropic {
     fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
         phase_rec.wo = Some(warp::square_to_uniform_sphere(sampler.next_2d()));
-
-        warp::square_to_uniform_sphere_pdf();
+        // eval/pdf
         1.0
     }
 

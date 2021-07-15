@@ -66,7 +66,9 @@ pub struct BsdfRecord<'its> {
     /// The sambled bsdf lobe
     pub sampled_lobe: BsdfLobe,
 
-    /// The associated measure with the record. If not specified defaults to SolidAngle
+    /// The associated measure for evaluating the reflectance function and the pdf. 
+    /// If not specified this defaults to SolidAngle measure.
+    /// Note that the sampling process is not affected by the chosen measure. 
     pub measure: Measure,
 
     #[cfg(feature = "spectral")]
@@ -108,7 +110,7 @@ impl<'its> BsdfRecord<'its> {
         self
     }
 
-    // Sets a measure for sampling
+    // Sets a measure for evaluating the function and the pdf
     pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self
@@ -145,7 +147,9 @@ pub struct PhaseRecord {
     /// Outgoing sampled direction in world coordinates
     pub wo: Option<Vector3f>,
 
-    /// The associated measure with the record. If not specified defaults to SolidAngle
+    /// The associated measure for evaluating the phase function and the pdf. 
+    /// If not specified this defaults to SolidAngle measure.
+    /// Note that the sampling process is not affected by the chosen measure.  
     pub measure: Measure,
 
     #[cfg(feature = "spectral")]
@@ -181,7 +185,7 @@ impl PhaseRecord {
         self
     }
 
-    // Sets a particalur measure for sampling
+    // Sets a measure for evaluating the function and the pdf
     pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self
@@ -361,17 +365,13 @@ impl PositionRecord {
         }
     }
 
-    /**
-     *  Sets a measure for sampling
-     */
+    /// Sets a measure for evaluating the function and the pdf
     pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self
     }
 
-    /**
-     *  Sets a measure for sampling
-     */
+    /// Sets the probability of sampling that position
     pub fn with_pdf(mut self, pdf: Float) -> Self {
         self.pdf = pdf;
         self
@@ -381,11 +381,14 @@ impl PositionRecord {
 /**
  *  A structure representing a record for direct illumination.
  *  This is used when sampling the incident radiance at some reference point.
- *  Options are either filled by the sampling process or by passing an emitter intersection to self.to_query(emit_its)
- *  using the builder pattern. (e.g for estimating the probability of sampling a certain direction with another strategy)
+ *  Options aswell as the measure are either filled by the sampling process or by using
+ *  one of the appropriate builder functions provided. (e.g for estimating the probability
+ *  of sampling a certain direction with another strategy)
  */
 pub struct DirectLightRecord<'its> {
-    /// In which measure the pdf has to be returned
+    /// The associated measure for evaluating the direct lighting and the pdf. 
+    /// If not specified this defaults to SolidAngle measure.
+    /// Note that the sampling process is not affected by the chosen measure. 
     pub measure: Measure,
 
     /// The reference intersection
@@ -406,8 +409,6 @@ pub struct DirectLightRecord<'its> {
     /// Probability of sampling that direct light contribution (0 by default)
     pub pdf: Float,
 
-    /// An optional pointer to the underlying emitter shape
-    // pub emit_shape: Option<&'its ShapeRef<'its>>,
     /// An optional pointer to the underlying emitter
     pub emitter: Option<&'its Emitter>,
 }
@@ -416,7 +417,8 @@ impl<'its> DirectLightRecord<'its> {
     /**
      *  Creates a new emitter record to sample direct illumination at a reference point
      *  given a reference intersection record.
-     *  The measure is, by default, set to `Measure::Unknown` and probability 0
+     *  The measure is not known in advance and is set appropriately by the sampling routine. 
+     *  (e.g. Dirac for a point light).
      */
     pub fn from(ref_its: &'its ItsRecord) -> Self {
         // If the bsdf can be evaluated on the backside or is transmissive the normal
@@ -442,8 +444,9 @@ impl<'its> DirectLightRecord<'its> {
     }
 
     /**
-     *  Fills am existing record with an emitter position record to evaluate the direct illumination
-     *  on a reference position. The measure is NOT copied from the emitter position record.
+     *  Fills an existing record with an emitter position record to evaluate the direct illumination
+     *  at a reference position.
+     *  (Make sure to also override the measure used during sampling as needed using `with_measure`).
      */
     pub fn fill_with_emit_its(
         mut self,
@@ -455,23 +458,24 @@ impl<'its> DirectLightRecord<'its> {
         self.dist = Some(dir.norm());
         self.dir = Some(dir.normalize());
         self.emitter = emit_its.shape.emitter(scene);
+        self.measure = Measure::SolidAngle;
         self
     }
 
     /**
-     *  Fills am existing record from an environment emitter and a direction towards the emitter
+     *  Fills an existing record with an environment emitter to evaluate the direct illumination
+     *  at a reference position. 
+     *  (Make sure to also override the measure used during sampling as needed using `with_measure`).
      */
     pub fn fill_with_env_emitter(mut self, env_emitter: &'its Emitter, dir: &Vector3f) -> Self {
         self.emit_pos_rec = None;
         self.dist = None;
         self.dir = Some(*dir);
-        self.emitter = Some(env_emitter);
+        self.emitter = Some(env_emitter); 
         self
     }
 
-    /**
-     *  Sets a measure for sampling
-     */
+    /// Sets the measure associated with the record
     pub fn with_measure(mut self, measure: Measure) -> Self {
         self.measure = measure;
         self

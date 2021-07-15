@@ -239,7 +239,7 @@ impl ShapeInterface for Rectangle {
         // We convert the pdf to solid angle measure giving one of the cosine factor (cos_theta_o)
         // of the geometric term, the other cosine factor is always embeded in the bsdf
         // sampling (which returns eval/pdf * cos_theta_i)
-        assert_eq!(emit_pos_rec.measure, Measure::Area);
+        debug_assert_eq!(emit_pos_rec.measure, Measure::Area);
 
         let abs_cos_theta = ((rec.dir.unwrap()).dot(&emit_pos_rec.n)).abs();
         let measure_factor = if abs_cos_theta != 0.0 {

@@ -150,7 +150,8 @@ impl LightHierarchy {
     /**
      *  This sampling method first samples a light in the scene (e.g. uniformly at random).
      *  Subsequently, it samples a point on that light, check if it is visible from the reference point
-     *  and if yes, returns the incident radiance weighted by its probability
+     *  and if yes, returns the incident radiance weighted by its probability. The underlying
+     *  sampling routine should, if possible, convert to Solid Angle measure. 
      */
     pub fn sample_direct(
         &self,
@@ -199,8 +200,12 @@ impl LightHierarchy {
 
     /**
      *  Returns the probability of sampling an emitter given the filled DirectLightRecord.
+     *  The measure associated with the pdf has to be in Solid Angle measure.
      */
     pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> Float {
+        // We expect to return SolidAngle measure
+        assert!(direct_light_rec.measure == Measure::SolidAngle);
+
         let sampled_emitter_pdf = direct_light_rec
             .emitter
             .unwrap()
@@ -209,9 +214,6 @@ impl LightHierarchy {
         assert!(sampled_emitter_pdf.is_finite());
 
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
-
-        // We expect to return a SolidAngle measure
-        assert!(direct_light_rec.measure == Measure::SolidAngle);
 
         sampled_emitter_pdf * uniform_emitter_pdf
     }
