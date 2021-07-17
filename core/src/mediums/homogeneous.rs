@@ -78,7 +78,7 @@ impl MediumInterface for Homogeneous {
         // We use a simple uniform distribution
         let sampled_channel = sampler.in_range(0..SPECTRUM_SAMPLES);
 
-        let sampled_distance = -(1.0 - sampler.next()).ln() / self.mu_t[sampled_channel];
+        let sampled_distance = -(1.0 - sampler.next()).ln() * self.inv_mu_t[sampled_channel];
 
         let transmittance = (self.mu_t * (-sampled_distance)).exp();
 
@@ -88,7 +88,7 @@ impl MediumInterface for Homogeneous {
             let mut dist_volume_pdf = 0.0;
 
             for channel in 0..SPECTRUM_SAMPLES {
-                dist_volume_pdf += self.mu_s[channel] * transmittance[channel];
+                dist_volume_pdf += self.mu_t[channel] * transmittance[channel];
             }
 
             dist_volume_pdf /= SPECTRUM_SAMPLES as Float;
@@ -203,6 +203,18 @@ mod gui {
                                 .prefix("b: "),
                         ),
                         &mut update_parent,
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("albedo (mu_s / (mu_a+mu_s)");
+                    let albedo = self.mu_s.component_div(&(self.mu_s + self.mu_a));
+                    let (rect, _response) =
+                        ui.allocate_at_least(egui::vec2(30.0, 15.0), egui::Sense::hover());
+                    ui.painter().rect(
+                        rect,
+                        2.0,
+                        egui::Rgba::from_rgb(albedo[0], albedo[1], albedo[2]),
+                        egui::Stroke::new(1.0, egui::Color32::LIGHT_GRAY),
                     );
                 });
             });

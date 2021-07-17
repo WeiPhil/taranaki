@@ -340,8 +340,8 @@ mod transform3 {
     // A lookat transform interpreted as a left handed lookat transform but
     // internally converted to a right handed lookat for the renderer
     gen_struct_config!(LookatConfig, {
-        origin: Point3f where "default_origin" = Point3f::new(0.0,0.0,-5.0),
-        target: Point3f where "default_target" = Point3f::new(0.0,5.0,0.0),
+        origin: Point3f where "default_origin" = Point3f::new(0.0,5.0,-5.0),
+        target: Point3f where "default_target" = Point3f::origin(),
         up: Vector3f where "default_up" = Vector3f::new(0.0,1.0,0.0)
     });
 
