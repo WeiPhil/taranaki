@@ -15,10 +15,8 @@ fov = 10
   height = 1
 
   [[sensor.to_world]]
-  type = "lookat"
-  origin = [0, 0, 0]
-  target = [0, 0, -1]
-  up = [0, 1, 0] 
+  type = "raw"
+  matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
 
 [[shape]]
 type = "obj"

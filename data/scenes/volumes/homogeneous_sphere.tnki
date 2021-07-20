@@ -1,0 +1,106 @@
+name = 'Empty Scene'
+
+[[shape]]
+type = 'sphere'
+center = [
+    0.0,
+    1.0,
+    0.0,
+]
+radius = 1.0
+
+[shape.bsdf]
+type = 'dielectric'
+ext_ior = 1.000277
+int_ior = 1.5046
+
+[shape.medium]
+type = 'homogeneous'
+mu_a = [
+    0.0,
+    0.0,
+    0.0,
+]
+mu_s = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[shape.medium.phase_function]
+type = 'isotropic'
+
+[[shape]]
+type = 'rectangle'
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.5,
+    0.5,
+    0.5,
+]
+
+[[shape.to_world]]
+type = 'scaling'
+scale = [8.0,1.0,8.0]
+
+[[emitter]]
+type = 'constant'
+
+[emitter.intensity]
+type = 'illuminant'
+rgb = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[sampler]
+type = 'independent'
+seed = 0
+sample_count = 128
+samples_per_progression = 1
+
+[integrator]
+type = 'pathvol'
+max_depth = -1
+rr_start_depth = 5
+
+[sensor]
+type = 'perspective'
+fov = 30.0
+
+[sensor.film]
+width = 512
+height = 512
+output_format = 'Auto'
+
+[sensor.film.filter]
+type = 'gaussian'
+radius = 2.0
+std_dev = 0.5
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    0.0,
+    5.0,
+    -5.0,
+]
+target = [
+    0.0,
+    0.0,
+    0.85,
+]
+up = [
+    0.0,
+    1.0,
+    0.0,
+]
