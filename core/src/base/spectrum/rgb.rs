@@ -12,10 +12,8 @@ pub enum RgbSpectrumType {
 /// an adequate Spectrum type. In rgb mode spectrums are converted to rgb colors
 /// while in spectral mode rgb values are uplifted using the Smits uplifting
 #[derive(Deserialize, Serialize, Debug, Clone)]
-#[serde(tag = "type")]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum RgbSpectrum {
-    #[serde(rename = "reflectance")]
     Reflectance { rgb: Color3f },
-    #[serde(rename = "illuminant")]
     Illuminant { rgb: Color3f },
 }

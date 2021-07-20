@@ -24,6 +24,7 @@ use super::spectrum::rgb::RgbSpectrumType;
 use super::spectrum::Wavelengths;
 
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum DataFormat {
     /// The auto format usually converts image read from disk into linear rgb.
     /// Howevever, normal maps and bump maps will automatically use the Raw3 representation

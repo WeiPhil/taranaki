@@ -3,9 +3,8 @@ use crate::{
     base::{
         ray::Ray,
         records::MediumRecord,
-        spectrum::{Spectrum, SPECTRUM_SAMPLES},
+        spectrum::{Spectrum, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
         vector::{Color3f, Point3f},
-        Float,
     },
     gen_struct_config,
     mediums::MediumRef,
@@ -80,10 +79,10 @@ impl MediumInterface for Homogeneous {
 
         let sampled_distance = -(1.0 - sampler.next()).ln() * self.inv_mu_t[sampled_channel];
 
-        let transmittance = (self.mu_t * (-sampled_distance)).exp();
-
         if sampled_distance < distance_to_surface {
             // We sampled a volume interaction
+            // Computing the transmittance of the sampled distance
+            let transmittance = (-sampled_distance * self.mu_t).exp();
             // Compute the probabality of the sampled distance p(t)
             let mut dist_volume_pdf = 0.0;
 
@@ -91,7 +90,7 @@ impl MediumInterface for Homogeneous {
                 dist_volume_pdf += self.mu_t[channel] * transmittance[channel];
             }
 
-            dist_volume_pdf /= SPECTRUM_SAMPLES as Float;
+            dist_volume_pdf *= INV_SPECTRUM_SAMPLES;
 
             SampledDistance::InMedium(MediumRecord {
                 mu_a: self.mu_a,
@@ -104,6 +103,9 @@ impl MediumInterface for Homogeneous {
             })
         } else {
             // We did not sample the volume
+            // Compute the total transmittance to the next surface interaction
+            let transmittance = (-distance_to_surface * self.mu_t).exp();
+
             // Compute the probabality of hitting the surface at `next_surface`
             let mut dist_surface_pdf = 0.0;
 
@@ -111,8 +113,7 @@ impl MediumInterface for Homogeneous {
                 dist_surface_pdf += transmittance[channel];
             }
 
-            dist_surface_pdf /= SPECTRUM_SAMPLES as Float;
-
+            dist_surface_pdf *= INV_SPECTRUM_SAMPLES;
             SampledDistance::OnSurface((dist_surface_pdf, transmittance))
         }
     }
@@ -120,7 +121,7 @@ impl MediumInterface for Homogeneous {
     fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum {
         let distance = (to - from).norm();
 
-        (self.mu_t * (-distance)).exp()
+        (-distance * self.mu_t).exp()
     }
 }
 
@@ -129,9 +130,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-            TnkiConfigId,
+        base::{
+            configparsing::{
+                ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+                TnkiConfigId,
+            },
+            Float,
         },
         scene::SceneEdit,
     };
@@ -153,6 +157,7 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.mu_a.data.0[0][0])
                                 .speed(0.01)
+                                .clamp_range(Float::EPSILON..=Float::MAX)
                                 .prefix("r: "),
                         ),
                         &mut update_parent,
@@ -162,6 +167,7 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.mu_a.data.0[0][1])
                                 .speed(0.01)
+                                .clamp_range(Float::EPSILON..=Float::MAX)
                                 .prefix("g: "),
                         ),
                         &mut update_parent,
@@ -171,6 +177,7 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.mu_a.data.0[0][2])
                                 .speed(0.01)
+                                .clamp_range(Float::EPSILON..=Float::MAX)
                                 .prefix("b: "),
                         ),
                         &mut update_parent,
@@ -182,6 +189,7 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.mu_s.data.0[0][0])
                                 .speed(0.01)
+                                .clamp_range(Float::EPSILON..=Float::MAX)
                                 .prefix("r: "),
                         ),
                         &mut update_parent,
@@ -191,6 +199,7 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.mu_s.data.0[0][1])
                                 .speed(0.01)
+                                .clamp_range(Float::EPSILON..=Float::MAX)
                                 .prefix("g: "),
                         ),
                         &mut update_parent,
@@ -200,13 +209,14 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.mu_s.data.0[0][2])
                                 .speed(0.01)
+                                .clamp_range(Float::EPSILON..=Float::MAX)
                                 .prefix("b: "),
                         ),
                         &mut update_parent,
                     );
                 });
                 ui.horizontal(|ui| {
-                    ui.label("albedo (mu_s / (mu_a+mu_s)");
+                    ui.label("albedo (mu_s / mu_t)");
                     let albedo = self.mu_s.component_div(&(self.mu_s + self.mu_a));
                     let (rect, _response) =
                         ui.allocate_at_least(egui::vec2(30.0, 15.0), egui::Sense::hover());

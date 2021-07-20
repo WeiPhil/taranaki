@@ -369,13 +369,13 @@ impl_generic_spectrum_variant_assign!(SubAssign, sub_assign, Float; self, other 
 /******* LHS Float related operations *******/
 
 macro_rules! impl_generic_spectrum_lhs_float {
-    ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $resultref:block , $result:block) => {
+    ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $result:block) => {
         impl<const N:usize> $operatortrait<&GenericSpectrum<N>> for Float
         {
             type Output = GenericSpectrum<N>;
 
             fn $operatorfunc($self, $other: &GenericSpectrum<N>) -> GenericSpectrum<N> {
-                $resultref
+                $result
             }
         }
 
@@ -384,20 +384,18 @@ macro_rules! impl_generic_spectrum_lhs_float {
             type Output = GenericSpectrum<N>;
 
             fn $operatorfunc($self, $other: GenericSpectrum<N>) -> GenericSpectrum<N> {
-                $resultref
+                $result
             }
         }
     };
 }
 
 impl_generic_spectrum_lhs_float!(Mul, mul; self, other =>
-    {other * self},
-    {other * self}
+    {GenericSpectrum(other.0.map(|value| self * value))}
 );
 
 impl_generic_spectrum_lhs_float!(Div, div; self, other =>
-    {other / self},
-    {other / self}
+    {GenericSpectrum(other.0.map(|value| self / value))}
 );
 
 #[test]
@@ -445,4 +443,34 @@ fn spectrum_assign_add_sub_mul_div() {
     a *= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
 
     assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.0, -0.06, 0.04])));
+}
+
+#[test]
+fn spectrum_lhs_mul_div() {
+    use approx::abs_diff_eq;
+
+    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    a = 1.0 / a;
+
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[5.0, -2.5, 10.0])));
+
+    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    a = 2.0 * a;
+
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.4, -0.8, 0.2])));
+}
+
+#[test]
+fn spectrum_rhs_mul_div() {
+    use approx::abs_diff_eq;
+
+    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    a = a / 2.0;
+
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.1, -0.2, 0.05])));
+
+    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    a = a * 2.0;
+
+    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.4, -0.8, 0.2])));
 }
