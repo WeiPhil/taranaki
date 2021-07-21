@@ -189,7 +189,7 @@ impl ShapeInterface for Instance {
         self.emitter.map(|key| scene.emitter(key))
     }
 
-    fn set_emitter(&mut self, _key: EmitterKey) {
+    fn set_emitter(&mut self, _key: Option<EmitterKey>) {
         panic!("Cannot use `set_emitter` through instances")
     }
 

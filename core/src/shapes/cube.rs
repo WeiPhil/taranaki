@@ -147,7 +147,7 @@ impl ShapeInterface for Cube {
         self.0.emitter(scene)
     }
 
-    fn set_emitter(&mut self, emitter: EmitterKey) {
+    fn set_emitter(&mut self, emitter: Option<EmitterKey>) {
         self.0.set_emitter(emitter)
     }
 
@@ -205,9 +205,18 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::ConfigurableUi, mediums::homogeneous::HomogeneousConfig,
+        base::configparsing::ui::ConfigurableUi,
+        emitters::{area::AreaConfig, collimated::CollimatedConfig},
+        mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
+
+    #[derive(PartialEq)]
+    enum AddEmitterType {
+        None,
+        Area,
+        Collimated,
+    }
 
     impl ConfigurableUi for CubeConfig {
         fn configurable_ui(
@@ -244,13 +253,75 @@ mod gui {
                     });
 
                     if let Some(emitter_config) = &mut self.emitter {
+                        let mut remove_emitter = false;
                         ui.group(|ui| {
                             ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\temitter");
                             ui.add_space(-4.0);
                             ui.separator();
 
-                            emitter_config.configurable_ui(ui, ctx, scene_edits);
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add(
+                                        egui::Button::new("🗑")
+                                            .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                    )
+                                    .on_hover_text("Remove the associated emitter")
+                                    .clicked()
+                                {
+                                    remove_emitter = true;
+                                }
+                                emitter_config.configurable_ui(ui, ctx, scene_edits);
+                            });
                         });
+                        if remove_emitter {
+                            self.emitter = None;
+                            scene_edits.insert(
+                                self.id,
+                                Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
+                                    scene.remove_emitter_from_shape(shape_id)
+                                }),
+                            );
+                        }
+                    } else {
+                        let mut emitter_add = AddEmitterType::None;
+
+                        egui::ComboBox::from_id_source(format!(
+                            "combobox_add_emitter_{:?}",
+                            self.id()
+                        ))
+                        .selected_text(format!("\t{:^24}", "➕ 💡"))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut emitter_add,
+                                AddEmitterType::Area,
+                                "Area Emitter",
+                            );
+                            ui.selectable_value(
+                                &mut emitter_add,
+                                AddEmitterType::Collimated,
+                                "Collimated Emitter",
+                            );
+                        });
+
+                        let emitter_config_add = match emitter_add {
+                            AddEmitterType::Area => {
+                                Some(EmitterConfig::Area(AreaConfig::default()))
+                            }
+                            AddEmitterType::Collimated => {
+                                Some(EmitterConfig::Collimated(CollimatedConfig::default()))
+                            }
+                            AddEmitterType::None => None,
+                        };
+
+                        if let Some(new_emitter_config) = emitter_config_add {
+                            self.emitter = Some(new_emitter_config.clone());
+                            scene_edits.insert(
+                                self.id,
+                                Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
+                                    scene.add_emitter_to_shape(shape_id, new_emitter_config)
+                                }),
+                            );
+                        }
                     }
 
                     if let Some(medium) = &mut self.medium {
@@ -278,7 +349,7 @@ mod gui {
                             });
                         });
                         if remove_medium {
-                            self.medium.take();
+                            self.medium = None;
                         }
                     } else {
                         if ui

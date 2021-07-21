@@ -32,11 +32,11 @@ pub struct Collimated {
 }
 
 gen_struct_config!(CollimatedConfig for Collimated, {
-    #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
-    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
     exponent: Float where "default_exponent" = 2.0,
     #[serde(skip)]
     shape: ShapeKey where "default_shape" = std::usize::MAX,
+    #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
+    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
 });
 
 impl Collimated {
@@ -103,7 +103,7 @@ impl EmitterInterface for Collimated {
     ) -> Spectrum {
         scene.shape(self.shape).sample_direct(rec, sample);
 
-        assert_eq!(rec.measure, Measure::SolidAngle);
+        debug_assert_eq!(rec.measure, Measure::SolidAngle);
 
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;

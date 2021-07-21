@@ -40,6 +40,10 @@ gen_struct_config!(AreaConfig for Area, {
 impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(mut config: AreaConfig) -> Area {
+        assert!(
+            config.shape != std::usize::MAX,
+            "No shape was associated with this configuration!"
+        );
         let config_id = config.id();
         if let TextureConfig::Bitmap(config) = &mut config.radiance {
             if let DataFormat::Auto = config.format {
@@ -99,7 +103,7 @@ impl EmitterInterface for Area {
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
 
-        assert_eq!(rec.measure, Measure::SolidAngle);
+        debug_assert_eq!(rec.measure, Measure::SolidAngle);
 
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
         if rec.pdf != 0.0

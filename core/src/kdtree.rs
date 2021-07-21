@@ -329,9 +329,13 @@ impl KdTree {
     }
 
     /// Returns a mutable reference to the shapes and associated keys
-    /// Use this function with care and make sure the scene state is not invalidated!
-    pub(crate) fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
+    pub fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
         (&mut self.shapes, &mut self.shape_keys)
+    }
+
+    /// Returns a mutable reference to the shapes
+    pub fn shapes_mut(&mut self) -> &mut ShapeSlab {
+        &mut self.shapes
     }
 
     /// Removes a shape from the kdtree given its shape key

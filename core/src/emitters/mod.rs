@@ -176,7 +176,7 @@ mod gui {
                 scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.replace_emitter(id, new_config)
+                        scene.update_emitter(id, new_config)
                     }),
                 );
             }

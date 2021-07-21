@@ -172,7 +172,7 @@ impl EmitterInterface for Environment {
     }
 
     fn pdf_direct(&self, rec: &DirectLightRecord, _scene: &Scene) -> Float {
-        assert_eq!(rec.measure, Measure::SolidAngle);
+        debug_assert_eq!(rec.measure, Measure::SolidAngle);
         let dir = self.world_to_env * rec.dir.unwrap();
         // Compute theta and phi in spherical coordinates from
         let theta = dir.y.clamp(-1.0, 1.0).acos();

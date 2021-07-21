@@ -152,7 +152,7 @@ impl SceneParser {
                                 _ => panic!("Only area or collimated emitters can be associated to shapes"),
                             };
 
-                            shapes[shape_key].set_emitter(key);
+                            shapes[shape_key].set_emitter(Some(key));
 
                             emitter_keys.push(key);
                             emitter_key = Some(key)

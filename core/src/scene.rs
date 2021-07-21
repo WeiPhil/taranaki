@@ -93,7 +93,6 @@ impl Default for SceneConfig {
     }
 }
 
-
 /// Structure used to parse multiples scenes in a single file
 #[derive(Deserialize, Serialize, Debug)]
 pub struct MultiSceneConfig {
@@ -129,7 +128,7 @@ impl Scene {
             for emitter_config in emitter_configs {
                 emitter_keys.push(emitters.insert(emitter_config.clone().into()));
             }
-        }else{
+        } else {
             // This allows us to add new emitters later
             config.emitter = Some(Vec::new());
         }
@@ -171,14 +170,12 @@ impl Scene {
     pub fn add_emitter(&mut self, emitter_config: EmitterConfig) {
         match emitter_config {
             EmitterConfig::Area(_) | EmitterConfig::Collimated(_) => {
-                error!("Shape associated emitters are not yet supported");
+                error!("Shape associated emitters need to be added through `add_emitter_to_shape_instead`");
                 return;
             }
             _ => (),
         }
         let emitter_key = self.lighthierarchy.add_emitter(emitter_config.into());
-        let (_, emitter_keys) = self.lighthierarchy.emitters_and_keys_mut();
-        emitter_keys.push(emitter_key);
 
         // Configure if the emitter is an environment map
         let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
@@ -191,9 +188,8 @@ impl Scene {
             Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
             _ => (),
         }
-        // The scene might actually have been valid even with an invalid acceleration but
-        // as we can't figure it out we make sure it is aswell.
-        self.valid = !self.invalid_acceleration && !self.kdtree.shapes().is_empty();
+
+        self.valid = self.valid || (!self.invalid_acceleration && !self.kdtree.shapes().is_empty());
     }
 
     pub fn rebuild_acceleration(&mut self) {
@@ -261,7 +257,55 @@ impl Scene {
         error!("Failed replacing bsdf, no matching configuration id found")
     }
 
-    pub fn replace_shape(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
+    pub fn add_emitter_to_shape(
+        &mut self,
+        shape_config_id: TnkiConfigId,
+        mut emitter_config: EmitterConfig,
+    ) {
+        for (shape_key, shape) in self.kdtree.shapes_mut() {
+            if shape.config_id() == shape_config_id {
+                match &mut emitter_config {
+                    EmitterConfig::Area(area_config) => {
+                        area_config.shape = shape_key;
+                    }
+                    EmitterConfig::Collimated(collimated_config) => {
+                        collimated_config.shape = shape_key;
+                    }
+                    other => panic!("Can't add emitter of type {:?} to a shape!", other),
+                }
+                let new_emitter = emitter_config.into();
+                let new_emitter_key = self.lighthierarchy.add_emitter(new_emitter);
+                shape.set_emitter(Some(new_emitter_key));
+
+                self.valid = self.valid || !self.invalid_acceleration;
+                return;
+            }
+        }
+
+        error!("Failed adding emitter to shape, no matching configuration id found")
+    }
+
+    pub fn remove_emitter_from_shape(&mut self, shape_config_id: TnkiConfigId) {
+        for (_, shape) in self.kdtree.shapes_mut() {
+            if shape.config_id() == shape_config_id {
+                if let Some(emitter_key) = shape.emitter_key() {
+                    self.lighthierarchy.remove_emitter(emitter_key);
+                    shape.set_emitter(None);
+                    self.valid = self.valid && !self.lighthierarchy.emitters().is_empty();
+                    return;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        error!("Failed removing emitter from shape, no matching configuration id found or the shape has no associated emitter")
+    }
+
+    /// Updates a shape given a new configuration. This does not handle any associated emitter
+    /// for which `remove_emitter_from_shape` or `add_emitter_to_shape` need to be used.
+    /// Triangle meshes are updated lazily and don't reload the geometry from disk.
+    pub fn update_shape(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
         for (shape_key, shape) in self.kdtree.shapes() {
             if shape.config_id() == config_id {
                 let shape_ref = self.kdtree.shape_mut(shape_key);
@@ -275,7 +319,10 @@ impl Scene {
                         return;
                     }
                 } else {
+                    // If the shape has an emitter make sure to copy the key to the new emitter
+                    let emitter_key = shape_ref.emitter_key();
                     *shape_ref = new_config.into();
+                    shape_ref.set_emitter(emitter_key);
                 }
                 self.invalid_acceleration = true;
                 return;
@@ -307,23 +354,22 @@ impl Scene {
         }
     }
 
-    pub fn replace_emitter(&mut self, config_id: TnkiConfigId, new_config: EmitterConfig) {
+    pub fn update_emitter(&mut self, config_id: TnkiConfigId, mut new_config: EmitterConfig) {
         for (emitter_key, emitter) in self.lighthierarchy.emitters() {
             if emitter.config_id() == config_id {
-                debug_assert!(
-                    if emitter.shape(&self).is_some() {
-                        if let EmitterConfig::Area(config) = &new_config {
-                            config.shape
-                        } else if let EmitterConfig::Collimated(config) = &new_config {
-                            config.shape
-                        } else {
-                            0
+                // The emitter configuration does not necesarly have the associated shape key
+                // Retrive it from the emitter's shape
+                if let Some(shape) = emitter.shape(&self) {
+                    match &mut new_config {
+                        EmitterConfig::Area(area_config) => {
+                            area_config.shape = self.kdtree.shapes().key_of(shape);
                         }
-                    } else {
-                        0
-                    } != std::usize::MAX,
-                    "The shape reference was not set on the emitter config!"
-                );
+                        EmitterConfig::Collimated(collimated_config) => {
+                            collimated_config.shape = self.kdtree.shapes().key_of(shape);
+                        }
+                        _ => panic!("This type of emitter is not handled for shapes"),
+                    }
+                }
 
                 *self.lighthierarchy.emitter_mut(emitter_key) = new_config.into();
 

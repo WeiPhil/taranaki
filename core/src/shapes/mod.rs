@@ -85,7 +85,7 @@ pub trait ShapeInterface {
     fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter>;
 
     /// Sets the associated emitter for this shape
-    fn set_emitter(&mut self, emitter: EmitterKey);
+    fn set_emitter(&mut self, emitter: Option<EmitterKey>);
 
     /// Returns the inverse of the total surface area of the shape
     fn inverse_area(&self) -> Float;
@@ -206,7 +206,7 @@ impl ShapeInterface for ShapeRef<'_> {
         }
     }
 
-    fn set_emitter(&mut self, _emitter: EmitterKey) {
+    fn set_emitter(&mut self, _emitter: Option<EmitterKey>) {
         panic!("Emitters can't be associated through a ShapeRef")
     }
 
@@ -361,7 +361,7 @@ mod gui {
                 scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.replace_shape(id, new_config)
+                        scene.update_shape(id, new_config)
                     }),
                 );
             }

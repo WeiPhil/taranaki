@@ -52,7 +52,6 @@ impl LightHierarchy {
     }
 
     /// Returns a reference to the emitters and associated keys
-    /// Use this function with care and make sure the scene state is not invalidated!
     pub(crate) fn emitters_and_keys_mut(&mut self) -> (&mut EmitterSlab, &mut Vec<EmitterKey>) {
         (&mut self.emitters, &mut self.emitter_keys)
     }
@@ -77,7 +76,7 @@ impl LightHierarchy {
         self.emitters.get(emitter_key)
     }
 
-    /// Adds an emitter to the light hierarchy
+    /// Adds an emitter (and the created key) to the light hierarchy
     pub fn add_emitter(&mut self, emitter: Emitter) -> EmitterKey {
         let emitter_key = self.emitters.insert(emitter);
         if unsafe {
@@ -91,6 +90,7 @@ impl LightHierarchy {
                 self.env_emitter = Some(emitter_key);
             }
         }
+        self.emitter_keys.push(emitter_key);
         emitter_key
     }
 
