@@ -66,9 +66,9 @@ pub struct BsdfRecord<'its> {
     /// The sambled bsdf lobe
     pub sampled_lobe: BsdfLobe,
 
-    /// The associated measure for evaluating the reflectance function and the pdf. 
+    /// The associated measure for evaluating the reflectance function and the pdf.
     /// If not specified this defaults to SolidAngle measure.
-    /// Note that the sampling process is not affected by the chosen measure. 
+    /// Note that the sampling process is not affected by the chosen measure.
     pub measure: Measure,
 
     #[cfg(feature = "spectral")]
@@ -147,7 +147,7 @@ pub struct PhaseRecord {
     /// Outgoing sampled direction in world coordinates
     pub wo: Option<Vector3f>,
 
-    /// The associated measure for evaluating the phase function and the pdf. 
+    /// The associated measure for evaluating the phase function and the pdf.
     /// If not specified this defaults to SolidAngle measure.
     /// Note that the sampling process is not affected by the chosen measure.  
     pub measure: Measure,
@@ -386,9 +386,9 @@ impl PositionRecord {
  *  of sampling a certain direction with another strategy)
  */
 pub struct DirectLightRecord<'its> {
-    /// The associated measure for evaluating the direct lighting and the pdf. 
+    /// The associated measure for evaluating the direct lighting and the pdf.
     /// If not specified this defaults to SolidAngle measure.
-    /// Note that the sampling process is not affected by the chosen measure. 
+    /// Note that the sampling process is not affected by the chosen measure.
     pub measure: Measure,
 
     /// The reference intersection
@@ -417,7 +417,7 @@ impl<'its> DirectLightRecord<'its> {
     /**
      *  Creates a new emitter record to sample direct illumination at a reference point
      *  given a reference intersection record.
-     *  The measure is not known in advance and is set appropriately by the sampling routine. 
+     *  The measure is not known in advance and is set appropriately by the sampling routine.
      *  (e.g. Dirac for a point light).
      */
     pub fn from(ref_its: &'its ItsRecord) -> Self {
@@ -464,14 +464,14 @@ impl<'its> DirectLightRecord<'its> {
 
     /**
      *  Fills an existing record with an environment emitter to evaluate the direct illumination
-     *  at a reference position. 
+     *  at a reference position.
      *  (Make sure to also override the measure used during sampling as needed using `with_measure`).
      */
     pub fn fill_with_env_emitter(mut self, env_emitter: &'its Emitter, dir: &Vector3f) -> Self {
         self.emit_pos_rec = None;
         self.dist = None;
         self.dir = Some(*dir);
-        self.emitter = Some(env_emitter); 
+        self.emitter = Some(env_emitter);
         self
     }
 

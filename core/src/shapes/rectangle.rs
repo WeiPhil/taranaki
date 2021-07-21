@@ -168,6 +168,9 @@ impl ShapeInterface for Rectangle {
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, 1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, -1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 0.0, 1.0)));
+        // An epsilon height is added to the bounding box to avoid 0-volume-axis-aligned
+        // bounding box issues in the acceleration data-structure
+        bbox.expand_with(&(self.object_to_world * Point3f::new(0.0, 1e-6, 0.0)));
         Some(bbox)
     }
 
@@ -298,7 +301,9 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::ConfigurableUi, emitters::area::AreaConfig, scene::SceneEdit,
+    };
 
     impl ConfigurableUi for RectangleConfig {
         fn configurable_ui(
@@ -342,6 +347,12 @@ mod gui {
 
                             emitter_config.configurable_ui(ui, ctx, scene_edits);
                         });
+                    } else if ui
+                        .button("➕ 💡")
+                        .on_hover_text("Add a new Emitter")
+                        .clicked()
+                    {
+                        self.emitter = Some(EmitterConfig::Area(AreaConfig::default()));
                     }
 
                     if let Some(instances) = &mut self.instances {

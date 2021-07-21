@@ -162,66 +162,6 @@ macro_rules! gen_struct_config {
             }
         }
     };
-    // General case with custom output for constructor
-    ( $configstructname:ident for $structname:ident -> $outputtype:ty,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
-
-        $(
-            paste!{
-            pub fn [<default_ $param>]() -> $typename{
-                $defaultvalue
-            }
-            }
-        )*
-
-        #[derive(serde::Deserialize, serde::Serialize, Debug, Clone)]
-        pub struct $configstructname {
-            $(
-            $(#[$serdemetas])*
-            #[serde(default = $paramliteral ) ]
-            pub $param: $typename ,
-            )*
-            #[serde(skip)]
-            id : crate::base::configparsing::TnkiConfigId
-        }
-
-        impl $configstructname {
-            pub fn new( $( $param : $typename ),* ) -> Self {
-                $configstructname {
-                    $($param),*,
-                    id : crate::base::configparsing::TnkiConfigId::gen(),
-                }
-            }
-        }
-
-        impl Default for $configstructname {
-            fn default() -> Self {
-                $configstructname {
-                    $($param: $defaultvalue,)*,
-                    id : crate::base::configparsing::TnkiConfigId::gen(),
-                }
-            }
-        }
-
-        impl From<$configstructname> for $structname {
-            /// Create a new struct from a given configuration
-            fn from(config: $configstructname) -> $structname {
-                $structname::new(config)
-            }
-        }
-
-        impl From<$configstructname> for $outputtype {
-            /// Create a new struct from a given configuration
-            fn from(config: $configstructname) -> $outputtype {
-                $structname::new(config)
-            }
-        }
-
-        impl crate::base::configparsing::Configurable for $configstructname{
-            pub fn id(&self) -> crate::base::configparsing::TnkiConfigId {
-                self.id
-            }
-        }
-    };
     // Variants without any associated struct
     // General case without associated struct
     ( $configstructname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {

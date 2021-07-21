@@ -43,7 +43,7 @@ gen_enum_config!(ShapeConfig for Shape, {
 });
 
 /// A reference wrapper to a generic shape
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum ShapeRef<'shape> {
     TriangleMesh(&'shape TriangleMesh),
     Sphere(&'shape Sphere),

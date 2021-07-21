@@ -255,7 +255,7 @@ impl TriangleMesh {
         self.area = area_dist.sum();
         self.inv_area = 1.0 / self.area;
         self.geometric_normals = config.geometric_normals;
-        self.medium = config.medium.map(|config|config.into());
+        self.medium = config.medium.map(|config| config.into());
 
         self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
             Some(TriangleMesh::compute_tangents(

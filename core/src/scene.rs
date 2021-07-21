@@ -6,12 +6,14 @@ use crate::{
     },
     bsdfs::{BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
+    integrators::path::PathIntegratorConfig,
     integrators::{Integrator, SamplingIntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
+    samplers::independent::IndependentConfig,
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
-    sensors::{Sensor, SensorConfig},
+    sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
     shapes::{Shape, ShapeConfig, ShapeInterface},
 };
 use serde::{Deserialize, Serialize};
@@ -77,10 +79,6 @@ pub struct SceneConfig {
 
 impl Default for SceneConfig {
     fn default() -> Self {
-        use crate::integrators::path::PathIntegratorConfig;
-        use crate::samplers::independent::IndependentConfig;
-        use crate::sensors::perspective::PerspectiveConfig;
-
         SceneConfig {
             name: String::from("Empty Scene"),
             shape: Vec::new(),
@@ -94,6 +92,7 @@ impl Default for SceneConfig {
         }
     }
 }
+
 
 /// Structure used to parse multiples scenes in a single file
 #[derive(Deserialize, Serialize, Debug)]
@@ -130,6 +129,9 @@ impl Scene {
             for emitter_config in emitter_configs {
                 emitter_keys.push(emitters.insert(emitter_config.clone().into()));
             }
+        }else{
+            // This allows us to add new emitters later
+            config.emitter = Some(Vec::new());
         }
 
         let kdtree = KdTree::new(shapes, shape_keys);
@@ -633,12 +635,15 @@ mod gui {
                         }
                     }
 
+                    let mut created_emitter_is_env = false;
                     if let Some(emitter_config) = self.scene_ui_state.emitter_creation.as_mut() {
                         let (mut emitter_type, emitter_text) = match emitter_config {
                             EmitterConfig::Environment(_) => {
+                                created_emitter_is_env = true;
                                 (EmitterType::Environment, "Environment Emitter")
                             }
                             EmitterConfig::Constant(_) => {
+                                created_emitter_is_env = true;
                                 (EmitterType::Constant, "Constant Emitter")
                             }
                             EmitterConfig::Point(_) => (EmitterType::Point, "Point Light"),
@@ -693,8 +698,9 @@ mod gui {
                     ui.separator();
 
                     ui.vertical_centered_justified(|ui| {
-                        ui.set_enabled(!environment_present);
-                        if environment_present {
+                        let can_add_emitter = !environment_present || !created_emitter_is_env;
+                        ui.set_enabled(can_add_emitter);
+                        if !can_add_emitter {
                             ui.colored_label(
                                 egui::Color32::from_rgb(200, 100, 100),
                                 "Only one environment emitter can be used in the scene",

@@ -151,7 +151,7 @@ impl LightHierarchy {
      *  This sampling method first samples a light in the scene (e.g. uniformly at random).
      *  Subsequently, it samples a point on that light, check if it is visible from the reference point
      *  and if yes, returns the incident radiance weighted by its probability. The underlying
-     *  sampling routine should, if possible, convert to Solid Angle measure. 
+     *  sampling routine should, if possible, convert to Solid Angle measure.
      */
     pub fn sample_direct(
         &self,

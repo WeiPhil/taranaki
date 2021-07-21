@@ -1,10 +1,10 @@
 use futures::executor::ThreadPool;
-use taranaki_core::scene::SceneConfig;
 use std::time::{Duration, Instant};
 use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f;
 use taranaki_core::renderer::ProgressData;
 use taranaki_core::renderer::{self, RenderError, RenderSuccess};
+use taranaki_core::scene::SceneConfig;
 
 use glium::glutin::event_loop::EventLoopProxy;
 use glium::{self};
@@ -53,7 +53,7 @@ impl Gui {
         // Setting up egui
         let egui = egui_glium::EguiGlium::new(&display);
         let mut new_style = (*egui.ctx().style()).clone();
-        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0); 
+        new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
         egui.ctx().set_style(new_style);
 
         Gui {
@@ -129,10 +129,14 @@ impl Gui {
                 ui.style_mut().spacing.item_spacing = egui::vec2(8.0, 3.0);
                 egui::menu::menu(ui, "File", |ui| {
                     ui.add_space(1.0);
-                    if ui.button(" 🗋 New Empty Scene ").clicked() { 
+                    if ui.button(" 🗋 New Empty Scene ").clicked() {
                         self.event_loop_proxy
                             .send_event(TnkiEvent::AddRenderJob(Box::new(
-                                RenderJob::new_from_config(SceneConfig::default(), "./empty_scene.exr".into(), false)
+                                RenderJob::new_from_config(
+                                    SceneConfig::default(),
+                                    "./empty_scene.exr".into(),
+                                    false,
+                                ),
                             )))
                             .ok();
                     }
@@ -142,22 +146,22 @@ impl Gui {
                     ui.add_space(-3.0);
                     ui.separator();
                     ui.add_space(-3.0);
-                    ui.scope(|ui|{
+                    ui.scope(|ui| {
                         ui.set_enabled(self.active_render_job.is_some());
                         if ui.button(" 🖹 Save Scene As.. ").clicked() {
                             self.save_scene();
                         }
                         if ui.button(" 🖻 Save Image As.. ").clicked() {
                             self.save_bitmap();
-                        } 
+                        }
                     });
                 });
                 egui::menu::menu(ui, "Tools", |ui| {
                     ui.set_enabled(self.active_render_job.is_some());
-                     
+
                     if ui.button(" ✏ Scene Editor ").clicked() {
                         self.scene_editor.set_visible(!self.scene_editor.visible());
-                    } 
+                    }
                 });
                 if let Some(active) = self.active_render_job.as_ref() {
                     ui.centered_and_justified(|ui| {
@@ -244,7 +248,7 @@ impl Gui {
                     ui.vertical_centered(|ui| {
                         ui.heading("📺 Scene Render");
                         ui.separator();
-                        ui.vertical_centered_justified(|ui| { 
+                        ui.vertical_centered_justified(|ui| {
                             let valid_scene = self
                                 .active_render_job
                                 .as_ref()
@@ -307,7 +311,7 @@ impl Gui {
                                     }else if let Some(active) = self.active_render_job.as_mut() {
                                         active.job.set_should_stop(true);
                                     }
-                                } 
+                                }
                             });
                         });
                     });
@@ -340,7 +344,7 @@ impl Gui {
                                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                                 );
                             }
-    
+
                             if is_job_running{
                                 ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
                             }else{
@@ -581,8 +585,8 @@ impl Gui {
     #[cfg(target_os = "linux")]
     fn save_bitmap(&self) {
         let file_dialog = native_dialog::FileDialog::new()
-            .add_filter("hdr image", &["exr","hdr"])
-            .add_filter("ldr image", &["png","tiff","jpg","gif"])
+            .add_filter("hdr image", &["exr", "hdr"])
+            .add_filter("ldr image", &["png", "tiff", "jpg", "gif"])
             .show_save_single_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
         self.executor.spawn_ok(async move {
@@ -597,8 +601,8 @@ impl Gui {
     #[cfg(not(target_os = "linux"))]
     fn save_bitmap(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
-            .add_filter("hdr image", &["exr","hdr"])
-            .add_filter("ldr image", &["png","tiff","jpg","gif"])
+            .add_filter("hdr image", &["exr", "hdr"])
+            .add_filter("ldr image", &["png", "tiff", "jpg", "gif"])
             .save_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
         self.executor.spawn_ok(async move {
@@ -675,7 +679,7 @@ impl Gui {
         if let Some(active) = self.active_render_job.take() {
             self.queued_render_jobs.push(active.unwrap_render_job());
         }
- 
+
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
     }
@@ -690,7 +694,7 @@ impl Gui {
 
         // And replace it with the next render job from the queue if available
         if let Some(render_job) = queued_render_job {
-            let new_active_render_job = ActiveRenderJob::new(render_job); 
+            let new_active_render_job = ActiveRenderJob::new(render_job);
             self.active_render_job = Some(new_active_render_job);
         }
     }
@@ -701,7 +705,7 @@ impl Gui {
         if let Some(active) = self.active_render_job.take() {
             self.queued_render_jobs.push(active.unwrap_render_job());
         }
- 
+
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
         self.render_progress = 0;

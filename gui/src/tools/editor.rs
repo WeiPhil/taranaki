@@ -94,18 +94,18 @@ impl SceneEditor {
                             }else{
                                 ui.set_width(30.0);
                             }
-                            ui.with_layout(egui::Layout::top_down(egui::Align::Max),|ui| { 
+                            ui.with_layout(egui::Layout::top_down(egui::Align::Max),|ui| {
                                 ui.add_space(3.0);
-                                (0..num_lines).for_each(|idx| { 
+                                (0..num_lines).for_each(|idx| {
                                     ui.monospace(format!("{}",idx+1));
                                     // That trick works up to approximately 10000 lines only
                                     ui.add_space(-4.8575);
-                                }); 
+                                });
                             });
                             ui.set_width(available_width-45.0);
                             ui.vertical_centered_justified(|ui| {
                                 ui.text_edit_multiline(raw_scene_config_text.as_mut().unwrap());
-                            }); 
+                            });
                         });
                     });
                     ui.separator();
@@ -128,7 +128,7 @@ impl SceneEditor {
                                     Ok(mut scene_config) => {
                                         let active = active_render_job.take().unwrap();
                                         active.job.set_should_stop(true);
-                        
+
                                         scene_config.filename = active.scene_filename().clone();
                                         let output_filename = active.job.output_filename.clone();
                                         // Simply load a new job and remove the active job
@@ -347,7 +347,7 @@ impl SceneEditor {
                         job.scene_edit(scene_edit, config_id)
                     }
                     // Once the scene edits have been applied make sure the scene is still valid
-                    if job.scene().valid(){
+                    if job.scene().valid() {
                         job.film_mut().clear();
                         job.update_num_blocks_samples();
                         job.set_preview_mode(Some(self.preview_steps));
