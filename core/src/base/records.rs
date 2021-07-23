@@ -9,7 +9,6 @@ use crate::{
 };
 use std::fmt::Debug;
 
-use super::ray::Ray;
 use super::spectrum::Spectrum;
 #[cfg(feature = "spectral")]
 use super::spectrum::Wavelengths;
@@ -121,6 +120,7 @@ impl<'its> BsdfRecord<'its> {
 pub struct MediumRecord<'medium> {
     /// Absorption coefficient of the collided particle
     pub mu_a: Spectrum,
+
     /// Scattering coefficient of the collided particle
     pub mu_s: Spectrum,
 
@@ -136,7 +136,15 @@ pub struct MediumRecord<'medium> {
     /// The sampled transmittance
     pub transmittance: Spectrum,
 
+    /// The incident ray direction at the collided particle in world coordinates
+    pub wi: Vector3f,
+
+    /// A reference to the underlying medium
     pub medium: MediumRef<'medium>,
+
+    #[cfg(feature = "spectral")]
+    /// The incident wavelengths at the collided particle
+    pub wavelengths: Wavelengths,
 }
 
 #[derive(Clone)]
@@ -159,11 +167,11 @@ pub struct PhaseRecord {
 
 impl PhaseRecord {
     /// Create a new PhaseRecord with an unitialized outgoing direction constructed from a ray
-    pub fn from_ray(ray: &Ray) -> PhaseRecord {
+    pub fn from_medium_rec(medium_rec: &MediumRecord) -> PhaseRecord {
         #[cfg(feature = "rgb")]
         {
             PhaseRecord {
-                wi: -ray.dir,
+                wi: medium_rec.wi,
                 wo: None,
                 measure: Measure::SolidAngle,
             }
@@ -171,10 +179,10 @@ impl PhaseRecord {
         #[cfg(feature = "spectral")]
         {
             PhaseRecord {
-                wi: -ray.dir,
+                wi: medium_rec.wi,
                 wo: None,
                 measure: Measure::SolidAngle,
-                wavelengths: its.wavelengths.clone(),
+                wavelengths: medium_rec.wavelengths.clone(),
             }
         }
     }

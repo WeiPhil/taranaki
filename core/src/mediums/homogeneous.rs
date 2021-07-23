@@ -1,15 +1,18 @@
 use super::{MediumInterface, SampledDistance};
 use crate::{
     base::{
+        configparsing::variants::texture_or_reflectance_spectrum,
         ray::Ray,
-        records::MediumRecord,
-        spectrum::{Spectrum, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
+        records::{ItsRecord, MediumRecord},
+        spectrum::{rgb::RgbSpectrum, Spectrum, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
         vector::{Color3f, Point3f},
     },
     gen_struct_config,
     mediums::MediumRef,
     phases::{isotropic::IsotropicConfig, PhaseFunction, PhaseFunctionConfig},
     samplers::{Sampler, SamplerInterface},
+    textures::TextureConfig,
+    textures::{Texture, TextureInterface},
 };
 use std::fmt::Debug;
 
@@ -23,32 +26,25 @@ use std::fmt::Debug;
  */
 #[derive(Clone, Debug)]
 pub struct Homogeneous {
-    mu_a: Spectrum,
-    mu_s: Spectrum,
-    mu_t: Spectrum,
-    inv_mu_t: Spectrum,
+    mu_a: Texture,
+    mu_s: Texture,
     phase_function: PhaseFunction,
 }
 
 gen_struct_config!(HomogeneousConfig for Homogeneous, {
-    mu_a: Color3f where "default_mu_a" = Color3f::zeros(),
-    mu_s: Color3f where "default_mu_s" = Color3f::new(1.0,1.0,1.0),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    mu_a: TextureConfig where "default_mu_a" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    mu_s: TextureConfig where "default_mu_s" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
     phase_function : PhaseFunctionConfig where "default_phase_function" = PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
 });
 
 impl Homogeneous {
     /// Constructs a homogeneous medium from a given configuration
     pub fn new(config: HomogeneousConfig) -> Self {
-        #[cfg(feature = "spectral")]
-        todo!();
-        let mu_a: Spectrum = Spectrum::from_rgb(&config.mu_a);
-        let mu_s: Spectrum = Spectrum::from_rgb(&config.mu_s);
-        let mu_t = mu_a + mu_s;
         Homogeneous {
-            mu_a,
-            mu_s,
-            mu_t,
-            inv_mu_t: 1.0 / mu_t,
+            mu_a: config.mu_a.into(),
+            mu_s: config.mu_s.into(),
             phase_function: config.phase_function.into(),
         }
     }
@@ -70,41 +66,48 @@ impl MediumInterface for Homogeneous {
         ray: &Ray,
         next_surface: &Point3f,
         sampler: &mut Sampler,
+        medium_entry_its: &ItsRecord,
     ) -> SampledDistance {
         let distance_to_surface = (next_surface - ray.origin).norm();
 
         // We have to make a decision which wavelenght/color channel should be sampled
         // We use a simple uniform distribution
         let sampled_channel = sampler.in_range(0..SPECTRUM_SAMPLES);
+        let mu_a = self.mu_a.eval(&medium_entry_its);
+        let mu_s = self.mu_s.eval(&medium_entry_its);
+        let mu_t = mu_a + mu_s;
 
-        let sampled_distance = -(1.0 - sampler.next()).ln() * self.inv_mu_t[sampled_channel];
+        let sampled_distance = -(1.0 - sampler.next()).ln() * (1.0 / mu_t[sampled_channel]);
 
         if sampled_distance < distance_to_surface {
             // We sampled a volume interaction
             // Computing the transmittance of the sampled distance
-            let transmittance = (-sampled_distance * self.mu_t).exp();
+            let transmittance = (-sampled_distance * mu_t).exp();
             // Compute the probabality of the sampled distance p(t)
             let mut dist_volume_pdf = 0.0;
 
             for channel in 0..SPECTRUM_SAMPLES {
-                dist_volume_pdf += self.mu_t[channel] * transmittance[channel];
+                dist_volume_pdf += mu_t[channel] * transmittance[channel];
             }
 
             dist_volume_pdf *= INV_SPECTRUM_SAMPLES;
 
             SampledDistance::InMedium(MediumRecord {
-                mu_a: self.mu_a,
-                mu_s: self.mu_s,
+                mu_a,
+                mu_s,
                 dist_pdf: dist_volume_pdf,
                 pos: ray.at(sampled_distance),
                 t: sampled_distance,
                 transmittance,
+                wi: -ray.dir,
                 medium: MediumRef::Homogeneous(self),
+                #[cfg(feature = "spectral")]
+                wavelengths: entry_its.wavelengths.clone(),
             })
         } else {
             // We did not sample the volume
             // Compute the total transmittance to the next surface interaction
-            let transmittance = (-distance_to_surface * self.mu_t).exp();
+            let transmittance = (-distance_to_surface * mu_t).exp();
 
             // Compute the probabality of hitting the surface at `next_surface`
             let mut dist_surface_pdf = 0.0;
@@ -118,10 +121,16 @@ impl MediumInterface for Homogeneous {
         }
     }
 
-    fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum {
+    fn eval_transmittance(
+        &self,
+        from: &Point3f,
+        to: &Point3f,
+        medium_entry_its: &ItsRecord,
+    ) -> Spectrum {
         let distance = (to - from).norm();
+        let mu_t = self.mu_a.eval(&medium_entry_its) + self.mu_s.eval(&medium_entry_its);
 
-        (-distance * self.mu_t).exp()
+        (-distance * mu_t).exp()
     }
 }
 
@@ -150,82 +159,62 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
+            let mut update_rgb = |rgb: &mut Color3f, ui: &mut egui::Ui| {
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut rgb[0])
+                            .speed(0.01)
+                            .clamp_range(Float::EPSILON..=Float::MAX)
+                            .prefix("r: "),
+                    ),
+                    &mut update_parent,
+                );
+
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut rgb[1])
+                            .speed(0.01)
+                            .clamp_range(Float::EPSILON..=Float::MAX)
+                            .prefix("g: "),
+                    ),
+                    &mut update_parent,
+                );
+
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut rgb[2])
+                            .speed(0.01)
+                            .clamp_range(Float::EPSILON..=Float::MAX)
+                            .prefix("b: "),
+                    ),
+                    &mut update_parent,
+                );
+            };
+
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("mu_a (absorption)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mu_a.data.0[0][0])
-                                .speed(0.01)
-                                .clamp_range(Float::EPSILON..=Float::MAX)
-                                .prefix("r: "),
-                        ),
-                        &mut update_parent,
-                    );
-
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mu_a.data.0[0][1])
-                                .speed(0.01)
-                                .clamp_range(Float::EPSILON..=Float::MAX)
-                                .prefix("g: "),
-                        ),
-                        &mut update_parent,
-                    );
-
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mu_a.data.0[0][2])
-                                .speed(0.01)
-                                .clamp_range(Float::EPSILON..=Float::MAX)
-                                .prefix("b: "),
-                        ),
-                        &mut update_parent,
-                    );
+                    match &mut self.mu_a {
+                        TextureConfig::Constant(config) => match &mut config.value {
+                            RgbSpectrum::Reflectance { rgb } => update_rgb(rgb, ui),
+                            RgbSpectrum::Illuminant { rgb } => update_rgb(rgb, ui),
+                        },
+                        _ => {
+                            ui.label("todo");
+                        }
+                    }
                 });
                 ui.horizontal(|ui| {
                     ui.label("mu_s (scattering)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mu_s.data.0[0][0])
-                                .speed(0.01)
-                                .clamp_range(Float::EPSILON..=Float::MAX)
-                                .prefix("r: "),
-                        ),
-                        &mut update_parent,
-                    );
-
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mu_s.data.0[0][1])
-                                .speed(0.01)
-                                .clamp_range(Float::EPSILON..=Float::MAX)
-                                .prefix("g: "),
-                        ),
-                        &mut update_parent,
-                    );
-
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mu_s.data.0[0][2])
-                                .speed(0.01)
-                                .clamp_range(Float::EPSILON..=Float::MAX)
-                                .prefix("b: "),
-                        ),
-                        &mut update_parent,
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("albedo (mu_s / mu_t)");
-                    let albedo = self.mu_s.component_div(&(self.mu_s + self.mu_a));
-                    let (rect, _response) =
-                        ui.allocate_at_least(egui::vec2(30.0, 15.0), egui::Sense::hover());
-                    ui.painter().rect(
-                        rect,
-                        2.0,
-                        egui::Rgba::from_rgb(albedo[0], albedo[1], albedo[2]),
-                        egui::Stroke::new(1.0, egui::Color32::LIGHT_GRAY),
-                    );
+                    match &mut self.mu_s {
+                        TextureConfig::Constant(config) => match &mut config.value {
+                            RgbSpectrum::Reflectance { rgb } => update_rgb(rgb, ui),
+                            RgbSpectrum::Illuminant { rgb } => update_rgb(rgb, ui),
+                        },
+                        _ => {
+                            ui.label("todo");
+                        }
+                    }
                 });
             });
             update_parent

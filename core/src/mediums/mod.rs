@@ -4,7 +4,7 @@ use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
         ray::Ray,
-        records::MediumRecord,
+        records::{ItsRecord, MediumRecord},
         spectrum::Spectrum,
         vector::Point3f,
         Float,
@@ -51,10 +51,16 @@ pub trait MediumInterface {
         ray: &Ray,
         next_surface: &Point3f,
         sampler: &mut Sampler,
+        medium_entry_its: &ItsRecord,
     ) -> SampledDistance;
 
     /// Evaluates the transmittance between the two given locations assuming they are inside the current medium
-    fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum;
+    fn eval_transmittance(
+        &self,
+        from: &Point3f,
+        to: &Point3f,
+        medium_entry_its: &ItsRecord,
+    ) -> Spectrum;
 }
 
 // TODO : use enum dispatch when deref is stabilised
@@ -70,15 +76,23 @@ impl<'medium> MediumInterface for MediumRef<'medium> {
         ray: &Ray,
         next_surface: &Point3f,
         sampler: &mut Sampler,
+        entry_its: &ItsRecord,
     ) -> SampledDistance {
         match self {
-            MediumRef::Homogeneous(medium) => medium.sample_distance(ray, next_surface, sampler),
+            MediumRef::Homogeneous(medium) => {
+                medium.sample_distance(ray, next_surface, sampler, entry_its)
+            }
         }
     }
 
-    fn eval_transmittance(&self, from: &Point3f, to: &Point3f) -> Spectrum {
+    fn eval_transmittance(
+        &self,
+        from: &Point3f,
+        to: &Point3f,
+        medium_entry_its: &ItsRecord,
+    ) -> Spectrum {
         match self {
-            MediumRef::Homogeneous(medium) => medium.eval_transmittance(from, to),
+            MediumRef::Homogeneous(medium) => medium.eval_transmittance(from, to, medium_entry_its),
         }
     }
 }

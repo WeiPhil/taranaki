@@ -31,10 +31,10 @@ pub struct Area {
 }
 
 gen_struct_config!(AreaConfig for Area, {
-    #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
-    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
     #[serde(skip)]
     shape: ShapeKey where "default_shape" = std::usize::MAX,
+    #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
+    radiance: TextureConfig where "default_radiance" = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
 });
 
 impl Area {

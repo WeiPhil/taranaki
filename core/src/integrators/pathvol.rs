@@ -82,6 +82,8 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
         let mut its;
         // The medium associated with a shape that we are currently in
         let mut active_medium_shape = None;
+        let mut medium_entry_its = None;
+
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
 
@@ -120,12 +122,29 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                     .map(|shape: &ShapeRef| shape.medium().unwrap())
             };
 
+            // If we just entered a new medium set the intersection as entry point
+            if active_medium.is_some() && medium_entry_its.is_none() {
+                if medium_entry_its.is_none() {
+                    medium_entry_its = Some(its.clone());
+                }
+            }
+
             match active_medium.map_or(
                 SampledDistance::OnSurface((1.0, Spectrum::repeat(1.0))),
-                |medium| medium.sample_distance(ray, &its.pos, sampler),
+                |medium| {
+                    medium.sample_distance(
+                        ray,
+                        &its.pos,
+                        sampler,
+                        medium_entry_its.as_ref().unwrap(),
+                    )
+                },
             ) {
                 SampledDistance::OnSurface((pdf_dist_surface, transmittance)) => {
                     /**** Surface Sampling ****/
+                    // We reset the entry point intersection
+                    medium_entry_its = None;
+
                     // Scale with weighted transmittance if going through a volume
                     throughput *= transmittance / pdf_dist_surface;
 
@@ -259,7 +278,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                     throughput *= medium_rec.mu_s * medium_rec.transmittance / medium_rec.dist_pdf;
 
-                    let mut phase_rec = PhaseRecord::from_ray(ray);
+                    let mut phase_rec = PhaseRecord::from_medium_rec(&medium_rec);
 
                     let phase_function = medium_rec.medium.phase_function();
                     let phase_value = phase_function.sample(&mut phase_rec, sampler);
