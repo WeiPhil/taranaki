@@ -210,6 +210,10 @@ impl ShapeInterface for Rectangle {
         None
     }
 
+    fn medium_mut(&mut self) -> Option<&mut Medium> {
+        None
+    }
+
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
     }

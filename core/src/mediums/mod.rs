@@ -41,8 +41,11 @@ pub enum SampledDistance<'a> {
 
 #[enum_dispatch]
 pub trait MediumInterface {
-    /// Returns the phase function associated with this medium
+    /// Returns a reference to the phase function associated with this medium
     fn phase_function(&self) -> &PhaseFunction;
+
+    /// Returns a mutable reference to the phase function associated with this medium
+    fn phase_function_mut(&mut self) -> &mut PhaseFunction;
 
     /// Samples the next medium interaction or return the weigthed transmittance of the
     /// next surface point
@@ -69,6 +72,10 @@ impl<'medium> MediumInterface for MediumRef<'medium> {
         match self {
             MediumRef::Homogeneous(medium) => medium.phase_function(),
         }
+    }
+
+    fn phase_function_mut(&mut self) -> &mut PhaseFunction {
+        panic!("No mutable access from a MediumRef");
     }
 
     fn sample_distance(

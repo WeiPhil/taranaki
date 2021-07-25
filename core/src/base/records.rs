@@ -149,10 +149,10 @@ pub struct MediumRecord<'medium> {
 
 #[derive(Clone)]
 pub struct PhaseRecord {
-    /// Incident direction in world coordinates
+    /// Incident direction in **world** coordinates
     pub wi: Vector3f,
 
-    /// Outgoing sampled direction in world coordinates
+    /// Outgoing sampled direction in **world** coordinates
     pub wo: Option<Vector3f>,
 
     /// The associated measure for evaluating the phase function and the pdf.

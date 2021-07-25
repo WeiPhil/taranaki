@@ -99,7 +99,11 @@ pub trait ShapeInterface {
     /// Returns a mutable reference to the bsdf
     fn bsdf_mut(&mut self) -> &mut Bsdf;
 
+    /// Returns a reference to the underlying medium
     fn medium(&self) -> Option<&Medium>;
+
+    /// Returns a mutable reference to the underlying medium
+    fn medium_mut(&mut self) -> Option<&mut Medium>;
 
     /// Returns the unique id of the configuration used to create this shape
     fn config_id(&self) -> TnkiConfigId;
@@ -238,6 +242,10 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Cube(shape) => shape.medium(),
             ShapeRef::Instance(shape) => shape.medium(),
         }
+    }
+
+    fn medium_mut(&mut self) -> Option<&mut Medium> {
+        panic!("No mutable access from a ShapeRef");
     }
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {

@@ -9,7 +9,10 @@ use taranaki_gui::{
     tnkieventhandler::{TnkiEvent, TnkiEventHandler},
 };
 
-use glium::{glutin, glutin::event::Event};
+use glium::{
+    glutin,
+    glutin::{event::Event, window::Icon},
+};
 
 fn main() {
     let render_job = parse_command_line(false);
@@ -20,9 +23,12 @@ fn main() {
 
     // Create the main winit event loop and build a window
     let event_loop = glium::glutin::event_loop::EventLoop::<TnkiEvent>::with_user_event();
+
+    let icon = image::load_from_memory(include_bytes!("../tnki_icon.png")).unwrap();
     let wb = glium::glutin::window::WindowBuilder::new()
         .with_inner_size(glium::glutin::dpi::LogicalSize::new(1280, 760))
-        .with_title("Taranaki");
+        .with_title("Taranaki")
+        .with_window_icon(Icon::from_rgba(icon.into_rgba8().into_raw(), 128, 128).ok());
     // Create the opengl context
     let cb = glium::glutin::ContextBuilder::new()
         .with_depth_buffer(0)

@@ -55,6 +55,10 @@ impl MediumInterface for Homogeneous {
         &self.phase_function
     }
 
+    fn phase_function_mut(&mut self) -> &mut PhaseFunction {
+        &mut self.phase_function
+    }
+
     /// If we sampled the volume : dist_pdf = p(t) = mu_t*exp(-mu_t*t)
     /// If we did not sample the volume, we handle the interaction at the surface and return
     /// the weighted transmittance : transmittance / P(t>s)
@@ -154,8 +158,8 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
@@ -217,6 +221,17 @@ mod gui {
                     }
                 });
             });
+
+            ui.group(|ui| {
+                ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tphase function");
+                ui.add_space(-4.0);
+                ui.separator();
+
+                if self.phase_function.configurable_ui(ui, ctx, scene_edits) {
+                    update_parent = true;
+                }
+            });
+
             update_parent
         }
     }

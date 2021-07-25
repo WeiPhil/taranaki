@@ -171,6 +171,10 @@ impl ShapeInterface for Cube {
         self.0.medium()
     }
 
+    fn medium_mut(&mut self) -> Option<&mut Medium> {
+        self.0.medium_mut()
+    }
+
     fn config_id(&self) -> TnkiConfigId {
         self.0.config_id()
     }

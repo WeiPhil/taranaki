@@ -221,6 +221,10 @@ impl ShapeInterface for Instance {
         panic!("Cannot use `medium` through instances")
     }
 
+    fn medium_mut(&mut self) -> Option<&mut Medium> {
+        panic!("Cannot use `medium` through instances")
+    }
+
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
     }

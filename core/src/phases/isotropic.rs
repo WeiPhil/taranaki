@@ -10,14 +10,9 @@ use crate::{
 };
 use std::fmt::Debug;
 
-/**
- *  The particles of a homogeneous can be defined by their total density rho (m^-3) and their
- *  cross-sectional areas sigma_s and sigma_a for absorbing and scattering particles respectively.
- *  By assuming statistically independent particle positions we can also model the correpsonding
- *  absorption coefficient mu_a and scattering coeffecient mu_s as the product of the particle density
- *  and the corresponding cross-sectional area. Together, they define the extinction
- *  coefficient mu_t defined as mu_t = mu_a + mu_t.
- */
+/// An isotropic phase function that scatters lights in all direction with
+/// equal probability. This model usually doesn't approximate arbitrary mediums
+/// but is simple and fast to evaluate.
 #[derive(Clone, Debug)]
 pub struct Isotropic {
     /// A unique id in sync with the associated configuration
@@ -50,10 +45,7 @@ impl PhaseFunctionInterface for Isotropic {
     }
 
     fn pdf(&self, phase_rec: &PhaseRecord) -> Float {
-        if phase_rec.measure != Measure::SolidAngle {
-            return 0.0;
-        }
-        warp::square_to_uniform_sphere_pdf()
+        self.eval(phase_rec)
     }
 
     fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float) {

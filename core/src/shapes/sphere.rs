@@ -279,6 +279,10 @@ impl ShapeInterface for Sphere {
         self.medium.as_ref()
     }
 
+    fn medium_mut(&mut self) -> Option<&mut Medium> {
+        self.medium.as_mut()
+    }
+
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
     }

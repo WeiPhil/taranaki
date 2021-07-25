@@ -122,4 +122,41 @@ mod furnace {
         println!("{}", result.clone().unwrap());
         assert!(result.is_ok());
     }
+
+    /// This test performs a statistical furnace test. The camera is enclosed in a box where
+    /// every face both has an emitted radiance of 1 and an albedo of 0.5.
+    /// The irradiance at the camera is the same in every direction and corresponds
+    /// to a geometric series with coefficient 1 and ratio = albedo
+    /// implying the irradiance at the camera simply should equal 1/(1-albedo)
+    #[test]
+    fn furnace_pathvol() {
+        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        filename.push("tests/scenes/furnace_pathvol.tnki");
+
+        let sample_count = 10000;
+        let render_job = RenderJob::new(filename, PathBuf::from(""), false);
+
+        let scene = render_job.scene();
+        let mut sampler = scene.sampler.clone();
+
+        let Integrator::Sampling(integrator) = &scene.integrator;
+
+        let mut ttest = TTest::new(0.05);
+        for _ in 0..sample_count {
+            let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
+
+            let mut ray = scene
+                .sensor
+                .sample_ray(Point2f::from(pixel_pos), &mut sampler);
+
+            let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
+            ttest.add_value(radiance_estimate[0] as f64);
+            ttest.add_value(radiance_estimate[1] as f64);
+            ttest.add_value(radiance_estimate[2] as f64);
+        }
+        let result = ttest.one_sample_ttest(2.0);
+
+        println!("{}", result.clone().unwrap());
+        assert!(result.is_ok());
+    }
 }

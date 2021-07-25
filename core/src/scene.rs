@@ -10,6 +10,8 @@ use crate::{
     integrators::{Integrator, SamplingIntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
+    mediums::MediumInterface,
+    phases::{PhaseFunctionConfig, PhaseFunctionInterface},
     samplers::independent::IndependentConfig,
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
@@ -255,6 +257,23 @@ impl Scene {
             }
         }
         error!("Failed replacing bsdf, no matching configuration id found")
+    }
+
+    pub fn replace_phase(&mut self, config_id: TnkiConfigId, new_config: PhaseFunctionConfig) {
+        for (shape_key, shape) in self.kdtree.shapes() {
+            if shape.medium().map_or(false, |medium| {
+                medium.phase_function().config_id() == config_id
+            }) {
+                *self
+                    .kdtree
+                    .shape_mut(shape_key)
+                    .medium_mut()
+                    .unwrap()
+                    .phase_function_mut() = new_config.into();
+                return;
+            }
+        }
+        error!("Failed replacing phase function, no matching configuration id found")
     }
 
     pub fn add_emitter_to_shape(
