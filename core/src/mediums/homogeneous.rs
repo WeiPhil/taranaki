@@ -106,7 +106,7 @@ impl MediumInterface for Homogeneous {
                 wi: -ray.dir,
                 medium: MediumRef::Homogeneous(self),
                 #[cfg(feature = "spectral")]
-                wavelengths: entry_its.wavelengths.clone(),
+                wavelengths: medium_entry_its.wavelengths.clone(),
             })
         } else {
             // We did not sample the volume
