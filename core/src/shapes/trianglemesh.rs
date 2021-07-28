@@ -19,9 +19,7 @@ use crate::{
     shapes::instance::InstanceConfig,
 };
 use core::panic;
-use std::fs::File;
-use std::io::BufReader;
-use std::{collections::HashMap, fmt::Debug, path::PathBuf};
+use std::{collections::HashMap, fmt::Debug, fs::File, io::BufReader, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef};
 
@@ -105,24 +103,28 @@ impl TriangleMesh {
         let to_world = Transform3::from(config.to_world);
 
         if !config.filename.exists() {
-            error!(
+            panic!(
                 "The specified mesh file doesn't exist on disk : {:?}",
                 config.filename
             );
-            std::process::exit(1);
         }
 
+        let mut triangle_mesh_file = BufReader::new(File::open(config.filename.as_path()).unwrap());
+
+        let load_options = tobj::LoadOptions {
+            single_index: true,
+            triangulate: true,
+            ignore_points: true,
+            ignore_lines: true,
+        };
+
         // We ignore any materials defined in the file for now
-        let models = match tobj::load_obj_buf(
-            &mut BufReader::new(File::open(config.filename.clone()).unwrap()),
-            true,
-            |_| Ok((Vec::new(), HashMap::new())),
-        ) {
+        let models = match tobj::load_obj_buf(&mut triangle_mesh_file, &load_options, |_| {
+            Ok(Default::default())
+        }) {
             Ok((models, _)) => models,
             Err(load_error) => panic!("{}", load_error),
         };
-
-        let bsdf: Bsdf = config.bsdf.into();
 
         let mut vertex_positions = Vec::new();
         let mut triangles = Vec::new();
@@ -210,7 +212,7 @@ impl TriangleMesh {
                 Some(vertex_text_coords)
             },
             None,
-            bsdf,
+            config.bsdf.into(),
             config.geometric_normals,
             config_id,
             to_world,

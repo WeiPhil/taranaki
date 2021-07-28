@@ -1,0 +1,94 @@
+name = 'Pool'
+
+[integrator]
+type = 'path'
+max_depth = 10
+rr_start_depth = 5
+
+[sensor]
+type = 'perspective'
+fov = 35
+aperture = 0.005
+focus_dist = 20.4372
+
+    [sensor.film]
+    width = 1920
+    height = 1080
+
+    [[sensor.to_world]]
+    type = 'lookat'
+    origin = [-16.7588, 12.3537, -1.57168]
+    target = [-15.9616, 11.7558, -1.48863]
+    up = [0.596265, 0.801439, 0.0465163]
+
+[sampler]
+type = 'independent'
+sample_count = 1024
+samples_per_progression = 4
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/ladder.obj'
+bsdf = { type = 'roughconductor', alpha = 0.1 }
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/ladder_knobs.obj'
+bsdf = { type = 'roughconductor', alpha = 0.1 }
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/ladder_steps.obj'
+bsdf = { type = 'roughconductor', alpha = 0.1 }
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/pool_water_surface.obj'
+bsdf = { type = 'roughdielectric', int_ior = 1.33, alpha = 0.0001 }
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/floor.obj'
+    [shape.bsdf]
+    type = 'bumpmap'
+    texture = { type = 'bitmap', rescale = 0.001, format = 'raw3', filename = 'textures/tiles_grey.png', transform = [
+        { type = 'scaling', scale = [
+            10.0,
+            10.0,
+        ] },
+    ] }
+    bsdf = { type = 'diffuse', albedo = { type = 'bitmap', filename = 'textures/tiles_grey.png', transform = [
+        { type = 'scaling', scale = [
+            10.0,
+            10.0,
+        ] },
+    ] } }
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/pool_border.obj'
+    [shape.bsdf]
+    type = 'bumpmap'
+    texture = { type = 'bitmap', rescale = 0.001, format = 'raw3', filename = 'textures/pelagonia-rocks_4k_bmp_1.jpg' }
+    bsdf = { type = 'diffuse', albedo = { rescale = 0.9, type = 'bitmap', filename = 'textures/pelagonia-rocks_4k.jpg' } }
+
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/pool_inside.obj'
+    [shape.bsdf]
+    type = 'diffuse'
+        [shape.bsdf.albedo]
+        type = 'bitmap'
+        filename = 'textures/pool_tiles.jpg'
+        transform = [{ type = 'scaling', scale = [0.75, 0.75] }]
+
+
+[[emitter]]
+type = 'environment'
+filename = 'textures/quarry_03_1k.exr'
+scale = 0.4
+    [[emitter.to_world]]
+    type = 'rotation'
+    axis = [0.0, 1.0, 0.0]
+    angle = -10.0
