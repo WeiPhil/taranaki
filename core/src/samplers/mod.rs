@@ -1,6 +1,8 @@
 pub mod independent;
+pub mod metropolis;
 
 pub use self::independent::*;
+pub use self::metropolis::*;
 
 use crate::{
     base::{
@@ -17,6 +19,7 @@ use std::{fmt::Debug, ops::Range};
 #[derive(Clone, Debug)]
 pub enum Sampler {
     Independent(Independent),
+    Metropolis(Metropolis),
 }
 
 gen_enum_config!(SamplerConfig for Sampler, {

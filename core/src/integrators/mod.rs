@@ -4,6 +4,7 @@ pub mod path;
 pub mod pathbsdf;
 pub mod pathnee;
 pub mod pathvol;
+pub mod pssmlt;
 
 use crate::{
     base::{
@@ -22,6 +23,7 @@ use self::path::*;
 use self::pathbsdf::*;
 use self::pathnee::*;
 use self::pathvol::*;
+use self::pssmlt::*;
 
 #[derive(Debug, Clone)]
 pub enum Integrator {
@@ -41,6 +43,7 @@ pub enum SamplingIntegrator {
     PathBsdf(PathBsdfIntegrator),
     PathNee(PathNeeIntegrator),
     PathVol(PathVolIntegrator),
+    Pssmlt(PssmltIntegrator),
 }
 
 gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
@@ -50,6 +53,7 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     PathBsdf as "pathbsdf" : PathBsdfIntegratorConfig,
     PathNee as "pathnee" : PathNeeIntegratorConfig,
     PathVol as "pathvol" : PathVolIntegratorConfig,
+    Pssmlt as "pssmlt" : PssmltIntegratorConfig,
 });
 
 #[enum_dispatch]
@@ -74,6 +78,7 @@ impl Configurable for SamplingIntegratorConfig {
             SamplingIntegratorConfig::PathNee(config) => config.id(),
             SamplingIntegratorConfig::AmbientOcclusion(config) => config.id(),
             SamplingIntegratorConfig::Normals(config) => config.id(),
+            SamplingIntegratorConfig::Pssmlt(config) => config.id(),
         }
     }
 }
@@ -89,6 +94,7 @@ mod gui {
         PathBsdf,
         PathNee,
         PathVol,
+        Pssmlt,
     }
 
     use super::*;
@@ -177,6 +183,15 @@ mod gui {
                                 }
                             });
                     }
+                    SamplingIntegratorConfig::Pssmlt(config) => {
+                        integrator_initial_type = IntegratorType::Pssmlt;
+                        egui::CollapsingHeader::new("Primary Sample Space Metropolis")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                ui.label("no parameters");
+                            });
+                    }
                 };
 
                 let mut integrator_replace = integrator_initial_type.clone();
@@ -215,6 +230,11 @@ mod gui {
                             IntegratorType::Normals,
                             "Normals",
                         );
+                        ui.selectable_value(
+                            &mut integrator_replace,
+                            IntegratorType::Pssmlt,
+                            "Primary Sample Space Metropolis",
+                        );
                     });
 
                 if integrator_replace != integrator_initial_type {
@@ -238,6 +258,9 @@ mod gui {
                         }
                         IntegratorType::Normals => {
                             SamplingIntegratorConfig::Normals(NormalsIntegratorConfig::default())
+                        }
+                        IntegratorType::Pssmlt => {
+                            SamplingIntegratorConfig::Pssmlt(PssmltIntegratorConfig::default())
                         }
                     };
                     new_config_tuple = Some((new_default_integrator.clone(), self.id()));
