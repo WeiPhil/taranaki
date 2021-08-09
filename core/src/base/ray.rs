@@ -17,7 +17,7 @@ pub const SHADOW_RAY_EPSILON: Float = 1e-5;
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 /// A Ray structure that is used for ray-tracing the scene.
 /// The ray also stores time (e.g. for motion blur) and
 /// the wavelengths associated with the ray in spectral mode.
@@ -134,18 +134,6 @@ impl ShadowRay {
         if rescale_min_t {
             self.min_t = RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm))
         }
-    }
-}
-
-impl Debug for Ray {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "\nRay [ origin = {:?}
-      dir    = {:?} ]",
-            self.origin.coords.as_slice(),
-            self.dir.as_slice()
-        )
     }
 }
 

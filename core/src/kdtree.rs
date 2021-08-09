@@ -822,14 +822,14 @@ impl KdTree {
         if let Some((_min_t, _max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
             let mut intersection = None;
             let mut ray = ray.clone();
-            for (_,shape) in self.shapes() {
+            for (_, shape) in self.shapes() {
                 if let Some(temp_rec) = shape.debug_ray_intersect(&ray) {
                     ray.max_t = temp_rec.t;
                     intersection = Some(temp_rec);
                 }
             }
             intersection
-        }else{
+        } else {
             None
         }
     }

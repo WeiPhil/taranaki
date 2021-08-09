@@ -475,7 +475,7 @@ impl Scene {
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         self.kdtree.ray_intersect(ray)
-        // debug_ray_intersect(ray)
+        // self.kdtree.debug_ray_intersect(ray)
     }
 
     pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {

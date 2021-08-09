@@ -108,7 +108,7 @@ impl ShapeInterface for Sphere {
             let root = delta.sqrt();
 
             // the possible intersection on one side of the sphere
-            let t = (-half_b - root) / a;
+            let mut t = (-half_b - root) / a;
 
             let mut pos = None;
             if t < ray.max_t && t > ray.min_t {
@@ -116,7 +116,7 @@ impl ShapeInterface for Sphere {
                 pos = Some(ray.at(t));
             } else {
                 // or the other side of the sphere
-                let t = (-half_b + root) / a;
+                t = (-half_b + root) / a;
                 if t < ray.max_t && t > ray.min_t {
                     pos = Some(ray.at(t));
                 }
@@ -418,7 +418,7 @@ mod gui {
                         update_on_drag_or_lost_focus(
                             ui.add(
                                 egui::DragValue::new(&mut self.center[0])
-                                    .speed(0.5)
+                                    .speed(0.01)
                                     .prefix("x: "),
                             ),
                             &mut update_parent,
@@ -426,7 +426,7 @@ mod gui {
                         update_on_drag_or_lost_focus(
                             ui.add(
                                 egui::DragValue::new(&mut self.center[1])
-                                    .speed(0.5)
+                                    .speed(0.01)
                                     .prefix("y: "),
                             ),
                             &mut update_parent,
@@ -434,7 +434,7 @@ mod gui {
                         update_on_drag_or_lost_focus(
                             ui.add(
                                 egui::DragValue::new(&mut self.center[2])
-                                    .speed(0.5)
+                                    .speed(0.01)
                                     .prefix("z: "),
                             ),
                             &mut update_parent,
@@ -443,7 +443,11 @@ mod gui {
                     ui.horizontal(|ui| {
                         ui.label("radius");
                         update_on_drag_or_lost_focus(
-                            ui.add(egui::DragValue::new(&mut self.radius).speed(0.5).prefix("")),
+                            ui.add(
+                                egui::DragValue::new(&mut self.radius)
+                                    .speed(0.01)
+                                    .prefix(""),
+                            ),
                             &mut update_parent,
                         );
                     });
