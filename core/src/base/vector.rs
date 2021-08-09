@@ -32,7 +32,8 @@ pub type Point2u = Point2<UInt>;
 pub type Point2i = Point2<Int>;
 
 /// Forced 32bit float types
+pub type Vector2f32 = Vector2<f32>;
 pub type Vector3f32 = Vector3<f32>;
-pub type Point3f32 = Vector3<f32>;
+pub type Point3f32 = Point3<f32>;
 pub type Normal3f32 = Vector3<f32>;
-pub type Point2f32 = Vector2<f32>;
+pub type Point2f32 = Point2<f32>;

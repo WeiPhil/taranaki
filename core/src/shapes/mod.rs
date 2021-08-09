@@ -59,7 +59,7 @@ pub trait ShapeInterface {
     fn get_num_primitives(&self) -> usize;
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord>;
+    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord>;
 
     /// A ray intersection with the hittable returning a complete record
     fn ray_intersect(
@@ -140,13 +140,13 @@ impl ShapeInterface for ShapeRef<'_> {
     }
 
     /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Sphere(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Cube(shape) => shape.ray_intersect_shape(ray),
-            ShapeRef::Instance(shape) => shape.ray_intersect_shape(ray),
+            ShapeRef::TriangleMesh(shape) => shape.debug_ray_intersect(ray),
+            ShapeRef::Sphere(shape) => shape.debug_ray_intersect(ray),
+            ShapeRef::Rectangle(shape) => shape.debug_ray_intersect(ray),
+            ShapeRef::Cube(shape) => shape.debug_ray_intersect(ray),
+            ShapeRef::Instance(shape) => shape.debug_ray_intersect(ray),
         }
     }
 

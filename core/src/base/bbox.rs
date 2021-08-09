@@ -10,6 +10,7 @@ pub type Bbox3f = Bbox<Float, 3>;
 pub type Bbox3i = Bbox<Int, 3>;
 pub type Bbox3u = Bbox<UInt, 3>;
 pub type Bbox2f = Bbox<Float, 2>;
+pub type Bbox2f32 = Bbox<f32, 2>;
 pub type Bbox2i = Bbox<Int, 2>;
 pub type Bbox2u = Bbox<UInt, 2>;
 

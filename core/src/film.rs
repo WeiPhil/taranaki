@@ -326,9 +326,9 @@ impl Film {
                 if pixel_read.filter_weights != 0.0 {
                     let inv_filter_weight = 1.0 / pixel_read.filter_weights;
                     vec![
-                        (pixel_read.radiance_estimate.x * inv_filter_weight) as f32,
-                        (pixel_read.radiance_estimate.y * inv_filter_weight) as f32,
-                        (pixel_read.radiance_estimate.z * inv_filter_weight) as f32,
+                        (pixel_read.radiance_estimate.x * inv_filter_weight) as Float,
+                        (pixel_read.radiance_estimate.y * inv_filter_weight) as Float,
+                        (pixel_read.radiance_estimate.z * inv_filter_weight) as Float,
                     ]
                 } else {
                     vec![0.0, 0.0, 0.0]

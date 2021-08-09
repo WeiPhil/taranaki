@@ -285,14 +285,23 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                     throughput *= phase_value;
 
-                    if let Some(wo) = phase_rec.wo {
-                        ray.update_with(medium_rec.pos, wo, true);
-                    } else {
-                        break;
-                    }
+                    ray.update_with(medium_rec.pos, phase_rec.wo.unwrap(), true);
 
                     // Get the next possible intersection
                     next_its = scene.ray_intersect(ray);
+
+                    if let Some(possible_its) = &next_its {
+                        if let Some(emitter) = possible_its.shape.emitter(scene) {
+                            let emit_pos_rec = PositionRecord::from_its(possible_its);
+                            let transmittance = medium_rec.medium.eval_transmittance(
+                                &medium_rec.pos,
+                                &possible_its.pos,
+                                medium_entry_its.as_ref().unwrap(),
+                            );
+                            incident_rad +=
+                                transmittance * throughput * emitter.eval(&emit_pos_rec, ray);
+                        }
+                    }
                 }
             }
 

@@ -8,8 +8,9 @@ use glium::{
     VertexBuffer,
 };
 
-use taranaki_core::base::bbox::Bbox2f;
-use taranaki_core::base::vector::Point2f;
+use taranaki_core::base::bbox::Bbox2f32;
+use taranaki_core::base::vector::{Point2f32};
+use taranaki_core::base::Float;
 
 #[derive(Copy, Clone)]
 pub struct VertexGl {
@@ -20,7 +21,7 @@ pub struct VertexGl {
 implement_vertex!(VertexGl, position, uv);
 
 pub struct RenderFrame {
-    pub render_texture_padding: Bbox2f,
+    pub render_texture_padding: Bbox2f32,
     pub render_texture_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
     pub render_texture: glium::texture::Texture2d,
     pub update_render_texture: bool,
@@ -33,7 +34,8 @@ pub struct RenderFrame {
 impl RenderFrame {
     pub fn new(display: &glium::Display) -> Self {
         // Render texture program, and buffer
-        let render_texture_padding = Bbox2f::new(Point2f::new(0.0, 0.0), Point2f::new(0.0, 0.0));
+        let render_texture_padding =
+            Bbox2f32::new(Point2f32::new(0.0, 0.0), Point2f32::new(0.0, 0.0));
         let render_texture_draw_data = Self::render_texture_program_and_index_buffer(&display);
         // A dummy black texture
         let render_texture = glium::texture::Texture2d::new(
@@ -62,7 +64,7 @@ impl RenderFrame {
         &mut self,
         window: &Window,
         frame: &mut glium::Frame,
-        film_aspect_ratio: Option<f32>,
+        film_aspect_ratio: Option<Float>,
     ) {
         let clear_color = egui::Rgba::from_gray(0.1);
         frame.clear_color(
@@ -81,16 +83,17 @@ impl RenderFrame {
 
         // Draw the render texture and the progress quads
         if let Some(film_aspect_ratio) = film_aspect_ratio {
+            let film_aspect_ratio = film_aspect_ratio as f32;
             let total_padding_x =
-                self.render_texture_padding.min.x + self.render_texture_padding.max.x;
+                (self.render_texture_padding.min.x + self.render_texture_padding.max.x) as f32;
             let (scale_x, scale_y) = (
                 (win_size.width - total_padding_x) / win_size.width,
-                (win_size.height - self.render_texture_padding.min.y) / win_size.height,
+                (win_size.height - self.render_texture_padding.min.y as f32) / win_size.height,
             );
             let (offset_x, offset_y) = (
-                (self.render_texture_padding.min.x - self.render_texture_padding.max.x)
-                    / win_size.width,
-                self.render_texture_padding.min.y / win_size.height,
+                ((self.render_texture_padding.min.x - self.render_texture_padding.max.x)
+                    / win_size.width) as f32,
+                (self.render_texture_padding.min.y / win_size.height) as f32,
             );
 
             let win_aspect_ratio = (win_size.width - total_padding_x)
@@ -101,12 +104,12 @@ impl RenderFrame {
                 [[(win_size.height-self.render_texture_padding.min.y)/win_size.width * film_aspect_ratio, 0.0, 0.0, 0.0],
                 [0.0, scale_y, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
-                [offset_x, -offset_y, 0.0, 1.0f32]]
+                [offset_x, -offset_y, 0.0, 1.0]]
             }else{
                 [[scale_x, 0.0, 0.0, 0.0],
                 [0.0, 1.0/win_size.height / film_aspect_ratio * (win_size.width - total_padding_x), 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
-                [offset_x, -offset_y, 0.0, 1.0f32]]
+                [offset_x, -offset_y, 0.0, 1.0]]
             };
 
             frame

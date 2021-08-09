@@ -791,7 +791,6 @@ impl KdTree {
                     } else {
                         // Check for closest hit by updating the ray
                         for i in 0..num_primitives as usize {
-                            // assert!(false);
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
@@ -814,6 +813,23 @@ impl KdTree {
             }
             some_its
         } else {
+            None
+        }
+    }
+
+    /// Bruteforce ray intersection for debugging
+    pub fn debug_ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
+        if let Some((_min_t, _max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
+            let mut intersection = None;
+            let mut ray = ray.clone();
+            for (_,shape) in self.shapes() {
+                if let Some(temp_rec) = shape.debug_ray_intersect(&ray) {
+                    ray.max_t = temp_rec.t;
+                    intersection = Some(temp_rec);
+                }
+            }
+            intersection
+        }else{
             None
         }
     }

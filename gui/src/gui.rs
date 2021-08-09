@@ -1,7 +1,7 @@
 use futures::executor::ThreadPool;
 use std::time::{Duration, Instant};
 use taranaki_core::base::logger::{error, info};
-use taranaki_core::base::vector::Vector2f;
+use taranaki_core::base::vector::Vector2f32;
 use taranaki_core::renderer::ProgressData;
 use taranaki_core::renderer::{self, RenderError, RenderSuccess};
 use taranaki_core::scene::SceneConfig;
@@ -434,11 +434,11 @@ impl Gui {
                         if let Some(film) = self.active_film() {
                             if self.display_block_progress {
                                 let extent = block_bounds.extent();
-                                let quad_scale = Vector2f::new(
+                                let quad_scale = Vector2f32::new(
                                     extent.x as f32 / film.resolution.x as f32,
                                     extent.y as f32 / film.resolution.y as f32,
                                 );
-                                let quad_translate = Vector2f::new(
+                                let quad_translate = Vector2f32::new(
                                     -1.0 + (quad_scale.x * 0.5
                                         + block_bounds.min.x as f32 / film.resolution.x as f32)
                                         * 2.0,
@@ -451,7 +451,7 @@ impl Gui {
                                     [quad_scale.x, 0.0, 0.0, 0.0],
                                     [0.0, quad_scale.y, 0.0, 0.0],
                                     [0.0, 0.0, 1.0, 0.0],
-                                    [quad_translate.x, -quad_translate.y, 0.0, 1.0f32],
+                                    [quad_translate.x, -quad_translate.y, 0.0, 1.0],
                                 ];
                                 self.render_frame
                                     .progress_quads_transforms

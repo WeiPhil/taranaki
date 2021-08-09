@@ -90,8 +90,8 @@ impl ShapeInterface for Sphere {
         1
     }
 
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+    /// brute-force ray intersection for debugging
+    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         self.ray_intersect(0, ray)
     }
 

@@ -38,3 +38,4 @@ rfd = "0.4.0"
 [features]
 spectral = ["taranaki-core/spectral"]
 rgb = ["taranaki-core/rgb"]
+double_precision = ["taranaki-core/double_precision"]

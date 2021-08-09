@@ -67,8 +67,8 @@ pub struct Scene {
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct SceneConfig {
     pub name: String,
-    pub shape: Vec<ShapeConfig>,
     pub emitter: Option<Vec<EmitterConfig>>,
+    pub shape: Vec<ShapeConfig>,
     pub sampler: SamplerConfig,
     pub integrator: SamplingIntegratorConfig,
     pub sensor: SensorConfig,
@@ -83,8 +83,8 @@ impl Default for SceneConfig {
     fn default() -> Self {
         SceneConfig {
             name: String::from("Empty Scene"),
-            shape: Vec::new(),
             emitter: Some(Vec::new()),
+            shape: Vec::new(),
             sampler: SamplerConfig::Independent(IndependentConfig::default()),
             integrator: SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
             sensor: SensorConfig::Perspective(PerspectiveConfig::default()),
@@ -475,6 +475,7 @@ impl Scene {
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         self.kdtree.ray_intersect(ray)
+        // debug_ray_intersect(ray)
     }
 
     pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {

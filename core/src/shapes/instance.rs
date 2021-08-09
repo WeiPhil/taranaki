@@ -57,7 +57,7 @@ impl Instance {
         }
     }
 
-    pub fn ray_intersect_shape_instance<'a, 'b>(
+    pub fn debug_ray_intersect_instance<'a, 'b>(
         &'a self,
         ray: &'b Ray,
         shapes: &'a ShapeSlab,
@@ -66,7 +66,7 @@ impl Instance {
         let mut hit = unsafe {
             shapes
                 .get_unchecked(self.shape)
-                .ray_intersect_shape(&transformed_ray)
+                .debug_ray_intersect(&transformed_ray)
         };
 
         if let Some(rec) = &mut hit {
@@ -160,9 +160,9 @@ impl ShapeInterface for Instance {
         panic!("get_num_primitives not available for instances use get_num_primitives_instance instead");
     }
 
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, _ray: &Ray) -> Option<ItsRecord> {
-        panic!("ray_intersect_shape not available for instances use ray_intersect_shape_instance instead");
+    /// brute-force ray intersection for debugging
+    fn debug_ray_intersect(&self, _ray: &Ray) -> Option<ItsRecord> {
+        panic!("debug_ray_intersect not available for instances use debug_ray_intersect_instance instead");
     }
 
     fn ray_intersect(&self, _idx: PrimIdx, _ray: &Ray) -> Option<ItsRecord> {

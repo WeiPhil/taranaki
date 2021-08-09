@@ -23,12 +23,12 @@ cargo run -p taranaki-gui --release --bin taranaki-rgb --features="rgb"
 # gui + spectral
 cargo run -p taranaki-gui --release --bin taranaki-spectral --features="spectral"
 # gui + rgb + double precision
-cargo run -p taranaki-gui --release --bin taranaki-spectral --features="spectral" --features="double_precision"
+cargo run -p taranaki-gui --release --bin taranaki-rgb --features="rgb" --features="double_precision"
 # cli + rgb
 cargo run -p taranaki-cli --release --bin taranaki-cli-rgb --features="rgb"
 # cli + spectral
 cargo run -p taranaki-cli --release --bin taranaki-cli-spectral --features="spectral"
-# cli + rgb + double precision
+# cli + spectral + double precision
 cargo run -p taranaki-cli --release --bin taranaki-cli-spectral --features="spectral" --features="double_precision"
 ```
 

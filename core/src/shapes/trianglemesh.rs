@@ -441,8 +441,8 @@ impl ShapeInterface for TriangleMesh {
         self.face_count
     }
 
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
+    /// brute-force ray intersection for debugging
+    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
         let mut intersection = None;
         let mut ray = ray.clone();
         for idx in 0..self.triangles.len() {

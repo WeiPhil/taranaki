@@ -43,10 +43,10 @@ pub struct Environment {
 }
 
 gen_struct_config!(EnvironmentConfig for Environment, {
-    #[serde(deserialize_with="from_data_format")]
-    format : DataFormat where "default_format" = DataFormat::IlluminantRgb,
     rescale : Float where "default_rescale" = 1.0,
     filename: PathBuf where "default_filename" = PathBuf::new(),
+    #[serde(deserialize_with="from_data_format")]
+    format : DataFormat where "default_format" = DataFormat::IlluminantRgb,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     uv_transform: Transform2Config where "default_uv_transform" = Transform2Config::default(),
 });

@@ -118,9 +118,9 @@ impl ShapeInterface for Cube {
         self.0.get_num_primitives()
     }
 
-    /// TEMPORARY BRUTEFORCE METHOD FOR SHAPE INTERSECTION IN VOLUMES OR DEBUGGING
-    fn ray_intersect_shape(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.0.ray_intersect_shape(ray)
+    /// brute-force ray intersection for debugging
+    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
+        self.0.debug_ray_intersect(ray)
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
