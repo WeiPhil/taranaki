@@ -3,6 +3,7 @@ use crate::{
         bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
+        pathmanager::PathManager,
         pmf::Pmf,
         ray::RAY_EPSILON,
         ray::{Ray, ShadowRay},
@@ -19,7 +20,7 @@ use crate::{
     shapes::instance::InstanceConfig,
 };
 use core::panic;
-use std::{collections::HashMap, fmt::Debug, fs::File, io::BufReader, path::PathBuf};
+use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef};
 
@@ -102,14 +103,15 @@ impl TriangleMesh {
         let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 
-        if !config.filename.exists() {
+        if !PathManager::exists(&config.filename) {
             panic!(
-                "The specified mesh file doesn't exist on disk : {:?}",
-                config.filename
+                "The specified mesh file doesn't exist on disk : {}",
+                config.filename.display()
             );
         }
+        let filename = PathManager::resolve(config.filename).unwrap();
 
-        let mut triangle_mesh_file = BufReader::new(File::open(config.filename.as_path()).unwrap());
+        let mut triangle_mesh_file = BufReader::new(File::open(filename.as_path()).unwrap());
 
         let load_options = tobj::LoadOptions {
             single_index: true,
@@ -133,8 +135,8 @@ impl TriangleMesh {
 
         if models.len() > 1 {
             info!(
-                "Merging all objects in the file {:?} into a single mesh",
-                config.filename
+                "Merging all objects in the file {} into a single mesh",
+                filename.display()
             );
         }
 
@@ -880,6 +882,7 @@ mod gui {
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
+    use std::collections::HashMap;
 
     #[derive(PartialEq)]
     enum AddEmitterType {

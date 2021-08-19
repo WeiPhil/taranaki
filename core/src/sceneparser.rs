@@ -1,6 +1,7 @@
-use std::{env, fs, path::PathBuf, sync::Once};
+use std::{fs, path::PathBuf};
 
 use crate::{
+    base::pathmanager::PathManager,
     emitters::{Emitter, EmitterConfig},
     scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
     shapes::ShapeConfig,
@@ -9,22 +10,6 @@ use crate::{
 
 pub struct SceneParser;
 
-static mut WORKING_DIR: Option<PathBuf> = None;
-static INIT_WORKING_DIR: Once = Once::new();
-
-/// The first call to this function will correctly set a static working directory
-/// for all threads to work with consistently and avoid collisions when loading
-/// multiple scenes simultaneously.
-/// This assumes the working directory doesn't change during runtime.
-pub fn static_working_dir() -> Option<PathBuf> {
-    unsafe {
-        INIT_WORKING_DIR.call_once(|| {
-            WORKING_DIR = std::env::current_dir().ok();
-        });
-        WORKING_DIR.clone()
-    }
-}
-
 impl SceneParser {
     /**
      *  Parses a .tnki scene file and builds a new scene and associated film.
@@ -32,25 +17,23 @@ impl SceneParser {
      *  for intuitive scene description.
      */
     pub fn parse_scene_from_file(filename: PathBuf) -> (Scene, SceneConfig) {
-        info!("Loading scene from {:}..", filename.display());
+        let filename = if !PathManager::exists(&filename) {
+            panic!(
+                "The specified scene file '{}' does not exist on disk",
+                filename.display()
+            );
+        } else {
+            info!("Loading scene from {}..", filename.display());
+            PathManager::resolve(filename).unwrap()
+        };
+
+        if let Some(scene_directory) = filename.parent() {
+            debug!("Adding '{}' to the path manager", scene_directory.display());
+            PathManager::add_path(scene_directory.into());
+        }
 
         let toml_string =
             fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
-
-        // This is a (dirty) safety measure to ensure we never parse a scene config from two different directories
-        // It essentially emulates a mutex on the set_current_dir function call
-        if env::current_dir().unwrap() != static_working_dir().unwrap() {
-            warn!("Waiting for another scene to be loaded to avoid path collision");
-            while env::current_dir().unwrap() != static_working_dir().unwrap() {}
-        }
-
-        // Set the working directory to the scene filename
-        env::set_current_dir(
-            filename
-                .parent()
-                .expect("Scene filepath has no parent directory!"),
-        )
-        .expect("Could not set new working directory");
 
         let mut scene_config: SceneConfig = toml::from_str(&toml_string).unwrap();
         // Set filename of the scene that created this config
@@ -59,9 +42,6 @@ impl SceneParser {
         let scene = Scene::new(&mut scene_config);
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
-
-        env::set_current_dir(static_working_dir().unwrap())
-            .expect("Could not set saved working directory");
 
         match scene_config.name.as_ref() {
             "" => info!("Scene loaded!"),
@@ -78,24 +58,23 @@ impl SceneParser {
      *  for intuitive scene description.
      */
     pub fn parse_multi_scene_from_file(filename: PathBuf) -> Vec<Scene> {
-        info!("Loading multiple scenes from {:}..", filename.display());
+        let filename = if !PathManager::exists(&filename) {
+            panic!(
+                "The specified scene file '{}' does not exist on disk",
+                filename.display()
+            );
+        } else {
+            info!("Loading multiple scenes from {}..", filename.display());
+            PathManager::resolve(filename).unwrap()
+        };
+
+        if let Some(scene_directory) = filename.parent() {
+            debug!("Adding '{}' to the path manager", scene_directory.display());
+            PathManager::add_path(scene_directory.into());
+        }
 
         let toml_string =
             fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
-
-        // This is a (dirty) safety measure to ensure we never parse a scene config from two different directories
-        if env::current_dir().unwrap() != static_working_dir().unwrap() {
-            warn!("Waiting for another scene to be loaded to avoid path collision");
-            while env::current_dir().unwrap() != static_working_dir().unwrap() {}
-        }
-
-        // Set the working directory to the scene filename
-        env::set_current_dir(
-            filename
-                .parent()
-                .expect("Scene filepath has no parent directory!"),
-        )
-        .expect("Could not set new working directory");
 
         let mut scenes = Vec::new();
 
@@ -114,9 +93,6 @@ impl SceneParser {
 
             scenes.push(scene);
         }
-
-        env::set_current_dir(static_working_dir().unwrap())
-            .expect("Could not set saved working directory");
 
         scenes
     }

@@ -4,6 +4,7 @@ extern crate hypothesis;
 mod furnace {
     use hypothesis::TTest;
     use std::path::PathBuf;
+    use taranaki_core::base::pathmanager::PathManager;
     use taranaki_core::samplers::SamplerInterface;
     use taranaki_core::{base::vector::Point2f, sensors::SensorInterface};
     use taranaki_core::{
@@ -18,8 +19,8 @@ mod furnace {
     /// implying the irradiance at the camera simply should equal 1/(1-albedo)
     #[test]
     fn furnace_pathbsdf() {
-        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        filename.push("tests/scenes/furnace_pathbsdf.tnki");
+        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = PathManager::resolve("tests/scenes/furnace_pathbsdf.tnki".into()).unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
@@ -56,8 +57,8 @@ mod furnace {
     /// implying the irradiance at the camera simply should equal 1/(1-albedo)
     #[test]
     fn furnace_pathnee() {
-        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        filename.push("tests/scenes/furnace_pathnee.tnki");
+        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = PathManager::resolve("tests/scenes/furnace_pathnee.tnki".into()).unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
@@ -93,8 +94,8 @@ mod furnace {
     /// implying the irradiance at the camera simply should equal 1/(1-albedo)
     #[test]
     fn furnace_path() {
-        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        filename.push("tests/scenes/furnace_path.tnki");
+        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = PathManager::resolve("tests/scenes/furnace_path.tnki".into()).unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
@@ -130,8 +131,8 @@ mod furnace {
     /// implying the irradiance at the camera simply should equal 1/(1-albedo)
     #[test]
     fn furnace_pathvol() {
-        let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        filename.push("tests/scenes/furnace_pathvol.tnki");
+        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = PathManager::resolve("tests/scenes/furnace_pathvol.tnki".into()).unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);

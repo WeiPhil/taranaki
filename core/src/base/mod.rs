@@ -9,6 +9,7 @@ pub mod color;
 pub mod debug;
 pub mod microfacet;
 pub mod mipmap;
+pub mod pathmanager;
 pub mod pmf;
 pub mod random;
 pub mod ray;

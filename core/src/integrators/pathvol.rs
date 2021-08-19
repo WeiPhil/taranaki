@@ -124,9 +124,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
             // If we just entered a new medium set the intersection as entry point
             if active_medium.is_some() && medium_entry_its.is_none() {
-                if medium_entry_its.is_none() {
-                    medium_entry_its = Some(its.clone());
-                }
+                medium_entry_its = Some(its.clone());
             }
 
             match active_medium.map_or(
@@ -245,6 +243,18 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                             emitter_value =
                                 emitter.eval(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
+
+                            // In case we are in a medium, compute the attenuated radiance due to transmittance
+                            if let Some(medium_shape) = active_medium_shape {
+                                let medium = medium_shape.medium().unwrap();
+
+                                let transmittance = medium.eval_transmittance(
+                                    &its.pos,
+                                    &emit_its.pos,
+                                    next_its.as_ref().unwrap(),
+                                );
+                                emitter_value *= transmittance;
+                            }
                         }
                     } else {
                         // If no intersection was found we might still hit an environment map
@@ -290,12 +300,12 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                     // Get the next possible intersection
                     next_its = scene.ray_intersect(ray);
 
-                    if let Some(possible_its) = &next_its {
-                        if let Some(emitter) = possible_its.shape.emitter(scene) {
-                            let emit_pos_rec = PositionRecord::from_its(possible_its);
+                    if let Some(emit_its) = &next_its {
+                        if let Some(emitter) = emit_its.shape.emitter(scene) {
+                            let emit_pos_rec = PositionRecord::from_its(emit_its);
                             let transmittance = medium_rec.medium.eval_transmittance(
                                 &medium_rec.pos,
-                                &possible_its.pos,
+                                &emit_its.pos,
                                 medium_entry_its.as_ref().unwrap(),
                             );
                             incident_rad +=
