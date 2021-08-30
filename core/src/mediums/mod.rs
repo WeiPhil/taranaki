@@ -129,8 +129,6 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
-
-            ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
                 match self {
                     MediumConfig::Homogeneous(config) => {

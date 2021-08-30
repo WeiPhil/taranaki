@@ -331,7 +331,7 @@ impl Gui {
                                 egui::Stroke::new(2.0, egui::Color32::WHITE),
                             );
 
-                            if self.render_progress <= num_blocks_samples && percentage > 3.0 {
+                            if self.render_progress <= num_blocks_samples && percentage > 1.0 {
                                 let underlying_width = rect.width();
                                 rect.set_width(
                                     underlying_width * self.render_progress as f32

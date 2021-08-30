@@ -130,7 +130,6 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            ui.set_width(ui.available_width());
             let mut new_config_tuple = None;
             match self {
                 EmitterConfig::Area(config) => {
