@@ -129,7 +129,7 @@ impl SceneEditor {
                                         let active = active_render_job.take().unwrap();
                                         active.job.set_should_stop(true);
 
-                                        scene_config.filename = active.scene_filename().clone();
+                                        scene_config.filename = active.scene_filename().into();
                                         let output_filename = active.job.output_filename.clone();
                                         // Simply load a new job and remove the active job
                                         event_loop_proxy

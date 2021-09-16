@@ -1,5 +1,9 @@
 use super::{color, spectrum::Spectrum};
-use crate::base::{vector::*, Float};
+use crate::base::{
+    pathmanager::{PathManager, PathManagerError},
+    vector::*,
+    Float,
+};
 use core::panic;
 use exr::{
     image::SpecificChannels,
@@ -229,11 +233,14 @@ impl BitmapStorage {
         data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
         // Check if file exists
-        if !filename.exists() {
-            return Err(
-                format!("The specified image doesn't exist on disk : {:?}", filename).into(),
-            );
-        }
+        let filename = match PathManager::resolve(filename) {
+            Err(PathManagerError::FilenameNotInPath(file)) => {
+                return Err(
+                    format!("The specified image doesn't exist on disk : {:?}", file).into(),
+                )
+            }
+            Ok(file) => file,
+        };
 
         let one_of_png_gif_jpg_tiff =
             |ext| ext == "png" || ext == "tiff" || ext == "gif" || ext == "jpg" || ext == "hdr";
@@ -650,16 +657,16 @@ impl BitmapStorage {
     /// Only Data formats of size three (or fours if an alpha channel is present) are valid
     /// data formats. If a conversion is needed, e.g. to luminance, the `convert` function should
     /// be used instead after the bitmap was created.
-    fn load_png_gif_jpg_tiff(
-        filename: &Path,
+    fn load_png_gif_jpg_tiff<P: AsRef<Path>>(
+        filename: P,
         mut data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
         if data_format == DataFormat::WavelengthSpectrum {
             return Err("Loading spectral data is not possible using a bitmap!".into());
         }
-        let file = File::open(filename).expect("Problem opening the image file");
+        let file = File::open(&filename).expect("Problem opening the image file");
 
-        let extension = filename.extension().and_then(OsStr::to_str);
+        let extension = filename.as_ref().extension().and_then(OsStr::to_str);
 
         let image_format = if extension == Some("png") {
             image::ImageFormat::Png
@@ -782,8 +789,8 @@ impl BitmapStorage {
     /// Only Data formats of size three (or fours if an alpha channel is present) are valid
     /// data formats. If a conversion is needed, e.g. to luminance, the `convert` function should
     /// be used instead after the bitmap was created.
-    fn load_exr(
-        filename: &Path,
+    fn load_exr<P: AsRef<Path>>(
+        filename: P,
         mut data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
         if data_format == DataFormat::WavelengthSpectrum {
@@ -901,8 +908,8 @@ impl BitmapStorage {
     /// data formats, however alpha channels are not supported and simply set to 1.0.
     /// If a conversion is needed, e.g. to luminance, the `convert` function should
     /// be used instead after the bitmap was created.
-    fn load_hdr(
-        filename: &Path,
+    fn load_hdr<P: AsRef<Path>>(
+        filename: P,
         mut data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
         if data_format == DataFormat::WavelengthSpectrum {

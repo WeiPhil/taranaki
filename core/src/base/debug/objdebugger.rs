@@ -44,7 +44,7 @@ impl ObjDebugger {
     }
 
     // TODO : append to an existing file
-    // pub fn append_from(filename: PathBuf) -> ObjDebugger {
+    // pub fn append_from<P:AsRef<Path>>(filename: P) -> ObjDebugger {
     //     let file = File::open(filename).expect("Unable to read file");
     //     let reader = BufReader::new(file);
 

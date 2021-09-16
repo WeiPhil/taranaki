@@ -1,4 +1,5 @@
 use futures::executor::ThreadPool;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f32;
@@ -134,7 +135,7 @@ impl Gui {
                             .send_event(TnkiEvent::AddRenderJob(Box::new(
                                 RenderJob::new_from_config(
                                     SceneConfig::default(),
-                                    "./empty_scene.exr".into(),
+                                    "./empty_scene.exr",
                                     false,
                                 ),
                             )))
@@ -234,8 +235,8 @@ impl Gui {
                     if ui.button("⟳").on_hover_text("Reload the active scene from disk").clicked(){
                         if let Some(active) =  self.active_render_job.take(){
                             self.event_loop_proxy.send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
-                                active.scene_filename().clone(),
-                                active.job.output_filename.clone(),
+                                active.scene_filename(),
+                                &active.job.output_filename,
                                 active.job.single_threaded,
                             ))))
                             .ok();
@@ -401,7 +402,7 @@ impl Gui {
 
                             ui.text_edit_singleline(&mut output_filename);
                             if let Some(Some(job)) = self.active_render_job.as_mut().map(|active|active.try_job_mut()){
-                                job.output_filename = std::path::PathBuf::from(output_filename);
+                                job.output_filename = PathBuf::from(output_filename);
                             }
                         });
 

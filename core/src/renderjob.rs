@@ -1,5 +1,5 @@
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -38,9 +38,9 @@ pub struct RenderJob {
 }
 
 impl RenderJob {
-    pub fn new(
-        scene_filename: PathBuf,
-        output_filename: PathBuf,
+    pub fn new<P: Into<PathBuf>>(
+        scene_filename: P,
+        output_filename: P,
         single_threaded: bool,
     ) -> RenderJob {
         let (scene, scene_config) = SceneParser::parse_scene_from_file(scene_filename);
@@ -57,7 +57,7 @@ impl RenderJob {
             * scene.sampler.sample_count() as UInt) as usize;
 
         RenderJob {
-            output_filename,
+            output_filename: output_filename.into(),
             scene,
             scene_config: Some(scene_config),
             single_threaded,
@@ -67,9 +67,9 @@ impl RenderJob {
         }
     }
 
-    pub fn new_from_config(
+    pub fn new_from_config<P: Into<PathBuf>>(
         mut scene_config: SceneConfig,
-        output_filename: PathBuf,
+        output_filename: P,
         single_threaded: bool,
     ) -> RenderJob {
         // Save the current working directory
@@ -101,7 +101,7 @@ impl RenderJob {
             * scene.sampler.sample_count() as UInt) as usize;
 
         RenderJob {
-            output_filename,
+            output_filename: output_filename.into(),
             scene,
             scene_config: Some(scene_config),
             single_threaded,
@@ -175,8 +175,8 @@ impl RenderJob {
     }
 
     /// Sets the image output filename for the current render job
-    pub fn set_output_filename(&mut self, output_filename: PathBuf) {
-        self.output_filename = output_filename;
+    pub fn set_output_filename<P: Into<PathBuf>>(&mut self, output_filename: P) {
+        self.output_filename = output_filename.into();
     }
 
     /// Reference to the scene's film
@@ -238,12 +238,12 @@ impl ActiveRenderJob {
         Arc::get_mut(&mut self.job)
     }
 
-    pub fn set_scene_filename(&mut self, scene_filename: PathBuf) {
-        self.scene_config.filename = scene_filename;
+    pub fn set_scene_filename<P: Into<PathBuf>>(&mut self, scene_filename: P) {
+        self.scene_config.filename = scene_filename.into();
     }
 
-    pub fn scene_filename(&self) -> &PathBuf {
-        &self.scene_config.filename
+    pub fn scene_filename(&self) -> &Path {
+        self.scene_config.filename.as_path()
     }
 
     pub fn progress_receiver(&self) -> &Receiver<ProgressData> {

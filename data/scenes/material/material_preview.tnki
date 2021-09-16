@@ -1,0 +1,111 @@
+# Configuration file for Taranaki
+name = "Material Preview"
+
+[sampler]
+type = "independent"
+sample_count = 32
+samples_per_progression = 32
+
+[integrator]
+type = "path"
+max_depth = 5
+
+[sensor]
+type = "perspective"
+fov = 35
+to_world = [
+  { type = "raw", matrix = [ #
+    [-0.721367, 0.0, 0.692553, 0.0],
+    [-0.373123, 0.842456, -0.388647, 0.0],
+    [-0.583445, -0.538765, -0.60772, 0.0],
+    [3.04068, 3.17153, 3.20454, 1],
+  ] },
+]
+
+  [sensor.film]
+  width = 960
+  height = 540
+
+[[shape]]
+type = "rectangle"
+to_world = [
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = -90.0 },
+  { type = "raw", matrix = [ #
+    [-1.88298, 0, -1.9602, 0],
+    [1.9602, 0, -1.88298, 0],
+    [0, -2.71809, 0, 0],
+    [-0.708772, 0, -0.732108, 1],
+  ] },
+]
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = { type = "checkerboard", color1 = [
+    0.325,
+    0.31,
+    0.25,
+  ], color0 = [
+    0.725,
+    0.71,
+    0.68,
+  ], transform = [
+    { type = "scaling", scale = [
+      10,
+      10,
+    ] },
+  ] }
+
+[[shape]]
+type = "obj"
+filename = "meshes/stand.obj"
+to_world = [
+  { type = "raw", matrix = [ #
+    [0.482906, 0, 0, 0],
+    [0, 0.482906, 0, 0],
+    [0, 0, 0.482906, 0],
+    [0.110507, 0.494301, 0.126194, 1],
+  ] },
+]
+  [shape.bsdf]
+  type = "diffuse"
+  albedo = [0.2, 0.2, 0.2]
+
+[[shape]]
+type = "obj"
+filename = "meshes/material_bot.obj"
+to_world = [
+  { type = "raw", matrix = [ #
+    [0.482906, 0, 0, 0],
+    [0, 0.482906, 0, 0],
+    [0, 0, 0.482906, 0],
+    [0.0571719, 0.213656, 0.0682078, 1],
+  ] },
+]
+
+  [shape.bsdf]
+  type = "roughconductor"
+  eta = [0.27732, 0.332, 0.47732]
+  kappa = [2.4278, 0.41, 0.4]
+  alpha = [0.1, 0.05]
+
+[[shape]]
+type = "obj"
+filename = "meshes/material_sphere.obj"
+to_world = [
+  { type = "raw", matrix = [ #
+    [0.482906, 0, 0, 0],
+    [0, 0.482906, 0, 0],
+    [0, 0, 0.482906, 0],
+    [0.156382, 0.777229, 0.161698, 1],
+  ] },
+]
+
+  [shape.bsdf]
+  type = "roughconductor"
+  eta = [0.27732, 0.332, 0.47732]
+  kappa = [2.4278, 0.41, 0.4]
+  alpha = [0.1, 0.05]
+
+
+[[emitter]]
+type = 'environment'
+filename = 'data/textures/neurathen_rock_castle_2k.exr'

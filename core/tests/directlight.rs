@@ -16,7 +16,7 @@ mod directlight {
     #[test]
     fn directlight1() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_1.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/directlight_1.tnki").unwrap();
 
         let ref_value = 0.0898394;
 
@@ -54,7 +54,7 @@ mod directlight {
     #[test]
     fn directlight2() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_2.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/directlight_2.tnki").unwrap();
 
         let ref_value = 0.02292;
 
@@ -92,7 +92,7 @@ mod directlight {
     #[test]
     fn directlight3() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_3.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/directlight_3.tnki").unwrap();
 
         let ref_value = 0.0534198;
 
@@ -130,7 +130,7 @@ mod directlight {
     #[test]
     fn directlight4() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_4.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/directlight_4.tnki").unwrap();
 
         let ref_value = 0.0205314;
 
@@ -168,7 +168,7 @@ mod directlight {
     #[test]
     fn directlight5() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_5.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/directlight_5.tnki").unwrap();
 
         let ref_value = 0.26174;
 

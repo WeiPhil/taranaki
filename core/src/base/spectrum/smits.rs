@@ -12,7 +12,7 @@ use num_traits::Zero;
  * underconstrained problem and is reffered to as 'uplifting'.
  *
  * RGB values representing reflectance values or illumination from a light source
- * have each their own assoviated SPDs.
+ * have each their own associated SPDs.
  *
  * For light source illumination the CIE standardized D65 SPD is used which was measured
  * to correspond to a midday daylight at European latitudes.

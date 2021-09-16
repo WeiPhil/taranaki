@@ -1,9 +1,4 @@
-use std::{
-    collections::HashSet,
-    error::Error,
-    fmt::Display,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashSet, error::Error, fmt::Display, path::PathBuf};
 
 use lazy_static::lazy_static;
 use spin::{RwLock, RwLockReadGuard};
@@ -21,7 +16,7 @@ pub struct PathManager;
 
 #[derive(Debug)]
 pub enum PathManagerError {
-    FilenameNotInPath,
+    FilenameNotInPath(PathBuf),
 }
 
 impl Display for PathManagerError {
@@ -33,7 +28,8 @@ impl Display for PathManagerError {
 impl Error for PathManagerError {}
 
 impl PathManager {
-    pub fn add_path(path: PathBuf) {
+    pub fn add_path<P: Into<PathBuf>>(path: P) {
+        let path = path.into();
         assert!(
             path.is_absolute() && path.is_dir(),
             "Only an absolute path to a directory can be added as path"
@@ -41,10 +37,11 @@ impl PathManager {
         PATHS.write().insert(path);
     }
 
-    pub fn exists(filename: &Path) -> bool {
+    pub fn exists<P: Into<PathBuf>>(filename: P) -> bool {
+        let filename = filename.into();
         if filename.is_relative() {
             for mut path in PATHS.read().iter().cloned() {
-                path.push(filename);
+                path.push(&filename);
                 if path.exists() {
                     return true;
                 }
@@ -55,7 +52,8 @@ impl PathManager {
         }
     }
 
-    pub fn resolve(filename: PathBuf) -> Result<PathBuf, PathManagerError> {
+    pub fn resolve<P: Into<PathBuf>>(filename: P) -> Result<PathBuf, PathManagerError> {
+        let filename = filename.into();
         if filename.is_relative() {
             for mut path in PATHS.read().iter().cloned() {
                 path.push(&filename);
@@ -63,7 +61,7 @@ impl PathManager {
                     return Ok(path);
                 }
             }
-            Err(PathManagerError::FilenameNotInPath)
+            Err(PathManagerError::FilenameNotInPath(filename))
         } else {
             Ok(filename)
         }
@@ -77,9 +75,7 @@ impl PathManager {
 #[test]
 fn add_path_and_check_if_file_exists() {
     PathManager::add_path(std::env::current_dir().unwrap());
-    PathManager::add_path(std::env::current_exe().unwrap());
+    PathManager::add_path(std::env::current_exe().unwrap().parent().unwrap());
 
-    assert!(PathManager::exists(&PathBuf::from(
-        "./src/base/pathmanager.rs"
-    )));
+    assert!(PathManager::exists("./src/base/pathmanager.rs"));
 }

@@ -1,7 +1,7 @@
 use std::{fs, path::PathBuf};
 
 use crate::{
-    base::pathmanager::PathManager,
+    base::pathmanager::{PathManager, PathManagerError},
     emitters::{Emitter, EmitterConfig},
     scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
     shapes::ShapeConfig,
@@ -16,20 +16,20 @@ impl SceneParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn parse_scene_from_file(filename: PathBuf) -> (Scene, SceneConfig) {
-        let filename = if !PathManager::exists(&filename) {
-            panic!(
-                "The specified scene file '{}' does not exist on disk",
-                filename.display()
-            );
-        } else {
-            info!("Loading scene from {}..", filename.display());
-            PathManager::resolve(filename).unwrap()
+    pub fn parse_scene_from_file<P: Into<PathBuf>>(filename: P) -> (Scene, SceneConfig) {
+        let filename = match PathManager::resolve(filename) {
+            Err(PathManagerError::FilenameNotInPath(missing_file)) => {
+                panic!(
+                    "The specified scene file {:?} does not exist on disk",
+                    missing_file
+                )
+            }
+            Ok(file) => file,
         };
 
         if let Some(scene_directory) = filename.parent() {
             debug!("Adding '{}' to the path manager", scene_directory.display());
-            PathManager::add_path(scene_directory.into());
+            PathManager::add_path(scene_directory);
         }
 
         let toml_string =
@@ -57,20 +57,20 @@ impl SceneParser {
      *  During the parsing the working directory is temporarily set to the scene file
      *  for intuitive scene description.
      */
-    pub fn parse_multi_scene_from_file(filename: PathBuf) -> Vec<Scene> {
-        let filename = if !PathManager::exists(&filename) {
-            panic!(
-                "The specified scene file '{}' does not exist on disk",
-                filename.display()
-            );
-        } else {
-            info!("Loading multiple scenes from {}..", filename.display());
-            PathManager::resolve(filename).unwrap()
+    pub fn parse_multi_scene_from_file<P: Into<PathBuf>>(filename: P) -> Vec<Scene> {
+        let filename = match PathManager::resolve(filename) {
+            Err(PathManagerError::FilenameNotInPath(missing_file)) => {
+                panic!(
+                    "The specified scene file {:?} does not exist on disk",
+                    missing_file
+                )
+            }
+            Ok(file) => file,
         };
 
         if let Some(scene_directory) = filename.parent() {
             debug!("Adding '{}' to the path manager", scene_directory.display());
-            PathManager::add_path(scene_directory.into());
+            PathManager::add_path(scene_directory);
         }
 
         let toml_string =

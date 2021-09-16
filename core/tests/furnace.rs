@@ -20,7 +20,7 @@ mod furnace {
     #[test]
     fn furnace_pathbsdf() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/furnace_pathbsdf.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/furnace_pathbsdf.tnki").unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
@@ -58,7 +58,7 @@ mod furnace {
     #[test]
     fn furnace_pathnee() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/furnace_pathnee.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/furnace_pathnee.tnki").unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
@@ -95,7 +95,7 @@ mod furnace {
     #[test]
     fn furnace_path() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/furnace_path.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/furnace_path.tnki").unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
@@ -132,7 +132,7 @@ mod furnace {
     #[test]
     fn furnace_pathvol() {
         PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/furnace_pathvol.tnki".into()).unwrap();
+        let filename = PathManager::resolve("tests/scenes/furnace_pathvol.tnki").unwrap();
 
         let sample_count = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
