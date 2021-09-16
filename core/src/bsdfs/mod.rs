@@ -3,6 +3,7 @@ pub mod conductor;
 pub mod dielectric;
 pub mod diffuse;
 pub mod doublesided;
+pub mod irridescent;
 pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
@@ -11,8 +12,8 @@ pub mod roughplastic;
 pub mod sellmeier;
 
 pub use self::{
-    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, normalmap::*, null::*,
-    roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
+    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, irridescent::*,
+    normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -42,6 +43,7 @@ pub enum Bsdf {
     NormalMap(NormalMap),
     DoubleSided(DoubleSided),
     Sellmeier(Sellmeier),
+    Irridescent(Irridescent),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -56,6 +58,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     NormalMap as "normalmap" : NormalMapConfig,
     DoubleSided as "doublesided" : DoubleSidedConfig,
     Sellmeier as "sellmeier" : SellmeierConfig,
+    Irridescent as "irridescent" : IrridescentConfig,
 });
 #[enum_dispatch]
 pub trait BsdfInterface {
@@ -108,6 +111,7 @@ impl Configurable for BsdfConfig {
             BsdfConfig::NormalMap(config) => config.id(),
             BsdfConfig::DoubleSided(config) => config.id(),
             BsdfConfig::Sellmeier(config) => config.id(),
+            BsdfConfig::Irridescent(config) => config.id(),
         }
     }
 }
@@ -128,6 +132,7 @@ mod gui {
         NormalMap,
         DoubleSided,
         Sellmeier,
+        Irridescent,
     }
 
     use super::*;
@@ -182,7 +187,8 @@ mod gui {
                     (BumpMap,"Bump Mapped"),
                     (NormalMap,"Normal Mapped"),
                     (DoubleSided,"Double Sided"),
-                    (Sellmeier,"Sellmeier")
+                    (Sellmeier,"Sellmeier"),
+                    (Irridescent,"Irridescent")
                 );
 
                 let mut bsdf_replace = bsdf_initial_type.clone();
@@ -218,6 +224,7 @@ mod gui {
                             "Double Sided",
                         );
                         ui.selectable_value(&mut bsdf_replace, BsdfType::Sellmeier, "Sellmeier");
+                        ui.selectable_value(&mut bsdf_replace, BsdfType::Irridescent, "Irridescent");
                     });
 
                 if bsdf_replace != bsdf_initial_type {
@@ -241,6 +248,7 @@ mod gui {
                             BsdfConfig::DoubleSided(DoubleSidedConfig::default())
                         }
                         BsdfType::Sellmeier => BsdfConfig::Sellmeier(SellmeierConfig::default()),
+                        BsdfType::Irridescent => BsdfConfig::Irridescent(IrridescentConfig::default()),
                     };
                     new_config_tuple = Some((new_default_bsdf.clone(), self.id()));
                     *self = new_default_bsdf;
