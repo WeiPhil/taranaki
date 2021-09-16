@@ -151,14 +151,12 @@ mod gui {
                 }
                 EmitterConfig::Environment(config) => {
                     // Environment map are treated separately to lazily load from disk
-                    let prev_filename = config.filename.clone();
                     if config.configurable_ui(ui, ctx, scene_edits) {
-                        let filename = config.filename.clone();
                         let new_config = config.clone();
                         scene_edits.insert(
                             config.id(),
                             Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                                scene.replace_environment(id, new_config, filename != prev_filename)
+                                scene.replace_environment(id, new_config, false)
                             }),
                         );
                     }

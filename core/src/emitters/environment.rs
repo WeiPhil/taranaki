@@ -246,10 +246,21 @@ mod gui {
                             ui.label("filename");
                             let mut filename_str = self.filename.display().to_string();
                             let response = ui.text_edit_singleline(&mut filename_str);
-                            self.filename = std::path::PathBuf::from(filename_str);
-                            if response.lost_focus() && self.filename.exists() {
-                                update_parent = true;
-                            } else if !self.filename.exists() {
+
+                            self.filename = PathBuf::from(filename_str);
+                            if response.lost_focus() {
+                                if self.filename.exists() && self.filename.is_file() {
+                                    let new_config = self.clone();
+
+                                    scene_edits.insert(
+                                        self.id(),
+                                        Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
+                                            scene.replace_environment(id, new_config, true)
+                                        }),
+                                    );
+                                }
+                            }
+                            if !self.filename.exists() || !self.filename.is_file() {
                                 ui.indent(format!("filename_env_{:?}", self.id), |ui| {
                                     ui.colored_label(
                                         egui::Color32::from_rgb(200, 100, 100),
