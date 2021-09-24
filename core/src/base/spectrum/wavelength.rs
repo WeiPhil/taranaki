@@ -23,6 +23,7 @@ impl DerefMut for Wavelengths {
 }
 
 impl Wavelengths {
+    /// Samples a wavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly given a random sample in [0,1)
     pub fn sample_wavelengths(sample: Float) -> Wavelengths {
         let wavelength = (MAX_WAVELENGTH - MIN_WAVELENGTH) * sample + MIN_WAVELENGTH;
         Wavelengths(vec![wavelength])

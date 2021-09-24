@@ -9,7 +9,7 @@ use glium::{
 };
 
 use taranaki_core::base::bbox::Bbox2f32;
-use taranaki_core::base::vector::{Point2f32};
+use taranaki_core::base::vector::Point2f32;
 use taranaki_core::base::Float;
 
 #[derive(Copy, Clone)]
