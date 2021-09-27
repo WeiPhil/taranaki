@@ -32,6 +32,12 @@ cargo run -p taranaki-cli --release --bin taranaki-cli-spectral --features="spec
 cargo run -p taranaki-cli --release --bin taranaki-cli-spectral --features="spectral" --features="double_precision"
 ```
 
+On linux you will also need to install the following packages to compile the GUI successfully:
+
+```bash
+sudo apt install libxkbcommon-dev libx11-xcb-dev libxcb-xfixes0-dev
+```
+
 ## About
 
 This project was created by Philippe Weier. 
