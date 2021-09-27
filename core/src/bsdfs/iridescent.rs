@@ -60,26 +60,25 @@ macro_rules! sqr {
 }
 
 impl Iridescent {
-    fn ub_vb(eta_a: Float, eta_b: Float, kappa_b: Float, theta_a: Float) -> (Float, Float) {
-        let u = sqr!(eta_b) - sqr!(kappa_b) - sqr!(eta_a) * sqr!(theta_a.sin());
+    fn ub_vb(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
+        let sin_theta_a_sqr = 1.0 - sqr!(cos_theta_a);
+        let u = sqr!(eta_b) - sqr!(kappa_b) - sqr!(eta_a) * sin_theta_a_sqr;
         let v = (sqr!(u) + 4.0 * sqr!(eta_b) * sqr!(kappa_b)).sqrt();
         let u_b = ((u + v) * 0.5).sqrt();
         let v_b = ((-u + v) * 0.5).sqrt();
         (u_b, v_b)
     }
 
-    fn r_amplitude(eta_a: Float, eta_b: Float, kappa_b: Float, theta_a: Float) -> (Float, Float) {
-        let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, theta_a);
-
-        let cos_theta = theta_a.cos();
-
-        let r_s_num = sqr!(eta_a * cos_theta - u_b) + sqr!(v_b);
-        let r_s_denom = sqr!(eta_a * cos_theta + u_b) + sqr!(v_b);
+    fn r_amplitude(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
+        let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
+ 
+        let r_s_num = sqr!(eta_a * cos_theta_a - u_b) + sqr!(v_b);
+        let r_s_denom = sqr!(eta_a * cos_theta_a + u_b) + sqr!(v_b);
         let r_s = r_s_num / r_s_denom;
 
-        let c1 = (sqr!(eta_b) - sqr!(kappa_b)) * cos_theta;
+        let c1 = (sqr!(eta_b) - sqr!(kappa_b)) * cos_theta_a;
         let c2 = eta_a * u_b;
-        let c3 = 2.0 * eta_b * kappa_b * cos_theta;
+        let c3 = 2.0 * eta_b * kappa_b * cos_theta_a;
         let c4 = eta_a * v_b;
         let r_p_num = sqr!(c1 - c2) + sqr!(c3 - c4);
         let r_p_denom = sqr!(c1 + c2) + sqr!(c3 + c4);
@@ -88,20 +87,18 @@ impl Iridescent {
         (r_s, r_p)
     }
 
-    fn r_phase(eta_a: Float, eta_b: Float, kappa_b: Float, theta_a: Float) -> (Float, Float) {
-        let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, theta_a);
-
-        let cos_theta = theta_a.cos();
-
-        let phi_s = (2.0 * v_b * eta_a * cos_theta)
-            .atan2(sqr!(u_b) + sqr!(v_b) - sqr!(eta_a) * sqr!(cos_theta));
+    fn r_phase(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
+        let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
+ 
+        let phi_s = (2.0 * v_b * eta_a * cos_theta_a)
+            .atan2(sqr!(u_b) + sqr!(v_b) - sqr!(eta_a) * sqr!(cos_theta_a));
 
         let phi_p_num = 2.0
             * eta_a
-            * cos_theta
+            * cos_theta_a
             * (2.0 * eta_b * kappa_b * u_b + (sqr!(kappa_b) - sqr!(eta_b)) * v_b);
 
-        let phi_p_denom = sqr!(sqr!(eta_b) + sqr!(kappa_b)) * sqr!(cos_theta)
+        let phi_p_denom = sqr!(sqr!(eta_b) + sqr!(kappa_b)) * sqr!(cos_theta_a)
             - sqr!(eta_a) * (sqr!(u_b) + sqr!(v_b));
 
         let phi_p = phi_p_num.atan2(phi_p_denom);
@@ -172,10 +169,10 @@ impl Iridescent {
                 );
 
                 let (rho_23_s_sqr, rho_23_p_sqr) =
-                    Self::r_amplitude(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
+                    Self::r_amplitude(self.eta_film, self.eta_base, self.kappa_base, cos_theta_1);
 
                 let (phi_23_s, phi_23_p) =
-                    Self::r_phase(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
+                    Self::r_phase(self.eta_film, self.eta_base, self.kappa_base, cos_theta_1);
 
                 let rho_23_s = rho_23_s_sqr.sqrt();
                 let rho_23_p = rho_23_p_sqr.sqrt();
