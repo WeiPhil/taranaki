@@ -534,6 +534,15 @@ impl Gui {
         }
     }
 
+    /// Returns the active scene's parent folder or the current working directory
+    fn default_file_dialog_location(&self) -> PathBuf {
+        self.active_render_job
+            .as_ref()
+            .map_or(std::env::current_dir().unwrap(), |active| {
+                active.scene_filename().parent().unwrap().to_path_buf()
+            })
+    }
+
     // Both native_dialog and rdf are multi-plateform however both have some downsides.
     // On linux system rfd uses gtk which is a huge dependency, native-dialog does not rely on gtk
     // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only
@@ -541,6 +550,7 @@ impl Gui {
     #[cfg(target_os = "linux")]
     fn open_scene(&self) {
         let file_dialog = native_dialog::FileDialog::new()
+            .set_location(&self.default_file_dialog_location())
             .add_filter("taranaki scene file", &["tnki"])
             .show_open_single_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
@@ -563,6 +573,7 @@ impl Gui {
     #[cfg(not(target_os = "linux"))]
     fn open_scene(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
+            .set_directory(&self.default_file_dialog_location())
             .add_filter("taranaki scene file", &["tnki"])
             .pick_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
@@ -586,6 +597,7 @@ impl Gui {
     #[cfg(target_os = "linux")]
     fn save_bitmap(&self) {
         let file_dialog = native_dialog::FileDialog::new()
+            .set_location(&self.default_file_dialog_location())
             .add_filter("hdr image", &["exr", "hdr"])
             .add_filter("ldr image", &["png", "tiff", "jpg", "gif"])
             .show_save_single_file();
@@ -602,6 +614,7 @@ impl Gui {
     #[cfg(not(target_os = "linux"))]
     fn save_bitmap(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
+            .set_directory(&self.default_file_dialog_location())
             .add_filter("hdr image", &["exr", "hdr"])
             .add_filter("ldr image", &["png", "tiff", "jpg", "gif"])
             .save_file();
@@ -619,6 +632,7 @@ impl Gui {
     #[cfg(target_os = "linux")]
     fn save_scene(&self) {
         let file_dialog = native_dialog::FileDialog::new()
+            .set_location(&self.default_file_dialog_location())
             .add_filter("taranaki scene file", &["tnki"])
             .show_save_single_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
@@ -634,6 +648,7 @@ impl Gui {
     #[cfg(not(target_os = "linux"))]
     fn save_scene(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
+            .set_directory(&self.default_file_dialog_location())
             .add_filter("taranaki scene file", &["tnki"])
             .save_file();
         let event_loop_proxy = self.event_loop_proxy.clone();
