@@ -118,7 +118,7 @@ impl Iridescent {
      */
     pub fn fresnel_rs_rp(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float, Float) {
         if (eta - 1.0).abs() < Float::EPSILON {
-            return (-cos_theta_i, 0.0, 0.0);
+            return (cos_theta_i, 0.0, 0.0);
         }
 
         let mut cos_theta_i = cos_theta_i;
@@ -134,23 +134,18 @@ impl Iridescent {
         }
 
         // Compute the squared sin_theta using Snell's law
-        let sin_theta_sqr = factor * factor * (1.0 - cos_theta_i * cos_theta_i);
+        let sin_theta_sqr = sqr!(factor) * (1.0 - sqr!(cos_theta_i));
 
         // Total internal reflection when the square root would be undefined
         if sin_theta_sqr >= 1.0 {
-            return (0.0, 1.0, 1.0);
+            return (cos_theta_i, 1.0, 1.0);
         }
-        let mut cos_theta_t = (1.0 - sin_theta_sqr).sqrt();
+        let cos_theta_t = (1.0 - sin_theta_sqr).sqrt();
 
         // The reflectance for s-polarized (German - senkrecht) light
         let rs = (cos_theta_i - eta * cos_theta_t) / (cos_theta_i + eta * cos_theta_t);
         // The reflectance for p-polarized (parallel) light
         let rp = (eta * cos_theta_i - cos_theta_t) / (eta * cos_theta_i + cos_theta_t);
-
-        // Make sure the transmitted cos_theta is on the opposite side of the incident cos_theta
-        if flip {
-            cos_theta_t = -cos_theta_t
-        }
 
         (cos_theta_t, rs, rp)
     }
@@ -167,16 +162,13 @@ impl Iridescent {
             {
                 let cos_theta_1 = Frame::cos_theta(&bsdf_rec.its.wi);
 
-                let (cos_theta_2, _, _) = Self::fresnel_rs_rp(
+                let (cos_theta_2, r_s_12, r_p_12) = Self::fresnel_rs_rp(
                     cos_theta_1,
                     self.eta_film / self.eta_ext,
                     self.eta_ext / self.eta_film,
                 );
 
-                let (r_s_12_sqr, r_p_12_sqr) =
-                    Self::r_amplitude(self.eta_ext, self.eta_film, 0.0, cos_theta_1);
-
-                let (r_s_12, r_p_12) = (r_s_12_sqr.sqrt(), r_p_12_sqr.sqrt());
+                let (r_s_12_sqr, r_p_12_sqr) = (sqr!(r_s_12), sqr!(r_p_12));
 
                 let (rho_23_s_sqr, rho_23_p_sqr) =
                     Self::r_amplitude(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
@@ -192,19 +184,19 @@ impl Iridescent {
                     * self.film_thickness
                     * cos_theta_2;
 
-                let airy_s = (sqr!(r_s_12)
+                let airy_s = (r_s_12_sqr
                     + rho_23_s_sqr
-                    + 2. * r_s_12 * rho_23_s * (phi_23_s + 2.0 * beta).cos())
+                    + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos())
                     / (1.0
-                        + sqr!(r_s_12) * rho_23_s_sqr
-                        + 2. * r_s_12 * rho_23_s * (phi_23_s + 2.0 * beta).cos());
+                        + r_s_12_sqr * rho_23_s_sqr
+                        + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos());
 
-                let airy_p = (sqr!(r_p_12)
+                let airy_p = (r_p_12_sqr
                     + rho_23_p_sqr
-                    + 2. * r_p_12 * rho_23_p * (phi_23_p + 2.0 * beta).cos())
+                    + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos())
                     / (1.0
-                        + sqr!(r_p_12) * rho_23_p_sqr
-                        + 2. * r_p_12 * rho_23_p * (phi_23_p + 2.0 * beta).cos());
+                        + r_p_12_sqr * rho_23_p_sqr
+                        + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos());
 
                 Spectrum::repeat((airy_s + airy_p) * 0.5)
             }

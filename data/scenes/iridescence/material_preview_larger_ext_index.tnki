@@ -144,8 +144,8 @@ geometric_normals = false
 [shape.bsdf]
 type = 'iridescent'
 eta_ext = 1.0
-eta_film = 0.6
-film_thickness = 500.0
+eta_film = 0.7
+film_thickness = 505.0
 eta_base = 1.0
 kappa_base = 1.0
 
@@ -178,8 +178,8 @@ geometric_normals = false
 [shape.bsdf]
 type = 'iridescent'
 eta_ext = 1.0
-eta_film = 0.6
-film_thickness = 500.0
+eta_film = 0.7
+film_thickness = 505.0
 eta_base = 1.0
 kappa_base = 1.0
 
