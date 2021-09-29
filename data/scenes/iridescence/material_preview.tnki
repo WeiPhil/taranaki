@@ -91,7 +91,7 @@ to_world = [
   [shape.bsdf]
   type = "iridescent"
   eta_ext = 1.0
-  film_thickness = 505.0
+  film_thickness = 150.0
   eta_film = 1.39
   eta_base = 1.2
   kappa_base = 0.5
@@ -111,7 +111,7 @@ to_world = [
   [shape.bsdf]
   type = "iridescent"
   eta_ext = 1.0
-  film_thickness = 505.0
+  film_thickness = 150.0
   eta_film = 1.39
   eta_base = 1.2
   kappa_base = 0.5

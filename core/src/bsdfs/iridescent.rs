@@ -69,9 +69,14 @@ impl Iridescent {
         (u_b, v_b)
     }
 
-    fn r_amplitude(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
+    fn r_amplitude(
+        eta_a: Float,
+        eta_b: Float,
+        kappa_b: Float,
+        cos_theta_a: Float,
+    ) -> (Float, Float) {
         let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
- 
+
         let r_s_num = sqr!(eta_a * cos_theta_a - u_b) + sqr!(v_b);
         let r_s_denom = sqr!(eta_a * cos_theta_a + u_b) + sqr!(v_b);
         let r_s = r_s_num / r_s_denom;
@@ -89,7 +94,7 @@ impl Iridescent {
 
     fn r_phase(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
         let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
- 
+
         let phi_s = (2.0 * v_b * eta_a * cos_theta_a)
             .atan2(sqr!(u_b) + sqr!(v_b) - sqr!(eta_a) * sqr!(cos_theta_a));
 
@@ -162,17 +167,22 @@ impl Iridescent {
             {
                 let cos_theta_1 = Frame::cos_theta(&bsdf_rec.its.wi);
 
-                let (cos_theta_2, r_s_12, r_p_12) = Self::fresnel_rs_rp(
+                let (cos_theta_2, _, _) = Self::fresnel_rs_rp(
                     cos_theta_1,
                     self.eta_film / self.eta_ext,
                     self.eta_ext / self.eta_film,
                 );
 
+                let (r_s_12_sqr, r_p_12_sqr) =
+                    Self::r_amplitude(self.eta_ext, self.eta_film, 0.0, cos_theta_1);
+
+                let (r_s_12, r_p_12) = (r_s_12_sqr.sqrt(), r_p_12_sqr.sqrt());
+
                 let (rho_23_s_sqr, rho_23_p_sqr) =
-                    Self::r_amplitude(self.eta_film, self.eta_base, self.kappa_base, cos_theta_1);
+                    Self::r_amplitude(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
 
                 let (phi_23_s, phi_23_p) =
-                    Self::r_phase(self.eta_film, self.eta_base, self.kappa_base, cos_theta_1);
+                    Self::r_phase(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
 
                 let rho_23_s = rho_23_s_sqr.sqrt();
                 let rho_23_p = rho_23_p_sqr.sqrt();
