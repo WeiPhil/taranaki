@@ -25,7 +25,7 @@ use std::{
 #[cfg(feature = "spectral")]
 use super::spectrum::rgb::RgbSpectrumType;
 #[cfg(feature = "spectral")]
-use super::spectrum::Wavelengths;
+use super::spectrum::SampledWavelengths;
 
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -367,7 +367,7 @@ impl BitmapStorage {
     /// on the pixel format to match the output type to avoid extra runtime costs.
     /// It is the callers responsability to call this function accordingly.
     #[cfg(feature = "spectral")]
-    pub fn spectrum_at(&self, x: usize, y: usize, wavelengths: &Wavelengths) -> Spectrum {
+    pub fn spectrum_at(&self, x: usize, y: usize, wavelengths: &SampledWavelengths) -> Spectrum {
         let offset = (self.resolution.x * y + x) * self.element_size;
         let rgb_slice = &self.data[offset..(offset + self.element_size)];
         match self.data_format {

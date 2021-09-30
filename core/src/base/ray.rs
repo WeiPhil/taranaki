@@ -15,7 +15,7 @@ pub const SHADOW_RAY_EPSILON: Float = 1e-3;
 pub const SHADOW_RAY_EPSILON: Float = 1e-5;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::SampledWavelengths;
 
 #[derive(Clone, Debug)]
 /// A Ray structure that is used for ray-tracing the scene.
@@ -36,7 +36,7 @@ pub struct Ray {
     pub time: Float,
     /// Wavelengths associated to the sampled ray
     #[cfg(feature = "spectral")]
-    pub wavelengths: Wavelengths,
+    pub wavelengths: SampledWavelengths,
 }
 
 #[derive(Clone)]
@@ -72,7 +72,12 @@ impl Ray {
 
     /// Creates a new ray with default minimum and maximum t as well as the sampled wavelengths
     #[cfg(feature = "spectral")]
-    pub fn new(origin: Point3f, dir: Vector3f, time: Float, wavelengths: Wavelengths) -> Ray {
+    pub fn new(
+        origin: Point3f,
+        dir: Vector3f,
+        time: Float,
+        wavelengths: SampledWavelengths,
+    ) -> Ray {
         // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
             origin,

@@ -22,7 +22,7 @@ use self::rgb::RgbSpectrumType;
 #[cfg(feature = "spectral")]
 use self::smits::smits_uplift;
 
-pub use self::wavelength::{Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
+pub use self::wavelength::{SampledWavelengths, Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
 
 pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 1 };
 pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
@@ -65,7 +65,7 @@ impl Spectrum {
 impl Spectrum {
     pub fn from_xyz(
         xyz: &Color3f,
-        wavelengths: &Wavelengths,
+        wavelengths: &SampledWavelengths,
         spectrum_type: RgbSpectrumType,
     ) -> Self {
         Self::from_xyz_slice(xyz.as_slice(), wavelengths, spectrum_type)
@@ -73,7 +73,7 @@ impl Spectrum {
 
     pub fn from_xyz_slice(
         xyz: &[Float],
-        wavelengths: &Wavelengths,
+        wavelengths: &SampledWavelengths,
         spectrum_type: RgbSpectrumType,
     ) -> Self {
         Self::from_rgb(&color::xyz_slice_to_rgb(xyz), wavelengths, spectrum_type)
@@ -81,7 +81,7 @@ impl Spectrum {
 
     pub fn from_rgb(
         rgb: &Color3f,
-        wavelengths: &Wavelengths,
+        wavelengths: &SampledWavelengths,
         spectrum_type: RgbSpectrumType,
     ) -> Self {
         Self::from_rgb_slice(rgb.as_slice(), wavelengths, spectrum_type)
@@ -89,13 +89,13 @@ impl Spectrum {
 
     pub fn from_rgb_slice(
         rgb: &[Float],
-        wavelengths: &Wavelengths,
+        wavelengths: &SampledWavelengths,
         spectrum_type: RgbSpectrumType,
     ) -> Self {
         smits_uplift(rgb, wavelengths, spectrum_type)
     }
 
-    pub fn to_xyz(self, wavelengths: &Wavelengths) -> Color3f {
+    pub fn to_xyz(self, wavelengths: &SampledWavelengths) -> Color3f {
         // Compute a Riemann sum
         let mut xyz = Color3f::zeros();
         for (i, value) in self.0.iter().enumerate() {
@@ -110,11 +110,11 @@ impl Spectrum {
         xyz
     }
 
-    pub fn to_rgb(self, wavelengths: &Wavelengths) -> Color3f {
+    pub fn to_rgb(self, wavelengths: &SampledWavelengths) -> Color3f {
         color::xyz_to_rgb(&self.to_xyz(wavelengths))
     }
 
-    pub fn to_luminance(self, wavelengths: &Wavelengths) -> Float {
+    pub fn to_luminance(self, wavelengths: &SampledWavelengths) -> Float {
         let mut y = 0.0;
         for (i, value) in self.0.iter().enumerate() {
             y += value * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
@@ -125,6 +125,27 @@ impl Spectrum {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GenericSpectrum<const N: usize>(OVector<Float, Const<N>>);
+
+impl<const N: usize> From<Float> for GenericSpectrum<N> {
+    fn from(value: Float) -> Self {
+        GenericSpectrum::repeat(value)
+    }
+}
+
+impl<const N: usize> IntoIterator for GenericSpectrum<N> {
+    type Item = Float;
+    type IntoIter = iter::MatrixIter<
+        'static,
+        Float,
+        na::Const<N>,
+        na::Const<1_usize>,
+        na::ArrayStorage<Float, N, 1_usize>,
+    >;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
 
 impl<const N: usize> GenericSpectrum<N> {
     pub fn from_slice(slice: &[Float]) -> GenericSpectrum<N> {
@@ -145,6 +166,18 @@ impl<const N: usize> GenericSpectrum<N> {
 
     pub fn exp(&self) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(Float::exp))
+    }
+
+    pub fn sin(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::sin))
+    }
+
+    pub fn cos(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::cos))
+    }
+
+    pub fn tan(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::tan))
     }
 
     pub fn min(&self) -> Float {

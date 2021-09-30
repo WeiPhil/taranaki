@@ -11,7 +11,7 @@ use crate::gen_struct_config;
 use std::{fmt::Debug, path::PathBuf};
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::SampledWavelengths;
 
 /// A bitmap texture
 #[derive(Clone)]
@@ -118,7 +118,7 @@ impl TextureInterface for Bitmap {
 
     /// Evaluates the underlying texture at a the given texture coordinate and wavelengths
     #[cfg(feature = "spectral")]
-    fn eval_at(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+    fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
         uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);

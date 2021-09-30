@@ -9,9 +9,9 @@ use crate::{
 };
 use std::fmt::Debug;
 
-use super::spectrum::Spectrum;
 #[cfg(feature = "spectral")]
-use super::spectrum::Wavelengths;
+use super::spectrum::SampledWavelengths;
+use super::spectrum::Spectrum;
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
 pub enum Measure {
@@ -72,7 +72,7 @@ pub struct BsdfRecord<'its> {
 
     #[cfg(feature = "spectral")]
     /// The incident wavelengths at the intersection
-    pub wavelengths: Wavelengths,
+    pub wavelengths: SampledWavelengths,
 }
 
 impl<'its> BsdfRecord<'its> {
@@ -144,7 +144,7 @@ pub struct MediumRecord<'medium> {
 
     #[cfg(feature = "spectral")]
     /// The incident wavelengths at the collided particle
-    pub wavelengths: Wavelengths,
+    pub wavelengths: SampledWavelengths,
 }
 
 #[derive(Clone)]
@@ -162,7 +162,7 @@ pub struct PhaseRecord {
 
     #[cfg(feature = "spectral")]
     /// The incident wavelengths at the intersection
-    pub wavelengths: Wavelengths,
+    pub wavelengths: SampledWavelengths,
 }
 
 impl PhaseRecord {
@@ -235,7 +235,7 @@ pub struct ItsRecord<'its> {
 
     #[cfg(feature = "spectral")]
     /// The wavelengths at the intersection
-    pub wavelengths: Wavelengths,
+    pub wavelengths: SampledWavelengths,
 }
 
 /// An intersection record filled when tracing against the acceleration datastructure
@@ -279,7 +279,7 @@ impl<'its> ItsRecord<'its> {
         dpdv: Vector3f,
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
-        wavelengths: Wavelengths,
+        wavelengths: SampledWavelengths,
     ) -> ItsRecord<'its> {
         ItsRecord {
             wi,

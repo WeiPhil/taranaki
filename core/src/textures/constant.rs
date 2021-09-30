@@ -9,7 +9,7 @@ use crate::gen_struct_config;
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::SampledWavelengths;
 /// A constant spectrum texture
 #[derive(Clone)]
 pub struct Constant {
@@ -65,7 +65,7 @@ impl TextureInterface for Constant {
     }
 
     #[cfg(feature = "spectral")]
-    fn eval_at(&self, _uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+    fn eval_at(&self, _uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         self.constant_bitmap.spectrum_at(0, 0, &wavelengths)
     }
 

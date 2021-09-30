@@ -240,9 +240,9 @@ pub fn smits_lerp(smits_data: &[f64], mut wavelength: f64) -> Float {
 }
 
 /// Implementation of the Smits uplifting as described in "An RGB to Spectrum Conversion for Reflectances, 2000"
-pub fn smits_uplift(
+pub fn smits_uplift<const N: usize>(
     rgb: &[Float],
-    wavelengths: &Wavelengths,
+    wavelengths: &Wavelengths<N>,
     spectrum_type: RgbSpectrumType,
 ) -> Spectrum {
     let mut uplifted = Spectrum::zero();

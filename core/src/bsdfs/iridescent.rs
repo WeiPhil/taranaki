@@ -5,8 +5,9 @@ use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
-        optics::{fresnel_complex_exact, reflect},
+        optics::reflect,
         spectrum::{Spectrum, Zero},
+        vector::Vector3f,
         Float, PI,
     },
     gen_struct_config,
@@ -69,7 +70,7 @@ impl Iridescent {
         (u_b, v_b)
     }
 
-    fn r_amplitude(
+    fn fresnel_amplitude_exact(
         eta_a: Float,
         eta_b: Float,
         kappa_b: Float,
@@ -92,7 +93,12 @@ impl Iridescent {
         (r_s, r_p)
     }
 
-    fn r_phase(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
+    fn fresnel_phase_exact(
+        eta_a: Float,
+        eta_b: Float,
+        kappa_b: Float,
+        cos_theta_a: Float,
+    ) -> (Float, Float) {
         let (u_b, v_b) = Self::ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
 
         let phi_s = (2.0 * v_b * eta_a * cos_theta_a)
@@ -112,11 +118,15 @@ impl Iridescent {
     }
 
     /**
-     *  Computes the fresnel and the transmitted direction's cos_theta for a given incident
-     *  direction's cos_theta and the relative index of refraction assuming eta = int_ior/ext_ior.
+     *  Computes the fresnel and the transmitted direction's cos_theta (in absolute value) for a given incident
+     *  direction's cos_theta and the relative index of refraction ( assuming eta = int_ior/ext_ior ).
      *  The function will swap the eta with inv_eta if cos_theta_i > 0.
      */
-    pub fn fresnel_rs_rp(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float, Float) {
+    pub fn fresnel_dielectric_exact(
+        cos_theta_i: Float,
+        eta: Float,
+        inv_eta: Float,
+    ) -> (Float, Float, Float) {
         if (eta - 1.0).abs() < Float::EPSILON {
             return (cos_theta_i, 0.0, 0.0);
         }
@@ -138,7 +148,7 @@ impl Iridescent {
 
         // Total internal reflection when the square root would be undefined
         if sin_theta_sqr >= 1.0 {
-            return (cos_theta_i, 1.0, 1.0);
+            return (cos_theta_i.abs(), 1.0, 1.0);
         }
         let cos_theta_t = (1.0 - sin_theta_sqr).sqrt();
 
@@ -151,56 +161,68 @@ impl Iridescent {
     }
 
     fn airy_reflectance(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
-        if NO_THIN_FILM {
-            fresnel_complex_exact(
-                Frame::cos_theta(&bsdf_rec.wi),
-                &Spectrum::repeat(self.eta_base / self.eta_ext),
-                &Spectrum::repeat(self.kappa_base / self.eta_ext),
-            )
-        } else {
+        // Reference model for spectral rendering
+
+        let sample_wavelengths = {
+            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            #[cfg(feature = "rgb")]
+            {
+                Spectrum::from_data(Vector3f::new(580.0, 550.0, 450.0))
+            }
+            // Otherwise we use the incoming wavelength at the intersection
             #[cfg(feature = "spectral")]
             {
-                let cos_theta_1 = Frame::cos_theta(&bsdf_rec.its.wi);
-
-                let (cos_theta_2, r_s_12, r_p_12) = Self::fresnel_rs_rp(
-                    cos_theta_1,
-                    self.eta_film / self.eta_ext,
-                    self.eta_ext / self.eta_film,
-                );
-
-                let (r_s_12_sqr, r_p_12_sqr) = (sqr!(r_s_12), sqr!(r_p_12));
-
-                let (rho_23_s_sqr, rho_23_p_sqr) =
-                    Self::r_amplitude(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
-
-                let (phi_23_s, phi_23_p) =
-                    Self::r_phase(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
-
-                let rho_23_s = rho_23_s_sqr.sqrt();
-                let rho_23_p = rho_23_p_sqr.sqrt();
-
-                let beta = 2.0 * PI / bsdf_rec.its.wavelengths[0]
-                    * self.eta_film
-                    * self.film_thickness
-                    * cos_theta_2;
-
-                let airy_s = (r_s_12_sqr
-                    + rho_23_s_sqr
-                    + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos())
-                    / (1.0
-                        + r_s_12_sqr * rho_23_s_sqr
-                        + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos());
-
-                let airy_p = (r_p_12_sqr
-                    + rho_23_p_sqr
-                    + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos())
-                    / (1.0
-                        + r_p_12_sqr * rho_23_p_sqr
-                        + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos());
-
-                Spectrum::repeat((airy_s + airy_p) * 0.5)
+                Spectrum::from(bsdf_rec.its.wavelengths)
             }
-        }
+        };
+
+        let cos_theta_1 = Frame::cos_theta(&bsdf_rec.its.wi);
+
+        let (cos_theta_2, r_s_12, r_p_12) = Self::fresnel_dielectric_exact(
+            cos_theta_1,
+            self.eta_film / self.eta_ext,
+            self.eta_ext / self.eta_film,
+        );
+
+        let (r_s_12_sqr, r_p_12_sqr) = (sqr!(r_s_12), sqr!(r_p_12));
+
+        let (rho_23_s_sqr, rho_23_p_sqr) = Self::fresnel_amplitude_exact(
+            self.eta_film,
+            self.eta_base,
+            self.kappa_base,
+            cos_theta_2,
+        );
+
+        let (rho_23_s_sqr, rho_23_p_sqr) =
+            (Spectrum::from(rho_23_p_sqr), Spectrum::from(rho_23_p_sqr));
+
+        let (phi_23_s, phi_23_p) =
+            Self::fresnel_phase_exact(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
+
+        let (phi_23_s, phi_23_p) = (Spectrum::from(phi_23_s), Spectrum::from(phi_23_p));
+
+        let (rho_23_s, rho_23_p) = (rho_23_s_sqr.sqrt(), rho_23_p_sqr.sqrt());
+
+        let beta = 2.0 * PI / Spectrum::repeat(bsdf_rec.its.wavelengths[0])
+            * self.eta_film
+            * self.film_thickness
+            * cos_theta_2;
+
+        let airy_s = (r_s_12_sqr
+            + rho_23_s_sqr
+            + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos())
+            / (1.0
+                + r_s_12_sqr * rho_23_s_sqr
+                + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos());
+
+        let airy_p = (r_p_12_sqr
+            + rho_23_p_sqr
+            + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos())
+            / (1.0
+                + r_p_12_sqr * rho_23_p_sqr
+                + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos());
+
+        (airy_s + airy_p) * 0.5
     }
 }
 
