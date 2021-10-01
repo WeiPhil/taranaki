@@ -499,9 +499,12 @@ impl Gui {
         if let Some(active_render_job) = self.active_render_job.as_mut() {
             // let event_loop_proxy = self.event_loop_proxy.clone();
             let render_job = active_render_job.job.clone();
+            let event_loop_proxy = self.event_loop_proxy.clone();
             // Do a last (blocking) read of the film without try_lock
             self.executor.spawn_ok(async move {
-                render_job.film().pixel_data();
+                event_loop_proxy
+                    .send_event(TnkiEvent::TextureUpdate(render_job.film().pixel_data()))
+                    .ok();
             });
             active_render_job.set_running(false);
             if write_bitmap {

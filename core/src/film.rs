@@ -255,9 +255,11 @@ impl Film {
         self.merged_new_block.store(true, AtomicOrdering::Relaxed);
     }
 
-    /// Lazily copies the framebuffer to a the raw pixel buffer if a new block was merged in the film
-    /// This function will never block and will put black pixels in the buffer if there are concurrent
-    /// acceses to the pixel being read.
+    /// Returns a copy of the film's pixel buffer
+    /// In opposition to `pixels_to_buffer_lazy` this function guarantees a perfect copy of the
+    /// curent film's pixel buffer and will not check if a new block was merged into the film. However it is a blocking
+    /// operation if any other read is performed simultaneouslu.
+    /// This is mainly usefull if the render process is not ongoing and a correct pixel buffer needs to be returned
     pub fn pixel_data(&self) -> Vec<f32> {
         self.pixels
             .iter()
@@ -273,10 +275,9 @@ impl Film {
             .collect::<Vec<f32>>()
     }
 
-    /// Copies the framebuffer to a the raw pixel buffer
-    /// In opposition to `pixels_to_buffer_lazy` this function guarantees a perfect copy of the
-    /// curent film's pixel buffer and will not check if a new block was merged into the film.
-    /// This is mainly usefull if the render process is not ongoing and a correct pixel buffer needs to be displayed
+    /// Lazily returns a copy of the film's pixel buffer if a new block was merged in the film
+    /// This function will never block and will put black pixels in the returned buffer if there are concurrent
+    /// acceses to the pixel being read.
     pub fn pixel_data_lazy(&self) -> Option<Vec<f32>> {
         if self.merged_new_block.swap(false, AtomicOrdering::Relaxed) {
             Some(
