@@ -1,4 +1,4 @@
-use std::ops::{Deref, DerefMut};
+use std::ops::{Index, IndexMut};
 
 use crate::base::Float;
 
@@ -18,19 +18,35 @@ impl<const N: usize> From<Wavelengths<N>> for GenericSpectrum<N> {
     }
 }
 
-// impl Deref for Wavelengths {
-//     type Target = GenericSpectrum<SPECTRUM_SAMPLES>;
+impl<const N: usize> From<&Wavelengths<N>> for GenericSpectrum<N> {
+    fn from(wavelengths: &Wavelengths<N>) -> Self {
+        wavelengths.0
+    }
+}
 
-//     fn deref(&self) -> &Self::Target {
-//         &self.0
-//     }
-// }
+impl<'a, const N: usize> IntoIterator for &'a Wavelengths<N> {
+    type Item = <&'a GenericSpectrum<N> as IntoIterator>::Item;
+    type IntoIter = <&'a GenericSpectrum<N> as IntoIterator>::IntoIter;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
 
-// impl DerefMut for Wavelengths {
-//     fn deref_mut(&mut self) -> &mut Self::Target {
-//         &mut self.0
-//     }
-// }
+impl<const N: usize> Index<usize> for Wavelengths<N> {
+    type Output = Float;
+
+    #[inline]
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.0[index]
+    }
+}
+
+impl<const N: usize> IndexMut<usize> for Wavelengths<N> {
+    #[inline]
+    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+        &mut self.0[index]
+    }
+}
 
 impl<const N: usize> Wavelengths<N> {
     /// Samples a wavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly given a random sample in [0,1)

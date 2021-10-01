@@ -132,18 +132,19 @@ impl<const N: usize> From<Float> for GenericSpectrum<N> {
     }
 }
 
-impl<const N: usize> IntoIterator for GenericSpectrum<N> {
-    type Item = Float;
-    type IntoIter = iter::MatrixIter<
-        'static,
-        Float,
-        na::Const<N>,
-        na::Const<1_usize>,
-        na::ArrayStorage<Float, N, 1_usize>,
-    >;
-
+impl<'a, const N: usize> IntoIterator for &'a GenericSpectrum<N> {
+    type Item = <&'a OVector<Float, Const<N>> as IntoIterator>::Item;
+    type IntoIter = <&'a OVector<Float, Const<N>> as IntoIterator>::IntoIter;
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
+    }
+}
+
+impl<'a, const N: usize> IntoIterator for &'a mut GenericSpectrum<N> {
+    type Item = <&'a mut OVector<Float, Const<N>> as IntoIterator>::Item;
+    type IntoIter = <&'a mut OVector<Float, Const<N>> as IntoIterator>::IntoIter;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter_mut()
     }
 }
 
@@ -178,6 +179,10 @@ impl<const N: usize> GenericSpectrum<N> {
 
     pub fn tan(&self) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(Float::tan))
+    }
+
+    pub fn abs(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::abs))
     }
 
     pub fn min(&self) -> Float {
@@ -316,6 +321,14 @@ macro_rules! impl_generic_spectrum_variant_assign {
 }
 
 /******* Generic Spectrum operations *******/
+
+impl<const N:usize> Neg for GenericSpectrum<N>
+{
+    type Output = Self;
+    fn neg(self) -> Self{
+        GenericSpectrum(-self.0)
+    }
+}
 
 impl_generic_spectrum_variant!(Add, add, GenericSpectrum<N>; self, other =>
     {GenericSpectrum(self.0 + other.0)},

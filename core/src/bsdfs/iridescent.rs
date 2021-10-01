@@ -7,12 +7,12 @@ use crate::{
         frame::Frame,
         optics::reflect,
         spectrum::{Spectrum, Zero},
-        vector::Vector3f,
         Float, PI,
     },
     gen_struct_config,
     samplers::Sampler,
 };
+
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct Iridescent {
@@ -51,8 +51,6 @@ impl Iridescent {
         }
     }
 }
-
-const NO_THIN_FILM: bool = false;
 
 macro_rules! sqr {
     ($v:expr) => {
@@ -167,12 +165,12 @@ impl Iridescent {
             // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
             #[cfg(feature = "rgb")]
             {
-                Spectrum::from_data(Vector3f::new(580.0, 550.0, 450.0))
+                Spectrum::from_slice(&[580.0, 550.0, 450.0])
             }
             // Otherwise we use the incoming wavelength at the intersection
             #[cfg(feature = "spectral")]
             {
-                Spectrum::from(bsdf_rec.its.wavelengths)
+                Spectrum::from(&bsdf_rec.its.wavelengths)
             }
         };
 
@@ -184,7 +182,19 @@ impl Iridescent {
             self.eta_ext / self.eta_film,
         );
 
+        let (r_s_12, r_p_12) = (Spectrum::from(r_s_12), Spectrum::from(r_p_12));
+
+        let (phi_12_s, phi_12_p) =
+            Self::fresnel_phase_exact(self.eta_ext, self.eta_film, 0.0, cos_theta_1);
+
+        let (phi_12_s, phi_12_p) = (Spectrum::from(phi_12_s.max(0.0)), Spectrum::from(phi_12_p.max(0.0)));
+
         let (r_s_12_sqr, r_p_12_sqr) = (sqr!(r_s_12), sqr!(r_p_12));
+
+        let (r_s_12, r_p_12) = (
+            r_s_12.abs() * phi_12_s.cos(),
+            r_p_12.abs() * phi_12_p.cos(),
+        );
 
         let (rho_23_s_sqr, rho_23_p_sqr) = Self::fresnel_amplitude_exact(
             self.eta_film,
@@ -194,7 +204,7 @@ impl Iridescent {
         );
 
         let (rho_23_s_sqr, rho_23_p_sqr) =
-            (Spectrum::from(rho_23_p_sqr), Spectrum::from(rho_23_p_sqr));
+            (Spectrum::from(rho_23_s_sqr), Spectrum::from(rho_23_p_sqr));
 
         let (phi_23_s, phi_23_p) =
             Self::fresnel_phase_exact(self.eta_film, self.eta_base, self.kappa_base, cos_theta_2);
@@ -203,24 +213,20 @@ impl Iridescent {
 
         let (rho_23_s, rho_23_p) = (rho_23_s_sqr.sqrt(), rho_23_p_sqr.sqrt());
 
-        let beta = 2.0 * PI / Spectrum::repeat(bsdf_rec.its.wavelengths[0])
-            * self.eta_film
-            * self.film_thickness
-            * cos_theta_2;
+        let beta =
+            2.0 * PI / sample_wavelengths * self.eta_film * self.film_thickness * cos_theta_2;
 
-        let airy_s = (r_s_12_sqr
-            + rho_23_s_sqr
-            + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos())
-            / (1.0
-                + r_s_12_sqr * rho_23_s_sqr
-                + 2.0 * r_s_12.abs() * rho_23_s * (phi_23_s + 2.0 * beta).cos());
+        let airy_s =
+            (r_s_12_sqr + rho_23_s_sqr + 2.0 * r_s_12 * rho_23_s * (phi_23_s + 2.0 * beta).cos())
+                / (Spectrum::from(1.0)
+                    + r_s_12_sqr * rho_23_s_sqr
+                    + 2.0 * r_s_12 * rho_23_s * (phi_23_s + 2.0 * beta).cos());
 
-        let airy_p = (r_p_12_sqr
-            + rho_23_p_sqr
-            + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos())
-            / (1.0
-                + r_p_12_sqr * rho_23_p_sqr
-                + 2.0 * r_p_12.abs() * rho_23_p * (phi_23_p + 2.0 * beta).cos());
+        let airy_p =
+            (r_p_12_sqr + rho_23_p_sqr + 2.0 * r_p_12 * rho_23_p * (phi_23_p + 2.0 * beta).cos())
+                / (Spectrum::from(1.0)
+                    + r_p_12_sqr * rho_23_p_sqr
+                    + 2.0 * r_p_12 * rho_23_p * (phi_23_p + 2.0 * beta).cos());
 
         (airy_s + airy_p) * 0.5
     }

@@ -247,7 +247,7 @@ pub fn smits_uplift<const N: usize>(
 ) -> Spectrum {
     let mut uplifted = Spectrum::zero();
 
-    for (i, &wavelength) in wavelengths.iter().enumerate() {
+    for (i, &wavelength) in wavelengths.into_iter().enumerate() {
         if let RgbSpectrumType::Reflectance = spectrum_type {
             if rgb[0] <= rgb[1] && rgb[0] <= rgb[2] {
                 uplifted[i] += rgb[0] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
