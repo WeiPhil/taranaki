@@ -115,49 +115,6 @@ impl Iridescent {
         (phi_s, phi_p)
     }
 
-    /**
-     *  Computes the fresnel and the transmitted direction's cos_theta (in absolute value) for a given incident
-     *  direction's cos_theta and the relative index of refraction ( assuming eta = int_ior/ext_ior ).
-     *  The function will swap the eta with inv_eta if cos_theta_i > 0.
-     */
-    pub fn fresnel_dielectric_exact(
-        cos_theta_i: Float,
-        eta: Float,
-        inv_eta: Float,
-    ) -> (Float, Float, Float) {
-        if (eta - 1.0).abs() < Float::EPSILON {
-            return (cos_theta_i, 0.0, 0.0);
-        }
-
-        let mut cos_theta_i = cos_theta_i;
-
-        let flip = cos_theta_i > 0.0;
-        // Swap the relative index of refractions if we are coming from the exterior of the shape
-        let factor;
-        if flip {
-            factor = inv_eta;
-        } else {
-            factor = eta;
-            cos_theta_i = -cos_theta_i;
-        }
-
-        // Compute the squared sin_theta using Snell's law
-        let sin_theta_sqr = sqr!(factor) * (1.0 - sqr!(cos_theta_i));
-
-        // Total internal reflection when the square root would be undefined
-        if sin_theta_sqr >= 1.0 {
-            return (cos_theta_i.abs(), 1.0, 1.0);
-        }
-        let cos_theta_t = (1.0 - sin_theta_sqr).sqrt();
-
-        // The reflectance for s-polarized (German - senkrecht) light
-        let rs = (cos_theta_i - eta * cos_theta_t) / (cos_theta_i + eta * cos_theta_t);
-        // The reflectance for p-polarized (parallel) light
-        let rp = (eta * cos_theta_i - cos_theta_t) / (eta * cos_theta_i + cos_theta_t);
-
-        (cos_theta_t, rs, rp)
-    }
-
     fn airy_reflectance(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         // Reference model for spectral rendering
 
@@ -176,26 +133,44 @@ impl Iridescent {
 
         let cos_theta_1 = Frame::cos_theta(&bsdf_rec.its.wi);
 
-        let (cos_theta_2, r_s_12, r_p_12) = Self::fresnel_dielectric_exact(
-            cos_theta_1,
-            self.eta_film / self.eta_ext,
-            self.eta_ext / self.eta_film,
-        );
+        // Compute dielectric thin-film reflectance and transmitted direction
+        let (cos_theta_2, r_s_12, r_p_12, r_s_12_sqr, r_p_12_sqr);
+        {
+            // Scale depending on incident direction
+            let scale = if cos_theta_1 > 0.0 {
+                self.eta_ext / self.eta_film
+            } else {
+                self.eta_film / self.eta_ext
+            };
 
-        let (r_s_12, r_p_12) = (Spectrum::from(r_s_12), Spectrum::from(r_p_12));
+            // Compute the squared sin_theta using Snell's law
+            let sin_theta_1_sqr = sqr!(scale) * (1.0 - sqr!(cos_theta_1));
 
-        let (phi_12_s, phi_12_p) =
-            Self::fresnel_phase_exact(self.eta_ext, self.eta_film, 0.0, cos_theta_1);
+            // Total internal reflection when the square root is
+            if sin_theta_1_sqr >= 1.0 {
+                r_s_12 = Spectrum::from(1.0);
+                r_p_12 = Spectrum::from(1.0);
+                r_s_12_sqr = Spectrum::from(1.0);
+                r_p_12_sqr = Spectrum::from(1.0);
 
-        let (phi_12_s, phi_12_p) = (Spectrum::from(phi_12_s.max(0.0)), Spectrum::from(phi_12_p.max(0.0)));
+                cos_theta_2 = cos_theta_1.abs();
+            } else {
+                cos_theta_2 = (1.0 - sin_theta_1_sqr).sqrt();
 
-        let (r_s_12_sqr, r_p_12_sqr) = (sqr!(r_s_12), sqr!(r_p_12));
+                let (phi_12_s, phi_12_p) =
+                    Self::fresnel_phase_exact(self.eta_ext, self.eta_film, 0.0, cos_theta_1);
 
-        let (r_s_12, r_p_12) = (
-            r_s_12.abs() * phi_12_s.cos(),
-            r_p_12.abs() * phi_12_p.cos(),
-        );
+                let r_12_sqr =
+                    Self::fresnel_amplitude_exact(self.eta_ext, self.eta_film, 0.0, cos_theta_1);
 
+                r_s_12_sqr = Spectrum::from(r_12_sqr.0);
+                r_p_12_sqr = Spectrum::from(r_12_sqr.1);
+                r_s_12 = r_s_12_sqr.sqrt() * phi_12_s.cos();
+                r_p_12 = r_p_12_sqr.sqrt() * phi_12_p.cos();
+            }
+        }
+
+        // Compute conductor amplitude and phase
         let (rho_23_s_sqr, rho_23_p_sqr) = Self::fresnel_amplitude_exact(
             self.eta_film,
             self.eta_base,
@@ -213,9 +188,11 @@ impl Iridescent {
 
         let (rho_23_s, rho_23_p) = (rho_23_s_sqr.sqrt(), rho_23_p_sqr.sqrt());
 
+        // Compute phase shift due to optical path difference and wavelength
         let beta =
             2.0 * PI / sample_wavelengths * self.eta_film * self.film_thickness * cos_theta_2;
 
+        // Compute airy reflectance
         let airy_s =
             (r_s_12_sqr + rho_23_s_sqr + 2.0 * r_s_12 * rho_23_s * (phi_23_s + 2.0 * beta).cos())
                 / (Spectrum::from(1.0)
