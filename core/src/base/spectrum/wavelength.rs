@@ -6,6 +6,7 @@ use super::{GenericSpectrum, SPECTRUM_SAMPLES};
 
 pub const MIN_WAVELENGTH: Float = 380.0;
 pub const MAX_WAVELENGTH: Float = 720.0;
+pub const WAVELENGTH_RANGE: Float = MAX_WAVELENGTH - MIN_WAVELENGTH;
 
 #[derive(Clone, Debug)]
 pub struct Wavelengths<const N: usize>(GenericSpectrum<N>);
@@ -48,12 +49,30 @@ impl<const N: usize> IndexMut<usize> for Wavelengths<N> {
     }
 }
 
+/// Wavelength rotation function (Eq.5 in Hero Wavlength Spectral Sampling, Wilkie et al. 2014)
+pub fn wavelength_rotation(hero_wavelength: Float, channel: usize) -> Float {
+    debug_assert!(channel < SPECTRUM_SAMPLES);
+
+    ((hero_wavelength - MIN_WAVELENGTH
+        + (channel as Float / SPECTRUM_SAMPLES as Float) * WAVELENGTH_RANGE)
+        % WAVELENGTH_RANGE)
+        + MIN_WAVELENGTH
+}
+
 impl<const N: usize> Wavelengths<N> {
-    /// Samples a wavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly given a random sample in [0,1)
+    /// Samples a herowavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly given a random sample in [0,1)
+    /// and deterministically generate additional wavelengths by rotation
     pub fn sample_wavelengths(sample: Float) -> Wavelengths<N> {
-        let wavelength = (MAX_WAVELENGTH - MIN_WAVELENGTH) * sample + MIN_WAVELENGTH;
-        Wavelengths(GenericSpectrum::from(wavelength))
+        let hero_wavelength = (MAX_WAVELENGTH - MIN_WAVELENGTH) * sample + MIN_WAVELENGTH;
+
+        let mut sampled = GenericSpectrum::from(hero_wavelength);
+        for channel in 1..SPECTRUM_SAMPLES {
+            sampled[channel] = wavelength_rotation(hero_wavelength, channel)
+        }
+
+        Wavelengths(sampled)
     }
+
     pub fn pdf_wavelengths(&self) -> Float {
         todo!()
     }

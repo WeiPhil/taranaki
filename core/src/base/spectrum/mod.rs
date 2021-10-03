@@ -24,7 +24,7 @@ use self::smits::smits_uplift;
 
 pub use self::wavelength::{SampledWavelengths, Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
 
-pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 1 };
+pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 4 };
 pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
 
 pub type Spectrum = GenericSpectrum<SPECTRUM_SAMPLES>;
@@ -98,10 +98,10 @@ impl Spectrum {
     pub fn to_xyz(self, wavelengths: &SampledWavelengths) -> Color3f {
         // Compute a Riemann sum
         let mut xyz = Color3f::zeros();
-        for (i, value) in self.0.iter().enumerate() {
-            xyz.x += value * cie_lerp(&CIE_X, wavelengths[i] as f64) as Float;
-            xyz.y += value * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
-            xyz.z += value * cie_lerp(&CIE_Z, wavelengths[i] as f64) as Float;
+        for i in 0..SPECTRUM_SAMPLES {
+            xyz.x += self[i] * cie_lerp(&CIE_X, wavelengths[i] as f64) as Float;
+            xyz.y += self[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
+            xyz.z += self[i] * cie_lerp(&CIE_Z, wavelengths[i] as f64) as Float;
         }
         // We rescale by the inverse of the integrated luminance Y to ensure that
         // a unit-valued spectrum integrates to unit luminance
@@ -322,10 +322,9 @@ macro_rules! impl_generic_spectrum_variant_assign {
 
 /******* Generic Spectrum operations *******/
 
-impl<const N:usize> Neg for GenericSpectrum<N>
-{
+impl<const N: usize> Neg for GenericSpectrum<N> {
     type Output = Self;
-    fn neg(self) -> Self{
+    fn neg(self) -> Self {
         GenericSpectrum(-self.0)
     }
 }
