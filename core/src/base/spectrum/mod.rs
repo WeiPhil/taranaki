@@ -107,6 +107,8 @@ impl Spectrum {
         // a unit-valued spectrum integrates to unit luminance
         xyz *=
             (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float * CIE_Y_NORMALISATION * INV_SPECTRUM_SAMPLES;
+
+        xyz /= wavelengths.hero_wavelength_pdf();
         xyz
     }
 

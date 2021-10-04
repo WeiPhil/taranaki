@@ -1,5 +1,7 @@
 use std::ops::{Index, IndexMut};
 
+use statrs::distribution::Continuous;
+
 use crate::base::Float;
 
 use super::{GenericSpectrum, SPECTRUM_SAMPLES};
@@ -63,7 +65,11 @@ impl<const N: usize> Wavelengths<N> {
     /// Samples a herowavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly given a random sample in [0,1)
     /// and deterministically generate additional wavelengths by rotation
     pub fn sample_wavelengths(sample: Float) -> Wavelengths<N> {
-        let hero_wavelength = (MAX_WAVELENGTH - MIN_WAVELENGTH) * sample + MIN_WAVELENGTH;
+        use crate::statrs::distribution::ContinuousCDF;
+
+        let beta_dist = statrs::distribution::Beta::new(2.0, 2.0).unwrap();
+        let sample = beta_dist.inverse_cdf(sample.into()) as Float;
+        let hero_wavelength = WAVELENGTH_RANGE * sample + MIN_WAVELENGTH;
 
         let mut sampled = GenericSpectrum::from(hero_wavelength);
         for channel in 1..SPECTRUM_SAMPLES {
@@ -71,6 +77,14 @@ impl<const N: usize> Wavelengths<N> {
         }
 
         Wavelengths(sampled)
+    }
+
+    pub fn hero_wavelength_pdf(&self) -> Float {
+        let beta_dist = statrs::distribution::Beta::new(2.0, 2.0).unwrap();
+
+        let sample = (self[0] - MIN_WAVELENGTH) / WAVELENGTH_RANGE;
+
+        beta_dist.pdf(sample.into()) as Float
     }
 
     pub fn pdf_wavelengths(&self) -> Float {
