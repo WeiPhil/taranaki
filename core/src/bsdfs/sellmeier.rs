@@ -13,7 +13,9 @@ use crate::{
 };
 
 use crate::gen_struct_config;
-use crate::measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material};
+use crate::measured::{
+    from_optional_material, sellmeier::SellmeierCoeffs, Material, MATERIALS, MATERIALS_STR,
+};
 use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
@@ -30,7 +32,7 @@ pub struct Sellmeier {
 
 gen_struct_config!(SellmeierConfig for Sellmeier, {
     #[serde(deserialize_with="from_optional_material")]
-    material : Option<Material> where "default_material" = None ,
+    material : Option<Material> where "default_material" = Some(Material::Bk7),
     b: Option<Vector3f> where "default_b" = None,
     c: Option<Vector3f> where "default_c" = None,
     ext_ior : Float where "default_ext_ior" = 1.000277 ,
@@ -42,8 +44,14 @@ impl Sellmeier {
             warn!("The Sellmeier's bsdf is wavelength dependent and not suited for non-spectral rendering, a fixed wavelength of 587.6nm will be used (equivalent Bk7 dielectric material)");
         }
 
-        // Either use the material or the manual coefficients specified
-        if let Some(material) = config.material {
+        // Either use the coefficients or the specified material, defaults to
+        if let (Some(b), Some(c)) = (config.b, config.c) {
+            Sellmeier {
+                coeffs: SellmeierCoeffs { b, c },
+                ext_ior: config.ext_ior,
+                config_id: config.id(),
+            }
+        } else if let Some(material) = config.material {
             if config.b.is_some() || config.c.is_some() {
                 panic!("A material name was parsed, coefficients b and c should not be specified!");
             } else {
@@ -52,12 +60,6 @@ impl Sellmeier {
                     ext_ior: config.ext_ior,
                     config_id: config.id(),
                 }
-            }
-        } else if let (Some(b), Some(c)) = (config.b, config.c) {
-            Sellmeier {
-                coeffs: SellmeierCoeffs { b, c },
-                ext_ior: config.ext_ior,
-                config_id: config.id(),
             }
         } else {
             panic!("No material was parsed, coefficients b and c have to be specified instead!");
@@ -297,19 +299,69 @@ mod gui {
                     );
                 });
 
+                let mut use_measured_material = self.material.is_some();
+
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui
+                        .checkbox(&mut use_measured_material, "Use measured material")
+                        .changed()
+                    {
+                        if use_measured_material {
+                            self.material = Some(Material::Bk7);
+                            self.b = None;
+                            self.c = None;
+                        } else {
+                            // Default to BK7
+                            self.material = None;
+                            self.b = Some(Vector3f::new(1.03961212, 0.231792344, 1.01046945));
+                            self.c = Some(Vector3f::new(0.00600069867, 0.0200179144, 103.560653));
+                        }
+                        update_parent = true;
+                    }
+                });
+
+                if let Some(initial_material) = self.material.as_ref() {
+                    let mut changed_material = initial_material.clone();
+
+                    ui.horizontal(|ui| {
+                        ui.label("Measured Material");
+                        egui::ComboBox::from_id_source("measured_material_combobox")
+                            .selected_text(format!("{:?}", initial_material))
+                            .width(130.0)
+                            .show_ui(ui, |ui| {
+                                for (&material, material_str) in MATERIALS
+                                    .iter()
+                                    .zip(MATERIALS_STR)
+                                    .filter(|(mat, _)| mat.has_sellmeier_coeffs())
+                                {
+                                    ui.selectable_value(
+                                        &mut changed_material,
+                                        material,
+                                        material_str,
+                                    );
+                                }
+                            });
+                    });
+
+                    if changed_material != *initial_material {
+                        self.material = Some(changed_material);
+                        update_parent = true;
+                    }
+                }
+
                 if let (Some(b), Some(c)) = (&mut self.b, &mut self.c) {
                     let config_id = self.id;
-
                     ui.vertical(|ui| {
-                        ui.label("sellmeier coefficients");
+                        ui.label("Sellmeier Coefficients");
                         ui.indent(format!("sellmeier_coeffs{:?}", config_id), |ui| {
                             ui.horizontal(|ui| {
+                                ui.label("b :");
                                 update_on_drag_or_lost_focus(
                                     ui.add(
                                         egui::DragValue::new(&mut b[0])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0)
-                                            .prefix("b: "),
+                                            .clamp_range(0.0001..=10.0),
                                     ),
                                     &mut update_parent,
                                 );
@@ -317,8 +369,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[1])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0)
-                                            .prefix("b: "),
+                                            .clamp_range(0.0001..=10.0),
                                     ),
                                     &mut update_parent,
                                 );
@@ -326,19 +377,18 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[2])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0)
-                                            .prefix("b: "),
+                                            .clamp_range(0.0001..=10.0),
                                     ),
                                     &mut update_parent,
                                 );
                             });
                             ui.horizontal(|ui| {
+                                ui.label("c :");
                                 update_on_drag_or_lost_focus(
                                     ui.add(
                                         egui::DragValue::new(&mut c[0])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0)
-                                            .prefix("b: "),
+                                            .clamp_range(0.0001..=10.0),
                                     ),
                                     &mut update_parent,
                                 );
@@ -346,8 +396,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[1])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0)
-                                            .prefix("b: "),
+                                            .clamp_range(0.0001..=10.0),
                                     ),
                                     &mut update_parent,
                                 );
@@ -355,8 +404,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[2])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0)
-                                            .prefix("b: "),
+                                            .clamp_range(0.0001..=10.0),
                                     ),
                                     &mut update_parent,
                                 );
