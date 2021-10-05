@@ -1,5 +1,6 @@
 extern crate hypothesis;
 
+#[cfg(feature = "rgb")]
 #[cfg(test)]
 mod directlight {
     use hypothesis::TTest;

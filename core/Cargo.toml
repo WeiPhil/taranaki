@@ -1,5 +1,5 @@
 [package]
-authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
+authors = ["Philippe Weier <ph.weier@gmail.com>"]
 edition = "2018"
 name = "taranaki-core"
 version = "0.1.0"

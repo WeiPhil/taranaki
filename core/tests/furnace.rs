@@ -1,5 +1,7 @@
 extern crate hypothesis;
 
+
+#[cfg(feature = "rgb")]
 #[cfg(test)]
 mod furnace {
     use hypothesis::TTest;
