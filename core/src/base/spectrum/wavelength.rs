@@ -67,7 +67,7 @@ impl<const N: usize> Wavelengths<N> {
     pub fn sample_wavelengths(sample: Float) -> Wavelengths<N> {
         use crate::statrs::distribution::ContinuousCDF;
 
-        let beta_dist = statrs::distribution::Beta::new(2.0, 2.0).unwrap();
+        let beta_dist = statrs::distribution::Beta::new(1.0, 3.0).unwrap();
         let sample = beta_dist.inverse_cdf(sample.into()) as Float;
         let hero_wavelength = WAVELENGTH_RANGE * sample + MIN_WAVELENGTH;
 
@@ -80,7 +80,7 @@ impl<const N: usize> Wavelengths<N> {
     }
 
     pub fn hero_wavelength_pdf(&self) -> Float {
-        let beta_dist = statrs::distribution::Beta::new(2.0, 2.0).unwrap();
+        let beta_dist = statrs::distribution::Beta::new(1.0, 3.0).unwrap();
 
         let sample = (self[0] - MIN_WAVELENGTH) / WAVELENGTH_RANGE;
 

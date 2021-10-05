@@ -108,8 +108,13 @@ impl Spectrum {
         xyz *=
             (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float * CIE_Y_NORMALISATION * INV_SPECTRUM_SAMPLES;
 
-        xyz /= wavelengths.hero_wavelength_pdf();
-        xyz
+        let pdf = wavelengths.hero_wavelength_pdf();
+
+        if pdf != 0.0 {
+            xyz / pdf
+        } else {
+            Color3f::zeros()
+        }
     }
 
     pub fn to_rgb(self, wavelengths: &SampledWavelengths) -> Color3f {
