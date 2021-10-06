@@ -28,6 +28,10 @@ pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 4 };
 pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
 
 pub type Spectrum = GenericSpectrum<SPECTRUM_SAMPLES>;
+pub type WeightedSpectrum = (
+    GenericSpectrum<SPECTRUM_SAMPLES>,
+    GenericSpectrum<SPECTRUM_SAMPLES>,
+);
 
 /// Implementation of different conversion to and from a spectrum
 #[cfg(feature = "rgb")]
@@ -95,30 +99,33 @@ impl Spectrum {
         smits_uplift(rgb, wavelengths, spectrum_type)
     }
 
-    pub fn to_xyz(self, wavelengths: &SampledWavelengths) -> Color3f {
+    pub fn to_xyz(self, wavelengths: &SampledWavelengths, wavelengths_pdf: &Spectrum) -> Color3f {
         // Compute a Riemann sum
         let mut xyz = Color3f::zeros();
         for i in 0..SPECTRUM_SAMPLES {
-            xyz.x += self[i] * cie_lerp(&CIE_X, wavelengths[i] as f64) as Float;
-            xyz.y += self[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
-            xyz.z += self[i] * cie_lerp(&CIE_Z, wavelengths[i] as f64) as Float;
+            xyz.x +=
+                self[i] * wavelengths_pdf[i] * cie_lerp(&CIE_X, wavelengths[i] as f64) as Float;
+            xyz.y +=
+                self[i] * wavelengths_pdf[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
+            xyz.z +=
+                self[i] * wavelengths_pdf[i] * cie_lerp(&CIE_Z, wavelengths[i] as f64) as Float;
         }
+
+        let pdf_sum: Float = wavelengths_pdf.into_iter().sum();
+
+        if pdf_sum == 0.0 {
+            return Color3f::zeros();
+        }
+
         // We rescale by the inverse of the integrated luminance Y to ensure that
         // a unit-valued spectrum integrates to unit luminance
-        xyz *=
-            (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float * CIE_Y_NORMALISATION * INV_SPECTRUM_SAMPLES;
+        xyz *= (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float * CIE_Y_NORMALISATION * (1.0 / pdf_sum);
 
-        let pdf = wavelengths.hero_wavelength_pdf();
-
-        if pdf != 0.0 {
-            xyz / pdf
-        } else {
-            Color3f::zeros()
-        }
+        xyz
     }
 
-    pub fn to_rgb(self, wavelengths: &SampledWavelengths) -> Color3f {
-        color::xyz_to_rgb(&self.to_xyz(wavelengths))
+    pub fn to_rgb(self, wavelengths: &SampledWavelengths, wavelengths_pdf: &Spectrum) -> Color3f {
+        color::xyz_to_rgb(&self.to_xyz(wavelengths, wavelengths_pdf))
     }
 
     pub fn to_luminance(self, wavelengths: &SampledWavelengths) -> Float {
@@ -454,21 +461,24 @@ impl_generic_spectrum_lhs_float!(Div, div; self, other =>
 fn spectrum_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
-    let b = Spectrum::from_slice(&[0.1, 0.2, 0.4]);
+    let a = GenericSpectrum::<3>::from_slice(&[0.0, -0.3, 0.1]);
+    let b = GenericSpectrum::<3>::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(a + b, Spectrum::from_slice(&[0.1, -0.1, 0.5])));
+    assert!(abs_diff_eq!(
+        a + b,
+        GenericSpectrum::<3>::from_slice(&[0.1, -0.1, 0.5])
+    ));
     assert!(abs_diff_eq!(
         a - b,
-        Spectrum::from_slice(&[-0.1, -0.5, -0.3])
+        GenericSpectrum::<3>::from_slice(&[-0.1, -0.5, -0.3])
     ));
     assert!(abs_diff_eq!(
         a / b,
-        Spectrum::from_slice(&[0.0, -1.5, 0.25])
+        GenericSpectrum::<3>::from_slice(&[0.0, -1.5, 0.25])
     ));
     assert!(abs_diff_eq!(
         a * b,
-        Spectrum::from_slice(&[0.0, -0.06, 0.04])
+        GenericSpectrum::<3>::from_slice(&[0.0, -0.06, 0.04])
     ));
 }
 
@@ -476,53 +486,77 @@ fn spectrum_add_sub_mul_div() {
 fn spectrum_assign_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
-    a += Spectrum::from_slice(&[0.1, 0.2, 0.4]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.0, -0.3, 0.1]);
+    a += GenericSpectrum::<3>::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.1, -0.1, 0.5])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[0.1, -0.1, 0.5])
+    ));
 
-    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
-    a -= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.0, -0.3, 0.1]);
+    a -= GenericSpectrum::<3>::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[-0.1, -0.5, -0.3])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[-0.1, -0.5, -0.3])
+    ));
 
-    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
-    a /= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.0, -0.3, 0.1]);
+    a /= GenericSpectrum::<3>::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.0, -1.5, 0.25])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[0.0, -1.5, 0.25])
+    ));
 
-    let mut a = Spectrum::from_slice(&[0.0, -0.3, 0.1]);
-    a *= Spectrum::from_slice(&[0.1, 0.2, 0.4]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.0, -0.3, 0.1]);
+    a *= GenericSpectrum::<3>::from_slice(&[0.1, 0.2, 0.4]);
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.0, -0.06, 0.04])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[0.0, -0.06, 0.04])
+    ));
 }
 
 #[test]
 fn spectrum_lhs_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.2, -0.4, 0.1]);
     a = 1.0 / a;
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[5.0, -2.5, 10.0])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[5.0, -2.5, 10.0])
+    ));
 
-    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.2, -0.4, 0.1]);
     a = 2.0 * a;
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.4, -0.8, 0.2])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[0.4, -0.8, 0.2])
+    ));
 }
 
 #[test]
 fn spectrum_rhs_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.2, -0.4, 0.1]);
     a = a / 2.0;
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.1, -0.2, 0.05])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[0.1, -0.2, 0.05])
+    ));
 
-    let mut a = Spectrum::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<3>::from_slice(&[0.2, -0.4, 0.1]);
     a = a * 2.0;
 
-    assert!(abs_diff_eq!(a, Spectrum::from_slice(&[0.4, -0.8, 0.2])));
+    assert!(abs_diff_eq!(
+        a,
+        GenericSpectrum::<3>::from_slice(&[0.4, -0.8, 0.2])
+    ));
 }

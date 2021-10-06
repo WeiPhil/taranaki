@@ -14,8 +14,6 @@ use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Wavelengths;
-#[cfg(feature = "spectral")]
-use crate::samplers::SamplerInterface;
 
 #[derive(Clone)]
 pub struct Perspective {
@@ -92,28 +90,34 @@ impl Perspective {
 impl SensorInterface for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
     #[allow(unused_variables)]
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Float) {
         let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
         // Create a new ray at passing through the near_p point on the plane
         // and transform it to world coordinate
         #[cfg(not(feature = "spectral"))]
         {
-            Ray::new(
-                self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
-                self.camera_to_world * near_p.coords.normalize(),
-                0.0,
+            (
+                Ray::new(
+                    self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
+                    self.camera_to_world * near_p.coords.normalize(),
+                    0.0,
+                ),
+                1.0,
             )
         }
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let sampled_wavelength = Wavelengths::sample_wavelengths(sampler.next());
-            Ray::new(
-                self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
-                self.camera_to_world * near_p.coords.normalize(),
-                0.0,
-                sampled_wavelength,
+            let (sampled_wavelength, ray_weight) = Wavelengths::sample_wavelengths(sampler);
+            (
+                Ray::new(
+                    self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
+                    self.camera_to_world * near_p.coords.normalize(),
+                    0.0,
+                    sampled_wavelength,
+                ),
+                ray_weight,
             )
         }
     }

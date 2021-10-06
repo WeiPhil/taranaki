@@ -55,6 +55,11 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                 }
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
                 let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler);
+                
+                #[cfg(feature = "spectral")]{
+                    ray.wavelengths_pdf = bsdf_rec.wavelengths_pdfs;
+                }
+
                 if bsdf_value.is_zero() {
                     break;
                 }

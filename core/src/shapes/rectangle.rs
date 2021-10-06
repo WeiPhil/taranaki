@@ -144,6 +144,7 @@ impl ShapeInterface for Rectangle {
                 &self.bsdf,
                 ShapeRef::Rectangle(&self),
                 ray.wavelengths.clone(),
+                ray.wavelengths_pdf.clone(),
             ))
         }
     }

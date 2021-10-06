@@ -147,7 +147,7 @@ impl Renderer {
                 for _ in 0..spp {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
-                    let mut ray = self.scene().sensor.sample_ray(
+                    let (mut ray, ray_weight) = self.scene().sensor.sample_ray(
                         Point2f::from(pixel_pos.coords.component_mul(&inv_res)),
                         &mut sampler,
                     );
@@ -156,11 +156,20 @@ impl Renderer {
                         integrator.sample(&mut ray, self.scene(), &mut sampler);
 
                     #[cfg(feature = "spectral")]
-                    let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
-                    #[cfg(feature = "rgb")]
-                    let radiance_estimate = radiance_estimate.to_xyz();
+                    {
+                        let radiance_estimate =
+                            radiance_estimate.to_xyz(&ray.wavelengths, &ray.wavelengths_pdf);
 
-                    film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
+                        // the ray_weight is simply 1 over the probability of the selected sampled wavelength
+                        film_block.add_sample(pixel_pos, ray_weight * radiance_estimate, 1.0);
+                    }
+                    #[cfg(feature = "rgb")]
+                    {
+                        let radiance_estimate = radiance_estimate.to_xyz();
+
+                        // ray_weight is just one for rgb
+                        film_block.add_sample(pixel_pos, ray_weight * radiance_estimate, 1.0);
+                    }
                 }
 
                 if self.render_job.should_stop() {

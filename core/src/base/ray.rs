@@ -37,6 +37,8 @@ pub struct Ray {
     /// Wavelengths associated to the sampled ray
     #[cfg(feature = "spectral")]
     pub wavelengths: SampledWavelengths,
+    #[cfg(feature = "spectral")]
+    pub wavelengths_pdf: super::spectrum::Spectrum,
 }
 
 #[derive(Clone)]
@@ -87,6 +89,7 @@ impl Ray {
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
             max_t: INF,
             wavelengths,
+            wavelengths_pdf: super::spectrum::Spectrum::repeat(1.0),
         }
     }
 

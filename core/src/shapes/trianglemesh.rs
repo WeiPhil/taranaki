@@ -815,6 +815,7 @@ impl Triangle {
                         trimesh.bsdf(),
                         ShapeRef::TriangleMesh(trimesh),
                         ray.wavelengths.clone(),
+                        ray.wavelengths_pdf.clone(),
                     ))
                 }
             } else {

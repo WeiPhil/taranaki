@@ -101,8 +101,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
                     // The eval function takes into account the cosine factor for the geometric term
                     // (the other cosine term is handled in the light hierarchy)
                     let bsdf_eval = its.bsdf.eval(&bsdf_rec);
-
-                    // Todo: add is_zero function from zero trait
+ 
                     if !bsdf_eval.is_zero() {
                         // add the light contribution to the final estimate
                         incident_rad += throughput * emitted_rad * bsdf_eval;
@@ -115,6 +114,11 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
             // Sample a new direction from the bsdf and update the throughput accordingly */
             let mut bsdf_rec = BsdfRecord::from_its(&its);
             let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler);
+
+            #[cfg(feature = "spectral")]{
+                ray.wavelengths_pdf = bsdf_rec.wavelengths_pdfs;
+            }
+
             throughput *= bsdf_value;
 
             // keep track of the relative index of refraction

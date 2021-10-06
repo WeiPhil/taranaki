@@ -108,7 +108,7 @@ impl Thinlens {
 }
 
 impl SensorInterface for Thinlens {
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> Ray {
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Float) {
         // Point on the near plane (at z=0)
         let near_p: Point3f = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
@@ -136,21 +136,27 @@ impl SensorInterface for Thinlens {
         // Additionally sample a point in time in the given shutter open/close time
         #[cfg(not(feature = "spectral"))]
         {
-            Ray::new(
-                self.camera_to_world * point_lens,
-                self.camera_to_world * dir,
-                warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
+            (
+                Ray::new(
+                    self.camera_to_world * point_lens,
+                    self.camera_to_world * dir,
+                    warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
+                ),
+                1.0,
             )
         }
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let sampled_wavelength = Wavelengths::sample_wavelengths(sampler.next());
-            Ray::new(
-                self.camera_to_world * point_lens,
-                self.camera_to_world * dir,
-                warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
-                sampled_wavelength,
+            let (sampled_wavelength, wavelength_weight) = Wavelengths::sample_wavelengths(sampler);
+            (
+                Ray::new(
+                    self.camera_to_world * point_lens,
+                    self.camera_to_world * dir,
+                    warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
+                    sampled_wavelength,
+                ),
+                wavelength_weight,
             )
         }
     }

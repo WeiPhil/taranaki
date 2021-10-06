@@ -154,6 +154,10 @@ impl SamplingIntegratorInterface for PathIntegrator {
             // Get the probability of sampling the direction as a byproduct of the sampling
             let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
 
+            #[cfg(feature = "spectral")]{
+                ray.wavelengths_pdf = bsdf_rec.wavelengths_pdfs;
+            }
+
             if bsdf_value.is_zero() {
                 break;
             }

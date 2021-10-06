@@ -102,6 +102,12 @@ impl BsdfInterface for Sellmeier {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
+        #[cfg(feature="spectral")]{
+            let mut dirac_wavelength_pdf = Spectrum::zero();
+            dirac_wavelength_pdf[0] = 1.0;
+            bsdf_rec.wavelengths_pdfs *= dirac_wavelength_pdf;
+        }
+
         if sampler.next() <= fresnel {
             // sampling a reflection
 
@@ -226,6 +232,12 @@ impl BsdfInterface for Sellmeier {
 
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+
+        #[cfg(feature="spectral")]{
+            let mut dirac_wavelength_pdf = Spectrum::zero();
+            dirac_wavelength_pdf[0] = 1.0;
+            bsdf_rec.wavelengths_pdfs *= dirac_wavelength_pdf;
+        }
 
         if sampler.next() <= fresnel {
             // sampling a reflection
@@ -361,7 +373,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[0])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0),
+                                            .clamp_range(0.0..=Float::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -369,7 +381,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[1])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0),
+                                            .clamp_range(0.0..=Float::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -377,7 +389,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[2])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0),
+                                            .clamp_range(0.0..=Float::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -388,7 +400,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[0])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0),
+                                            .clamp_range(0.0..=Float::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -396,7 +408,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[1])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0),
+                                            .clamp_range(0.0..=Float::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -404,7 +416,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[2])
                                             .speed(0.0005)
-                                            .clamp_range(0.0001..=10.0),
+                                            .clamp_range(0.0..=Float::MAX),
                                     ),
                                     &mut update_parent,
                                 );

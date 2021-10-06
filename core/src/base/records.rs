@@ -73,6 +73,10 @@ pub struct BsdfRecord<'its> {
     #[cfg(feature = "spectral")]
     /// The incident wavelengths at the intersection
     pub wavelengths: SampledWavelengths,
+
+    #[cfg(feature = "spectral")]
+    /// The probability of sampling the current path with the associated wavelengths
+    pub wavelengths_pdfs: Spectrum,
 }
 
 impl<'its> BsdfRecord<'its> {
@@ -99,6 +103,7 @@ impl<'its> BsdfRecord<'its> {
                 sampled_lobe: BsdfLobe::empty(),
                 measure: Measure::SolidAngle,
                 wavelengths: its.wavelengths.clone(),
+                wavelengths_pdfs: its.wavelengths_pdfs.clone(),
             }
         }
     }
@@ -236,6 +241,10 @@ pub struct ItsRecord<'its> {
     #[cfg(feature = "spectral")]
     /// The wavelengths at the intersection
     pub wavelengths: SampledWavelengths,
+
+    #[cfg(feature = "spectral")]
+    /// The probability of sampling the current path with the associated wavelengths
+    pub wavelengths_pdfs: Spectrum,
 }
 
 /// An intersection record filled when tracing against the acceleration datastructure
@@ -280,6 +289,7 @@ impl<'its> ItsRecord<'its> {
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
         wavelengths: SampledWavelengths,
+        wavelengths_pdfs : Spectrum,
     ) -> ItsRecord<'its> {
         ItsRecord {
             wi,
@@ -293,6 +303,7 @@ impl<'its> ItsRecord<'its> {
             bsdf,
             shape,
             wavelengths,
+            wavelengths_pdfs
         }
     }
 

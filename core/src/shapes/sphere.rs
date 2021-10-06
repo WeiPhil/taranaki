@@ -200,6 +200,7 @@ impl ShapeInterface for Sphere {
                         &self.bsdf,
                         ShapeRef::Sphere(&self),
                         ray.wavelengths.clone(),
+                        ray.wavelengths_pdf.clone()
                     ))
                 }
             } else {

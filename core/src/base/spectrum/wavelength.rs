@@ -1,8 +1,9 @@
 use std::ops::{Index, IndexMut};
 
-use statrs::distribution::Continuous;
-
-use crate::base::Float;
+use crate::{
+    base::Float,
+    samplers::{Sampler, SamplerInterface},
+};
 
 use super::{GenericSpectrum, SPECTRUM_SAMPLES};
 
@@ -62,32 +63,21 @@ pub fn wavelength_rotation(hero_wavelength: Float, channel: usize) -> Float {
 }
 
 impl<const N: usize> Wavelengths<N> {
-    /// Samples a herowavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly given a random sample in [0,1)
+    /// Samples a herowavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly with its associated pdf
     /// and deterministically generate additional wavelengths by rotation
-    pub fn sample_wavelengths(sample: Float) -> Wavelengths<N> {
-        use crate::statrs::distribution::ContinuousCDF;
+    pub fn sample_wavelengths(sampler: &mut Sampler) -> (Wavelengths<N>, Float) {
+        let selected_wavelength = WAVELENGTH_RANGE * sampler.next() + MIN_WAVELENGTH;
 
-        let beta_dist = statrs::distribution::Beta::new(1.0, 3.0).unwrap();
-        let sample = beta_dist.inverse_cdf(sample.into()) as Float;
-        let hero_wavelength = WAVELENGTH_RANGE * sample + MIN_WAVELENGTH;
-
-        let mut sampled = GenericSpectrum::from(hero_wavelength);
+        let mut sampled = GenericSpectrum::from(selected_wavelength);
         for channel in 1..SPECTRUM_SAMPLES {
-            sampled[channel] = wavelength_rotation(hero_wavelength, channel)
+            sampled[channel] = wavelength_rotation(selected_wavelength, channel)
         }
 
-        Wavelengths(sampled)
+        (Wavelengths(sampled), 1.0)
     }
 
-    pub fn hero_wavelength_pdf(&self) -> Float {
-        let beta_dist = statrs::distribution::Beta::new(1.0, 3.0).unwrap();
-
-        let sample = (self[0] - MIN_WAVELENGTH) / WAVELENGTH_RANGE;
-
-        beta_dist.pdf(sample.into()) as Float
-    }
-
-    pub fn pdf_wavelengths(&self) -> Float {
-        todo!()
+    /// Probability distribution of sampling the given wavelength
+    pub fn pdf_wavelengths(&self, _wavelengths: Wavelengths<N>) -> Float {
+        1.0
     }
 }
