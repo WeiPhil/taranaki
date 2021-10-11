@@ -14,6 +14,8 @@ use crate::base::Float;
 */
 pub const CIE_WAVELENGTH_MIN: f64 = 360.0;
 pub const CIE_WAVELENGTH_MAX: f64 = 830.0;
+pub const CIE_WAVELENGTH_RANGE: f64 = CIE_WAVELENGTH_MAX - CIE_WAVELENGTH_MIN;
+pub const CIE_WAVELENGTH_RANGE_INV: f64 = 1.0 / CIE_WAVELENGTH_RANGE;
 pub const CIE_SAMPLES: usize = 95;
 pub const CIE_Y_NORMALISATION: Float = 1.0 / 106.7502593994140625;
 
@@ -102,7 +104,7 @@ pub const CIE_Z: [f64;CIE_SAMPLES] = [
 
 pub fn cie_lerp(data: &[f64], mut x: f64) -> Float {
     x -= CIE_WAVELENGTH_MIN as f64;
-    x *= (CIE_SAMPLES - 1) as f64 / (CIE_WAVELENGTH_MAX - CIE_WAVELENGTH_MIN) as f64;
+    x *= (CIE_SAMPLES - 1) as f64 * CIE_WAVELENGTH_RANGE_INV;
     let offset = (x as i32).clamp(0, (CIE_SAMPLES - 2) as i32);
     let weight = x - offset as f64;
     let offset = offset as usize;

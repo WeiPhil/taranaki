@@ -22,16 +22,24 @@ use self::rgb::RgbSpectrumType;
 #[cfg(feature = "spectral")]
 use self::smits::smits_uplift;
 
-pub use self::wavelength::{SampledWavelengths, Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH};
+pub use self::wavelength::{
+    SampledWavelengths, Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH, WAVELENGTH_RANGE,
+};
 
 pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 4 };
 pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
 
 pub type Spectrum = GenericSpectrum<SPECTRUM_SAMPLES>;
-pub type WeightedSpectrum = (
-    GenericSpectrum<SPECTRUM_SAMPLES>,
-    GenericSpectrum<SPECTRUM_SAMPLES>,
-);
+
+#[cfg(feature = "spectral")]
+/// Spectral rendering introduces wavelength dependencies that some BSDFs might
+/// leverage for improved sampling. A SpectralPdf represents the pdf of each channel separately.
+pub type SpectralPdf = GenericSpectrum<SPECTRUM_SAMPLES>;
+
+#[cfg(feature = "rgb")]
+/// For rgb rendering the spectral pdf is always the same for every channel
+/// and can therefore be represented solely as a Float  
+pub type SpectralPdf = Float;
 
 /// Implementation of different conversion to and from a spectrum
 #[cfg(feature = "rgb")]
@@ -99,40 +107,33 @@ impl Spectrum {
         smits_uplift(rgb, wavelengths, spectrum_type)
     }
 
-    pub fn to_xyz(self, wavelengths: &SampledWavelengths, wavelengths_pdf: &Spectrum) -> Color3f {
+    pub fn to_xyz(self, wavelengths: &SampledWavelengths) -> Color3f {
         // Compute a Riemann sum
         let mut xyz = Color3f::zeros();
         for i in 0..SPECTRUM_SAMPLES {
-            xyz.x +=
-                self[i] * wavelengths_pdf[i] * cie_lerp(&CIE_X, wavelengths[i] as f64) as Float;
-            xyz.y +=
-                self[i] * wavelengths_pdf[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
-            xyz.z +=
-                self[i] * wavelengths_pdf[i] * cie_lerp(&CIE_Z, wavelengths[i] as f64) as Float;
-        }
-
-        let pdf_sum: Float = wavelengths_pdf.into_iter().sum();
-
-        if pdf_sum == 0.0 {
-            return Color3f::zeros();
+            xyz.x += self[i] * cie_lerp(&CIE_X, wavelengths[i] as f64);
+            xyz.y += self[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64);
+            xyz.z += self[i] * cie_lerp(&CIE_Z, wavelengths[i] as f64);
         }
 
         // We rescale by the inverse of the integrated luminance Y to ensure that
         // a unit-valued spectrum integrates to unit luminance
-        xyz *= (MAX_WAVELENGTH - MIN_WAVELENGTH) as Float * CIE_Y_NORMALISATION * (1.0 / pdf_sum);
+        xyz *= WAVELENGTH_RANGE * CIE_Y_NORMALISATION;
 
         xyz
     }
 
-    pub fn to_rgb(self, wavelengths: &SampledWavelengths, wavelengths_pdf: &Spectrum) -> Color3f {
-        color::xyz_to_rgb(&self.to_xyz(wavelengths, wavelengths_pdf))
+    pub fn to_rgb(self, wavelengths: &SampledWavelengths) -> Color3f {
+        color::xyz_to_rgb(&self.to_xyz(wavelengths))
     }
 
     pub fn to_luminance(self, wavelengths: &SampledWavelengths) -> Float {
         let mut y = 0.0;
-        for (i, value) in self.0.iter().enumerate() {
-            y += value * cie_lerp(&CIE_Y, wavelengths[i] as f64) as Float;
+        for i in 0..SPECTRUM_SAMPLES {
+            y += self[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64);
         }
+        y *= WAVELENGTH_RANGE * CIE_Y_NORMALISATION * INV_SPECTRUM_SAMPLES;
+
         y
     }
 }
@@ -163,6 +164,21 @@ impl<'a, const N: usize> IntoIterator for &'a mut GenericSpectrum<N> {
 }
 
 impl<const N: usize> GenericSpectrum<N> {
+    /// Creates a GenericSpecturm with only the first component non-zero, this is
+    /// equivalent to GenericSpectrum<N>::single(value,0)
+    #[inline(always)]
+    pub fn first(value: Float) -> GenericSpectrum<N> {
+        GenericSpectrum::single(value, 0)
+    }
+
+    /// Creates a GenericSpectrum with only the i'th channel set to a value and the rest set to 0
+    #[inline(always)]
+    pub fn single(value: Float, channel: usize) -> GenericSpectrum<N> {
+        let mut single = GenericSpectrum::zero();
+        single[channel] = value;
+        single
+    }
+
     pub fn from_slice(slice: &[Float]) -> GenericSpectrum<N> {
         GenericSpectrum(SVector::from_fn(|i, _| slice[i]))
     }
@@ -173,6 +189,10 @@ impl<const N: usize> GenericSpectrum<N> {
 
     pub fn repeat(value: Float) -> GenericSpectrum<N> {
         GenericSpectrum(SVector::repeat(value))
+    }
+
+    pub fn sum(&self) -> Float {
+        self.0.sum()
     }
 
     pub fn sqrt(&self) -> GenericSpectrum<N> {

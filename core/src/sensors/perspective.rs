@@ -13,7 +13,7 @@ use crate::{
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::{base::spectrum::Wavelengths, samplers::SamplerInterface};
 
 #[derive(Clone)]
 pub struct Perspective {
@@ -109,15 +109,16 @@ impl SensorInterface for Perspective {
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let (sampled_wavelength, ray_weight) = Wavelengths::sample_wavelengths(sampler);
+            let (sampled_wavelengths, wavelength_pdf) = Wavelengths::sample(sampler.next());
             (
                 Ray::new(
                     self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
                     self.camera_to_world * near_p.coords.normalize(),
                     0.0,
-                    sampled_wavelength,
+                    sampled_wavelengths,
+                    wavelength_pdf,
                 ),
-                ray_weight,
+                1.0 / wavelength_pdf,
             )
         }
     }

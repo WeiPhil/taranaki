@@ -34,11 +34,12 @@ pub struct Ray {
     pub max_t: Float,
     /// Ray time
     pub time: Float,
-    /// Wavelengths associated to the sampled ray
     #[cfg(feature = "spectral")]
+    /// Wavelengths associated with the sampled ray
     pub wavelengths: SampledWavelengths,
     #[cfg(feature = "spectral")]
-    pub wavelengths_pdf: super::spectrum::Spectrum,
+    /// Probability of the selected wavelength to be sampled
+    pub wavelength_pdf: Float,
 }
 
 #[derive(Clone)]
@@ -79,6 +80,7 @@ impl Ray {
         dir: Vector3f,
         time: Float,
         wavelengths: SampledWavelengths,
+        wavelength_pdf: Float,
     ) -> Ray {
         // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
@@ -89,7 +91,7 @@ impl Ray {
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
             max_t: INF,
             wavelengths,
-            wavelengths_pdf: super::spectrum::Spectrum::repeat(1.0),
+            wavelength_pdf,
         }
     }
 

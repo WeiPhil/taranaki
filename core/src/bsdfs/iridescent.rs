@@ -6,7 +6,7 @@ use crate::{
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::reflect,
-        spectrum::{Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         Float, PI,
     },
     gen_struct_config,
@@ -218,6 +218,7 @@ impl BsdfInterface for Iridescent {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
+            bsdf_rec.measure = Measure::Dirac;
 
             self.airy_reflectance(&bsdf_rec)
         }
@@ -240,7 +241,7 @@ impl BsdfInterface for Iridescent {
         }
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         let wo = &bsdf_rec
             .wo
             .expect("Cannot evaluate the record for an unkown outgoing direction");
@@ -251,9 +252,9 @@ impl BsdfInterface for Iridescent {
             || Frame::cos_theta(wo) <= 0.0
             || (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3
         {
-            0.0
+            SpectralPdf::zero()
         } else {
-            1.0
+            SpectralPdf::from(1.0)
         }
     }
 
@@ -261,15 +262,16 @@ impl BsdfInterface for Iridescent {
         &self,
         bsdf_rec: &mut BsdfRecord,
         _sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            (Spectrum::zero(), 0.0)
+            (Spectrum::zero(), SpectralPdf::zero())
         } else {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
-            (self.airy_reflectance(&bsdf_rec), 1.0)
+            bsdf_rec.measure = Measure::Dirac;
+            (self.airy_reflectance(&bsdf_rec), SpectralPdf::from(1.0))
         }
     }
 

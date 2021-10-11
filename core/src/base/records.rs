@@ -11,7 +11,8 @@ use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use super::spectrum::SampledWavelengths;
-use super::spectrum::Spectrum;
+use super::spectrum::{SpectralPdf, Spectrum, Zero};
+
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
 pub enum Measure {
@@ -73,10 +74,6 @@ pub struct BsdfRecord<'its> {
     #[cfg(feature = "spectral")]
     /// The incident wavelengths at the intersection
     pub wavelengths: SampledWavelengths,
-
-    #[cfg(feature = "spectral")]
-    /// The probability of sampling the current path with the associated wavelengths
-    pub wavelengths_pdfs: Spectrum,
 }
 
 impl<'its> BsdfRecord<'its> {
@@ -103,7 +100,6 @@ impl<'its> BsdfRecord<'its> {
                 sampled_lobe: BsdfLobe::empty(),
                 measure: Measure::SolidAngle,
                 wavelengths: its.wavelengths.clone(),
-                wavelengths_pdfs: its.wavelengths_pdfs.clone(),
             }
         }
     }
@@ -241,10 +237,6 @@ pub struct ItsRecord<'its> {
     #[cfg(feature = "spectral")]
     /// The wavelengths at the intersection
     pub wavelengths: SampledWavelengths,
-
-    #[cfg(feature = "spectral")]
-    /// The probability of sampling the current path with the associated wavelengths
-    pub wavelengths_pdfs: Spectrum,
 }
 
 /// An intersection record filled when tracing against the acceleration datastructure
@@ -289,7 +281,6 @@ impl<'its> ItsRecord<'its> {
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
         wavelengths: SampledWavelengths,
-        wavelengths_pdfs : Spectrum,
     ) -> ItsRecord<'its> {
         ItsRecord {
             wi,
@@ -303,7 +294,6 @@ impl<'its> ItsRecord<'its> {
             bsdf,
             shape,
             wavelengths,
-            wavelengths_pdfs
         }
     }
 
@@ -353,6 +343,7 @@ pub struct PositionRecord {
     /// Normal on the shape in world coordinates
     pub n: Normal3f,
     /// Probability of sampling the returned position (invalid if measure = Measure::Unknown)
+    /// TODO : Allow spectrally varying
     pub pdf: Float,
     /// The associated pdf measure
     pub measure: Measure,
@@ -426,7 +417,7 @@ pub struct DirectLightRecord<'its> {
     pub dist: Option<Float>,
 
     /// Probability of sampling that direct light contribution (0 by default)
-    pub pdf: Float,
+    pub pdf: SpectralPdf,
 
     /// An optional pointer to the underlying emitter
     pub emitter: Option<&'its Emitter>,
@@ -457,7 +448,7 @@ impl<'its> DirectLightRecord<'its> {
             emit_pos_rec: None,
             dir: None,
             dist: None,
-            pdf: 0.0,
+            pdf: SpectralPdf::zero(),
             emitter: None,
         }
     }

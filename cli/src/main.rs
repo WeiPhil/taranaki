@@ -55,13 +55,14 @@ fn main() {
     let mut last_processed = 0;
     let mut processed = 0;
     loop {
-        processed =
-            if let Ok(ProgressData::EndBlock(spp)) = active_render_job.progress_receiver().recv() {
-                processed += spp;
-                processed
-            } else {
-                processed
-            };
+        processed = if let Ok(ProgressData::EndBlock((spp, _))) =
+            active_render_job.progress_receiver().recv()
+        {
+            processed += spp;
+            processed
+        } else {
+            processed
+        };
         increment = processed - last_processed;
         last_processed = processed;
         pb.inc(increment as u64);

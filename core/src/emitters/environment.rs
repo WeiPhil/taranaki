@@ -10,7 +10,7 @@ use crate::{
         mipmap::Mipmap,
         ray::Ray,
         records::Measure,
-        spectrum::{Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
         warp, INV_2PI, INV_PI, PI,
@@ -163,15 +163,15 @@ impl EmitterInterface for Environment {
         // g(u,v)  = (PI * sampled_pos.y, 2*PI * sampled_pos.x) = (theta,phi) -> det|J| = 2*PI^2
         // then teh  spherical to cartesian det|J| = sin_theta
         if pdf != 0.0 && sin_theta != 0.0 {
-            rec.pdf = pdf / (2.0 * PI * PI * sin_theta);
+            rec.pdf = SpectralPdf::from(pdf / (2.0 * PI * PI * sin_theta));
             eval_emit / rec.pdf
         } else {
-            rec.pdf = 0.0;
+            rec.pdf = SpectralPdf::zero();
             Spectrum::zero()
         }
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord, _scene: &Scene) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord, _scene: &Scene) -> SpectralPdf {
         debug_assert_eq!(rec.measure, Measure::SolidAngle);
         let dir = self.world_to_env * rec.dir.unwrap();
         // Compute theta and phi in spherical coordinates from
@@ -187,9 +187,9 @@ impl EmitterInterface for Environment {
 
         let sin_theta = theta.sin();
         if pdf != 0.0 && sin_theta != 0.0 {
-            pdf / (2.0 * PI * PI * sin_theta)
+            SpectralPdf::from(pdf / (2.0 * PI * PI * sin_theta))
         } else {
-            0.0
+            SpectralPdf::zero()
         }
     }
 
@@ -204,10 +204,10 @@ impl EmitterInterface for Environment {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
         pos_sample.measure = Measure::SolidAngle;
-        pos_sample.pdf
+        SpectralPdf::from(pos_sample.pdf)
     }
 
     fn is_environment(&self) -> bool {

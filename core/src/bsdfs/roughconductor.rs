@@ -12,9 +12,8 @@ use crate::{
         microfacet::MicrofacetDistributionInterface,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::{fresnel_complex_exact, reflect_around},
-        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
         vector::*,
-        Float,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -148,7 +147,7 @@ impl BsdfInterface for RoughConductor {
         f * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         let wo = &bsdf_rec
             .wo
             .expect("Cannot evaluate the record for an unkown outgoing direction");
@@ -157,7 +156,7 @@ impl BsdfInterface for RoughConductor {
             || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
             || Frame::cos_theta(wo) <= 0.0
         {
-            return 0.0;
+            return SpectralPdf::zero();
         }
         let m = (bsdf_rec.wi + wo).normalize();
 
@@ -165,21 +164,21 @@ impl BsdfInterface for RoughConductor {
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
 
         if d == 0.0 {
-            return 0.0;
+            return SpectralPdf::zero();
         }
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-        d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
+        SpectralPdf::from(d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
     }
 
     fn sample_and_pdf(
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         bsdf_rec.eta = 1.0;
@@ -189,13 +188,13 @@ impl BsdfInterface for RoughConductor {
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         // Reflected incident direction about m
         let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
         if Frame::cos_theta(&wo) <= 0.0 {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         bsdf_rec.wo = Some(wo);
@@ -210,11 +209,11 @@ impl BsdfInterface for RoughConductor {
         let d = self.micro_dist.eval(&m);
 
         if d == 0.0 {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-        let pdf = d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi));
+        let pdf = SpectralPdf::from(d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
 
         (f * g1, pdf)
     }

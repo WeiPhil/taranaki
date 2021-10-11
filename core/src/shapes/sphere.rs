@@ -1,5 +1,6 @@
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
+use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::mediums::{Medium, MediumConfig};
 use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
@@ -200,7 +201,6 @@ impl ShapeInterface for Sphere {
                         &self.bsdf,
                         ShapeRef::Sphere(&self),
                         ray.wavelengths.clone(),
-                        ray.wavelengths_pdf.clone()
                     ))
                 }
             } else {
@@ -334,7 +334,7 @@ impl ShapeInterface for Sphere {
         };
         emit_pos_rec.pdf *= measure_factor;
 
-        rec.pdf = emit_pos_rec.pdf;
+        rec.pdf = SpectralPdf::from(emit_pos_rec.pdf);
         rec.emit_pos_rec = Some(emit_pos_rec);
         rec.measure = Measure::SolidAngle;
     }

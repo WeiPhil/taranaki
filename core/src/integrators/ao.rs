@@ -32,7 +32,7 @@ impl SamplingIntegratorInterface for AmbientOcclusionIntegrator {
                 INF,
             );
             if !scene.shadow_ray_intersect(&shadow_ray) {
-                return Spectrum::repeat(1.0);
+                return Spectrum::from(1.0);
             }
         }
         Spectrum::zero()

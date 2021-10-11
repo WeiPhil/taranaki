@@ -35,14 +35,10 @@ pub enum RenderError {
     Interrupted,
 }
 
-#[cfg(feature = "gui")]
 pub enum ProgressData {
+    #[cfg(feature = "gui")]
     StartBlock((Bbox2i, ThreadId)),
     EndBlock((usize, ThreadId)),
-}
-#[cfg(not(feature = "gui"))]
-pub enum ProgressData {
-    EndBlock(usize),
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui
@@ -157,8 +153,7 @@ impl Renderer {
 
                     #[cfg(feature = "spectral")]
                     {
-                        let radiance_estimate =
-                            radiance_estimate.to_xyz(&ray.wavelengths, &ray.wavelengths_pdf);
+                        let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
 
                         // the ray_weight is simply 1 over the probability of the selected sampled wavelength
                         film_block.add_sample(pixel_pos, ray_weight * radiance_estimate, 1.0);

@@ -8,6 +8,7 @@ use crate::{
         ray::RAY_EPSILON,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, Measure, PositionRecord},
+        spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
@@ -597,7 +598,7 @@ impl ShapeInterface for TriangleMesh {
         };
         emit_pos_rec.pdf *= measure_factor;
 
-        rec.pdf = emit_pos_rec.pdf;
+        rec.pdf = SpectralPdf::from(emit_pos_rec.pdf);
         rec.emit_pos_rec = Some(emit_pos_rec);
         rec.measure = Measure::SolidAngle;
     }
@@ -815,7 +816,6 @@ impl Triangle {
                         trimesh.bsdf(),
                         ShapeRef::TriangleMesh(trimesh),
                         ray.wavelengths.clone(),
-                        ray.wavelengths_pdf.clone(),
                     ))
                 }
             } else {

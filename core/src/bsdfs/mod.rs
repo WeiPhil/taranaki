@@ -20,8 +20,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         configparsing::{Configurable, TnkiConfigId},
-        spectrum::Spectrum,
-        Float,
+        spectrum::{SpectralPdf, Spectrum},
     },
     gen_enum_config,
     samplers::Sampler,
@@ -77,14 +76,17 @@ pub trait BsdfInterface {
     /**     
      *  Returns the probability density function value for the sampled outgoing direction.
      */
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float;
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf;
 
     /**     
      *  Samples a direction from the BSDF and returns the pdf as a byproduct.
      *  This is usefull when doing multiple importance sampling
      */
-    fn sample_and_pdf(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler)
-        -> (Spectrum, Float);
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf);
 
     /**     
      *  Returns the samplable components of this BSDF, usefull e.g to avoid sampling the

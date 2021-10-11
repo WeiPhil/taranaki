@@ -2,7 +2,7 @@ use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
     base::{
-        spectrum::{Spectrum, Zero},
+        spectrum::{wavelength::spectral_weight, SpectralPdf, Spectrum, Zero},
         Float, Int,
     },
     bsdfs::BsdfInterface,
@@ -50,20 +50,39 @@ const MIS_WEIGHTING: MisWeighting = MisWeighting::PowerHeuristic;
  *  pdf of the sampled technique while the second argument is the pdf
  *  with which the other technique would hypothetically sampled that event
 */
-fn mis_weight(pdf_sampled: Float, pdf_other: Float) -> Float {
-    match MIS_WEIGHTING {
-        MisWeighting::BalanceHeuristic => pdf_sampled / (pdf_sampled + pdf_other),
-        MisWeighting::PowerHeuristic => {
-            let pdf_sampled_sqr = pdf_sampled * pdf_sampled;
-            let pdf_other_sqr = pdf_other * pdf_other;
-            pdf_sampled_sqr / (pdf_sampled_sqr + pdf_other_sqr)
+fn mis_weight(pdf_sampled: SpectralPdf, pdf_other: SpectralPdf) -> Float {
+    #[cfg(feature = "spectral")]
+    {
+        let pdf_sampled = pdf_sampled[0];
+        let pdf_other = pdf_other[0];
+        match MIS_WEIGHTING {
+            MisWeighting::BalanceHeuristic => pdf_sampled / (pdf_sampled + pdf_other),
+            MisWeighting::PowerHeuristic => {
+                let pdf_sampled_sqr = pdf_sampled * pdf_sampled;
+                let pdf_other_sqr = pdf_other * pdf_other;
+                pdf_sampled_sqr / (pdf_sampled_sqr + pdf_other_sqr)
+            }
+        }
+    }
+    #[cfg(feature = "rgb")]
+    {
+        match MIS_WEIGHTING {
+            MisWeighting::BalanceHeuristic => pdf_sampled / (pdf_sampled + pdf_other),
+            MisWeighting::PowerHeuristic => {
+                let pdf_sampled_sqr = pdf_sampled * pdf_sampled;
+                let pdf_other_sqr = pdf_other * pdf_other;
+                pdf_sampled_sqr / (pdf_sampled_sqr + pdf_other_sqr)
+            }
         }
     }
 }
 
 impl SamplingIntegratorInterface for PathIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
-        let mut throughput = Spectrum::repeat(1.0);
+        let mut throughput = Spectrum::from(1.0);
+        // The product of the wavelenght_dependent probabilities along a path
+        // This is simply 1 for rgb renderers
+        let mut spectral_pdf = SpectralPdf::from(1.0);
 
         // Total incident radiance at the camera
         let mut incident_rad = Spectrum::zero();
@@ -80,7 +99,8 @@ impl SamplingIntegratorInterface for PathIntegrator {
             if next_its.is_none() {
                 if depth == 1 {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
-                        incident_rad += throughput * emitter_value;
+                        incident_rad +=
+                            spectral_weight(&spectral_pdf, &ray) * throughput * emitter_value;
                     }
                 }
                 break;
@@ -93,7 +113,9 @@ impl SamplingIntegratorInterface for PathIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += throughput * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad += spectral_weight(&spectral_pdf, &ray)
+                        * throughput
+                        * emitter.eval(&emit_pos_rec, ray);
                 }
             }
 
@@ -132,17 +154,21 @@ impl SamplingIntegratorInterface for PathIntegrator {
                         let bsdf_pdf = if direct_light_rec.measure == Measure::SolidAngle {
                             its.bsdf.pdf(&bsdf_rec)
                         } else {
-                            0.0
+                            SpectralPdf::zero()
                         };
 
                         // Get the probability that this direction was sampled
                         let emitter_pdf = direct_light_rec.pdf;
 
+                        // The spectral weight does not include the current bsdf, we have to include it for
+                        // an unbiased estimate of the direct light.
+                        let spectrum_weight = spectral_weight(&(spectral_pdf * bsdf_pdf), &ray);
+
+                        let mis_weight = mis_weight(emitter_pdf, bsdf_pdf);
+
                         // add the MIS weightted light contribution to the final estimate
-                        incident_rad += mis_weight(emitter_pdf, bsdf_pdf)
-                            * throughput
-                            * emitted_rad
-                            * bsdf_eval;
+                        incident_rad +=
+                            spectrum_weight * mis_weight * throughput * emitted_rad * bsdf_eval;
                     }
                 }
             }
@@ -154,13 +180,12 @@ impl SamplingIntegratorInterface for PathIntegrator {
             // Get the probability of sampling the direction as a byproduct of the sampling
             let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
 
-            #[cfg(feature = "spectral")]{
-                ray.wavelengths_pdf = bsdf_rec.wavelengths_pdfs;
-            }
-
             if bsdf_value.is_zero() {
                 break;
             }
+
+            // Update the spectral pdfs' product (relevant for spectral only)
+            spectral_pdf *= bsdf_pdf;
 
             // Update the throughput of the ray
             throughput *= bsdf_value;
@@ -207,12 +232,15 @@ impl SamplingIntegratorInterface for PathIntegrator {
             if !emitter_value.is_zero() {
                 // The probability of sampling a dirac distribution using light sampling is 0
                 let emitter_pdf = if !(bsdf_rec.sampled_lobe & (BsdfLobe::DIRAC)).is_empty() {
-                    0.0
+                    SpectralPdf::zero()
                 } else {
                     scene.lighthierarchy.pdf_direct(&direct_light_rec, scene)
                 };
+
                 let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
-                incident_rad += mis_weight * throughput * emitter_value;
+                let spectral_weight = spectral_weight(&spectral_pdf, &ray);
+
+                incident_rad += spectral_weight * mis_weight * throughput * emitter_value;
             }
 
             /*

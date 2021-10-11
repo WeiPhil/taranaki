@@ -1,7 +1,7 @@
 use crate::{
     base::ray::Ray,
     base::records::{BsdfRecord, PositionRecord},
-    base::spectrum::{Spectrum, Zero},
+    base::spectrum::{wavelength::spectral_weight, SpectralPdf, Spectrum, Zero},
     base::Int,
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
@@ -36,7 +36,10 @@ impl PathBsdfIntegrator {
 
 impl SamplingIntegratorInterface for PathBsdfIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
-        let mut throughput = Spectrum::repeat(1.0);
+        let mut throughput = Spectrum::from(1.0);
+        // The product of the wavelenght_dependent probabilities along a path
+        // This is simply 1 for rgb renderers
+        let mut spectral_pdf = SpectralPdf::from(1.0);
         let mut depth = 1;
         let mut incident_rad = Spectrum::zero();
         // We keep track of the relative index of refraction of the path
@@ -47,26 +50,30 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                 if let Some(emitter) = its.shape.emitter(scene) {
                     // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += throughput * emitter.eval(&emit_pos_rec, ray);
+
+                    incident_rad += spectral_weight(&spectral_pdf, &ray)
+                        * throughput
+                        * emitter.eval(&emit_pos_rec, ray);
                 }
 
                 if depth >= self.max_depth && self.max_depth >= 0 {
                     break;
                 }
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
-                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler);
-                
-                #[cfg(feature = "spectral")]{
-                    ray.wavelengths_pdf = bsdf_rec.wavelengths_pdfs;
-                }
+                let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
 
                 if bsdf_value.is_zero() {
                     break;
                 }
+
                 // if an outgoing direction was successfully sampled
                 if let Some(wo) = bsdf_rec.wo {
                     ray.update_with(its.pos, its.sh_frame.to_world(&wo), true);
                 }
+
+                // Update the spectral pdfs' product (relevant for spectral only)
+                spectral_pdf *= bsdf_pdf;
+
                 throughput *= bsdf_value;
                 // keep track of the relative index of refraction
                 eta *= bsdf_rec.eta;
@@ -85,7 +92,7 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                 depth += 1;
             } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                 // If no intersection was found we might still hit an environment map
-                incident_rad += throughput * emitter_value;
+                incident_rad += spectral_weight(&spectral_pdf, &ray) * throughput * emitter_value;
                 break;
             } else {
                 break;

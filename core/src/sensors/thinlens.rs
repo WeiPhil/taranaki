@@ -148,15 +148,16 @@ impl SensorInterface for Thinlens {
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let (sampled_wavelength, wavelength_weight) = Wavelengths::sample_wavelengths(sampler);
+            let (sampled_wavelength, wavelength_pdf) = Wavelengths::sample(sampler.next());
             (
                 Ray::new(
                     self.camera_to_world * point_lens,
                     self.camera_to_world * dir,
                     warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
                     sampled_wavelength,
+                    wavelength_pdf,
                 ),
-                wavelength_weight,
+                1.0 / wavelength_pdf,
             )
         }
     }

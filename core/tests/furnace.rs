@@ -1,6 +1,5 @@
 extern crate hypothesis;
 
-
 #[cfg(feature = "rgb")]
 #[cfg(test)]
 mod furnace {
@@ -37,7 +36,7 @@ mod furnace {
         for _ in 0..sample_count {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-            let mut ray = scene
+            let (mut ray, _) = scene
                 .sensor
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
@@ -74,7 +73,7 @@ mod furnace {
         for _ in 0..sample_count {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-            let mut ray = scene
+            let (mut ray, _) = scene
                 .sensor
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
@@ -111,7 +110,7 @@ mod furnace {
         for _ in 0..sample_count {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-            let mut ray = scene
+            let (mut ray, _) = scene
                 .sensor
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
@@ -148,7 +147,7 @@ mod furnace {
         for _ in 0..sample_count {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
-            let mut ray = scene
+            let (mut ray, _) = scene
                 .sensor
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 

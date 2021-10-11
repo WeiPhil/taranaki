@@ -95,17 +95,17 @@ pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Spectrum, kappa: &Spectru
     let eta_sqr = eta * eta;
     let kappa_sqr = kappa * kappa;
 
-    let t0: Spectrum = eta_sqr - kappa_sqr - Spectrum::repeat(sin_theta_i_sqr);
+    let t0: Spectrum = eta_sqr - kappa_sqr - Spectrum::from(sin_theta_i_sqr);
     let a_sqr_plus_b_sqr: Spectrum = (t0 * t0 + 4.0 * eta_sqr * kappa_sqr).sqrt();
 
-    let t1: Spectrum = a_sqr_plus_b_sqr + Spectrum::repeat(cos_theta_i_sqr);
+    let t1: Spectrum = a_sqr_plus_b_sqr + Spectrum::from(cos_theta_i_sqr);
     let a: Spectrum = (0.5 * (a_sqr_plus_b_sqr + t0)).sqrt();
     let t2: Spectrum = 2.0 * a * cos_theta_i;
     // The reflectance for s-polarized (German - senkrecht) light
     let rs: Spectrum = (t1 - t2) / (t1 + t2);
 
     let t3: Spectrum =
-        cos_theta_i_sqr * a_sqr_plus_b_sqr + Spectrum::repeat(sin_theta_i_sqr * sin_theta_i_sqr);
+        cos_theta_i_sqr * a_sqr_plus_b_sqr + Spectrum::from(sin_theta_i_sqr * sin_theta_i_sqr);
     let t4: Spectrum = t2 * sin_theta_i_sqr;
     // The reflectance for p-polarized (parallel) light
     let rp: Spectrum = (rs * (t3 - t4)) / (t3 + t4);
