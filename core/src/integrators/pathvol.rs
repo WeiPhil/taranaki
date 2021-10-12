@@ -334,7 +334,8 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                         phase_function.sample_and_pdf(&mut phase_rec, sampler);
 
                     // We assume non-wavelength dependent phase-function for now
-                    spectral_pdf *= 1.0; //SpectralPdf::from(phase_pdf);
+                    // TODO: handle close to 0 pdfs for very long path
+                    spectral_pdf *= SpectralPdf::from(phase_pdf);
                     throughput *= phase_value;
 
                     ray.update_with(medium_rec.pos, phase_rec.wo.unwrap(), true);
@@ -351,7 +352,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                                 medium_entry_its.as_ref().unwrap(),
                             );
 
-                            let spectral_weight = spectral_weight(&(spectral_pdf), &ray);
+                            let spectral_weight = spectral_weight(&spectral_pdf, &ray);
 
                             incident_rad += spectral_weight
                                 * transmittance

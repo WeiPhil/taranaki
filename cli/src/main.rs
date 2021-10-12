@@ -15,7 +15,11 @@ fn main() {
 
     logger::init();
 
-    info!("Running in CLI mode");
+    if cfg!(feature = "rgb") {
+        info!("Running in CLI mode (Rgb)");
+    } else {
+        info!("Running in CLI mode (Spectral)");
+    }
 
     if !render_job.scene().valid() {
         error!("At least one emitter and shape need to be present in the scene!");
