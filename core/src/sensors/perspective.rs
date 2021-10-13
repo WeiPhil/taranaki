@@ -2,6 +2,7 @@ use super::SensorInterface;
 use crate::{
     base::{
         ray::Ray,
+        spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
         Float,
@@ -13,7 +14,7 @@ use crate::{
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
-use crate::{base::spectrum::Wavelengths, samplers::SamplerInterface};
+use crate::{base::spectrum::SampledWavelengths, samplers::SamplerInterface};
 
 #[derive(Clone)]
 pub struct Perspective {
@@ -90,7 +91,7 @@ impl Perspective {
 impl SensorInterface for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
     #[allow(unused_variables)]
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Float) {
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum) {
         let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
         // Create a new ray at passing through the near_p point on the plane
@@ -103,13 +104,14 @@ impl SensorInterface for Perspective {
                     self.camera_to_world * near_p.coords.normalize(),
                     0.0,
                 ),
-                1.0,
+                Spectrum::from(1.0),
             )
         }
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let (sampled_wavelengths, wavelength_pdf) = Wavelengths::sample(sampler.next());
+            let (sampled_wavelengths, wavelength_pdf, weight) =
+                SampledWavelengths::sample_spectrum(sampler.next());
             (
                 Ray::new(
                     self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
@@ -118,7 +120,7 @@ impl SensorInterface for Perspective {
                     sampled_wavelengths,
                     wavelength_pdf,
                 ),
-                1.0 / wavelength_pdf,
+                weight,
             )
         }
     }

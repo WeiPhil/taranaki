@@ -47,7 +47,7 @@ pub trait MediumInterface {
     /// Returns a mutable reference to the phase function associated with this medium
     fn phase_function_mut(&mut self) -> &mut PhaseFunction;
 
-    /// Samples the next medium interaction or return the weigthed transmittance of the
+    /// Samples the next medium interaction or return the weighted transmittance of the
     /// next surface point
     fn sample_distance(
         &self,

@@ -5,7 +5,7 @@ pub use perspective::*;
 pub use thinlens::*;
 
 use crate::base::configparsing::{Configurable, TnkiConfigId};
-use crate::base::Float;
+use crate::base::spectrum::Spectrum;
 use crate::{base::ray::Ray, samplers::Sampler};
 use crate::{base::vector::Point2f, film::Film, gen_enum_config};
 
@@ -25,7 +25,7 @@ gen_enum_config!(SensorConfig for Sensor, {
 #[enum_dispatch]
 pub trait SensorInterface {
     /// Samples a ray from the sensor
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Float);
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum);
 
     /// Returns an reference to the sensor's film
     fn film(&self) -> &Film;

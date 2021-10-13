@@ -118,7 +118,7 @@ impl Spectrum {
 
         // We rescale by the inverse of the integrated luminance Y to ensure that
         // a unit-valued spectrum integrates to unit luminance
-        xyz *= WAVELENGTH_RANGE * CIE_Y_NORMALISATION;
+        xyz *= CIE_Y_NORMALISATION;
 
         xyz
     }
@@ -132,7 +132,7 @@ impl Spectrum {
         for i in 0..SPECTRUM_SAMPLES {
             y += self[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64);
         }
-        y *= WAVELENGTH_RANGE * CIE_Y_NORMALISATION * INV_SPECTRUM_SAMPLES;
+        y *= CIE_Y_NORMALISATION;
 
         y
     }
@@ -213,6 +213,26 @@ impl<const N: usize> GenericSpectrum<N> {
 
     pub fn tan(&self) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(Float::tan))
+    }
+
+    pub fn cosh(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::cosh))
+    }
+
+    pub fn tanh(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::tanh))
+    }
+
+    pub fn sinh(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::sinh))
+    }
+
+    pub fn atanh(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::atanh))
+    }
+
+    pub fn recip(&self) -> GenericSpectrum<N> {
+        GenericSpectrum(self.0.map(Float::recip))
     }
 
     pub fn abs(&self) -> GenericSpectrum<N> {

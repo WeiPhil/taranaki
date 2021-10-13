@@ -1,15 +1,16 @@
 use std::ops::{Index, IndexMut};
 
-use crate::base::{ray::Ray, Float};
+use crate::base::{ray::Ray, spectrum::INV_SPECTRUM_SAMPLES, Float};
 
-use super::{GenericSpectrum, SpectralPdf, SPECTRUM_SAMPLES};
+use super::{GenericSpectrum, SpectralPdf, Spectrum, SPECTRUM_SAMPLES};
 
-pub const MIN_WAVELENGTH: Float = 380.0;
-pub const MAX_WAVELENGTH: Float = 720.0;
+pub const MIN_WAVELENGTH: Float = 360.0;
+pub const MAX_WAVELENGTH: Float = 830.0;
 pub const WAVELENGTH_RANGE: Float = MAX_WAVELENGTH - MIN_WAVELENGTH;
+pub const SAMPLE_RGB_WAVELENGTHS: bool = MIN_WAVELENGTH == 360.0 && MAX_WAVELENGTH == 830.0;
 
 #[derive(Clone, Debug)]
-pub struct Wavelengths<const N: usize>(GenericSpectrum<N>);
+pub struct Wavelengths<const N: usize>(pub GenericSpectrum<N>);
 
 pub type SampledWavelengths = Wavelengths<SPECTRUM_SAMPLES>;
 
@@ -49,22 +50,12 @@ impl<const N: usize> IndexMut<usize> for Wavelengths<N> {
     }
 }
 
-/// Wavelength rotation function (Eq.5 in Hero Wavelength Spectral Sampling, Wilkie et al. 2014)
-pub fn wavelength_rotation(selected_wavelength: Float, channel: usize) -> Float {
-    debug_assert!(channel < SPECTRUM_SAMPLES);
-
-    ((selected_wavelength - MIN_WAVELENGTH
-        + (channel as Float / SPECTRUM_SAMPLES as Float) * WAVELENGTH_RANGE)
-        % WAVELENGTH_RANGE)
-        + MIN_WAVELENGTH
-}
-
 /// Compute the mis weight due to wavelenght dependencies as described in
 /// "An Improved Technique for Full Spectral Rendering, Radziszewski et. al 2005" , this
 /// simply reduces to 1 for rgb renderers.
 #[cfg(feature = "spectral")]
-pub fn spectral_weight(spectral_pdf: &SpectralPdf, ray: &Ray) -> Float {
-    ray.wavelength_pdf * spectral_pdf[0] / (ray.wavelength_pdf * spectral_pdf).sum()
+pub fn spectral_weight(spectral_pdf: &SpectralPdf, _ray: &Ray) -> Float {
+    spectral_pdf[0] / spectral_pdf.sum()
 }
 
 #[cfg(feature = "rgb")]
@@ -76,21 +67,51 @@ pub fn spectral_weight(_spectral_pdf: &SpectralPdf, _ray: &Ray) -> Float {
 }
 
 impl<const N: usize> Wavelengths<N> {
-    /// Samples a herowavelength between MIN_WAVELENGTH and MAX_WAVELENGTH uniformly with its associated pdf
-    /// and deterministically generate additional wavelengths by rotation
-    pub fn sample(sample: Float) -> (Wavelengths<N>, Float) {
-        let selected_wavelength = WAVELENGTH_RANGE * sample + MIN_WAVELENGTH;
-
-        let mut sampled = GenericSpectrum::from(selected_wavelength);
-        for channel in 1..SPECTRUM_SAMPLES {
-            sampled[channel] = wavelength_rotation(selected_wavelength, channel)
+    /// Samples a wavelength packet with it's associated pdf and weight (1/pdf)
+    /// The pdf is chosen to improve rgb data rendering
+    /// for more info see "An Improved Technique for Full Spectral Rendering,"
+    pub fn sample_spectrum(sample: Float) -> (Wavelengths<SPECTRUM_SAMPLES>, Spectrum, Spectrum) {
+        let mut samples = Spectrum::from(sample);
+        for i in 1..SPECTRUM_SAMPLES {
+            // Rotated samples
+            samples[i] = (sample + (i as Float * INV_SPECTRUM_SAMPLES)) % 1.0;
         }
 
-        (Wavelengths(sampled), 1.0)
+        if SAMPLE_RGB_WAVELENGTHS {
+            // Radziszewski et. al 2005
+            let wavelengths = Spectrum::from(538.0)
+                - (Spectrum::from(0.8569106254698279) - 1.8275019724092267 * samples).atanh()
+                    * 138.88888888888889;
+
+            let tmp = (0.0072 * (wavelengths - Spectrum::from(538.0))).cosh();
+
+            (
+                Wavelengths(wavelengths),
+                (253.82 * tmp * tmp).recip(),
+                253.82 * tmp * tmp,
+            )
+        } else {
+            // Uniform sampling
+            (
+                Wavelengths(WAVELENGTH_RANGE * samples + Spectrum::from(MIN_WAVELENGTH)),
+                Spectrum::from(WAVELENGTH_RANGE).recip(),
+                Spectrum::from(WAVELENGTH_RANGE),
+            )
+        }
     }
 
-    /// Probability distribution of sampling the given wavelength
-    pub fn pdf(_wavelengths: &Wavelengths<N>) -> Float {
-        todo!()
+    /// Probability distribution of sampling the given wavelength (assuming sample_spectrum was used to generate the wavelength packet)
+    pub fn pdf_spectrum(wavelengths: &Wavelengths<N>) -> Float {
+        if SAMPLE_RGB_WAVELENGTHS {
+            if wavelengths[0] >= MIN_WAVELENGTH && wavelengths[0] <= MAX_WAVELENGTH {
+                let tmp = (0.0072 * (wavelengths[0] - 538.0)).cosh().recip();
+                0.003939804229326285 * tmp * tmp
+            } else {
+                0.0
+            }
+        } else {
+            // Uniform sampling otherwise
+            1.0 / WAVELENGTH_RANGE
+        }
     }
 }

@@ -19,6 +19,9 @@ use std::thread::ThreadId;
 #[cfg(feature = "gui")]
 use crate::base::bbox::Bbox2i;
 
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::Zero;
+
 pub struct Renderer {
     /// The render job to execute.
     /// We use an Arc to allow convenient read-only access from other threads
@@ -148,22 +151,28 @@ impl Renderer {
                         &mut sampler,
                     );
 
+                    #[cfg(feature = "spectral")]
+                    if ray.wavelength_pdf[0].is_zero() {
+                        continue;
+                    }
+
                     let radiance_estimate: Spectrum =
                         integrator.sample(&mut ray, self.scene(), &mut sampler);
 
                     #[cfg(feature = "spectral")]
                     {
-                        let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
+                        let weighted_radiance_estimate =
+                            (radiance_estimate * ray_weight).to_xyz(&ray.wavelengths);
 
                         // the ray_weight is simply 1 over the probability of the selected sampled wavelength
-                        film_block.add_sample(pixel_pos, ray_weight * radiance_estimate, 1.0);
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
                     }
                     #[cfg(feature = "rgb")]
                     {
-                        let radiance_estimate = radiance_estimate.to_xyz();
+                        let weighted_radiance_estimate = (radiance_estimate * ray_weight).to_xyz();
 
                         // ray_weight is just one for rgb
-                        film_block.add_sample(pixel_pos, ray_weight * radiance_estimate, 1.0);
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
                     }
                 }
 

@@ -208,8 +208,10 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                                 // The spectral weight does not include the current bsdf, we have to include it for
                                 // an unbiased estimate of the direct light.
-                                let spectrum_weight =
-                                    spectral_weight(&(spectral_pdf * bsdf_pdf), &ray);
+                                let spectrum_weight = spectral_weight(
+                                    &(spectral_pdf * (bsdf_pdf / bsdf_pdf[0])),
+                                    &ray,
+                                );
 
                                 let mis_weight = mis_weight(emitter_pdf, bsdf_pdf);
 
@@ -235,7 +237,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                     }
 
                     // Update the spectral pdfs' product (relevant for spectral only)
-                    spectral_pdf *= bsdf_pdf;
+                    spectral_pdf *= bsdf_pdf / bsdf_pdf[0];
 
                     // Update the throughput of the ray
                     throughput *= bsdf_value;
@@ -335,7 +337,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                     // We assume non-wavelength dependent phase-function for now
                     // TODO: handle close to 0 pdfs for very long path
-                    spectral_pdf *= SpectralPdf::from(phase_pdf);
+                    spectral_pdf *= SpectralPdf::from(phase_pdf) / phase_pdf;
                     throughput *= phase_value;
 
                     ray.update_with(medium_rec.pos, phase_rec.wo.unwrap(), true);

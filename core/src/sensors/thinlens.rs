@@ -1,7 +1,10 @@
 use super::SensorInterface;
 use crate::{
     base::ray::Ray,
-    base::transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
+    base::{
+        spectrum::Spectrum,
+        transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
+    },
     base::{vector::*, warp, Float},
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -11,7 +14,7 @@ use crate::{
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::SampledWavelengths;
 
 #[derive(Clone)]
 pub struct Thinlens {
@@ -108,7 +111,7 @@ impl Thinlens {
 }
 
 impl SensorInterface for Thinlens {
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Float) {
+    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum) {
         // Point on the near plane (at z=0)
         let near_p: Point3f = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
@@ -142,13 +145,14 @@ impl SensorInterface for Thinlens {
                     self.camera_to_world * dir,
                     warp::lerp_1d(sampler.next(), self.shutter_start, self.shutter_end),
                 ),
-                1.0,
+                Spectrum::from(1.0),
             )
         }
         #[cfg(feature = "spectral")]
         {
             // Additionally sample a wavelength if using the spectral mode
-            let (sampled_wavelength, wavelength_pdf) = Wavelengths::sample(sampler.next());
+            let (sampled_wavelength, wavelength_pdf, weight) =
+                SampledWavelengths::sample_spectrum(sampler.next());
             (
                 Ray::new(
                     self.camera_to_world * point_lens,
@@ -157,7 +161,7 @@ impl SensorInterface for Thinlens {
                     sampled_wavelength,
                     wavelength_pdf,
                 ),
-                1.0 / wavelength_pdf,
+                weight,
             )
         }
     }
