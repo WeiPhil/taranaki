@@ -13,14 +13,13 @@ use crate::{
 use crossbeam_channel::Sender;
 use rayon::prelude::*;
 
-#[cfg(feature = "gui")]
 use std::thread::ThreadId;
 
 #[cfg(feature = "gui")]
 use crate::base::bbox::Bbox2i;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Zero;
+use crate::base::vector::Zero;
 
 pub struct Renderer {
     /// The render job to execute.
@@ -41,7 +40,10 @@ pub enum RenderError {
 pub enum ProgressData {
     #[cfg(feature = "gui")]
     StartBlock((Bbox2i, ThreadId)),
+    #[cfg(feature = "gui")]
     EndBlock((usize, ThreadId)),
+    #[cfg(not(feature = "gui"))]
+    EndBlock(usize),
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui

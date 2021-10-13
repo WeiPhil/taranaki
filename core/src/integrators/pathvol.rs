@@ -2,7 +2,7 @@ use crate::{
     base::ray::Ray,
     base::{
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PhaseRecord, PositionRecord},
-        spectrum::{wavelength::spectral_weight, SpectralPdf},
+        spectrum::{SpectralPdf, SpectralPdfAccumulator},
         Float,
     },
     base::{
@@ -92,7 +92,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
         let mut throughput = Spectrum::from(1.0);
         // The product of the wavelenght_dependent probabilities along a path
         // This is simply 1 for rgb renderers
-        let mut spectral_pdf = SpectralPdf::from(1.0);
+        let mut spectral_pdf = SpectralPdfAccumulator::new();
 
         // Total incident radiance at the camera
         let mut incident_rad = Spectrum::zero();
@@ -113,8 +113,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
             if next_its.is_none() {
                 if depth == 1 {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
-                        let spectral_weight = spectral_weight(&spectral_pdf, ray);
-                        incident_rad += spectral_weight * throughput * emitter_value;
+                        incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                     }
                 }
                 break;
@@ -127,8 +126,8 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    let spectral_weight = spectral_weight(&spectral_pdf, ray);
-                    incident_rad += spectral_weight * throughput * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad +=
+                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
                 }
             }
 
@@ -208,10 +207,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
 
                                 // The spectral weight does not include the current bsdf, we have to include it for
                                 // an unbiased estimate of the direct light.
-                                let spectrum_weight = spectral_weight(
-                                    &(spectral_pdf * (bsdf_pdf / bsdf_pdf[0])),
-                                    &ray,
-                                );
+                                let spectrum_weight = (spectral_pdf * bsdf_pdf).mis_weight();
 
                                 let mis_weight = mis_weight(emitter_pdf, bsdf_pdf);
 
@@ -237,7 +233,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                     }
 
                     // Update the spectral pdfs' product (relevant for spectral only)
-                    spectral_pdf *= bsdf_pdf / bsdf_pdf[0];
+                    spectral_pdf *= bsdf_pdf;
 
                     // Update the throughput of the ray
                     throughput *= bsdf_value;
@@ -316,10 +312,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                             scene.lighthierarchy.pdf_direct(&direct_light_rec, scene)
                         };
 
-                        // The spectral weight does not include the current bsdf, we have to include it for
-                        // an unbiased estimate of the direct light.
-                        let spectral_weight = spectral_weight(&spectral_pdf, &ray);
-
+                        let spectral_weight = spectral_pdf.mis_weight();
                         let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
                         incident_rad += spectral_weight * mis_weight * throughput * emitter_value;
                     }
@@ -354,9 +347,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                                 medium_entry_its.as_ref().unwrap(),
                             );
 
-                            let spectral_weight = spectral_weight(&spectral_pdf, &ray);
-
-                            incident_rad += spectral_weight
+                            incident_rad += spectral_pdf.mis_weight()
                                 * transmittance
                                 * throughput
                                 * emitter.eval(&emit_pos_rec, ray);

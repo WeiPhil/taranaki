@@ -3,17 +3,15 @@ mod cie;
 pub mod rgb;
 #[cfg(feature = "spectral")]
 pub mod smits;
-pub mod wavelength;
+pub mod spectralpdf;
+pub mod wavelengths;
 
-use super::vector::Color3f;
-use crate::base::color;
-use crate::base::Float;
+pub use crate::base::vector::Zero;
+
+use crate::base::{color, vector::Color3f, Float};
 use approx::AbsDiffEq;
 use na::*;
 use std::ops::*;
-
-// Re-exporting Zero trait for convenience
-pub use num_traits::Zero;
 
 #[cfg(feature = "spectral")]
 use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
@@ -22,7 +20,8 @@ use self::rgb::RgbSpectrumType;
 #[cfg(feature = "spectral")]
 use self::smits::smits_uplift;
 
-pub use self::wavelength::{
+pub use self::spectralpdf::{SpectralPdf, SpectralPdfAccumulator};
+pub use self::wavelengths::{
     SampledWavelengths, Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH, WAVELENGTH_RANGE,
 };
 
@@ -30,16 +29,6 @@ pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 4 };
 pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
 
 pub type Spectrum = GenericSpectrum<SPECTRUM_SAMPLES>;
-
-#[cfg(feature = "spectral")]
-/// Spectral rendering introduces wavelength dependencies that some BSDFs might
-/// leverage for improved sampling. A SpectralPdf represents the pdf of each channel separately.
-pub type SpectralPdf = GenericSpectrum<SPECTRUM_SAMPLES>;
-
-#[cfg(feature = "rgb")]
-/// For rgb rendering the spectral pdf is always the same for every channel
-/// and can therefore be represented solely as a Float  
-pub type SpectralPdf = Float;
 
 /// Implementation of different conversion to and from a spectrum
 #[cfg(feature = "rgb")]
@@ -283,12 +272,12 @@ impl<const N: usize> AbsDiffEq for GenericSpectrum<N> {
 }
 
 impl<const N: usize> Zero for GenericSpectrum<N> {
-    #[inline]
+    #[inline(always)]
     fn zero() -> Self {
         GenericSpectrum(SVector::zero())
     }
 
-    #[inline]
+    #[inline(always)]
     fn is_zero(&self) -> bool {
         self.0.is_zero()
     }
@@ -303,14 +292,14 @@ impl<const N: usize> From<SVector<Float, N>> for GenericSpectrum<N> {
 impl<const N: usize> Index<usize> for GenericSpectrum<N> {
     type Output = Float;
 
-    #[inline]
+    #[inline(always)]
     fn index(&self, index: usize) -> &Self::Output {
         &self.0[index]
     }
 }
 
 impl<const N: usize> IndexMut<usize> for GenericSpectrum<N> {
-    #[inline]
+    #[inline(always)]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         &mut self.0[index]
     }
@@ -322,6 +311,7 @@ macro_rules! impl_generic_spectrum_variant {
         {
             type Output = GenericSpectrum<N>;
 
+            #[inline(always)]
             fn $operatorfunc($self, $other: &$othertype) -> Self {
                 $resultref
             }
@@ -331,6 +321,7 @@ macro_rules! impl_generic_spectrum_variant {
         {
             type Output = GenericSpectrum<N>;
 
+            #[inline(always)]
             fn $operatorfunc($self, $other: $othertype) -> Self {
                 $result
             }
@@ -340,6 +331,7 @@ macro_rules! impl_generic_spectrum_variant {
         {
             type Output = GenericSpectrum<N>;
 
+            #[inline(always)]
             fn $operatorfunc($self, $other: $othertype) -> GenericSpectrum<N> {
                 $result
             }
@@ -349,6 +341,7 @@ macro_rules! impl_generic_spectrum_variant {
         {
             type Output = GenericSpectrum<N>;
 
+            #[inline(always)]
             fn $operatorfunc($self, $other: &$othertype) -> GenericSpectrum<N> {
                 $resultref
             }
@@ -360,6 +353,7 @@ macro_rules! impl_generic_spectrum_variant_assign {
     ($operatortrait:ident,$operatorfunc:ident,$othertype:ty; $self:ident,$other:ident => $resultref:block , $result:block) => {
         impl<const N:usize> $operatortrait<&$othertype> for GenericSpectrum<N>
         {
+            #[inline(always)]
             fn $operatorfunc(&mut $self, $other: &$othertype) {
                 $resultref
             }
@@ -367,6 +361,7 @@ macro_rules! impl_generic_spectrum_variant_assign {
 
         impl<const N:usize> $operatortrait<$othertype> for GenericSpectrum<N>
         {
+            #[inline(always)]
             fn $operatorfunc(&mut $self, $other: $othertype) {
                 $result
             }
@@ -473,6 +468,7 @@ macro_rules! impl_generic_spectrum_lhs_float {
         {
             type Output = GenericSpectrum<N>;
 
+            #[inline(always)]
             fn $operatorfunc($self, $other: &GenericSpectrum<N>) -> GenericSpectrum<N> {
                 $result
             }
@@ -482,6 +478,7 @@ macro_rules! impl_generic_spectrum_lhs_float {
         {
             type Output = GenericSpectrum<N>;
 
+            #[inline(always)]
             fn $operatorfunc($self, $other: GenericSpectrum<N>) -> GenericSpectrum<N> {
                 $result
             }

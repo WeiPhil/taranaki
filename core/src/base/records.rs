@@ -11,7 +11,7 @@ use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use super::spectrum::SampledWavelengths;
-use super::spectrum::{SpectralPdf, Spectrum, Zero};
+use super::spectrum::{SpectralPdf, Spectrum};
 
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]

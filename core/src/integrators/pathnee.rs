@@ -1,7 +1,7 @@
 use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord},
-    base::spectrum::{wavelength::spectral_weight, SpectralPdf, Spectrum, Zero},
+    base::spectrum::{SpectralPdfAccumulator, Spectrum, Zero},
     base::Int,
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
@@ -41,7 +41,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
 
         // The product of the wavelenght_dependent probabilities along a path
         // This is simply 1 for rgb renderers
-        let mut spectral_pdf = SpectralPdf::from(1.0);
+        let mut spectral_pdf = SpectralPdfAccumulator::new();
         // Total incident radiance at the camera
         let mut incident_rad = Spectrum::zero();
         let mut depth = 1;
@@ -59,8 +59,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
             if next_its.is_none() {
                 if query_emitted_radiance {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
-                        incident_rad +=
-                            spectral_weight(&spectral_pdf, &ray) * throughput * emitter_value;
+                        incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                     }
                 }
                 break;
@@ -76,9 +75,8 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += spectral_weight(&spectral_pdf, &ray)
-                        * throughput
-                        * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad +=
+                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
                 }
             }
 
@@ -110,8 +108,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
 
                     // The spectral weight does not include the current bsdf, we have to include it for
                     // an unbiased estimate of the direct light.
-                    let spectral_weight =
-                        spectral_weight(&(spectral_pdf * its.bsdf.pdf(&bsdf_rec)), &ray);
+                    let spectral_weight = (spectral_pdf * its.bsdf.pdf(&bsdf_rec)).mis_weight();
 
                     if !bsdf_eval.is_zero() {
                         // add the light contribution to the final estimate

@@ -1,8 +1,11 @@
 use crate::{
     base::ray::Ray,
-    base::records::{BsdfRecord, PositionRecord},
-    base::spectrum::{wavelength::spectral_weight, SpectralPdf, Spectrum, Zero},
+    base::spectrum::{Spectrum, Zero},
     base::Int,
+    base::{
+        records::{BsdfRecord, PositionRecord},
+        spectrum::SpectralPdfAccumulator,
+    },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
     gen_struct_config,
@@ -39,7 +42,7 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
         let mut throughput = Spectrum::from(1.0);
         // The product of the wavelenght_dependent probabilities along a path
         // This is simply 1 for rgb renderers
-        let mut spectral_pdf = SpectralPdf::from(1.0);
+        let mut spectral_pdf = SpectralPdfAccumulator::new();
         let mut depth = 1;
         let mut incident_rad = Spectrum::zero();
         // We keep track of the relative index of refraction of the path
@@ -51,9 +54,8 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                     // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
 
-                    incident_rad += spectral_weight(&spectral_pdf, &ray)
-                        * throughput
-                        * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad +=
+                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
                 }
 
                 if depth >= self.max_depth && self.max_depth >= 0 {
@@ -92,7 +94,7 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                 depth += 1;
             } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                 // If no intersection was found we might still hit an environment map
-                incident_rad += spectral_weight(&spectral_pdf, &ray) * throughput * emitter_value;
+                incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                 break;
             } else {
                 break;

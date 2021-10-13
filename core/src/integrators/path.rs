@@ -2,7 +2,7 @@ use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
     base::{
-        spectrum::{wavelength::spectral_weight, SpectralPdf, Spectrum, Zero},
+        spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
         Float, Int,
     },
     bsdfs::BsdfInterface,
@@ -82,7 +82,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
         let mut throughput = Spectrum::from(1.0);
         // The product of the wavelenght_dependent probabilities along a path
         // This is simply 1 for rgb renderers
-        let mut spectral_pdf = SpectralPdf::from(1.0);
+        let mut spectral_pdf = SpectralPdfAccumulator::new();
 
         // Total incident radiance at the camera
         let mut incident_rad = Spectrum::zero();
@@ -99,8 +99,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
             if next_its.is_none() {
                 if depth == 1 {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
-                        incident_rad +=
-                            spectral_weight(&spectral_pdf, &ray) * throughput * emitter_value;
+                        incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                     }
                 }
                 break;
@@ -113,9 +112,8 @@ impl SamplingIntegratorInterface for PathIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad += spectral_weight(&spectral_pdf, &ray)
-                        * throughput
-                        * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad +=
+                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
                 }
             }
 
@@ -162,7 +160,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
 
                         // The spectral weight does not include the current bsdf, we have to include it for
                         // an unbiased estimate of the direct light.
-                        let spectrum_weight = spectral_weight(&(spectral_pdf * bsdf_pdf), &ray);
+                        let spectrum_weight = (spectral_pdf * bsdf_pdf).mis_weight();
 
                         let mis_weight = mis_weight(emitter_pdf, bsdf_pdf);
 
@@ -238,7 +236,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
                 };
 
                 let mis_weight = mis_weight(bsdf_pdf, emitter_pdf);
-                let spectral_weight = spectral_weight(&spectral_pdf, &ray);
+                let spectral_weight = spectral_pdf.mis_weight();
 
                 incident_rad += spectral_weight * mis_weight * throughput * emitter_value;
             }

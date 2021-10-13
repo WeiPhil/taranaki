@@ -7,16 +7,18 @@ edition = "2018"
 [[bin]]
 name = "taranaki-rgb"
 path = "src/main.rs"
-required-features = ["rgb"]
+required-features = ["rgb", "gui"]
 
 [[bin]]
 name = "taranaki-spectral"
 path = "src/main.rs"
-required-features = ["spectral"]
+required-features = ["spectral", "gui"]
 
 [dependencies]
-taranaki-core = { path="../core", default-features=false, features=["gui"] }
-taranaki-cli = { path="../cli", default-features=false } # While we still process parameters in the command-line
+taranaki-core = { path = "../core", default-features = false, features = [
+    "gui",
+] }
+taranaki-cli = { path = "../cli", default-features = false } # While we still process parameters in the command-line
 glium = "0.30.0"
 ctrlc = "3.1.7"
 egui = "0.14.2"
@@ -24,7 +26,7 @@ egui_glium = "0.14.0"
 toml = "0.5.8"
 crossbeam-channel = "0.5.1"
 image = "*"
-futures = { version="0.3.15", features=["thread-pool"] }
+futures = { version = "0.3.15", features = ["thread-pool"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 native-dialog = "0.5.5"
@@ -36,6 +38,8 @@ rfd = "0.4.0"
 
 # We use this trick to allow the compilation of two separate binaries
 [features]
+default = ["gui"]
 spectral = ["taranaki-core/spectral"]
 rgb = ["taranaki-core/rgb"]
 double_precision = ["taranaki-core/double_precision"]
+gui = ["taranaki-core/gui"]

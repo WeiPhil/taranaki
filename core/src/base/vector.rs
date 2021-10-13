@@ -1,6 +1,9 @@
 use super::{Float, Int, UInt};
 use na::{Point2, Point3, Vector2, Vector3, Vector4};
 
+// Re-exporting Zero trait for convenience
+pub use num_traits::Zero;
+
 /// Typedefs of the different n-dimensional vectors used
 pub type Vector4f = Vector4<Float>;
 pub type Color4f = Vector4f;
