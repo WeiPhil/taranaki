@@ -8,12 +8,14 @@ pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
 pub mod roughdielectric;
+pub mod roughiridescent;
 pub mod roughplastic;
 pub mod sellmeier;
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
-    normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
+    normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughiridescent::*,
+    roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -43,6 +45,7 @@ pub enum Bsdf {
     DoubleSided(DoubleSided),
     Sellmeier(Sellmeier),
     Iridescent(Iridescent),
+    RoughIridescent(RoughIridescent),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -58,7 +61,9 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     DoubleSided as "doublesided" : DoubleSidedConfig,
     Sellmeier as "sellmeier" : SellmeierConfig,
     Iridescent as "iridescent" :IridescentConfig,
+    RoughIridescent as "roughiridescent" :RoughIridescentConfig,
 });
+
 #[enum_dispatch]
 pub trait BsdfInterface {
     /**     
@@ -114,6 +119,7 @@ impl Configurable for BsdfConfig {
             BsdfConfig::DoubleSided(config) => config.id(),
             BsdfConfig::Sellmeier(config) => config.id(),
             BsdfConfig::Iridescent(config) => config.id(),
+            BsdfConfig::RoughIridescent(config) => config.id(),
         }
     }
 }
@@ -135,6 +141,7 @@ mod gui {
         DoubleSided,
         Sellmeier,
         Iridescent,
+        RoughIridescent,
     }
 
     use super::*;
@@ -160,7 +167,7 @@ mod gui {
                 let bsdf_initial_type;
 
                 macro_rules! bsdf_configurable_ui {
-                    ($(($bsdfvariant:ident,$bsdfname:expr)),+) => {
+                    ($(($bsdfvariant:ident,$bsdfvariantconfig:ident,$bsdfname:expr)),+) => {
                         match self {
                             $(BsdfConfig::$bsdfvariant(config) => {
                                 bsdf_initial_type = BsdfType::$bsdfvariant;
@@ -175,86 +182,43 @@ mod gui {
                                     });
                             }),+
                         }
+
+                        let mut bsdf_replace = bsdf_initial_type.clone();
+
+                        egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
+                            .selected_text("Replace BSDF")
+                            .width(130.0)
+                            .show_ui(ui, |ui| {
+                                $(ui.selectable_value(&mut bsdf_replace, BsdfType::$bsdfvariant, $bsdfname);)+
+                            });
+
+                        if bsdf_replace != bsdf_initial_type {
+                            let new_default_bsdf = match bsdf_replace {
+                                $(BsdfType::$bsdfvariant => BsdfConfig::$bsdfvariant($bsdfvariantconfig::default())),+
+                            };
+                            new_config_tuple = Some((new_default_bsdf.clone(), self.id()));
+                            *self = new_default_bsdf;
+                        }
                     }
                 }
-
+                
+                // This macro call handles any BSDF change in the gui
+                // Make sure your BSDF is added to this list
                 bsdf_configurable_ui!(
-                    (Dielectric,"Dielectric"),
-                    (RoughDielectric,"Rough Dielectric"),
-                    (Diffuse,"Diffuse"),
-                    (RoughPlastic,"Rough Plastic"),
-                    (Conductor, "Conductor"),
-                    (RoughConductor,"Rough Conductor"),
-                    (Null,"Null"),
-                    (BumpMap,"Bump Mapped"),
-                    (NormalMap,"Normal Mapped"),
-                    (DoubleSided,"Double Sided"),
-                    (Sellmeier,"Sellmeier"),
-                    (Iridescent,"Iridescent")
+                    (Dielectric, DielectricConfig, "Dielectric"),
+                    (RoughDielectric, RoughDielectricConfig, "Rough Dielectric"),
+                    (Diffuse, DiffuseConfig, "Diffuse"),
+                    (RoughPlastic, RoughPlasticConfig, "Rough Plastic"),
+                    (Conductor, ConductorConfig , "Conductor"),
+                    (RoughConductor, RoughConductorConfig, "Rough Conductor"),
+                    (Null, NullConfig, "Null"),
+                    (BumpMap, BumpMapConfig, "Bump Mapped"),
+                    (NormalMap, NormalMapConfig, "Normal Mapped"),
+                    (DoubleSided, DoubleSidedConfig, "Double Sided"),
+                    (Sellmeier, SellmeierConfig, "Sellmeier"),
+                    (Iridescent, IridescentConfig, "Iridescent"),
+                    (RoughIridescent, RoughIridescentConfig, "Rough Iridescent")
                 );
-
-                let mut bsdf_replace = bsdf_initial_type.clone();
-
-                egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
-                    .selected_text("Replace BSDF")
-                    .width(130.0)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::Diffuse, "Diffuse");
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::Dielectric, "Dielectric");
-                        ui.selectable_value(
-                            &mut bsdf_replace,
-                            BsdfType::RoughDielectric,
-                            "Rough Dielectric",
-                        );
-                        ui.selectable_value(
-                            &mut bsdf_replace,
-                            BsdfType::RoughPlastic,
-                            "Rough Plastic",
-                        );
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::Conductor, "Conductor");
-                        ui.selectable_value(
-                            &mut bsdf_replace,
-                            BsdfType::RoughConductor,
-                            "Rough Conductor",
-                        );
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::Null, "Null");
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::BumpMap, "Bump Map");
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::NormalMap, "Normal Map");
-                        ui.selectable_value(
-                            &mut bsdf_replace,
-                            BsdfType::DoubleSided,
-                            "Double Sided",
-                        );
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::Sellmeier, "Sellmeier");
-                        ui.selectable_value(&mut bsdf_replace, BsdfType::Iridescent, "Iridescent");
-                    });
-
-                if bsdf_replace != bsdf_initial_type {
-                    let new_default_bsdf = match bsdf_replace {
-                        BsdfType::Diffuse => BsdfConfig::Diffuse(DiffuseConfig::default()),
-                        BsdfType::Dielectric => BsdfConfig::Dielectric(DielectricConfig::default()),
-                        BsdfType::RoughDielectric => {
-                            BsdfConfig::RoughDielectric(RoughDielectricConfig::default())
-                        }
-                        BsdfType::RoughPlastic => {
-                            BsdfConfig::RoughPlastic(RoughPlasticConfig::default())
-                        }
-                        BsdfType::Conductor => BsdfConfig::Conductor(ConductorConfig::default()),
-                        BsdfType::RoughConductor => {
-                            BsdfConfig::RoughConductor(RoughConductorConfig::default())
-                        }
-                        BsdfType::Null => BsdfConfig::Null(NullConfig::default()),
-                        BsdfType::BumpMap => BsdfConfig::BumpMap(BumpMapConfig::default()),
-                        BsdfType::NormalMap => BsdfConfig::NormalMap(NormalMapConfig::default()),
-                        BsdfType::DoubleSided => {
-                            BsdfConfig::DoubleSided(DoubleSidedConfig::default())
-                        }
-                        BsdfType::Sellmeier => BsdfConfig::Sellmeier(SellmeierConfig::default()),
-                        BsdfType::Iridescent => BsdfConfig::Iridescent(IridescentConfig::default()),
-                    };
-                    new_config_tuple = Some((new_default_bsdf.clone(), self.id()));
-                    *self = new_default_bsdf;
-                }
             });
 
             if let Some((new_config, config_id)) = new_config_tuple {
