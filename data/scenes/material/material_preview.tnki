@@ -89,11 +89,12 @@ to_world = [
 ]
 
   [shape.bsdf]
-  type = "roughconductor"
-  distribution = "beckmann"
-  eta = [0.200438, 0.924033, 1.10221]
-  kappa = [3.91295, 2.45285, 2.14219]
-  alpha = 0.1
+  type = "iridescent"
+  eta_ext = 1.0
+  film_thickness = 505.0
+  eta_film = 1.39
+  eta_base = 1.2
+  kappa_base = 0.5
 
 [[shape]]
 type = "obj"
@@ -108,16 +109,17 @@ to_world = [
 ]
 
   [shape.bsdf]
-  type = "roughconductor"
-  distribution = "beckmann"
-  eta = [0.200438, 0.924033, 1.10221]
-  kappa = [3.91295, 2.45285, 2.14219]
-  alpha = 0.1
+  type = "iridescent"
+  eta_ext = 1.0
+  film_thickness = 505.0
+  eta_film = 1.39
+  eta_base = 1.2
+  kappa_base = 0.5
 
 
 [[emitter]]
 type = 'environment'
-filename = 'data/textures/neurathen_rock_castle_2k.exr'
+filename = 'data/textures/lilienstein_1k.hdr'
 to_world = [
   { type = "raw", matrix = [ #
     [-0.922278, 0, -0.386527, 0],

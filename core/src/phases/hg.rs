@@ -56,7 +56,7 @@ impl PhaseFunctionInterface for HenyeyGreenstein {
         let (sin_phi, cos_phi) = phi.sin_cos();
 
         // Compute the sampled direction in local coordinates and convert to world coordinates
-        phase_rec.wo = Some(Frame::from_vector(phase_rec.wi).to_world(&Vector3f::new(
+        phase_rec.wo = Some(Frame::from_vector(-phase_rec.wi).to_world(&Vector3f::new(
             sin_theta * cos_phi,
             sin_theta * sin_phi,
             cos_theta,
@@ -118,8 +118,7 @@ mod gui {
                     ui.add(
                         egui::DragValue::new(&mut self.g)
                             .speed(0.01)
-                            .clamp_range(-1.0..=1.0)
-                            .prefix("r: "),
+                            .clamp_range(-1.0..=1.0),
                     ),
                     &mut update_parent,
                 );

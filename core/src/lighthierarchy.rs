@@ -7,7 +7,7 @@ use crate::{
     base::Float,
     base::{
         bbox::Bbox3f,
-        spectrum::{Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Point3f,
     },
     emitters::{Emitter, EmitterInterface},
@@ -167,13 +167,13 @@ impl LightHierarchy {
         assert!(rec.measure == Measure::SolidAngle || rec.measure == Measure::Dirac);
 
         // Only cast a shadow ray if there is a possible contribution and we asked for it
-        if !value.is_zero() && rec.pdf != 0.0 && check_visibility {
+        if !value.is_zero() && !rec.pdf.is_zero() && check_visibility {
             let shadow_ray = ShadowRay::new(rec.ref_its.pos, rec.dir.unwrap(), rec.dist.unwrap());
             if scene.shadow_ray_intersect(&shadow_ray) {
                 return Spectrum::zero();
             }
         }
-        if rec.pdf != 0.0 {
+        if !rec.pdf.is_zero() {
             rec.pdf *= emitter_pdf;
             value / emitter_pdf
         } else {
@@ -202,7 +202,7 @@ impl LightHierarchy {
      *  Returns the probability of sampling an emitter given the filled DirectLightRecord.
      *  The measure associated with the pdf has to be in Solid Angle measure.
      */
-    pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> Float {
+    pub fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> SpectralPdf {
         // We expect to return SolidAngle measure
         assert!(direct_light_rec.measure == Measure::SolidAngle);
 
@@ -215,6 +215,6 @@ impl LightHierarchy {
 
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
 
-        sampled_emitter_pdf * uniform_emitter_pdf
+        SpectralPdf::from(sampled_emitter_pdf * uniform_emitter_pdf)
     }
 }

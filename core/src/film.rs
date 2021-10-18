@@ -255,9 +255,11 @@ impl Film {
         self.merged_new_block.store(true, AtomicOrdering::Relaxed);
     }
 
-    /// Lazily copies the framebuffer to a the raw pixel buffer if a new block was merged in the film
-    /// This function will never block and will put black pixels in the buffer if there are concurrent
-    /// acceses to the pixel being read.
+    /// Returns a copy of the film's pixel buffer
+    /// In opposition to `pixels_to_buffer_lazy` this function guarantees a perfect copy of the
+    /// curent film's pixel buffer and will not check if a new block was merged into the film. However it is a blocking
+    /// operation if any other read is performed simultaneouslu.
+    /// This is mainly usefull if the render process is not ongoing and a correct pixel buffer needs to be returned
     pub fn pixel_data(&self) -> Vec<f32> {
         self.pixels
             .iter()
@@ -273,10 +275,9 @@ impl Film {
             .collect::<Vec<f32>>()
     }
 
-    /// Copies the framebuffer to a the raw pixel buffer
-    /// In opposition to `pixels_to_buffer_lazy` this function guarantees a perfect copy of the
-    /// curent film's pixel buffer and will not check if a new block was merged into the film.
-    /// This is mainly usefull if the render process is not ongoing and a correct pixel buffer needs to be displayed
+    /// Lazily returns a copy of the film's pixel buffer if a new block was merged in the film
+    /// This function will never block and will put black pixels in the returned buffer if there are concurrent
+    /// acceses to the pixel being read.
     pub fn pixel_data_lazy(&self) -> Option<Vec<f32>> {
         if self.merged_new_block.swap(false, AtomicOrdering::Relaxed) {
             Some(
@@ -475,8 +476,11 @@ impl<'film> FilmBlock<'film> {
         }
     }
 
-    /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras (1.0 for thinlens/perspective camera)
+    /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras
+    /// (1.0 for thinlens/perspective camera) multiplied by the spectral weight associated to the selected wavelength (for rgb this is simply 1)
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
+        let weighted_radiance_estimate = radiance_estimate * sample_weight;
+
         if self.preview_steps_left.map_or(false, |steps| steps > 0) {
             // We use a simple box filter and splat the values to the full resolution film
             let pixel_range = 2 << (self.preview_steps_left.unwrap() + 1);
@@ -489,7 +493,7 @@ impl<'film> FilmBlock<'film> {
                     // We use NEGATIVE weights to indicate an invalid pixel buffer that needs to be overwritten
                     let pos = Point2i::new(x, y);
                     if self.bounds.contains_exclusive(&pos) {
-                        self.add_contribution(pos, radiance_estimate * sample_weight, -1.0);
+                        self.add_contribution(pos, weighted_radiance_estimate, -1.0);
                     }
                 }
             }
@@ -537,7 +541,7 @@ impl<'film> FilmBlock<'film> {
                     let filter_weight = self.filter_weights_x[idx_x] * self.filter_weights_y[idx_y];
                     self.add_contribution(
                         Point2i::new(x, y),
-                        radiance_estimate * sample_weight * filter_weight,
+                        weighted_radiance_estimate * filter_weight,
                         filter_weight,
                     );
                 }

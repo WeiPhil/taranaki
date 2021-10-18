@@ -16,7 +16,7 @@ pub use constant::Constant as ConstantTexture;
 pub use constant::ConstantConfig as ConstantTextureConfig;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::SampledWavelengths;
 
 #[enum_dispatch(TextureInterface)]
 #[derive(Debug, Clone)]
@@ -50,7 +50,7 @@ pub trait TextureInterface {
 
     /// Evaluates the underlying texture at a the given texture coordinate and wavelengths
     #[cfg(feature = "spectral")]
-    fn eval_at(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum;
+    fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum;
 
     /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
     /// ( This is usefull when using normal maps or bump maps for example)

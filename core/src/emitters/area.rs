@@ -2,12 +2,11 @@ use std::fmt::Debug;
 
 use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
-    base::Float,
     base::{
         bitmap::DataFormat,
         configparsing::TnkiConfigId,
         ray::Ray,
-        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
         vector::*,
     },
     base::{
@@ -106,7 +105,7 @@ impl EmitterInterface for Area {
         debug_assert_eq!(rec.measure, Measure::SolidAngle);
 
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
-        if rec.pdf != 0.0
+        if !rec.pdf.is_zero()
             && dir.dot(&emit_n) < 0.0
             && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0)
         {
@@ -121,19 +120,19 @@ impl EmitterInterface for Area {
                     / rec.pdf
             }
         } else {
-            rec.pdf = 0.0;
+            rec.pdf = SpectralPdf::zero();
             Spectrum::zero()
         }
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord, scene: &Scene) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord, scene: &Scene) -> SpectralPdf {
         let dir = rec.dir.unwrap();
         let emit_n = rec.emit_pos_rec.as_ref().unwrap().n;
         // Check that normals on the two surfaces point towards each other and that the pdf is non-zero
         if dir.dot(&emit_n) < 0.0 && rec.ref_n.map_or_else(|| true, |n| dir.dot(&n) > 0.0) {
-            scene.shape(self.shape).pdf_direct(rec)
+            SpectralPdf::from(scene.shape(self.shape).pdf_direct(rec))
         } else {
-            0.0
+            SpectralPdf::zero()
         }
     }
 
@@ -141,8 +140,8 @@ impl EmitterInterface for Area {
         scene.shape(self.shape).sample_position(sample)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> Float {
-        scene.shape(self.shape).pdf_position(pos_sample)
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> SpectralPdf {
+        SpectralPdf::from(scene.shape(self.shape).pdf_position(pos_sample))
     }
 
     fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {

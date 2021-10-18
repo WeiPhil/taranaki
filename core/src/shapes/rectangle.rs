@@ -1,4 +1,5 @@
 use crate::base::configparsing::{Configurable, TnkiConfigId};
+use crate::base::spectrum::SpectralPdf;
 use crate::emitters::EmitterConfig;
 use crate::mediums::Medium;
 use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
@@ -256,7 +257,7 @@ impl ShapeInterface for Rectangle {
         };
         emit_pos_rec.pdf *= measure_factor;
 
-        rec.pdf = emit_pos_rec.pdf;
+        rec.pdf = SpectralPdf::from(emit_pos_rec.pdf);
         rec.emit_pos_rec = Some(emit_pos_rec);
         rec.measure = Measure::SolidAngle;
     }

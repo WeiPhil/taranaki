@@ -2,10 +2,9 @@ use super::BsdfInterface;
 
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
-    base::Float,
     base::{
         configparsing::{Configurable, TnkiConfigId},
-        spectrum::{Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, Zero},
     },
     gen_struct_config,
     samplers::Sampler,
@@ -35,22 +34,22 @@ impl BsdfInterface for Null {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         bsdf_rec.eta = 1.0;
-        Spectrum::repeat(1.0)
+        Spectrum::from(1.0)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if bsdf_rec.measure != Measure::Dirac {
             Spectrum::zero()
         } else {
-            Spectrum::repeat(1.0)
+            Spectrum::from(1.0)
         }
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         if bsdf_rec.measure != Measure::Dirac {
-            0.0
+            SpectralPdf::zero()
         } else {
-            1.0
+            SpectralPdf::from(1.0)
         }
     }
 
@@ -58,10 +57,10 @@ impl BsdfInterface for Null {
         &self,
         bsdf_rec: &mut BsdfRecord,
         _sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
-        (Spectrum::repeat(1.0), 1.0)
+        (Spectrum::from(1.0), SpectralPdf::from(1.0))
     }
 
     fn lobes(&self) -> BsdfLobe {

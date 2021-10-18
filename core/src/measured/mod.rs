@@ -19,6 +19,54 @@ pub enum Material {
     Toluene,
 }
 
+impl Material {
+    /// Returns wether the material has known sellmeier coefficients
+    pub fn has_sellmeier_coeffs(&self) -> bool {
+        match self {
+            Material::Bk7 => true,
+            Material::Nitrobenzene => true,
+            Material::Water => true,
+            Material::HeavyWater => true,
+            Material::Chloroform => true,
+            Material::Ethanol => true,
+            Material::CarbonDisulfide => true,
+            Material::CarbonTetrachloride => true,
+            Material::Toluene => true,
+            _ => false,
+        }
+    }
+}
+
+pub static MATERIALS: [Material; 12] = [
+    Material::Bk7,
+    Material::Chrome,
+    Material::Copper,
+    Material::Gold,
+    Material::Nitrobenzene,
+    Material::Water,
+    Material::HeavyWater,
+    Material::Chloroform,
+    Material::Ethanol,
+    Material::CarbonDisulfide,
+    Material::CarbonTetrachloride,
+    Material::Toluene,
+];
+
+pub static MATERIALS_STR: [&'static str; 12] = [
+    "Bk7",
+    "Chrome",
+    "Copper",
+    "Gold",
+    "Nitrobenzene",
+    "Water",
+    "Heavy Water",
+    "Chloroform",
+    "Ethanol",
+    "Carbon Disulfide",
+    "Carbon Tetrachloride",
+    "Toluene",
+];
+
 /// Helper to safely parse a material
 pub fn from_material<'de, D: Deserializer<'de>>(
     deserializer: D,

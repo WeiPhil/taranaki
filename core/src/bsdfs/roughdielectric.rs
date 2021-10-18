@@ -1,6 +1,7 @@
 use super::BsdfInterface;
 
 use crate::base::configparsing::{Configurable, TnkiConfigId};
+use crate::base::spectrum::SpectralPdf;
 use crate::samplers::{Sampler, SamplerInterface};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
@@ -120,7 +121,7 @@ impl BsdfInterface for RoughDielectric {
         // We use visible normal sampling
         let g1 = self.micro_dist.smith_g1(&wo, &m);
 
-        Spectrum::repeat(weight * g1)
+        Spectrum::from(weight * g1)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -160,7 +161,7 @@ impl BsdfInterface for RoughDielectric {
         if reflected {
             // The cos_theta(wo) factor in the denominator cancels out because
             // we evalute eval * cos_theta(wo)
-            Spectrum::repeat(fresnel * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi).abs()))
+            Spectrum::from(fresnel * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi).abs()))
         } else {
             // let compression;
             let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
@@ -175,7 +176,7 @@ impl BsdfInterface for RoughDielectric {
 
             // TODO: add eta factors and compression when not using radiance
 
-            Spectrum::repeat(
+            Spectrum::from(
                 (((1.0 - fresnel) * g * d * bsdf_rec.wi.dot(&wh) * wo.dot(&wh))
                     / (Frame::cos_theta(&bsdf_rec.wi) * denom * denom))
                     .abs(),
@@ -183,13 +184,13 @@ impl BsdfInterface for RoughDielectric {
         }
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         let wo = &bsdf_rec
             .wo
             .expect("Cannot evaluate the record for an unkown outgoing direction");
 
         if bsdf_rec.measure != Measure::SolidAngle {
-            return 0.0;
+            return SpectralPdf::zero();
         }
 
         let reflected = Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) > 0.0;
@@ -227,15 +228,15 @@ impl BsdfInterface for RoughDielectric {
         );
 
         if micro_facet_pdf == 0.0 {
-            return 0.0;
+            return SpectralPdf::zero();
         }
 
         let (_, fresnel) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
 
         if reflected {
-            (fresnel * micro_facet_pdf * jacobian).abs()
+            SpectralPdf::from((fresnel * micro_facet_pdf * jacobian).abs())
         } else {
-            ((1.0 - fresnel) * micro_facet_pdf * jacobian).abs()
+            SpectralPdf::from(((1.0 - fresnel) * micro_facet_pdf * jacobian).abs())
         }
     }
 
@@ -243,7 +244,7 @@ impl BsdfInterface for RoughDielectric {
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         // Sample the distribution of visible microfacet normal
         let m = self.micro_dist.sample(
             &(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi),
@@ -252,7 +253,7 @@ impl BsdfInterface for RoughDielectric {
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         let (cos_theta_t, fresnel) = fresnel(bsdf_rec.wi.dot(&m), self.eta, self.inv_eta);
@@ -262,7 +263,7 @@ impl BsdfInterface for RoughDielectric {
             .pdf(&(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi), &m);
 
         if micro_facet_pdf == 0.0 {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         let (wo, weight, jacobian_fresnel) = if sampler.next() <= fresnel {
@@ -274,7 +275,7 @@ impl BsdfInterface for RoughDielectric {
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
             if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-                return (Spectrum::zero(), 0.0);
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
 
             let jacobian = 1.0 / (4.0 * wo.dot(&m));
@@ -303,7 +304,7 @@ impl BsdfInterface for RoughDielectric {
             };
 
             if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
-                return (Spectrum::zero(), 0.0);
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
 
             let denom = bsdf_rec.wi.dot(&m) + bsdf_rec.eta * wo.dot(&m);
@@ -317,13 +318,13 @@ impl BsdfInterface for RoughDielectric {
         let g1 = self.micro_dist.smith_g1(&wo, &m);
 
         (
-            Spectrum::repeat(weight * g1),
-            (micro_facet_pdf * jacobian_fresnel).abs(),
+            Spectrum::from(weight * g1),
+            SpectralPdf::from((micro_facet_pdf * jacobian_fresnel).abs()),
         )
     }
 
     fn lobes(&self) -> BsdfLobe {
-        // TODO : add anysotropy based on roughness
+        // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION
             | BsdfLobe::GLOSSY_TRANSMISSION
             | BsdfLobe::FRONT_SIDE

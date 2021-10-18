@@ -15,7 +15,7 @@ pub const SHADOW_RAY_EPSILON: Float = 1e-3;
 pub const SHADOW_RAY_EPSILON: Float = 1e-5;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::{SampledWavelengths, SpectralPdf};
 
 #[derive(Clone, Debug)]
 /// A Ray structure that is used for ray-tracing the scene.
@@ -34,9 +34,12 @@ pub struct Ray {
     pub max_t: Float,
     /// Ray time
     pub time: Float,
-    /// Wavelengths associated to the sampled ray
     #[cfg(feature = "spectral")]
-    pub wavelengths: Wavelengths,
+    /// Wavelengths associated with the sampled ray
+    pub wavelengths: SampledWavelengths,
+    #[cfg(feature = "spectral")]
+    /// Probability of the selected wavelength to be sampled
+    pub wavelength_pdf: SpectralPdf,
 }
 
 #[derive(Clone)]
@@ -72,7 +75,13 @@ impl Ray {
 
     /// Creates a new ray with default minimum and maximum t as well as the sampled wavelengths
     #[cfg(feature = "spectral")]
-    pub fn new(origin: Point3f, dir: Vector3f, time: Float, wavelengths: Wavelengths) -> Ray {
+    pub fn new(
+        origin: Point3f,
+        dir: Vector3f,
+        time: Float,
+        wavelengths: SampledWavelengths,
+        wavelength_pdf: SpectralPdf,
+    ) -> Ray {
         // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
             origin,
@@ -82,6 +91,7 @@ impl Ray {
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
             max_t: INF,
             wavelengths,
+            wavelength_pdf,
         }
     }
 

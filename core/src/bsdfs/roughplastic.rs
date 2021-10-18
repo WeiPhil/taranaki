@@ -10,7 +10,7 @@ use crate::{
             MicrofacetDistributionInterface,
         },
         optics::{fresnel, reflect_around},
-        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
     },
@@ -132,7 +132,7 @@ impl BsdfInterface for RoughPlastic {
 
         let pdf = self.pdf(bsdf_rec);
 
-        if pdf == 0.0 {
+        if pdf.is_zero() {
             Spectrum::zero()
         } else {
             self.eval(bsdf_rec) / pdf
@@ -166,10 +166,10 @@ impl BsdfInterface for RoughPlastic {
 
         // Note that the cos_theta(wo) factor cancels out for the microfacet component
         self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)
-            + Spectrum::repeat(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
+            + Spectrum::from(self.ks * (f * g * d) / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         let wo = &bsdf_rec
             .wo
             .expect("Cannot evaluate the record for an unkown outgoing direction");
@@ -178,7 +178,7 @@ impl BsdfInterface for RoughPlastic {
             || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
             || Frame::cos_theta(wo) <= 0.0
         {
-            return 0.0;
+            return SpectralPdf::zero();
         }
         let m = (bsdf_rec.wi + wo).normalize();
 
@@ -187,21 +187,23 @@ impl BsdfInterface for RoughPlastic {
 
         // Only diffuse component
         if d == 0.0 {
-            return (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo);
+            return SpectralPdf::from((1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo));
         }
 
-        self.ks * d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
-            + (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo)
+        SpectralPdf::from(
+            self.ks * d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
+                + (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo),
+        )
     }
 
     fn sample_and_pdf(
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         // Relative index of refraction
@@ -219,7 +221,7 @@ impl BsdfInterface for RoughPlastic {
 
             // Avoids a rare case where the normal constructed had infinite slope
             if !m.x.is_finite() || !m.y.is_finite() {
-                return (Spectrum::zero(), 0.0);
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
 
             // Reflected incident direction about m
@@ -228,7 +230,7 @@ impl BsdfInterface for RoughPlastic {
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
             if cos_theta_wo <= 0.0 {
-                return (Spectrum::zero(), 0.0);
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
         } else {
             // diffuse case
@@ -240,8 +242,8 @@ impl BsdfInterface for RoughPlastic {
 
         let pdf = self.pdf(bsdf_rec);
 
-        if pdf == 0.0 {
-            (Spectrum::zero(), 0.0)
+        if pdf.is_zero() {
+            (Spectrum::zero(), SpectralPdf::zero())
         } else {
             (self.eval(bsdf_rec) / pdf, pdf)
         }

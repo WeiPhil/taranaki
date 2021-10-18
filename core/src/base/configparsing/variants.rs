@@ -24,7 +24,29 @@ where
         type Value = TextureConfig;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-            formatter.write_str("spectrum or texture struct")
+            formatter.write_str("a float, spectrum or texture struct is expected")
+        }
+
+        fn visit_f32<E>(self, v: f32) -> Result<TextureConfig, E>
+        where
+            E: de::Error,
+        {
+            Ok(TextureConfig::Constant(ConstantTextureConfig::new(
+                RgbSpectrum::Reflectance {
+                    rgb: Color3f::repeat(v as Float),
+                },
+            )))
+        }
+
+        fn visit_f64<E>(self, v: f64) -> Result<TextureConfig, E>
+        where
+            E: de::Error,
+        {
+            Ok(TextureConfig::Constant(ConstantTextureConfig::new(
+                RgbSpectrum::Reflectance {
+                    rgb: Color3f::repeat(v as Float),
+                },
+            )))
         }
 
         // Visitor for a sequence, implemented by nalgebra and allowing us to construct
@@ -69,7 +91,29 @@ where
         type Value = TextureConfig;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-            formatter.write_str("spectrum or texture struct")
+            formatter.write_str("a float, spectrum or texture struct is expected")
+        }
+
+        fn visit_f32<E>(self, v: f32) -> Result<TextureConfig, E>
+        where
+            E: de::Error,
+        {
+            Ok(TextureConfig::Constant(ConstantTextureConfig::new(
+                RgbSpectrum::Illuminant {
+                    rgb: Color3f::repeat(v as Float),
+                },
+            )))
+        }
+
+        fn visit_f64<E>(self, v: f64) -> Result<TextureConfig, E>
+        where
+            E: de::Error,
+        {
+            Ok(TextureConfig::Constant(ConstantTextureConfig::new(
+                RgbSpectrum::Illuminant {
+                    rgb: Color3f::repeat(v as Float),
+                },
+            )))
         }
 
         // Visitor for a sequence, implemented by nalgebra and allowing us to construct
@@ -119,6 +163,24 @@ where
             formatter.write_str("spectrum config or rgb")
         }
 
+        fn visit_f32<E>(self, v: f32) -> Result<RgbSpectrum, E>
+        where
+            E: de::Error,
+        {
+            Ok(RgbSpectrum::Reflectance {
+                rgb: Color3f::repeat(v as Float),
+            })
+        }
+
+        fn visit_f64<E>(self, v: f64) -> Result<RgbSpectrum, E>
+        where
+            E: de::Error,
+        {
+            Ok(RgbSpectrum::Reflectance {
+                rgb: Color3f::repeat(v as Float),
+            })
+        }
+
         // Visitor for a sequence, implemented by nalgebra and allowing us to construct
         // the desired ConstantTextureConfig from an array
         fn visit_seq<A>(self, seq: A) -> Result<RgbSpectrum, A::Error>
@@ -161,7 +223,25 @@ where
         type Value = RgbSpectrum;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-            formatter.write_str("spectrum config or rgb")
+            formatter.write_str("a float, spectrum config or rgb")
+        }
+
+        fn visit_f32<E>(self, v: f32) -> Result<RgbSpectrum, E>
+        where
+            E: de::Error,
+        {
+            Ok(RgbSpectrum::Illuminant {
+                rgb: Color3f::repeat(v as Float),
+            })
+        }
+
+        fn visit_f64<E>(self, v: f64) -> Result<RgbSpectrum, E>
+        where
+            E: de::Error,
+        {
+            Ok(RgbSpectrum::Illuminant {
+                rgb: Color3f::repeat(v as Float),
+            })
         }
 
         // Visitor for a sequence, implemented by nalgebra and allowing us to construct

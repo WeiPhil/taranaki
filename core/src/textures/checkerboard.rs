@@ -10,7 +10,7 @@ use crate::gen_struct_config;
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
-use crate::base::spectrum::Wavelengths;
+use crate::base::spectrum::SampledWavelengths;
 
 /// A checkerboard texture given two colors, the uv_scale defines the frequency of the pattern
 /// TODO: Store spectrum representation!
@@ -63,7 +63,7 @@ impl TextureInterface for Checkerboard {
     }
 
     #[cfg(feature = "spectral")]
-    fn eval_at(&self, uv: &Point2f, wavelengths: &Wavelengths) -> Spectrum {
+    fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
             self.color0.eval_at(&uv, &wavelengths)

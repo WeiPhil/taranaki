@@ -25,7 +25,7 @@ use std::{
 #[cfg(feature = "spectral")]
 use super::spectrum::rgb::RgbSpectrumType;
 #[cfg(feature = "spectral")]
-use super::spectrum::Wavelengths;
+use super::spectrum::SampledWavelengths;
 
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -59,7 +59,7 @@ pub enum DataFormat {
     Raw,
     /// Special format that stores spectral data as a raw set of wavelength/values pairs.
     /// The data is internally stored contiguously, first the wavelenghts then their corresponding values.
-    WavelengthSpectrum,
+    SpectrumSamples,
     /// Special format that stores rgb reflectance data
     /// If the spectral mode is used this will be uplifted when evaluated.
     ReflectanceRgb,
@@ -83,8 +83,8 @@ impl DataFormat {
             DataFormat::Raw3 => 3,
             DataFormat::Raw2 => 2,
             DataFormat::Raw => 1,
-            DataFormat::WavelengthSpectrum => {
-                panic!("DataFormat::WavelengthSpectrum has not a constant size!")
+            DataFormat::SpectrumSamples => {
+                panic!("DataFormat::SpectrumSamples has not a size known at compilation!")
             }
             DataFormat::ReflectanceRgb => 3,
             DataFormat::IlluminantRgb => 3,
@@ -123,7 +123,7 @@ impl BitmapStorage {
     }
 
     /// Create a new bitmap from a vector of spectrum with the given resolution and pixel format
-    pub fn from_spectrum_wavelenghts(
+    pub fn from_spectrum_samples(
         wavelengths: Vec<Float>,
         values: Vec<Float>,
         resolution: Vector2s,
@@ -137,7 +137,7 @@ impl BitmapStorage {
         BitmapStorage {
             data,
             resolution,
-            data_format: DataFormat::WavelengthSpectrum,
+            data_format: DataFormat::SpectrumSamples,
             element_size: num_samples * 2,
         }
     }
@@ -367,7 +367,7 @@ impl BitmapStorage {
     /// on the pixel format to match the output type to avoid extra runtime costs.
     /// It is the callers responsability to call this function accordingly.
     #[cfg(feature = "spectral")]
-    pub fn spectrum_at(&self, x: usize, y: usize, wavelengths: &Wavelengths) -> Spectrum {
+    pub fn spectrum_at(&self, x: usize, y: usize, wavelengths: &SampledWavelengths) -> Spectrum {
         let offset = (self.resolution.x * y + x) * self.element_size;
         let rgb_slice = &self.data[offset..(offset + self.element_size)];
         match self.data_format {
@@ -487,7 +487,7 @@ impl BitmapStorage {
     /// The conversion into Spectrum data is only possible in RGB mode, in spectral mode,
     /// an adequate spectral uplifting method needs to be used in place.   
     pub fn convert_into(&mut self, data_format: DataFormat) {
-        if self.data_format != DataFormat::WavelengthSpectrum {
+        if self.data_format != DataFormat::SpectrumSamples {
             assert_eq!(self.element_size, data_format.element_size());
         }
         match self.data_format {
@@ -508,8 +508,8 @@ impl BitmapStorage {
                 );
                 self.convert_from_rgb_into(data_format);
             }
-            DataFormat::WavelengthSpectrum => {
-                panic!("WavelengthSpectrum data type not supported yet")
+            DataFormat::SpectrumSamples => {
+                panic!("SpectrumSamples data type not supported yet")
                 // debug!(
                 //     "Explicit bitmap conversion from {:?} into Rgb",
                 //     self.data_format
@@ -585,7 +585,7 @@ impl BitmapStorage {
                 match self.data_format {
                     DataFormat::Rgb
                     | DataFormat::Rgba
-                    | DataFormat::WavelengthSpectrum
+                    | DataFormat::SpectrumSamples
                     | DataFormat::ReflectanceRgb
                     | DataFormat::IlluminantRgb => self.convert_into(DataFormat::SRgb),
                     DataFormat::Luminance => {
@@ -612,7 +612,7 @@ impl BitmapStorage {
                 match self.data_format {
                     DataFormat::SRgb => self.convert_into(DataFormat::Rgb),
                     DataFormat::SRgba => self.convert_into(DataFormat::Rgba),
-                    DataFormat::WavelengthSpectrum => self.convert_into(DataFormat::Rgb),
+                    DataFormat::SpectrumSamples => self.convert_into(DataFormat::Rgb),
                     DataFormat::Luminance => {
                         let luminance_clone = self.data.clone();
                         self.convert_into_with(
@@ -661,7 +661,7 @@ impl BitmapStorage {
         filename: P,
         mut data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
-        if data_format == DataFormat::WavelengthSpectrum {
+        if data_format == DataFormat::SpectrumSamples {
             return Err("Loading spectral data is not possible using a bitmap!".into());
         }
         let file = File::open(&filename).expect("Problem opening the image file");
@@ -793,7 +793,7 @@ impl BitmapStorage {
         filename: P,
         mut data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
-        if data_format == DataFormat::WavelengthSpectrum {
+        if data_format == DataFormat::SpectrumSamples {
             return Err("Loading spectral data is not possible using a bitmap!".into());
         }
         if let DataFormat::Auto = data_format {
@@ -912,7 +912,7 @@ impl BitmapStorage {
         filename: P,
         mut data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
-        if data_format == DataFormat::WavelengthSpectrum {
+        if data_format == DataFormat::SpectrumSamples {
             return Err("Loading spectral data is not possible using a bitmap!".into());
         }
         if let DataFormat::Auto = data_format {
@@ -1016,7 +1016,7 @@ pub fn from_data_format<'de, D: Deserializer<'de>>(
             "raw3" => Ok(DataFormat::Raw3),
             "raw2" => Ok(DataFormat::Raw2),
             "raw" => Ok(DataFormat::Raw),
-            "wavelength_spectrum" => Ok(DataFormat::WavelengthSpectrum),
+            "wavelength_spectrum" => Ok(DataFormat::SpectrumSamples),
             "reflectance_rgb" => Ok(DataFormat::ReflectanceRgb),
             "illuminant_rgb" => Ok(DataFormat::IlluminantRgb),
             _ => Err(de::Error::custom(

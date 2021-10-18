@@ -27,7 +27,11 @@ fn main() {
     let icon = image::load_from_memory(include_bytes!("../tnki_icon.png")).unwrap();
     let wb = glium::glutin::window::WindowBuilder::new()
         .with_inner_size(glium::glutin::dpi::LogicalSize::new(1280, 760))
-        .with_title("Taranaki")
+        .with_title(if cfg!(feature = "rgb") {
+            "Taranaki (Rgb)"
+        } else {
+            "Taranaki (Spectral)"
+        })
         .with_window_icon(Icon::from_rgba(icon.into_rgba8().into_raw(), 128, 128).ok());
     // Create the opengl context
     let cb = glium::glutin::ContextBuilder::new()

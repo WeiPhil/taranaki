@@ -8,6 +8,7 @@ use crate::{
         ray::RAY_EPSILON,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, Measure, PositionRecord},
+        spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
@@ -597,7 +598,7 @@ impl ShapeInterface for TriangleMesh {
         };
         emit_pos_rec.pdf *= measure_factor;
 
-        rec.pdf = emit_pos_rec.pdf;
+        rec.pdf = SpectralPdf::from(emit_pos_rec.pdf);
         rec.emit_pos_rec = Some(emit_pos_rec);
         rec.measure = Measure::SolidAngle;
     }
@@ -920,9 +921,10 @@ mod gui {
                         let mut filename_str = self.filename.display().to_string();
                         let response = ui.text_edit_singleline(&mut filename_str);
                         self.filename = std::path::PathBuf::from(filename_str);
-                        if response.lost_focus() && self.filename.exists() {
+                        let filename_exists = PathManager::exists(&self.filename);
+                        if response.lost_focus() && filename_exists {
                             update_parent = true
-                        } else if !self.filename.exists() {
+                        } else if !filename_exists {
                             ui.indent(format!("filename_env_{:?}", self.id), |ui| {
                                 ui.colored_label(
                                     egui::Color32::from_rgb(200, 100, 100),
