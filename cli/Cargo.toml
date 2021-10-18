@@ -1,7 +1,7 @@
 [package]
 name = "taranaki-cli"
 version = "0.1.0"
-authors = ["Philippe Weier <philippe.weier@epfl.ch>"]
+authors = ["Philippe Weier <ph.weier@gmail.com>"]
 edition = "2018"
 
 [[bin]]
@@ -16,7 +16,7 @@ required-features = ["spectral"]
 
 
 [dependencies]
-taranaki-core = { path="../core", default-features=false }
+taranaki-core = { path = "../core", default-features = false }
 clap = "3.0.0-beta.2"
 ctrlc = "3.1.7"
 indicatif = "0.16.2"

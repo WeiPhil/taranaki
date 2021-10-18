@@ -1,6 +1,7 @@
 use super::BsdfInterface;
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
+use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::samplers::SamplerInterface;
 use crate::{
@@ -55,11 +56,13 @@ impl BsdfInterface for Dielectric {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
-            Spectrum::repeat(1.0)
+            bsdf_rec.measure = Measure::Dirac;
+            Spectrum::from(1.0)
         } else {
             // Refracted direction with respect to the halfvector m
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
+            bsdf_rec.measure = Measure::Dirac;
 
             /*
              *  When a transmission occurs we need to rescale the radiance to take into
@@ -76,7 +79,7 @@ impl BsdfInterface for Dielectric {
                 compression = self.eta;
             };
 
-            Spectrum::repeat(compression * compression)
+            Spectrum::from(compression * compression)
         }
     }
 
@@ -96,7 +99,7 @@ impl BsdfInterface for Dielectric {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                Spectrum::repeat(fresnel)
+                Spectrum::from(fresnel)
             } else {
                 Spectrum::zero()
             }
@@ -117,21 +120,21 @@ impl BsdfInterface for Dielectric {
                     compression = self.eta;
                 };
 
-                Spectrum::repeat((1.0 - fresnel) * compression * compression)
+                Spectrum::from((1.0 - fresnel) * compression * compression)
             } else {
                 Spectrum::zero()
             }
         }
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         let wo = &bsdf_rec
             .wo
             .expect("Cannot evaluate the record for an unkown outgoing direction");
 
         // The pdf can only be non-zero if we explicitely requested for the discrete measure
         if bsdf_rec.measure != Measure::Dirac {
-            return 0.0;
+            return SpectralPdf::zero();
         }
         // Compute the fresnel
         let (cos_theta_t, fresnel) =
@@ -140,17 +143,17 @@ impl BsdfInterface for Dielectric {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                fresnel
+                SpectralPdf::from(fresnel)
             } else {
-                0.0
+                SpectralPdf::zero()
             }
         } else {
             if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(wo) - 1.0).abs()
                 > 1e-3
             {
-                1.0 - fresnel
+                SpectralPdf::from(1.0 - fresnel)
             } else {
-                0.0
+                SpectralPdf::zero()
             }
         }
     }
@@ -159,7 +162,7 @@ impl BsdfInterface for Dielectric {
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
@@ -170,12 +173,14 @@ impl BsdfInterface for Dielectric {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
-            (Spectrum::repeat(1.0), fresnel)
+            bsdf_rec.measure = Measure::Dirac;
+            (Spectrum::from(1.0), SpectralPdf::from(fresnel))
         } else {
             // sampling a refraction
 
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
+            bsdf_rec.measure = Measure::Dirac;
 
             /*
              *  When a transmission occurs we need to rescale the radiance to take into
@@ -191,7 +196,10 @@ impl BsdfInterface for Dielectric {
                 compression = self.eta;
             };
 
-            (Spectrum::repeat(compression * compression), 1.0 - fresnel)
+            (
+                Spectrum::from(compression * compression),
+                SpectralPdf::from(1.0 - fresnel),
+            )
         }
     }
 

@@ -9,9 +9,8 @@ use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
         ray::Ray,
-        spectrum::Spectrum,
+        spectrum::{SpectralPdf, Spectrum},
         vector::*,
-        Float,
     },
     gen_enum_config,
     scene::Scene,
@@ -79,7 +78,7 @@ pub trait EmitterInterface {
      *  Returns the probability of sampling the filled in direction using the current
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> Float;
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> SpectralPdf;
 
     /**
      *  Uniformly samples a position on the shape and returns the sampled position,
@@ -88,7 +87,7 @@ pub trait EmitterInterface {
     fn sample_position(&self, sample: Vector2f, scene: &Scene) -> PositionRecord;
 
     /// Returns the probability of sampling the position given by the PositionRecord, fills it and returns the pdf
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> Float;
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, scene: &Scene) -> SpectralPdf;
 
     /// Returns the associated shape if any or None
     fn shape<'a, 'b>(&'a self, _scene: &'b Scene) -> Option<&'b Shape> {

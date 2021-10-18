@@ -7,7 +7,7 @@ use crate::{
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         records::ItsRecord,
-        spectrum::{Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
         Float,
@@ -151,7 +151,7 @@ impl BsdfInterface for BumpMap {
         }
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         let wo = &bsdf_rec
             .wo
             .expect("Cannot evaluate the record for an unkown outgoing direction");
@@ -169,7 +169,7 @@ impl BsdfInterface for BumpMap {
 
         // Check if in the same hemisphere
         if Frame::cos_theta(wo) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-            0.0
+            SpectralPdf::zero()
         } else {
             displaced_bsdf_rec.eta = bsdf_rec.eta;
             displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
@@ -181,7 +181,7 @@ impl BsdfInterface for BumpMap {
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -193,7 +193,7 @@ impl BsdfInterface for BumpMap {
         let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sampler);
 
         // If the contribution is not null handle the transformation back to the original frame
-        if pdf != 0.0 {
+        if !pdf.is_zero() {
             let displaced_wo = displaced_bsdf_rec.wo.unwrap();
             bsdf_rec.wo = Some(
                 bsdf_rec
@@ -203,7 +203,7 @@ impl BsdfInterface for BumpMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                (Spectrum::zero(), 0.0)
+                (Spectrum::zero(), SpectralPdf::zero())
             } else {
                 bsdf_rec.eta = displaced_bsdf_rec.eta;
                 bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
@@ -211,7 +211,7 @@ impl BsdfInterface for BumpMap {
                 (sampled, pdf)
             }
         } else {
-            (Spectrum::zero(), 0.0)
+            (Spectrum::zero(), SpectralPdf::zero())
         }
     }
 

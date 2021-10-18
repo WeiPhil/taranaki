@@ -11,7 +11,8 @@ use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use super::spectrum::SampledWavelengths;
-use super::spectrum::Spectrum;
+use super::spectrum::{SpectralPdf, Spectrum};
+
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
 pub enum Measure {
@@ -342,6 +343,7 @@ pub struct PositionRecord {
     /// Normal on the shape in world coordinates
     pub n: Normal3f,
     /// Probability of sampling the returned position (invalid if measure = Measure::Unknown)
+    /// TODO : Allow spectrally varying
     pub pdf: Float,
     /// The associated pdf measure
     pub measure: Measure,
@@ -415,7 +417,7 @@ pub struct DirectLightRecord<'its> {
     pub dist: Option<Float>,
 
     /// Probability of sampling that direct light contribution (0 by default)
-    pub pdf: Float,
+    pub pdf: SpectralPdf,
 
     /// An optional pointer to the underlying emitter
     pub emitter: Option<&'its Emitter>,
@@ -446,7 +448,7 @@ impl<'its> DirectLightRecord<'its> {
             emit_pos_rec: None,
             dir: None,
             dist: None,
-            pdf: 0.0,
+            pdf: SpectralPdf::zero(),
             emitter: None,
         }
     }

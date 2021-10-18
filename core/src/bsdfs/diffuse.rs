@@ -5,9 +5,9 @@ use crate::{
         configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         records::{BsdfLobe, BsdfRecord, Measure},
-        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
         vector::*,
-        warp, Float, INV_PI,
+        warp, INV_PI,
     },
     samplers::{Sampler, SamplerInterface},
 };
@@ -78,7 +78,7 @@ impl BsdfInterface for Diffuse {
     }
 
     /// Returns the pdf of sampling that BRDF
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         // We importance sample the lambertian bsdf with a cosine weighted hemisphere pdf
         let wo = &bsdf_rec
             .wo
@@ -88,25 +88,25 @@ impl BsdfInterface for Diffuse {
             || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
             || Frame::cos_theta(wo) <= 0.0
         {
-            return 0.0;
+            return SpectralPdf::zero();
         }
-        warp::square_to_cosine_hemisphere_pdf(wo)
+        SpectralPdf::from(warp::square_to_cosine_hemisphere_pdf(wo))
     }
 
     fn sample_and_pdf(
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), 0.0);
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
         (
             self.albedo.eval(bsdf_rec.its),
-            warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap()),
+            SpectralPdf::from(warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap())),
         )
     }
 

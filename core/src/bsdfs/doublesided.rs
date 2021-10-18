@@ -5,8 +5,7 @@ use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
-        spectrum::Spectrum,
-        Float,
+        spectrum::{SpectralPdf, Spectrum},
     },
     gen_struct_config,
     samplers::Sampler,
@@ -90,7 +89,7 @@ impl BsdfInterface for DoubleSided {
         }
     }
 
-    fn pdf(&self, bsdf_rec: &BsdfRecord) -> Float {
+    fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.pdf(bsdf_rec)
         } else {
@@ -110,7 +109,7 @@ impl BsdfInterface for DoubleSided {
         &self,
         bsdf_rec: &mut BsdfRecord,
         sampler: &mut Sampler,
-    ) -> (Spectrum, Float) {
+    ) -> (Spectrum, SpectralPdf) {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
             self.bsdf.sample_and_pdf(bsdf_rec, sampler)
         } else {

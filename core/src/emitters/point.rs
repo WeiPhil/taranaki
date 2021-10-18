@@ -1,10 +1,10 @@
 use std::fmt::Debug;
 
 use crate::{
-    base::Float,
     base::{
         configparsing::TnkiConfigId,
         records::{DirectLightRecord, Measure, PositionRecord},
+        spectrum::SpectralPdf,
     },
     base::{
         configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, Configurable},
@@ -85,7 +85,7 @@ impl EmitterInterface for Point {
                 .with_measure(Measure::Dirac)
                 .with_pdf(1.0),
         );
-        rec.pdf = 1.0;
+        rec.pdf = SpectralPdf::from(1.0);
         rec.measure = Measure::Dirac;
 
         #[cfg(feature = "rgb")]
@@ -101,7 +101,7 @@ impl EmitterInterface for Point {
         }
     }
 
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> SpectralPdf {
         todo!()
     }
 
@@ -111,10 +111,10 @@ impl EmitterInterface for Point {
             .with_pdf(1.0)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
         pos_sample.pdf = 1.0;
         pos_sample.measure = Measure::Dirac;
-        1.0
+        SpectralPdf::from(1.0)
     }
 
     fn config_id(&self) -> TnkiConfigId {

@@ -6,7 +6,7 @@ use crate::{
         },
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
-        spectrum::{rgb::RgbSpectrum, Spectrum, Zero},
+        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
         vector::*,
         warp, Float,
     },
@@ -85,9 +85,9 @@ impl EmitterInterface for Constant {
         rec.dir = Some(warp::square_to_uniform_sphere(sample));
         rec.dist = self.scene_radius;
         rec.measure = Measure::SolidAngle;
-        rec.pdf = warp::square_to_uniform_sphere_pdf();
+        rec.pdf = SpectralPdf::from(warp::square_to_uniform_sphere_pdf());
 
-        if rec.pdf == 0.0 {
+        if rec.pdf.is_zero() {
             Spectrum::zero()
         } else {
             #[cfg(feature = "rgb")]
@@ -103,8 +103,8 @@ impl EmitterInterface for Constant {
         }
     }
 
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> Float {
-        warp::square_to_uniform_sphere_pdf()
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> SpectralPdf {
+        SpectralPdf::from(warp::square_to_uniform_sphere_pdf())
     }
 
     fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
@@ -118,10 +118,10 @@ impl EmitterInterface for Constant {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
         pos_sample.measure = Measure::SolidAngle;
-        pos_sample.pdf
+        SpectralPdf::from(pos_sample.pdf)
     }
 
     fn is_environment(&self) -> bool {

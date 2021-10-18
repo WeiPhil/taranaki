@@ -13,11 +13,13 @@ use crate::{
 use crossbeam_channel::Sender;
 use rayon::prelude::*;
 
-#[cfg(feature = "gui")]
 use std::thread::ThreadId;
 
 #[cfg(feature = "gui")]
 use crate::base::bbox::Bbox2i;
+
+#[cfg(feature = "spectral")]
+use crate::base::vector::Zero;
 
 pub struct Renderer {
     /// The render job to execute.
@@ -35,13 +37,12 @@ pub enum RenderError {
     Interrupted,
 }
 
-#[cfg(feature = "gui")]
 pub enum ProgressData {
+    #[cfg(feature = "gui")]
     StartBlock((Bbox2i, ThreadId)),
+    #[cfg(feature = "gui")]
     EndBlock((usize, ThreadId)),
-}
-#[cfg(not(feature = "gui"))]
-pub enum ProgressData {
+    #[cfg(not(feature = "gui"))]
     EndBlock(usize),
 }
 
@@ -147,20 +148,34 @@ impl Renderer {
                 for _ in 0..spp {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
-                    let mut ray = self.scene().sensor.sample_ray(
+                    let (mut ray, ray_weight) = self.scene().sensor.sample_ray(
                         Point2f::from(pixel_pos.coords.component_mul(&inv_res)),
                         &mut sampler,
                     );
+
+                    #[cfg(feature = "spectral")]
+                    if ray.wavelength_pdf[0].is_zero() {
+                        continue;
+                    }
 
                     let radiance_estimate: Spectrum =
                         integrator.sample(&mut ray, self.scene(), &mut sampler);
 
                     #[cfg(feature = "spectral")]
-                    let radiance_estimate = radiance_estimate.to_xyz(&ray.wavelengths);
-                    #[cfg(feature = "rgb")]
-                    let radiance_estimate = radiance_estimate.to_xyz();
+                    {
+                        let weighted_radiance_estimate =
+                            (radiance_estimate * ray_weight).to_xyz(&ray.wavelengths);
 
-                    film_block.add_sample(pixel_pos, radiance_estimate, 1.0);
+                        // the ray_weight is simply 1 over the probability of the selected sampled wavelength
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
+                    }
+                    #[cfg(feature = "rgb")]
+                    {
+                        let weighted_radiance_estimate = (radiance_estimate * ray_weight).to_xyz();
+
+                        // ray_weight is just one for rgb
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
+                    }
                 }
 
                 if self.render_job.should_stop() {

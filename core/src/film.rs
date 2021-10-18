@@ -476,8 +476,11 @@ impl<'film> FilmBlock<'film> {
         }
     }
 
-    /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras (1.0 for thinlens/perspective camera)
+    /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras
+    /// (1.0 for thinlens/perspective camera) multiplied by the spectral weight associated to the selected wavelength (for rgb this is simply 1)
     pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
+        let weighted_radiance_estimate = radiance_estimate * sample_weight;
+
         if self.preview_steps_left.map_or(false, |steps| steps > 0) {
             // We use a simple box filter and splat the values to the full resolution film
             let pixel_range = 2 << (self.preview_steps_left.unwrap() + 1);
@@ -490,7 +493,7 @@ impl<'film> FilmBlock<'film> {
                     // We use NEGATIVE weights to indicate an invalid pixel buffer that needs to be overwritten
                     let pos = Point2i::new(x, y);
                     if self.bounds.contains_exclusive(&pos) {
-                        self.add_contribution(pos, radiance_estimate * sample_weight, -1.0);
+                        self.add_contribution(pos, weighted_radiance_estimate, -1.0);
                     }
                 }
             }
@@ -538,7 +541,7 @@ impl<'film> FilmBlock<'film> {
                     let filter_weight = self.filter_weights_x[idx_x] * self.filter_weights_y[idx_y];
                     self.add_contribution(
                         Point2i::new(x, y),
-                        radiance_estimate * sample_weight * filter_weight,
+                        weighted_radiance_estimate * filter_weight,
                         filter_weight,
                     );
                 }
