@@ -4,6 +4,8 @@ pub mod dielectric;
 pub mod diffuse;
 pub mod doublesided;
 pub mod iridescent;
+pub mod iridescentdielectric;
+pub mod multiiridescent;
 pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
@@ -14,8 +16,8 @@ pub mod sellmeier;
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
-    normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughiridescent::*,
-    roughplastic::*, sellmeier::*,
+    multiiridescent::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*,
+    roughiridescent::*, roughplastic::*, sellmeier::*,iridescentdielectric::*
 };
 
 use crate::{
@@ -46,6 +48,8 @@ pub enum Bsdf {
     Sellmeier(Sellmeier),
     Iridescent(Iridescent),
     RoughIridescent(RoughIridescent),
+    MultiIridescent(MultiIridescent),
+    IridescentDielectric(IridescentDielectric),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -60,8 +64,10 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     NormalMap as "normalmap" : NormalMapConfig,
     DoubleSided as "doublesided" : DoubleSidedConfig,
     Sellmeier as "sellmeier" : SellmeierConfig,
-    Iridescent as "iridescent" :IridescentConfig,
-    RoughIridescent as "roughiridescent" :RoughIridescentConfig,
+    Iridescent as "iridescent" : IridescentConfig,
+    RoughIridescent as "roughiridescent" : RoughIridescentConfig,
+    MultiIridescent as "multiiridescent" : MultiIridescentConfig,
+    IridescentDielectric as "iridescentdielectric" : IridescentDielectricConfig,
 });
 
 #[enum_dispatch]
@@ -120,6 +126,8 @@ impl Configurable for BsdfConfig {
             BsdfConfig::Sellmeier(config) => config.id(),
             BsdfConfig::Iridescent(config) => config.id(),
             BsdfConfig::RoughIridescent(config) => config.id(),
+            BsdfConfig::MultiIridescent(config) => config.id(),
+            BsdfConfig::IridescentDielectric(config) => config.id(),
         }
     }
 }
@@ -142,6 +150,8 @@ mod gui {
         Sellmeier,
         Iridescent,
         RoughIridescent,
+        MultiIridescent,
+        IridescentDielectric
     }
 
     use super::*;
@@ -217,7 +227,9 @@ mod gui {
                     (DoubleSided, DoubleSidedConfig, "Double Sided"),
                     (Sellmeier, SellmeierConfig, "Sellmeier"),
                     (Iridescent, IridescentConfig, "Iridescent"),
-                    (RoughIridescent, RoughIridescentConfig, "Rough Iridescent")
+                    (RoughIridescent, RoughIridescentConfig, "Rough Iridescent"),
+                    (MultiIridescent, MultiIridescentConfig, "Multi Iridescent"),
+                    (IridescentDielectric, IridescentDielectricConfig, "Iridescent Dielectric")
                 );
             });
 

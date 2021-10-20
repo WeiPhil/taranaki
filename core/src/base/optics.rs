@@ -1,6 +1,6 @@
 use crate::base::{spectrum::Spectrum, vector::Vector3f, Float};
 
-use super::{records::ItsRecord, PI};
+use super::{spectrum::SampledWavelengths, PI};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
 pub fn reflect(w: &Vector3f) -> Vector3f {
@@ -217,22 +217,11 @@ pub fn thin_film_conductor_reflectance(
     kappa_base: Float,
     film_thickness: Float,
     cos_theta_i: Float,
-    its: &ItsRecord,
+    sampled_wavelengths: &SampledWavelengths,
 ) -> Spectrum {
     // Reference model for spectral rendering
 
-    let sample_wavelengths = {
-        // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
-        #[cfg(feature = "rgb")]
-        {
-            Spectrum::from_slice(&[580.0, 550.0, 450.0])
-        }
-        // Otherwise we use the incoming wavelength at the intersection
-        #[cfg(feature = "spectral")]
-        {
-            Spectrum::from(&its.wavelengths)
-        }
-    };
+    let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
 
     let cos_theta_1 = cos_theta_i;
 
@@ -240,11 +229,7 @@ pub fn thin_film_conductor_reflectance(
     let (cos_theta_2, r_s_12, r_p_12, r_s_12_sqr, r_p_12_sqr);
     {
         // Scale depending on incident direction
-        let scale = if cos_theta_1 > 0.0 {
-            eta_ext / eta_film
-        } else {
-            eta_film / eta_ext
-        };
+        let scale = eta_ext / eta_film;
 
         // Compute the squared sin_theta using Snell's law
         let sin_theta_1_sqr = sqr!(scale) * (1.0 - sqr!(cos_theta_1));
@@ -256,7 +241,7 @@ pub fn thin_film_conductor_reflectance(
             r_s_12_sqr = Spectrum::from(1.0);
             r_p_12_sqr = Spectrum::from(1.0);
 
-            cos_theta_2 = cos_theta_1.abs();
+            cos_theta_2 = cos_theta_1;
         } else {
             cos_theta_2 = (1.0 - sin_theta_1_sqr).sqrt();
 
@@ -284,7 +269,7 @@ pub fn thin_film_conductor_reflectance(
     let (rho_23_s, rho_23_p) = (rho_23_s_sqr.sqrt(), rho_23_p_sqr.sqrt());
 
     // Compute phase shift due to optical path difference and wavelength
-    let beta = 2.0 * PI / sample_wavelengths * eta_film * film_thickness * cos_theta_2;
+    let beta = 2.0 * PI / sampled_wavelengths * eta_film * film_thickness * cos_theta_2;
 
     // Compute thin film conductor reflectance
     let airy_s =
@@ -300,4 +285,143 @@ pub fn thin_film_conductor_reflectance(
                 + 2.0 * r_p_12 * rho_23_p * (phi_23_p + 2.0 * beta).cos());
 
     (airy_s + airy_p) * 0.5
+}
+
+/// Compute the reflectance of a thin film on top of a conductor
+/// accounting for diffraction due to wavelength
+pub fn thin_film_dielectric_reflectance(
+    eta_ext: Float,
+    eta_film: Float,
+    eta_base: Float,
+    film_thickness: Float,
+    cos_theta_i: Float,
+    sampled_wavelengths: &SampledWavelengths,
+) -> (Spectrum, Float) {
+    // Reference model for spectral rendering
+    let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
+
+    let (cos_theta_1, eta_a, eta_b) = if cos_theta_i > 0.0 {
+        (cos_theta_i, eta_ext, eta_base)
+    } else {
+        (cos_theta_i.abs(), eta_base, eta_ext)
+    };
+
+    // Compute dielectric thin-film reflectance and transmitted direction
+    let (cos_theta_2, r_s_12, r_p_12, r_s_12_sqr, r_p_12_sqr);
+    {
+        // Scale depending on incident direction
+        let scale = eta_a / eta_film;
+
+        // Compute the squared sin_theta using Snell's law
+        let sin_theta_1_sqr = sqr!(scale) * (1.0 - sqr!(cos_theta_1));
+
+        // Total internal reflection when the square root is undefined
+        if sin_theta_1_sqr >= 1.0 {
+            return (Spectrum::from(1.0), 0.0);
+        } else {
+            cos_theta_2 = (1.0 - sin_theta_1_sqr).sqrt();
+
+            let (phi_12_s, phi_12_p) = fresnel_phase_exact(eta_a, eta_film, 0.0, cos_theta_1);
+
+            let r_12_sqr = fresnel_amplitude_exact(eta_a, eta_film, 0.0, cos_theta_1);
+
+            r_s_12_sqr = Spectrum::from(r_12_sqr.0);
+            r_p_12_sqr = Spectrum::from(r_12_sqr.1);
+            r_s_12 = r_s_12_sqr.sqrt() * phi_12_s.cos();
+            r_p_12 = r_p_12_sqr.sqrt() * phi_12_p.cos();
+        }
+    }
+
+    // Compute dielectric thin-film reflectance and transmitted direction
+    let (mut cos_theta_3, r_s_23, r_p_23, r_s_23_sqr, r_p_23_sqr);
+    {
+        // Scale depending on incident direction
+        let scale = eta_film / eta_b;
+
+        // Compute the squared sin_theta using Snell's law
+        let sin_theta_2_sqr = sqr!(scale) * (1.0 - sqr!(cos_theta_2));
+
+        // Total internal reflection when the square root is undefined
+        if sin_theta_2_sqr >= 1.0 {
+            return (Spectrum::from(1.0), 0.0);
+        } else {
+            cos_theta_3 = (1.0 - sin_theta_2_sqr).sqrt();
+
+            let (phi_23_s, phi_23_p) = fresnel_phase_exact(eta_film, eta_b, 0.0, cos_theta_2);
+
+            let r_23_sqr = fresnel_amplitude_exact(eta_film, eta_b, 0.0, cos_theta_2);
+
+            r_s_23_sqr = Spectrum::from(r_23_sqr.0);
+            r_p_23_sqr = Spectrum::from(r_23_sqr.1);
+            r_s_23 = r_s_23_sqr.sqrt() * phi_23_s.cos();
+            r_p_23 = r_p_23_sqr.sqrt() * phi_23_p.cos();
+        }
+    }
+
+    // Compute phase shift due to optical path difference and wavelength
+    let beta = 2.0 * PI / sampled_wavelengths * eta_film * film_thickness * cos_theta_2;
+
+    // Compute thin film conductor reflectance
+    let airy_s = (r_s_12_sqr + r_s_23_sqr + 2.0 * r_s_12 * r_s_23 * (2.0 * beta).cos())
+        / (Spectrum::from(1.0)
+            + r_s_12_sqr * r_s_23_sqr
+            + 2.0 * r_s_12 * r_s_23 * (2.0 * beta).cos());
+
+    let airy_p = (r_p_12_sqr + r_p_23_sqr + 2.0 * r_p_12 * r_p_23 * (2.0 * beta).cos())
+        / (Spectrum::from(1.0)
+            + r_p_12_sqr * r_p_23_sqr
+            + 2.0 * r_p_12 * r_p_23 * (2.0 * beta).cos());
+
+    // Make sure the transmitted angle is opposite to the incoming one
+    // (assumes cos_theta_3 is always positive first)
+    cos_theta_3 *= -cos_theta_i.signum();
+
+    ((airy_s + airy_p) * 0.5, cos_theta_3)
+}
+
+#[test]
+fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
+    use approx::abs_diff_eq;
+
+    let cos_theta_i_pos = (0.5 as Float).cos();
+    let cos_theta_i_neg = (-0.5 as Float).cos();
+    let cos_theta_i_small = (0.001 as Float).cos();
+
+    let configurations = [
+        (cos_theta_i_pos, 1.0, 1.0, 2.0),
+        (cos_theta_i_neg, 1.0, 1.0, 2.0),
+        (cos_theta_i_pos, 1.5, 1.5, 2.0),
+        (cos_theta_i_neg, 1.5, 1.5, 2.0),
+        (cos_theta_i_pos, 1.0, 1.0, 1.5),
+        (cos_theta_i_neg, 1.0, 1.0, 1.5),
+        (cos_theta_i_pos, 1.0, 1.5, 1.5),
+        (cos_theta_i_neg, 1.0, 1.5, 1.5),
+        (cos_theta_i_pos, 1.5, 2.0, 2.0),
+        (cos_theta_i_neg, 1.5, 2.0, 2.0),
+        (cos_theta_i_small, 1.0, 1.0, 2.0),
+        (cos_theta_i_small, 1.0, 1.0, 2.0),
+        (cos_theta_i_small, 1.5, 1.5, 2.0),
+        (cos_theta_i_small, 1.5, 1.5, 2.0),
+        (cos_theta_i_small, 1.0, 1.0, 1.5),
+        (cos_theta_i_small, 1.0, 1.0, 1.5),
+        (cos_theta_i_small, 1.0, 1.5, 1.5),
+        (cos_theta_i_small, 1.0, 1.5, 1.5),
+        (cos_theta_i_small, 1.5, 2.0, 2.0),
+        (cos_theta_i_small, 1.5, 2.0, 2.0),
+    ];
+
+    for (cos_theta_i, ior_ext, ior_film, ior_base) in configurations {
+        let (reflectance, cos_theta_t_1) = thin_film_dielectric_reflectance(
+            ior_ext,
+            ior_film,
+            ior_base,
+            30.0, // should be film thickness independent
+            cos_theta_i,
+            &SampledWavelengths::from(580.0),
+        );
+
+        let (cos_theta_t_2, f) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
+        assert!(abs_diff_eq!(reflectance[0], f));
+        assert!(abs_diff_eq!(cos_theta_t_1, cos_theta_t_2));
+    }
 }

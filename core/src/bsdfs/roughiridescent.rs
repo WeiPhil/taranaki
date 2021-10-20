@@ -21,6 +21,9 @@ use crate::{
     textures::{Texture, TextureConfig, TextureInterface},
 };
 
+#[cfg(feature = "rgb")]
+use crate::base::spectrum::SampledWavelengths;
+
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct RoughIridescent {
@@ -117,11 +120,20 @@ impl BsdfInterface for RoughIridescent {
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-        // let f: Spectrum = fresnel_complex_exact(
-        //     bsdf_rec.wi.dot(&m),
-        //     &self.eta_base.eval(bsdf_rec.its),
-        //     &self.kappa_base.eval(bsdf_rec.its),
-        // );
+
+        let sampled_wavelengths = {
+            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            #[cfg(feature = "rgb")]
+            {
+                &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+            }
+            // Otherwise we use the incoming wavelength at the intersection
+            #[cfg(feature = "spectral")]
+            {
+                &bsdf_rec.its.wavelengths
+            }
+        };
+
         let f_airy = thin_film_conductor_reflectance(
             self.eta_ext,
             self.eta_film,
@@ -129,7 +141,7 @@ impl BsdfInterface for RoughIridescent {
             self.kappa_base.eval(&bsdf_rec.its)[0],
             self.film_thickness,
             bsdf_rec.wi.dot(&m),
-            &bsdf_rec.its,
+            &sampled_wavelengths,
         );
 
         // eval / pdf
@@ -158,11 +170,20 @@ impl BsdfInterface for RoughIridescent {
             return Spectrum::zero();
         }
         let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
-        // let f: Spectrum = fresnel_complex_exact(
-        //     bsdf_rec.wi.dot(&wh),
-        //     &self.eta.eval(bsdf_rec.its),
-        //     &self.kappa.eval(bsdf_rec.its),
-        // );
+
+        let sampled_wavelengths = {
+            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            #[cfg(feature = "rgb")]
+            {
+                &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+            }
+            // Otherwise we use the incoming wavelength at the intersection
+            #[cfg(feature = "spectral")]
+            {
+                &bsdf_rec.its.wavelengths
+            }
+        };
+
         let f_airy = thin_film_conductor_reflectance(
             self.eta_ext,
             self.eta_film,
@@ -170,7 +191,7 @@ impl BsdfInterface for RoughIridescent {
             self.kappa_base.eval(&bsdf_rec.its)[0],
             self.film_thickness,
             bsdf_rec.wi.dot(&wh),
-            &bsdf_rec.its,
+            &sampled_wavelengths,
         );
 
         // The cos_theta(wo) factor in the denominator cancels out because
@@ -232,6 +253,20 @@ impl BsdfInterface for RoughIridescent {
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+
+        let sampled_wavelengths = {
+            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            #[cfg(feature = "rgb")]
+            {
+                &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+            }
+            // Otherwise we use the incoming wavelength at the intersection
+            #[cfg(feature = "spectral")]
+            {
+                &bsdf_rec.its.wavelengths
+            }
+        };
+
         let f_airy = thin_film_conductor_reflectance(
             self.eta_ext,
             self.eta_film,
@@ -239,13 +274,9 @@ impl BsdfInterface for RoughIridescent {
             self.kappa_base.eval(&bsdf_rec.its)[0],
             self.film_thickness,
             bsdf_rec.wi.dot(&m),
-            &bsdf_rec.its,
+            &sampled_wavelengths,
         );
-        // let f: Spectrum = fresnel_complex_exact(
-        //     bsdf_rec.wi.dot(&m),
-        //     &self.eta.eval(bsdf_rec.its),
-        //     &self.kappa.eval(bsdf_rec.its),
-        // );
+
         let d = self.micro_dist.eval(&m);
 
         if d == 0.0 {

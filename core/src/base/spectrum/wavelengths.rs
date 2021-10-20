@@ -26,6 +26,12 @@ impl<const N: usize> From<&Wavelengths<N>> for GenericSpectrum<N> {
     }
 }
 
+impl<const N: usize> From<Float> for Wavelengths<N> {
+    fn from(value: Float) -> Self {
+        Wavelengths::repeat(value)
+    }
+}
+
 impl<'a, const N: usize> IntoIterator for &'a Wavelengths<N> {
     type Item = <&'a GenericSpectrum<N> as IntoIterator>::Item;
     type IntoIter = <&'a GenericSpectrum<N> as IntoIterator>::IntoIter;
@@ -47,6 +53,21 @@ impl<const N: usize> IndexMut<usize> for Wavelengths<N> {
     #[inline]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         &mut self.0[index]
+    }
+}
+
+// Constructors for wavelenghts
+impl<const N: usize> Wavelengths<N> {
+    pub fn from_slice(slice: &[Float]) -> Wavelengths<N> {
+        Wavelengths(GenericSpectrum::from_slice(slice))
+    }
+
+    pub fn from_data(data: na::ArrayStorage<Float, N, 1>) -> Wavelengths<N> {
+        Wavelengths(GenericSpectrum::from_data(data))
+    }
+
+    pub fn repeat(value: Float) -> Wavelengths<N> {
+        Wavelengths(GenericSpectrum::repeat(value))
     }
 }
 

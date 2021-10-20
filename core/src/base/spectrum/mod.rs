@@ -184,6 +184,10 @@ impl<const N: usize> GenericSpectrum<N> {
         self.0.sum()
     }
 
+    pub fn mean(&self) -> Float {
+        self.0.mean()
+    }
+
     pub fn sqrt(&self) -> GenericSpectrum<N> {
         GenericSpectrum(self.0.map(Float::sqrt))
     }
