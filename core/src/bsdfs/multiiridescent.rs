@@ -14,6 +14,9 @@ use crate::{
     samplers::{Sampler, SamplerInterface},
 };
 
+#[cfg(feature = "rgb")]
+use crate::base::spectrum::SampledWavelengths;
+
 #[derive(Debug, Clone)]
 pub struct ThinLayer {
     /// Index of refraction
