@@ -3,66 +3,62 @@ use super::BsdfInterface;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        bitmap::DataFormat,
-        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum},
-        vector::Color3f,
+        configparsing::{Configurable, TnkiConfigId},
+        frame::Frame,
+        optics::{multilayered_thin_film_reflectance, reflect, refract},
+        records::Measure,
+        spectrum::{SpectralPdf, Spectrum},
         Float,
     },
     gen_struct_config,
-    samplers::Sampler,
-    textures::{Texture, TextureConfig},
+    samplers::{Sampler, SamplerInterface},
 };
+
+#[derive(Debug, Clone)]
+pub struct ThinLayer {
+    /// Index of refraction
+    pub eta: Float,
+    /// Thickness of the thin film layer (in nanometers)
+    pub thickness: Float,
+}
+
+gen_struct_config!(ThinLayerConfig for ThinLayer, {
+    eta: Float where "default_eta" = 1.0,
+    thickness: Float where "default_thickness" = 0.0,
+});
+
+impl ThinLayer {
+    pub fn new(config: ThinLayerConfig) -> Self {
+        ThinLayer {
+            eta: config.eta,
+            thickness: config.thickness,
+        }
+    }
+}
 
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct MultiIridescent {
-    /// External index of refraction
-    eta_ext: Float,
-    /// Index of refraction of the thin-film (real only)
-    eta_film: Float,
-    /// Thin-film thickness (in nanometer)
-    film_thickness: Float,
-    /// Index of refraction of the base layer (real part)
-    eta_base: Texture,
-    /// Index of refraction of the base layer (imaginary part)
-    kappa_base: Texture,
+    /// Layers
+    layers: Vec<ThinLayer>,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(MultiIridescentConfig for MultiIridescent, {
-    eta_ext: Float where "default_eta_ext" = 1.0,
-    eta_film: Float where "default_eta_film" = 1.0,
-    film_thickness: Float where "default_film_thickness" = 400.0,
-    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta_base: TextureConfig where "default_eta_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
-    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    layers: Vec<ThinLayerConfig> where "default_layers" = vec![ThinLayerConfig::default();3],
 });
 
 impl MultiIridescent {
-    pub fn new(mut config: MultiIridescentConfig) -> MultiIridescent {
+    pub fn new(config: MultiIridescentConfig) -> MultiIridescent {
         let config_id = config.id();
 
-        // Set the data format to reflectance data for both kappa and eta if not specified
-        if let TextureConfig::Bitmap(config) = &mut config.eta_base {
-            if let DataFormat::Auto = config.format {
-                config.format = DataFormat::ReflectanceRgb;
-            }
-        }
-        if let TextureConfig::Bitmap(config) = &mut config.kappa_base {
-            if let DataFormat::Auto = config.format {
-                config.format = DataFormat::ReflectanceRgb;
-            }
-        }
-
         MultiIridescent {
-            eta_ext: config.eta_ext,
-            eta_film: config.eta_film,
-            film_thickness: config.film_thickness,
-            eta_base: config.eta_base.into(),
-            kappa_base: config.kappa_base.into(),
+            layers: config
+                .layers
+                .into_iter()
+                .map(|layer_config| layer_config.into())
+                .collect(),
             config_id,
         }
     }
@@ -83,10 +79,69 @@ impl BsdfInterface for MultiIridescent {
 
     fn sample_and_pdf(
         &self,
-        _bsdf_rec: &mut BsdfRecord,
-        _sampler: &mut Sampler,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
     ) -> (Spectrum, SpectralPdf) {
-        todo!()
+        let cos_theta_i = Frame::cos_theta(&bsdf_rec.its.wi);
+
+        let sampled_wavelengths = {
+            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            #[cfg(feature = "rgb")]
+            {
+                &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+            }
+            // Otherwise we use the incoming wavelength at the intersection
+            #[cfg(feature = "spectral")]
+            {
+                &bsdf_rec.its.wavelengths
+            }
+        };
+
+        let (reflectance, cos_theta_t) =
+            multilayered_thin_film_reflectance(&self.layers, cos_theta_i, sampled_wavelengths);
+
+        if sampler.next() <= reflectance.mean() {
+            // sampling a reflection
+            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
+            bsdf_rec.eta = 1.0;
+            bsdf_rec.measure = Measure::Dirac;
+            (
+                Spectrum::from(reflectance / reflectance.mean()),
+                SpectralPdf::from(reflectance.mean()),
+            )
+        } else {
+            let num_layers = self.layers.len();
+            // sampling a refraction
+            bsdf_rec.wo = Some(refract(
+                &bsdf_rec.wi,
+                cos_theta_t,
+                self.layers[num_layers - 1].eta / self.layers[0].eta,
+                self.layers[0].eta / self.layers[num_layers - 1].eta,
+            ));
+            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
+            bsdf_rec.measure = Measure::Dirac;
+
+            /*
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
+             */
+            let compression;
+            if cos_theta_t < 0.0 {
+                bsdf_rec.eta = self.layers[num_layers - 1].eta / self.layers[0].eta;
+                compression = self.layers[0].eta / self.layers[num_layers - 1].eta;
+            } else {
+                bsdf_rec.eta = self.layers[0].eta / self.layers[num_layers - 1].eta;
+                compression = self.layers[num_layers - 1].eta / self.layers[0].eta;
+            };
+
+            (
+                compression * compression * (Spectrum::from(1.0) - reflectance)
+                    / (1.0 - reflectance.mean()),
+                SpectralPdf::from(1.0 - reflectance.mean()),
+            )
+        }
     }
 
     fn lobes(&self) -> BsdfLobe {
@@ -108,7 +163,7 @@ mod gui {
     };
     use std::collections::HashMap;
 
-    impl ConfigurableUi for MultiIridescentConfig {
+    impl ConfigurableUi for ThinLayerConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -116,73 +171,70 @@ mod gui {
             _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
-
-            ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("eta exterior (constant spectrum)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.eta_ext).speed(0.1)),
-                        &mut update_parent,
-                    );
-                });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("eta film(constant spectrum)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.eta_film).speed(0.1)),
-                        &mut update_parent,
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("film thickness(constant spectrum)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.film_thickness).speed(0.1)),
-                        &mut update_parent,
-                    );
-                });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("eta base(constant spectrum)");
-                    use crate::textures::constant::ConstantConfig;
-                    let eta_base_const = &mut match &mut self.eta_base {
-                        TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                            RgbSpectrum::Reflectance { rgb } => rgb[0],
-                            RgbSpectrum::Illuminant { rgb } => rgb[0],
-                        },
-                        TextureConfig::Checkerboard(_) => 0.0,
-                        TextureConfig::Bitmap(_) => 0.0,
-                    };
-
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(eta_base_const).speed(0.1)),
-                        &mut update_parent,
-                    );
-                    self.eta_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                        rgb: Color3f::repeat(*eta_base_const),
-                    })
-                });
-
-                ui.horizontal(|ui| {
-                    ui.label("kappa base(constant spectrum)");
-                    use crate::textures::constant::ConstantConfig;
-                    let kappa_base_const = &mut match &mut self.kappa_base {
-                        TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                            RgbSpectrum::Reflectance { rgb } => rgb[0],
-                            RgbSpectrum::Illuminant { rgb } => rgb[0],
-                        },
-                        TextureConfig::Checkerboard(_) => 0.0,
-                        TextureConfig::Bitmap(_) => 0.0,
-                    };
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(kappa_base_const).speed(0.1)),
-                        &mut update_parent,
-                    );
-
-                    self.kappa_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                        rgb: Color3f::repeat(*kappa_base_const),
-                    })
-                });
+            ui.horizontal(|ui| {
+                ui.label("eta");
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.eta).speed(0.1)),
+                    &mut update_parent,
+                );
+                ui.label("thickness");
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.thickness).speed(1)),
+                    &mut update_parent,
+                );
             });
+
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for MultiIridescentConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tlayers");
+            ui.add_space(-4.0);
+            ui.separator();
+            let mut remove_layer_idx = usize::MAX;
+            for (idx, layer_config) in self.layers.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new("🗑")
+                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                        )
+                        .on_hover_text("Remove the thin layer")
+                        .clicked()
+                    {
+                        update_parent = true;
+                        remove_layer_idx = idx;
+                    }
+                    if layer_config.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
+                });
+
+                ui.separator();
+            }
+
+            if remove_layer_idx != usize::MAX {
+                self.layers.remove(remove_layer_idx);
+            }
+
+            if ui
+                .button("➕ Layer")
+                .on_hover_text("Add a thin layer")
+                .clicked()
+            {
+                self.layers.push(ThinLayerConfig::default());
+                update_parent = true;
+            }
+
             update_parent
         }
     }

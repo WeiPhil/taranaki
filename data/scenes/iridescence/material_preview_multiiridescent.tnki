@@ -1,0 +1,278 @@
+name = 'Material Preview'
+
+[[emitter]]
+type = 'environment'
+rescale = 1.0
+filename = 'data/textures/lilienstein_1k.hdr'
+format = 'illuminant_rgb'
+
+[[emitter.to_world]]
+type = 'raw'
+matrix = [
+    -0.922278,
+    0.0,
+    -0.386527,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.386527,
+    0.0,
+    -0.922278,
+    0.0,
+    0.0,
+    0.0,
+    1.17369,
+    1.0,
+]
+
+[[emitter.uv_transform]]
+type = 'scaling'
+scale = [
+    1.0,
+    1.0,
+]
+
+[[shape]]
+type = 'rectangle'
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'checkerboard'
+
+[shape.bsdf.albedo.color0]
+type = 'reflectance'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[shape.bsdf.albedo.color1]
+type = 'reflectance'
+rgb = [
+    0.325,
+    0.31,
+    0.25,
+]
+
+[[shape.bsdf.albedo.transform]]
+type = 'scaling'
+scale = [
+    10.0,
+    10.0,
+]
+
+[[shape.to_world]]
+type = 'rotation'
+axis = [
+    1.0,
+    0.0,
+    0.0,
+]
+angle = -90.0
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    -1.88298,
+    0.0,
+    -1.9602,
+    0.0,
+    1.9602,
+    0.0,
+    -1.88298,
+    0.0,
+    0.0,
+    -2.71809,
+    0.0,
+    0.0,
+    -0.708772,
+    0.0,
+    -0.732108,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/stand.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.2,
+    0.2,
+    0.2,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    0.482906,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482906,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482906,
+    0.0,
+    0.110507,
+    0.494301,
+    0.126194,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/material_bot.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'multiiridescent'
+
+[[shape.bsdf.layers]]
+eta = 1.0
+thickness = 162.0
+
+[[shape.bsdf.layers]]
+eta = 1.5
+thickness = 451.0
+
+[[shape.bsdf.layers]]
+eta = 3.5
+thickness = 135.0
+
+[[shape.bsdf.layers]]
+eta = 1.4
+thickness = 360.0
+
+[[shape.bsdf.layers]]
+eta = 1.5
+thickness = 383.0
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    0.482906,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482906,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482906,
+    0.0,
+    0.0571719,
+    0.213656,
+    0.0682078,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/material_sphere.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'multiiridescent'
+
+[[shape.bsdf.layers]]
+eta = 1.0
+thickness = 162.0
+
+[[shape.bsdf.layers]]
+eta = 1.5
+thickness = 451.0
+
+[[shape.bsdf.layers]]
+eta = 3.5
+thickness = 135.0
+
+[[shape.bsdf.layers]]
+eta = 1.4
+thickness = 360.0
+
+[[shape.bsdf.layers]]
+eta = 1.5
+thickness = 383.0
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    0.482906,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482906,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482906,
+    0.0,
+    0.156382,
+    0.777229,
+    0.161698,
+    1.0,
+]
+
+[sampler]
+type = 'independent'
+seed = 0
+sample_count = 1024
+samples_per_progression = 1
+
+[integrator]
+type = 'path'
+max_depth = 10
+rr_start_depth = 5
+
+[sensor]
+type = 'perspective'
+fov = 35.0
+
+[sensor.film]
+width = 960
+height = 540
+output_format = 'auto'
+
+[sensor.film.filter]
+type = 'gaussian'
+radius = 2.0
+std_dev = 0.5
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    3.04068,
+    3.17153,
+    3.20454,
+]
+target = [
+    2.45723,
+    2.63277,
+    2.59682,
+]
+up = [
+    -0.373123,
+    0.842456,
+    -0.388647,
+]

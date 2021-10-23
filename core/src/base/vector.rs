@@ -1,5 +1,5 @@
 use super::{Float, Int, UInt};
-use na::{Point2, Point3, Vector2, Vector3, Vector4};
+use na::{Complex, Matrix2, Point2, Point3, Vector2, Vector3, Vector4};
 
 // Re-exporting Zero trait for convenience
 pub use num_traits::Zero;
@@ -40,3 +40,6 @@ pub type Vector3f32 = Vector3<f32>;
 pub type Point3f32 = Point3<f32>;
 pub type Normal3f32 = Vector3<f32>;
 pub type Point2f32 = Point2<f32>;
+
+/// Complex Types
+pub type ComplexMatrix2f = Matrix2<Complex<Float>>;

@@ -1,6 +1,13 @@
-use crate::base::{spectrum::Spectrum, vector::Vector3f, Float};
+use na::{Complex, ComplexField};
 
-use super::{spectrum::SampledWavelengths, PI};
+use crate::{
+    base::{
+        spectrum::{SampledWavelengths, Spectrum, SPECTRUM_SAMPLES},
+        vector::{ComplexMatrix2f, Vector3f},
+        Float, PI,
+    },
+    bsdfs::ThinLayer,
+};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
 pub fn reflect(w: &Vector3f) -> Vector3f {
@@ -377,6 +384,150 @@ pub fn thin_film_dielectric_reflectance(
     cos_theta_3 *= -cos_theta_i.signum();
 
     ((airy_s + airy_p) * 0.5, cos_theta_3)
+}
+
+fn characteristic_matrix(
+    n: Float,
+    z: Float,
+    cos_theta_i: Float,
+    sampled_wavelengths: &Spectrum,
+    parallel: bool,
+) -> Vec<ComplexMatrix2f> {
+    let p = if parallel {
+        n * cos_theta_i
+    } else {
+        1.0 / n * cos_theta_i
+    };
+    let k0s = 2.0 * PI / sampled_wavelengths;
+    let inners = k0s * n * z * cos_theta_i;
+
+    let mut characteristic_matrices = Vec::new();
+    for inner in inners.into_iter() {
+        let m11 = Complex::new(inner.cos(), 0.0);
+        let m12 = Complex::new(0.0, -1.0 / p * inner.sin());
+        let m21 = Complex::new(0.0, -p * inner.sin());
+        let m22 = m11;
+        characteristic_matrices.push(ComplexMatrix2f::new(m11, m12, m21, m22))
+    }
+    characteristic_matrices
+}
+
+fn cos_theta_transmitted(cos_theta_1: Float, n1: Float, n2: Float) -> (Float, bool) {
+    assert!(cos_theta_1 >= 0.0);
+    //Scale depending on incident direction
+    let scale = n1 / n2;
+    //Compute the squared sin_theta using Snell's law
+    let sin_theta_1_sqr = sqr!(scale) * (1.0 - sqr!(cos_theta_1));
+
+    if sin_theta_1_sqr >= 1.0 {
+        (0.0, true)
+    } else {
+        let cos_theta_2 = (1.0 - sin_theta_1_sqr).sqrt();
+        (cos_theta_2, false)
+    }
+}
+
+pub fn multilayered_thin_film_reflectance(
+    layers: &Vec<ThinLayer>,
+    mut cos_theta_i: Float,
+    sampled_wavelengths: &SampledWavelengths,
+) -> (Spectrum, Float) {
+    let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
+
+    let num_layers = layers.len();
+    if num_layers < 2 {
+        error!("At least two layers need to be specified! Assuming fully transmissive material.");
+        return (Spectrum::from(0.0), -cos_theta_i);
+    }
+
+    let reversed = cos_theta_i < 0.0;
+    // Reverse the order if coming from the other side of the material
+    let (first_layer, last_layer);
+    let mut layers_iter: Box<dyn Iterator<Item = _>> = if reversed {
+        cos_theta_i = cos_theta_i.abs();
+        first_layer = &layers[num_layers - 1];
+        last_layer = &layers[0];
+        Box::new(layers.iter().rev())
+    } else {
+        first_layer = &layers[0];
+        last_layer = &layers[num_layers - 1];
+        Box::new(layers.iter())
+    };
+
+    let mut m_final_all_par = vec![ComplexMatrix2f::identity(); SPECTRUM_SAMPLES];
+    let mut m_final_all_perp = vec![ComplexMatrix2f::identity(); SPECTRUM_SAMPLES];
+
+    let p1 = first_layer.eta * cos_theta_i;
+    let q1 = 1.0 / first_layer.eta * cos_theta_i;
+
+    let mut layer = layers_iter.next().unwrap();
+    loop {
+        if cos_theta_i < 0.0 {
+            error!("error");
+        }
+
+        // Compute the characteristic matrices for each wavelenght/channel
+        // for both parrallel and perpendicular polarization
+        let m_layer_all_par = characteristic_matrix(
+            layer.eta,
+            layer.thickness,
+            cos_theta_i,
+            &sampled_wavelengths,
+            true,
+        );
+        let m_layer_all_perp = characteristic_matrix(
+            layer.eta,
+            layer.thickness,
+            cos_theta_i,
+            &sampled_wavelengths,
+            false,
+        );
+
+        for (m_final, m_layer) in m_final_all_par.iter_mut().zip(m_layer_all_par) {
+            *m_final *= m_layer;
+        }
+
+        for (m_final, m_layer) in m_final_all_perp.iter_mut().zip(m_layer_all_perp) {
+            *m_final *= m_layer;
+        }
+
+        if let Some(next_layer) = layers_iter.next() {
+            let (cos_theta_t, tir) = cos_theta_transmitted(cos_theta_i, layer.eta, next_layer.eta);
+            cos_theta_i = cos_theta_t;
+            if tir {
+                return (Spectrum::from(1.0), 0.0);
+            }
+            layer = next_layer;
+        } else {
+            break;
+        }
+    }
+
+    // compute reflectivity from M
+    let pl = last_layer.eta * cos_theta_i;
+    let ql = 1.0 / last_layer.eta * cos_theta_i;
+
+    let mut reflectivity_par = Spectrum::from(0.0);
+    for (i, m_final) in m_final_all_par.iter().enumerate() {
+        let a = (m_final[(0, 0)] + m_final[(0, 1)] * pl) * p1;
+        let b = m_final[(1, 0)] + m_final[(1, 1)] * pl;
+
+        reflectivity_par[i] = ((a - b) / (a + b)).abs();
+    }
+
+    let mut reflectivity_perp = Spectrum::from(0.0);
+    for (i, m_final) in m_final_all_perp.iter().enumerate() {
+        let a = (m_final[(0, 0)] + m_final[(0, 1)] * ql) * q1;
+        let b = m_final[(1, 0)] + m_final[(1, 1)] * ql;
+
+        reflectivity_perp[i] = ((a - b) / (a + b)).abs();
+    }
+
+    // Make sure the transmitted angle is opposite to the incoming one
+    (
+        0.5 * (sqr!(reflectivity_par) + sqr!(reflectivity_perp)),
+        if !reversed { -cos_theta_i } else { cos_theta_i },
+    )
 }
 
 #[test]
