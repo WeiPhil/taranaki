@@ -19,14 +19,14 @@ taranaki-core = { path = "../core", default-features = false, features = [
     "gui",
 ] }
 taranaki-cli = { path = "../cli", default-features = false } # While we still process parameters in the command-line
-glium = "0.30.0"
+glium = "0.30"
 ctrlc = "3.1.7"
-egui = "0.14.2"
-egui_glium = "0.14.0"
+egui = "0.15"
+egui_glium = "0.15"
 toml = "0.5.8"
 crossbeam-channel = "0.5.1"
 image = "*"
-futures = { version = "0.3.15", features = ["thread-pool"] }
+futures = { version = "0.3.17", features = ["thread-pool"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 native-dialog = "0.5.5"
@@ -34,7 +34,7 @@ native-dialog = "0.5.5"
 # The linux dependency for native-dialog are huge so we avoid this
 # using rfd instead, this might not be ideal and rfd is not async compatible
 [target.'cfg(not(target_os = "linux"))'.dependencies]
-rfd = "0.4.0"
+rfd = "0.5.1"
 
 # We use this trick to allow the compilation of two separate binaries
 [features]

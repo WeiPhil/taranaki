@@ -574,7 +574,8 @@ mod gui {
             let mut open_window = self.scene_ui_state.shape_creation.is_some();
             egui::Window::new("Shape Creation")
                 .resizable(true)
-                .scroll(true)
+                .vscroll(true)
+                .hscroll(true)
                 .open(&mut open_window)
                 .show(ctx, |ui| {
                     if let Some(shape_config) = self.scene_ui_state.shape_creation.as_mut() {
@@ -684,7 +685,7 @@ mod gui {
             let mut open_window = self.scene_ui_state.emitter_creation.is_some();
             egui::Window::new("Emitter Creation")
                 .resizable(true)
-                .scroll(true)
+                .vscroll(true)
                 .open(&mut open_window)
                 .show(ctx, |ui| {
                     // Check if an environment map is already present
@@ -850,7 +851,7 @@ mod gui {
                 );
             });
             ui.separator();
-            egui::ScrollArea::auto_sized().show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.vertical_centered_justified(|ui| {
                     ui.group(|ui| match self.scene_ui_state.open_panel {
                         Panel::Integrator => {

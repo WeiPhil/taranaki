@@ -78,31 +78,22 @@ impl SceneEditor {
         egui::Window::new("📝 Raw Scene Editor")
             .open(&mut some_raw_scene)
             .resizable(true)
-            .scroll(true)
-            .default_height(700.0)
+            .vscroll(true)
+            .default_height(500.0)
             .show(ctx, |ui| {
                 ui.vertical(|ui| {
                     ui.label("Here you can edit the current scene manually.\nHowever, note that, when the changes are applied, the scene is entirely reloaded and will replace the active one.");
                     ui.separator();
-                    egui::ScrollArea::from_max_height(500.0).show(ui, |ui| {
+ 
+                    egui::ScrollArea::vertical().show(ui, |ui| {
                         let raw_scene_editable_string = raw_scene_config_text.as_mut().unwrap();
-                        let num_lines = raw_scene_editable_string.lines().count();
-                        ui.horizontal(|ui|{
-                            let available_width = ui.available_width();
-                            if num_lines > 1000{
-                                ui.set_width(35.0);
-                            }else{
-                                ui.set_width(30.0);
-                            }
-                            ui.with_layout(egui::Layout::top_down(egui::Align::Max),|ui| {
-                                ui.add_space(3.0);
-                                (0..num_lines).for_each(|idx| {
-                                    ui.monospace(format!("{}",idx+1));
-                                    // That trick works up to approximately 10000 lines only
-                                    ui.add_space(-4.8575);
-                                });
+                        let num_spaces = format!("{}",raw_scene_editable_string.lines().count()).chars().count();
+                        let line_numbering = raw_scene_editable_string.lines().enumerate().fold(String::from(""), |numbering,(i,_)| format!("{}{:>spaces$}\n",numbering,i,spaces=num_spaces));                  
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui|{
+                                ui.add_space(2.25);
+                                ui.label( line_numbering);
                             });
-                            ui.set_width(available_width-45.0);
                             ui.vertical_centered_justified(|ui| {
                                 ui.text_edit_multiline(raw_scene_config_text.as_mut().unwrap());
                             });
@@ -294,7 +285,7 @@ impl SceneEditor {
                 egui::Window::new(" ✏ Scene Editor")
                     .open(editor_visible)
                     .resizable(true)
-                    .scroll(true)
+                    .vscroll(true)
                     .show(ctx, |ui| {
                         editor_content(ui);
                         ui.separator();

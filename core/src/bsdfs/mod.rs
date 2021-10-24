@@ -12,9 +12,10 @@ pub mod roughplastic;
 pub mod sellmeier;
 
 pub use self::{
-    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::iridescentconductor::*,
-    iridescent::multiiridescentdielectric::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*,
-    iridescent::roughiridescentconductor::*, roughplastic::*, sellmeier::*,iridescent::iridescentdielectric::*
+    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*,
+    iridescent::iridescentconductor::*, iridescent::iridescentdielectric::*,
+    iridescent::multiiridescentdielectric::*, iridescent::roughiridescentconductor::*,
+    normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -257,7 +258,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
             use crate::shapes::*;
             #[cfg(feature="spectral")]
             use crate::base::spectrum::SPECTRUM_SAMPLES;
-            
+
             use approx::abs_diff_eq;
 
             #[cfg(feature = "spectral")]
@@ -339,7 +340,7 @@ macro_rules! test_sample_and_pdf_consistent {
             use crate::bsdfs::*;
             use crate::samplers::*;
             use crate::shapes::*;
-            
+
             use approx::abs_diff_eq;
 
             #[cfg(feature = "spectral")]
