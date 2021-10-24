@@ -20,7 +20,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
     textures::{Texture, TextureConfig, TextureInterface},
 };
 use std::fmt::Debug;
@@ -372,3 +372,4 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(RoughPlastic, RoughPlasticConfig::default(), 1000, 1e-5);
+test_sample_and_pdf_consistent!(RoughPlastic, RoughPlasticConfig::default(), 1000);

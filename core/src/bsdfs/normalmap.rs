@@ -14,7 +14,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
     textures::{CheckerboardTextureConfig, Texture, TextureConfig, TextureInterface},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
@@ -294,3 +294,4 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(NormalMap, NormalMapConfig::default(), 1000);
+test_sample_and_pdf_consistent!(NormalMap, NormalMapConfig::default(), 1000, 1e-5);

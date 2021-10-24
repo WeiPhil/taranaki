@@ -12,7 +12,7 @@ use crate::{
     bsdfs::BsdfInterface,
     gen_struct_config,
     samplers::Sampler,
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
     textures::{Texture, TextureConfig, TextureInterface},
 };
 
@@ -304,6 +304,11 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(
+    IridescentConductor,
+    IridescentConductorConfig::default(),
+    1000
+);
+test_sample_and_pdf_consistent!(
     IridescentConductor,
     IridescentConductorConfig::default(),
     1000

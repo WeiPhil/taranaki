@@ -10,13 +10,11 @@ use crate::{
         Float,
     },
     samplers::{Sampler, SamplerInterface},
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 
 use crate::gen_struct_config;
-use crate::measured::{
-    from_optional_material, sellmeier::SellmeierCoeffs, Material, MATERIALS, MATERIALS_STR,
-};
+use crate::measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material};
 use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
@@ -345,6 +343,7 @@ impl BsdfInterface for Sellmeier {
 mod gui {
 
     use super::*;
+    use crate::measured::{MATERIALS, MATERIALS_STR};
     use crate::{
         base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
         scene::SceneEdit,
@@ -493,3 +492,4 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(Sellmeier, SellmeierConfig::default(), 1000);
+test_sample_and_pdf_consistent!(Sellmeier, SellmeierConfig::default(), 1000);

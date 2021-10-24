@@ -17,7 +17,7 @@ use crate::{
     bsdfs::BsdfInterface,
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
     textures::{Texture, TextureConfig, TextureInterface},
 };
 
@@ -119,7 +119,7 @@ impl BsdfInterface for RoughIridescentConductor {
             return Spectrum::zero();
         }
 
-        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+        let g_wo = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
 
         let sampled_wavelengths = {
             // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
@@ -145,7 +145,7 @@ impl BsdfInterface for RoughIridescentConductor {
         );
 
         // eval / pdf
-        f_airy * g1
+        f_airy * g_wo
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -213,14 +213,14 @@ impl BsdfInterface for RoughIridescentConductor {
         let m = (bsdf_rec.wi + wo).normalize();
 
         let d = self.micro_dist.eval(&m);
-        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+        let g_wi = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
 
         if d == 0.0 {
             return SpectralPdf::zero();
         }
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-        SpectralPdf::from(d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
+        SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
     }
 
     fn sample_and_pdf(
@@ -252,7 +252,7 @@ impl BsdfInterface for RoughIridescentConductor {
         bsdf_rec.wo = Some(wo);
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
-        let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+        let g_wo = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
 
         let sampled_wavelengths = {
             // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
@@ -284,9 +284,10 @@ impl BsdfInterface for RoughIridescentConductor {
         }
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-        let pdf = SpectralPdf::from(d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
+        let g_wi = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+        let pdf = SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
 
-        (f_airy * g1, pdf)
+        (f_airy * g_wo, pdf)
     }
 
     fn lobes(&self) -> BsdfLobe {
@@ -416,4 +417,10 @@ test_sample_equal_eval_over_pdf!(
     RoughIridescentConductorConfig::default(),
     1000,
     1e-5
+);
+test_sample_and_pdf_consistent!(
+    RoughIridescentConductor,
+    RoughIridescentConductorConfig::default(),
+    100,
+    1e-3
 );

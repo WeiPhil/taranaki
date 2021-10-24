@@ -327,3 +327,75 @@ macro_rules! test_sample_equal_eval_over_pdf {
     }
 }
 
+#[macro_export]
+macro_rules! test_sample_and_pdf_consistent {
+    ($bsdfvariant:ident,$bsdfvariantconfig:expr,$num_samples:expr $(, $epsilon:expr)*) => {
+        #[test]
+        fn sample_and_pdf_consistent() {
+            use crate::base::vector::*;
+            use crate::base::records::*;
+            use crate::base::warp;
+            use crate::base::frame::*;
+            use crate::bsdfs::*;
+            use crate::samplers::*;
+            use crate::shapes::*;
+            
+            use approx::abs_diff_eq;
+
+            #[cfg(feature = "spectral")]
+            use crate::base::spectrum::SampledWavelengths;
+
+            let mut sampler_a = Sampler::Independent(IndependentConfig::default().into());
+            let mut sampler_b = Sampler::Independent(IndependentConfig::default().into());
+
+            let bsdf: Bsdf = Bsdf::$bsdfvariant(($bsdfvariantconfig).into());
+            let dummy_shape: Sphere = SphereConfig::default().into();
+
+            let frame = Frame::from_vector(Normal3f::new(0.0, 1.0, 0.0));
+
+            for (wi_a,wi_b) in (0..$num_samples)
+                .map(|_| {
+                    let v1 = warp::square_to_uniform_hemisphere(sampler_a.next_2d());
+                    let v2 = warp::square_to_uniform_hemisphere(sampler_b.next_2d());
+                    (v1,v2)
+                })
+                .collect::<Vec<(Vector3f,Vector3f)>>()
+            {
+                assert_eq!(wi_a,wi_b);
+
+                let its = ItsRecord::new(
+                    wi_a,
+                    0.0,
+                    Point3f::origin(),
+                    frame.clone(),
+                    frame.clone(),
+                    Point2f::origin(),
+                    Vector3f::new(0.0,0.0,1.0),
+                    Vector3f::new(1.0,0.0,0.0),
+                    &bsdf,
+                    crate::shapes::ShapeRef::Sphere(&dummy_shape),
+                    #[cfg(feature = "spectral")]
+                    {
+                        SampledWavelengths::from(500.0)
+                    },
+                );
+
+                let mut bsdf_rec = BsdfRecord::from_its(&its);
+
+                let (sample_a,pdf_a) = bsdf.sample_and_pdf(&mut bsdf_rec, &mut sampler_a);
+
+                let mut bsdf_rec = BsdfRecord::from_its(&its);
+                let sample_b = bsdf.sample(&mut bsdf_rec, &mut sampler_b);
+                let pdf_b = bsdf.pdf(&bsdf_rec);
+
+                // println!("sample_a : {:?}", sample_a);
+                // println!("sample_b : {:?}", sample_b);
+                // println!("pdf_a : {:?}", pdf_a);
+                // println!("pdf_b : {:?}", pdf_b);
+
+                assert!(abs_diff_eq!(sample_a, sample_b $(,epsilon = $epsilon)*));
+                assert!(abs_diff_eq!(pdf_a, pdf_b $(,epsilon = $epsilon)*));
+            }
+        }
+    }
+}

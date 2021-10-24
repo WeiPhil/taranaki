@@ -10,7 +10,7 @@ use crate::{
         warp, INV_PI,
     },
     samplers::{Sampler, SamplerInterface},
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 use crate::{
     gen_struct_config,
@@ -167,3 +167,4 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(Diffuse, DiffuseConfig::default(), 1000);
+test_sample_and_pdf_consistent!(Diffuse, DiffuseConfig::default(), 1000);

@@ -13,7 +13,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
-    test_sample_equal_eval_over_pdf,
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 
 #[cfg(feature = "rgb")]
@@ -355,6 +355,11 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(
+    MultiIridescentDielectric,
+    MultiIridescentDielectricConfig::default(),
+    1000
+);
+test_sample_and_pdf_consistent!(
     MultiIridescentDielectric,
     MultiIridescentDielectricConfig::default(),
     1000

@@ -3,7 +3,6 @@ use super::BsdfInterface;
 use crate::base::configparsing::{Configurable, TnkiConfigId};
 use crate::base::spectrum::SpectralPdf;
 use crate::samplers::{Sampler, SamplerInterface};
-use crate::test_sample_equal_eval_over_pdf;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
@@ -18,6 +17,7 @@ use crate::{
     },
     gen_struct_config,
 };
+use crate::{test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf};
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct RoughDielectric {
@@ -419,3 +419,4 @@ test_sample_equal_eval_over_pdf!(
     1000,
     1e-5
 );
+test_sample_and_pdf_consistent!(RoughDielectric, RoughDielectricConfig::default(), 100, 1e-3);

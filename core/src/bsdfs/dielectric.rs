@@ -4,6 +4,7 @@ use crate::base::configparsing::TnkiConfigId;
 use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::samplers::SamplerInterface;
+use crate::test_sample_and_pdf_consistent;
 use crate::test_sample_equal_eval_over_pdf;
 use crate::{
     base::{
@@ -259,3 +260,4 @@ mod gui {
 }
 
 test_sample_equal_eval_over_pdf!(Dielectric, DielectricConfig::default(), 1000);
+test_sample_and_pdf_consistent!(Dielectric, DielectricConfig::default(), 1000);
