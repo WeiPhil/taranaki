@@ -1,5 +1,3 @@
-use super::BsdfInterface;
-
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
@@ -9,8 +7,10 @@ use crate::{
         spectrum::{SpectralPdf, Spectrum, Zero},
         Float,
     },
+    bsdfs::BsdfInterface,
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
+    test_sample_equal_eval_over_pdf,
 };
 
 #[cfg(feature = "rgb")]
@@ -153,10 +153,9 @@ impl BsdfInterface for IridescentDielectric {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                Spectrum::from(reflectance)
-            } else {
-                Spectrum::zero()
+                return Spectrum::zero();
             }
+            Spectrum::from(reflectance)
         } else {
             let refracted = refract(
                 &bsdf_rec.wi,
@@ -166,23 +165,22 @@ impl BsdfInterface for IridescentDielectric {
             );
 
             if (refracted.dot(wo) - 1.0).abs() > 1e-3 {
-                /*
-                 *  When a transmission occurs we need to rescale the radiance to take into
-                 *  account the solid angle compression. This usually cancels out along a path
-                 *  but can lead to small errors in certain setups.
-                 *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
-                 */
-                let compression;
-                if cos_theta_t < 0.0 {
-                    compression = self.eta_ext / self.eta_base;
-                } else {
-                    compression = self.eta_base / self.eta_ext;
-                };
-
-                (Spectrum::from(1.0) - reflectance) * compression * compression
-            } else {
-                Spectrum::zero()
+                return Spectrum::zero();
             }
+            /*
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
+             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
+             */
+            let compression;
+            if cos_theta_t < 0.0 {
+                compression = self.eta_ext / self.eta_base;
+            } else {
+                compression = self.eta_base / self.eta_ext;
+            };
+
+            (Spectrum::from(1.0) - reflectance) * compression * compression
         }
     }
 
@@ -223,10 +221,9 @@ impl BsdfInterface for IridescentDielectric {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                SpectralPdf::from(reflectance.mean())
-            } else {
-                SpectralPdf::zero()
+                return SpectralPdf::zero();
             }
+            SpectralPdf::from(reflectance.mean())
         } else {
             let refracted = refract(
                 &bsdf_rec.wi,
@@ -235,10 +232,9 @@ impl BsdfInterface for IridescentDielectric {
                 self.eta_ext / self.eta_base,
             );
             if (refracted.dot(wo) - 1.0).abs() > 1e-3 {
-                SpectralPdf::from(1.0 - reflectance.mean())
-            } else {
-                SpectralPdf::zero()
+                return SpectralPdf::zero();
             }
+            SpectralPdf::from(1.0 - reflectance.mean())
         }
     }
 
@@ -394,3 +390,9 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(
+    IridescentDielectric,
+    IridescentDielectricConfig::default(),
+    1000
+);

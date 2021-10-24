@@ -46,7 +46,7 @@ bitflags! {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct BsdfRecord<'its> {
     /// Reference to the intersection record
     pub its: &'its ItsRecord<'its>,
@@ -202,7 +202,7 @@ impl PhaseRecord {
 }
 
 /// An intersection record storing all the relevant information to represent the information at an intersection.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct ItsRecord<'its> {
     /// The incident ray's direction (in local coordinates)
     pub wi: Vector3f,
@@ -305,28 +305,6 @@ impl<'its> ItsRecord<'its> {
     /// Converts a vector from local coordinates to world coordinates (analysis operator)
     pub fn to_world(&self, v: &Vector3f) -> Vector3f {
         self.sh_frame.to_world(v)
-    }
-}
-
-impl Debug for ItsRecord<'_> {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "\nItsRecord [ wi = {}
-            t = {}
-            p = {:?} 
-            geo_frame = {:?} 
-            sh_frame = {:?} 
-            uv = {:?},
-            shape = {:?} ]",
-            self.wi,
-            self.t,
-            self.pos.coords.as_slice(),
-            self.geo_frame,
-            self.sh_frame,
-            self.uv.coords.as_slice(),
-            self.shape,
-        )
     }
 }
 

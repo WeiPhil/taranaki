@@ -4,6 +4,7 @@ use crate::base::configparsing::TnkiConfigId;
 use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::samplers::SamplerInterface;
+use crate::test_sample_equal_eval_over_pdf;
 use crate::{
     base::{
         frame::Frame,
@@ -99,31 +100,29 @@ impl BsdfInterface for Dielectric {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                Spectrum::from(fresnel)
-            } else {
-                Spectrum::zero()
+                return Spectrum::zero();
             }
+            Spectrum::from(fresnel)
         } else {
             if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(wo) - 1.0).abs()
                 > 1e-3
             {
-                /*
-                 *  When a transmission occurs we need to rescale the radiance to take into
-                 *  account the solid angle compression. This usually cancels out along a path
-                 *  but can lead to small errors in certain setups.
-                 *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
-                 */
-                let compression;
-                if cos_theta_t < 0.0 {
-                    compression = self.inv_eta;
-                } else {
-                    compression = self.eta;
-                };
-
-                Spectrum::from((1.0 - fresnel) * compression * compression)
-            } else {
-                Spectrum::zero()
+                return Spectrum::zero();
             }
+            /*
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
+             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
+             */
+            let compression;
+            if cos_theta_t < 0.0 {
+                compression = self.inv_eta;
+            } else {
+                compression = self.eta;
+            };
+
+            Spectrum::from((1.0 - fresnel) * compression * compression)
         }
     }
 
@@ -143,18 +142,16 @@ impl BsdfInterface for Dielectric {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                SpectralPdf::from(fresnel)
-            } else {
-                SpectralPdf::zero()
+                return SpectralPdf::zero();
             }
+            SpectralPdf::from(fresnel)
         } else {
             if (refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta).dot(wo) - 1.0).abs()
                 > 1e-3
             {
-                SpectralPdf::from(1.0 - fresnel)
-            } else {
-                SpectralPdf::zero()
+                return SpectralPdf::zero();
             }
+            SpectralPdf::from(1.0 - fresnel)
         }
     }
 
@@ -260,3 +257,5 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(Dielectric, DielectricConfig::default(), 1000);

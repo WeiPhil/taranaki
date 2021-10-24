@@ -3,6 +3,7 @@ use super::BsdfInterface;
 use crate::base::configparsing::{Configurable, TnkiConfigId};
 use crate::base::spectrum::SpectralPdf;
 use crate::samplers::{Sampler, SamplerInterface};
+use crate::test_sample_equal_eval_over_pdf;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
@@ -411,3 +412,10 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(
+    RoughDielectric,
+    RoughDielectricConfig::default(),
+    1000,
+    1e-5
+);

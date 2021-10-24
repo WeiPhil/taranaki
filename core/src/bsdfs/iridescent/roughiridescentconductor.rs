@@ -1,5 +1,3 @@
-use super::BsdfInterface;
-
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
@@ -16,8 +14,10 @@ use crate::{
         vector::*,
         Float,
     },
+    bsdfs::BsdfInterface,
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
+    test_sample_equal_eval_over_pdf,
     textures::{Texture, TextureConfig, TextureInterface},
 };
 
@@ -26,7 +26,7 @@ use crate::base::spectrum::SampledWavelengths;
 
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
-pub struct RoughIridescent {
+pub struct RoughIridescentConductor {
     /// External index of refraction
     eta_ext: Float,
     /// Index of refraction of the thin-film (real only)
@@ -43,7 +43,7 @@ pub struct RoughIridescent {
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(RoughIridescentConfig for RoughIridescent, {
+gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, {
     eta_ext: Float where "default_eta_ext" = 1.0,
     eta_film: Float where "default_eta_film" = 1.0,
     film_thickness: Float where "default_film_thickness" = 400.0,
@@ -56,8 +56,8 @@ gen_struct_config!(RoughIridescentConfig for RoughIridescent, {
     kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
 });
 
-impl RoughIridescent {
-    pub fn new(mut config: RoughIridescentConfig) -> RoughIridescent {
+impl RoughIridescentConductor {
+    pub fn new(mut config: RoughIridescentConductorConfig) -> RoughIridescentConductor {
         let config_id = config.id();
         // We clamp the roughness to 1e-4 to avoid any issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
@@ -81,7 +81,7 @@ impl RoughIridescent {
             }
         }
 
-        RoughIridescent {
+        RoughIridescentConductor {
             micro_dist,
             eta_ext: config.eta_ext,
             eta_film: config.eta_film,
@@ -93,7 +93,7 @@ impl RoughIridescent {
     }
 }
 
-impl BsdfInterface for RoughIridescent {
+impl BsdfInterface for RoughIridescentConductor {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
@@ -111,13 +111,13 @@ impl BsdfInterface for RoughIridescent {
         }
 
         // Reflected incident direction about m
-        let wo = reflect_around(&bsdf_rec.wi, &m);
-        if Frame::cos_theta(&wo) <= 0.0 {
+        bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
+        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
+
+        // Check that we are on the correct side of the hemisphere
+        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) <= 0.0 {
             return Spectrum::zero();
         }
-
-        bsdf_rec.wo = Some(wo);
-        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
 
@@ -309,7 +309,7 @@ mod gui {
     };
     use std::collections::HashMap;
 
-    impl ConfigurableUi for RoughIridescentConfig {
+    impl ConfigurableUi for RoughIridescentConductorConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -410,3 +410,10 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(
+    RoughIridescentConductor,
+    RoughIridescentConductorConfig::default(),
+    1000,
+    1e-5
+);

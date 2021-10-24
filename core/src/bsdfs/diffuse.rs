@@ -10,6 +10,7 @@ use crate::{
         warp, INV_PI,
     },
     samplers::{Sampler, SamplerInterface},
+    test_sample_equal_eval_over_pdf,
 };
 use crate::{
     gen_struct_config,
@@ -119,59 +120,6 @@ impl BsdfInterface for Diffuse {
     }
 }
 
-#[test]
-#[cfg(feature = "rgb")]
-fn sample_equal_eval_over_pdf() {
-    use crate::base::records::*;
-    use crate::bsdfs::*;
-    use crate::samplers::*;
-    use crate::shapes::*;
-    use approx::abs_diff_eq;
-
-    let mut sampler = Sampler::Independent(IndependentConfig::default().into());
-
-    let bsdf: Bsdf = Bsdf::Diffuse(DiffuseConfig::default().into());
-    let dummy_shape: Sphere = SphereConfig::default().into();
-
-    let frame = Frame::from_vector(Normal3f::new(0.0, 1.0, 0.0));
-
-    for wi in (0..1000)
-        .map(|_| {
-            let v = warp::square_to_uniform_hemisphere(sampler.next_2d());
-            v
-        })
-        .collect::<Vec<Vector3f>>()
-    {
-        let its = ItsRecord::new(
-            wi,
-            0.0,
-            Point3f::origin(),
-            frame.clone(),
-            frame.clone(),
-            Point2f::origin(),
-            Vector3f::zeros(),
-            Vector3f::zeros(),
-            &bsdf,
-            crate::shapes::ShapeRef::Sphere(&dummy_shape),
-        );
-
-        let mut bsdf_rec = BsdfRecord::from_its(&its);
-
-        let sampled = bsdf.sample(&mut bsdf_rec, &mut sampler);
-        let eval = bsdf.eval(&bsdf_rec);
-        let pdf = bsdf.pdf(&bsdf_rec);
-
-        if pdf != 0.0 {
-            assert!(abs_diff_eq!(sampled, eval / pdf))
-        } else {
-            assert_eq!(sampled, Spectrum::zero())
-        }
-
-        // println!("sampled : {}", sampled);
-        // println!("eval ({}) / pdf ({}) = {}", eval, pdf, eval / pdf);
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 
@@ -217,3 +165,5 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(Diffuse, DiffuseConfig::default(), 1000);

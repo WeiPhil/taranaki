@@ -1,5 +1,3 @@
-use super::BsdfInterface;
-
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
@@ -11,8 +9,10 @@ use crate::{
         vector::Color3f,
         Float,
     },
+    bsdfs::BsdfInterface,
     gen_struct_config,
     samplers::Sampler,
+    test_sample_equal_eval_over_pdf,
     textures::{Texture, TextureConfig, TextureInterface},
 };
 
@@ -21,7 +21,7 @@ use crate::base::spectrum::SampledWavelengths;
 
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
-pub struct Iridescent {
+pub struct IridescentConductor {
     /// External index of refraction
     eta_ext: Float,
     /// Index of refraction of the thin-film (real only)
@@ -36,7 +36,7 @@ pub struct Iridescent {
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(IridescentConfig for Iridescent, {
+gen_struct_config!(IridescentConductorConfig for IridescentConductor, {
     eta_ext: Float where "default_eta_ext" = 1.0,
     eta_film: Float where "default_eta_film" = 1.0,
     film_thickness: Float where "default_film_thickness" = 400.0,
@@ -46,8 +46,8 @@ gen_struct_config!(IridescentConfig for Iridescent, {
     kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
 });
 
-impl Iridescent {
-    pub fn new(mut config: IridescentConfig) -> Iridescent {
+impl IridescentConductor {
+    pub fn new(mut config: IridescentConductorConfig) -> IridescentConductor {
         let config_id = config.id();
 
         // Set the data format to reflectance data for both kappa and eta if not specified
@@ -62,7 +62,7 @@ impl Iridescent {
             }
         }
 
-        Iridescent {
+        IridescentConductor {
             eta_ext: config.eta_ext,
             eta_film: config.eta_film,
             film_thickness: config.film_thickness,
@@ -73,7 +73,7 @@ impl Iridescent {
     }
 }
 
-impl BsdfInterface for Iridescent {
+impl BsdfInterface for IridescentConductor {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
@@ -223,7 +223,7 @@ mod gui {
     };
     use std::collections::HashMap;
 
-    impl ConfigurableUi for IridescentConfig {
+    impl ConfigurableUi for IridescentConductorConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -302,3 +302,9 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(
+    IridescentConductor,
+    IridescentConductorConfig::default(),
+    1000
+);

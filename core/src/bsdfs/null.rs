@@ -8,6 +8,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
+    test_sample_equal_eval_over_pdf,
 };
 use std::fmt::Debug;
 
@@ -33,6 +34,7 @@ impl BsdfInterface for Null {
     fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
+        bsdf_rec.measure = Measure::Dirac;
         bsdf_rec.eta = 1.0;
         Spectrum::from(1.0)
     }
@@ -97,3 +99,5 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(Null, NullConfig::default(), 1000);

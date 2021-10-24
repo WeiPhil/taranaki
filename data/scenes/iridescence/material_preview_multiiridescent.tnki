@@ -142,7 +142,7 @@ filename = 'meshes/material_bot.obj'
 geometric_normals = false
 
 [shape.bsdf]
-type = 'multiiridescent'
+type = 'multiiridescentdielectric'
 
 [[shape.bsdf.layers]]
 eta = 1.0
@@ -191,7 +191,7 @@ filename = 'meshes/material_sphere.obj'
 geometric_normals = false
 
 [shape.bsdf]
-type = 'multiiridescent'
+type = 'multiiridescentdielectric'
 
 [[shape.bsdf.layers]]
 eta = 1.0

@@ -14,6 +14,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
+    test_sample_equal_eval_over_pdf,
     textures::{CheckerboardTextureConfig, Texture, TextureConfig, TextureInterface},
 };
 use std::{fmt::Debug, sync::Arc};
@@ -69,8 +70,8 @@ impl BumpMap {
             .texture
             .eval_float3(&Point2f::new(its.uv.x, its.uv.y + self.epsilon));
 
-        // Using an epsilon to compute the derivative is very unacurate and we thus add
-        // the parameter to the user to allow better fine-tuning
+        // Using an epsilon to compute the derivative is very inacurate and we thus add
+        // a parameter for the user to allow better fine-tuning
         let grad_du = color::rgb_to_lum(&((eval_du - eval) * self.inv_epsilon));
         let grad_dv = color::rgb_to_lum(&((eval_dv - eval) * self.inv_epsilon));
 
@@ -258,3 +259,5 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(BumpMap, BumpMapConfig::default(), 1000);

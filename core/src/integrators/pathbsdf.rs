@@ -62,11 +62,14 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                     break;
                 }
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
-                let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
+                // We sample and evaluate the bsdf separately (instead of using sample_and_pdf)
+                // for debugging purpose
+                let bsdf_value = its.bsdf.sample(&mut bsdf_rec, sampler);
 
                 if bsdf_value.is_zero() {
                     break;
                 }
+                let bsdf_pdf = its.bsdf.pdf(&bsdf_rec);
 
                 // if an outgoing direction was successfully sampled
                 if let Some(wo) = bsdf_rec.wo {

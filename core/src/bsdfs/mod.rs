@@ -4,20 +4,17 @@ pub mod dielectric;
 pub mod diffuse;
 pub mod doublesided;
 pub mod iridescent;
-pub mod iridescentdielectric;
-pub mod multiiridescent;
 pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
 pub mod roughdielectric;
-pub mod roughiridescent;
 pub mod roughplastic;
 pub mod sellmeier;
 
 pub use self::{
-    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
-    multiiridescent::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*,
-    roughiridescent::*, roughplastic::*, sellmeier::*,iridescentdielectric::*
+    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::iridescentconductor::*,
+    iridescent::multiiridescentdielectric::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*,
+    iridescent::roughiridescentconductor::*, roughplastic::*, sellmeier::*,iridescent::iridescentdielectric::*
 };
 
 use crate::{
@@ -46,10 +43,10 @@ pub enum Bsdf {
     NormalMap(NormalMap),
     DoubleSided(DoubleSided),
     Sellmeier(Sellmeier),
-    Iridescent(Iridescent),
-    RoughIridescent(RoughIridescent),
-    MultiIridescent(MultiIridescent),
+    IridescentConductor(IridescentConductor),
+    RoughIridescentConductor(RoughIridescentConductor),
     IridescentDielectric(IridescentDielectric),
+    MultiIridescentDielectric(MultiIridescentDielectric),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -64,9 +61,9 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     NormalMap as "normalmap" : NormalMapConfig,
     DoubleSided as "doublesided" : DoubleSidedConfig,
     Sellmeier as "sellmeier" : SellmeierConfig,
-    Iridescent as "iridescent" : IridescentConfig,
-    RoughIridescent as "roughiridescent" : RoughIridescentConfig,
-    MultiIridescent as "multiiridescent" : MultiIridescentConfig,
+    IridescentConductor as "iridescentconductor" : IridescentConductorConfig,
+    RoughIridescentConductor as "roughiridescentconductor" : RoughIridescentConductorConfig,
+    MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
     IridescentDielectric as "iridescentdielectric" : IridescentDielectricConfig,
 });
 
@@ -124,9 +121,9 @@ impl Configurable for BsdfConfig {
             BsdfConfig::NormalMap(config) => config.id(),
             BsdfConfig::DoubleSided(config) => config.id(),
             BsdfConfig::Sellmeier(config) => config.id(),
-            BsdfConfig::Iridescent(config) => config.id(),
-            BsdfConfig::RoughIridescent(config) => config.id(),
-            BsdfConfig::MultiIridescent(config) => config.id(),
+            BsdfConfig::IridescentConductor(config) => config.id(),
+            BsdfConfig::RoughIridescentConductor(config) => config.id(),
+            BsdfConfig::MultiIridescentDielectric(config) => config.id(),
             BsdfConfig::IridescentDielectric(config) => config.id(),
         }
     }
@@ -148,10 +145,10 @@ mod gui {
         NormalMap,
         DoubleSided,
         Sellmeier,
-        Iridescent,
-        RoughIridescent,
-        MultiIridescent,
-        IridescentDielectric
+        IridescentConductor,
+        IridescentDielectric,
+        RoughIridescentConductor,
+        MultiIridescentDielectric,
     }
 
     use super::*;
@@ -226,10 +223,10 @@ mod gui {
                     (NormalMap, NormalMapConfig, "Normal Mapped"),
                     (DoubleSided, DoubleSidedConfig, "Double Sided"),
                     (Sellmeier, SellmeierConfig, "Sellmeier"),
-                    (Iridescent, IridescentConfig, "Iridescent"),
-                    (RoughIridescent, RoughIridescentConfig, "Rough Iridescent"),
-                    (MultiIridescent, MultiIridescentConfig, "Multi Iridescent"),
-                    (IridescentDielectric, IridescentDielectricConfig, "Iridescent Dielectric")
+                    (IridescentConductor, IridescentConductorConfig, "Iridescent Conductor"),
+                    (RoughIridescentConductor, RoughIridescentConductorConfig, "Rough Iridescent Conductor"),
+                    (IridescentDielectric, IridescentDielectricConfig, "Iridescent Dielectric"),
+                    (MultiIridescentDielectric, MultiIridescentDielectricConfig, "Multi Iridescent Dielectric")
                 );
             });
 
@@ -245,3 +242,88 @@ mod gui {
         }
     }
 }
+
+#[macro_export]
+macro_rules! test_sample_equal_eval_over_pdf {
+    ($bsdfvariant:ident,$bsdfvariantconfig:expr,$num_samples:expr $(, $epsilon:expr)*) => {
+        #[test]
+        fn sample_equal_eval_over_pdf() {
+            use crate::base::vector::*;
+            use crate::base::records::*;
+            use crate::base::warp;
+            use crate::base::frame::*;
+            use crate::bsdfs::*;
+            use crate::samplers::*;
+            use crate::shapes::*;
+            #[cfg(feature="spectral")]
+            use crate::base::spectrum::SPECTRUM_SAMPLES;
+            
+            use approx::abs_diff_eq;
+
+            #[cfg(feature = "spectral")]
+            use crate::base::spectrum::SampledWavelengths;
+
+            let mut sampler = Sampler::Independent(IndependentConfig::default().into());
+
+            let bsdf: Bsdf = Bsdf::$bsdfvariant(($bsdfvariantconfig).into());
+            let dummy_shape: Sphere = SphereConfig::default().into();
+
+            let frame = Frame::from_vector(Normal3f::new(0.0, 1.0, 0.0));
+
+            for wi in (0..$num_samples)
+                .map(|_| {
+                    let v = warp::square_to_uniform_hemisphere(sampler.next_2d());
+                    v
+                })
+                .collect::<Vec<Vector3f>>()
+            {
+
+                let its = ItsRecord::new(
+                    wi,
+                    0.0,
+                    Point3f::origin(),
+                    frame.clone(),
+                    frame.clone(),
+                    Point2f::origin(),
+                    Vector3f::new(0.0,0.0,1.0),
+                    Vector3f::new(1.0,0.0,0.0),
+                    &bsdf,
+                    crate::shapes::ShapeRef::Sphere(&dummy_shape),
+                    #[cfg(feature = "spectral")]
+                    {
+                        SampledWavelengths::from(500.0)
+                    },
+                );
+
+                let mut bsdf_rec = BsdfRecord::from_its(&its);
+
+                let sampled = bsdf.sample(&mut bsdf_rec, &mut sampler);
+                let eval = bsdf.eval(&bsdf_rec);
+                let pdf = bsdf.pdf(&bsdf_rec);
+
+                // println!("sampled : {:?}", sampled);
+                // println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
+
+                #[cfg(feature="rgb")]
+                {
+                    if pdf != 0.0 {
+                        assert!(abs_diff_eq!(sampled, eval / pdf $(,epsilon = $epsilon)*))
+                    } else {
+                        assert_eq!(sampled, Spectrum::from(0.0))
+                    }
+                }
+                #[cfg(feature="spectral")]
+                {
+                    for channel in 0..SPECTRUM_SAMPLES{
+                        if pdf[channel] != 0.0 {
+                            assert!(abs_diff_eq!(sampled[channel], eval[channel] / pdf[channel] $(,epsilon = $epsilon)*))
+                        } else {
+                            assert_eq!(sampled[channel], 0.0)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

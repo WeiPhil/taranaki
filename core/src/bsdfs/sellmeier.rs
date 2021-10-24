@@ -10,6 +10,7 @@ use crate::{
         Float,
     },
     samplers::{Sampler, SamplerInterface},
+    test_sample_equal_eval_over_pdf,
 };
 
 use crate::gen_struct_config;
@@ -109,13 +110,16 @@ impl BsdfInterface for Sellmeier {
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.measure = Measure::Dirac;
             bsdf_rec.eta = 1.0;
+            bsdf_rec.measure = Measure::Dirac;
 
             // Only the first wavelength is non-zero in the spectral case
-            if cfg!(feature = "spectral") {
+            #[cfg(feature = "spectral")]
+            {
                 Spectrum::first(1.0)
-            } else {
+            }
+            #[cfg(feature = "rgb")]
+            {
                 Spectrum::from(1.0)
             }
         } else {
@@ -123,12 +127,12 @@ impl BsdfInterface for Sellmeier {
 
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
+            bsdf_rec.measure = Measure::Dirac;
 
             /*
              *  When a transmission occurs we need to rescale the radiance to take into
              *  account the solid angle compression. This usually cancels out along a path
              *  but can lead to small errors in certain setups.
-             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
              */
             let compression;
             if cos_theta_t < 0.0 {
@@ -140,9 +144,12 @@ impl BsdfInterface for Sellmeier {
             };
 
             // Only the first wavelength is non-zero in the spectral case
-            if cfg!(feature = "spectral") {
+            #[cfg(feature = "spectral")]
+            {
                 Spectrum::first(compression * compression)
-            } else {
+            }
+            #[cfg(feature = "rgb")]
+            {
                 Spectrum::from(compression * compression)
             }
         }
@@ -168,44 +175,42 @@ impl BsdfInterface for Sellmeier {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                // Only the first wavelength is non-zero in the spectral case
-                #[cfg(feature = "spectral")]
-                {
-                    Spectrum::first(fresnel)
-                }
-                #[cfg(feature = "rgb")]
-                {
-                    Spectrum::from(fresnel)
-                }
-            } else {
-                Spectrum::zero()
+                return Spectrum::zero();
+            }
+            // Only the first wavelength is non-zero in the spectral case
+            #[cfg(feature = "spectral")]
+            {
+                Spectrum::first(fresnel)
+            }
+            #[cfg(feature = "rgb")]
+            {
+                Spectrum::from(fresnel)
             }
         } else {
             if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(wo) - 1.0).abs() > 1e-3 {
-                /*
-                 *  When a transmission occurs we need to rescale the radiance to take into
-                 *  account the solid angle compression. This usually cancels out along a path
-                 *  but can lead to small errors in certain setups.
-                 *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
-                 */
-                let compression;
-                if cos_theta_t < 0.0 {
-                    compression = inv_eta;
-                } else {
-                    compression = eta;
-                };
-
-                // Only the first wavelength is non-zero in the spectral case
-                #[cfg(feature = "spectral")]
-                {
-                    Spectrum::first((1.0 - fresnel) * compression * compression)
-                }
-                #[cfg(feature = "rgb")]
-                {
-                    Spectrum::from((1.0 - fresnel) * compression * compression)
-                }
+                return Spectrum::zero();
+            }
+            /*
+             *  When a transmission occurs we need to rescale the radiance to take into
+             *  account the solid angle compression. This usually cancels out along a path
+             *  but can lead to small errors in certain setups.
+             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
+             */
+            let compression;
+            if cos_theta_t < 0.0 {
+                compression = inv_eta;
             } else {
-                Spectrum::zero()
+                compression = eta;
+            };
+
+            // Only the first wavelength is non-zero in the spectral case
+            #[cfg(feature = "spectral")]
+            {
+                Spectrum::first((1.0 - fresnel) * compression * compression)
+            }
+            #[cfg(feature = "rgb")]
+            {
+                Spectrum::from((1.0 - fresnel) * compression * compression)
             }
         }
     }
@@ -231,31 +236,29 @@ impl BsdfInterface for Sellmeier {
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
-                // Only the first wavelength is non-zero in the spectral case
-                #[cfg(feature = "spectral")]
-                {
-                    SpectralPdf::first(fresnel)
-                }
-                #[cfg(feature = "rgb")]
-                {
-                    SpectralPdf::from(fresnel)
-                }
-            } else {
-                SpectralPdf::zero()
+                return SpectralPdf::zero();
+            }
+            // Only the first wavelength is non-zero in the spectral case
+            #[cfg(feature = "spectral")]
+            {
+                SpectralPdf::first(fresnel)
+            }
+            #[cfg(feature = "rgb")]
+            {
+                SpectralPdf::from(fresnel)
             }
         } else {
             if (refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta).dot(wo) - 1.0).abs() > 1e-3 {
-                // Only the first wavelength is non-zero in the spectral case
-                #[cfg(feature = "spectral")]
-                {
-                    SpectralPdf::first(1.0 - fresnel)
-                }
-                #[cfg(feature = "rgb")]
-                {
-                    SpectralPdf::from(1.0 - fresnel)
-                }
-            } else {
-                SpectralPdf::zero()
+                return SpectralPdf::zero();
+            }
+            // Only the first wavelength is non-zero in the spectral case
+            #[cfg(feature = "spectral")]
+            {
+                SpectralPdf::first(1.0 - fresnel)
+            }
+            #[cfg(feature = "rgb")]
+            {
+                SpectralPdf::from(1.0 - fresnel)
             }
         }
     }
@@ -488,3 +491,5 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(Sellmeier, SellmeierConfig::default(), 1000);

@@ -22,6 +22,7 @@ extern crate tobj;
 extern crate toml;
 
 pub mod base;
+#[macro_use]
 pub mod bsdfs;
 pub mod emitters;
 pub mod film;

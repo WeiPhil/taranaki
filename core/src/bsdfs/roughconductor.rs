@@ -17,6 +17,7 @@ use crate::{
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
+    test_sample_equal_eval_over_pdf,
     textures::{Texture, TextureConfig, TextureInterface},
 };
 
@@ -95,13 +96,13 @@ impl BsdfInterface for RoughConductor {
         }
 
         // Reflected incident direction about m
-        let wo = reflect_around(&bsdf_rec.wi, &m);
-        if Frame::cos_theta(&wo) <= 0.0 {
+        bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
+        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
+
+        // Check that we are on the correct side of the hemisphere
+        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) <= 0.0 {
             return Spectrum::zero();
         }
-
-        bsdf_rec.wo = Some(wo);
-        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         let g1 = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
         let f: Spectrum = fresnel_complex_exact(
@@ -322,3 +323,5 @@ mod gui {
         }
     }
 }
+
+test_sample_equal_eval_over_pdf!(RoughConductor, RoughConductorConfig::default(), 1000, 1e-5);
