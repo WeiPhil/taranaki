@@ -106,14 +106,15 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
                     // (the other cosine term is handled in the light hierarchy)
                     let bsdf_eval = its.bsdf.eval(&bsdf_rec);
 
+                    if bsdf_eval.is_zero() {
+                        break;
+                    }
                     // The spectral weight does not include the current bsdf, we have to include it for
                     // an unbiased estimate of the direct light.
                     let spectral_weight = (spectral_pdf * its.bsdf.pdf(&bsdf_rec)).mis_weight();
 
-                    if !bsdf_eval.is_zero() {
-                        // add the light contribution to the final estimate
-                        incident_rad += spectral_weight * throughput * emitted_rad * bsdf_eval;
-                    }
+                    // add the light contribution to the final estimate
+                    incident_rad += spectral_weight * throughput * emitted_rad * bsdf_eval;
                 }
             }
 
@@ -123,6 +124,9 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
             let mut bsdf_rec = BsdfRecord::from_its(&its);
             let (bsdf_value, bsdf_pdf) = its.bsdf.sample_and_pdf(&mut bsdf_rec, sampler);
 
+            if bsdf_value.is_zero() {
+                break;
+            }
             // Update the spectral pdfs' product (relevant for spectral only)
             spectral_pdf *= bsdf_pdf;
 

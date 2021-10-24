@@ -2,7 +2,7 @@
 name = "taranaki-cli"
 version = "0.1.0"
 authors = ["Philippe Weier <ph.weier@gmail.com>"]
-edition = "2018"
+edition = "2021"
 
 [[bin]]
 name = "taranaki-cli-rgb"
