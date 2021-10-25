@@ -43,7 +43,7 @@ gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
 
 impl RoughDielectric {
     pub fn new(config: RoughDielectricConfig) -> RoughDielectric {
-        // We clamp the roughness to 1e-4 to avoid any issues
+        // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist = match config.distribution.as_ref() {
             "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
@@ -175,7 +175,7 @@ impl BsdfInterface for RoughDielectric {
 
             let denom = bsdf_rec.wi.dot(&wh) + eta * wo.dot(&wh);
 
-            // TODO: add eta factors and compression when not using radiance
+            // TODO: add eta factors and compression when not tracing importance
 
             Spectrum::from(
                 (((1.0 - fresnel) * g * d * bsdf_rec.wi.dot(&wh) * wo.dot(&wh))

@@ -14,7 +14,7 @@ pub mod sellmeier;
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*,
     iridescent::iridescentconductor::*, iridescent::iridescentdielectric::*,
-    iridescent::multiiridescentdielectric::*, iridescent::roughiridescentconductor::*,
+    iridescent::multiiridescentdielectric::*, iridescent::roughiridescentconductor::*,iridescent::roughiridescentdielectric::*,
     normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
@@ -47,6 +47,7 @@ pub enum Bsdf {
     IridescentConductor(IridescentConductor),
     RoughIridescentConductor(RoughIridescentConductor),
     IridescentDielectric(IridescentDielectric),
+    RoughIridescentDielectric(RoughIridescentDielectric),
     MultiIridescentDielectric(MultiIridescentDielectric),
 }
 
@@ -64,8 +65,9 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Sellmeier as "sellmeier" : SellmeierConfig,
     IridescentConductor as "iridescentconductor" : IridescentConductorConfig,
     RoughIridescentConductor as "roughiridescentconductor" : RoughIridescentConductorConfig,
-    MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
     IridescentDielectric as "iridescentdielectric" : IridescentDielectricConfig,
+    RoughIridescentDielectric as "roughiridescentdielectric" : RoughIridescentDielectricConfig,
+    MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
 });
 
 #[enum_dispatch]
@@ -124,8 +126,9 @@ impl Configurable for BsdfConfig {
             BsdfConfig::Sellmeier(config) => config.id(),
             BsdfConfig::IridescentConductor(config) => config.id(),
             BsdfConfig::RoughIridescentConductor(config) => config.id(),
-            BsdfConfig::MultiIridescentDielectric(config) => config.id(),
             BsdfConfig::IridescentDielectric(config) => config.id(),
+            BsdfConfig::RoughIridescentDielectric(config) => config.id(),
+            BsdfConfig::MultiIridescentDielectric(config) => config.id(),
         }
     }
 }
@@ -147,8 +150,9 @@ mod gui {
         DoubleSided,
         Sellmeier,
         IridescentConductor,
-        IridescentDielectric,
         RoughIridescentConductor,
+        IridescentDielectric,
+        RoughIridescentDielectric,
         MultiIridescentDielectric,
     }
 
@@ -227,6 +231,7 @@ mod gui {
                     (IridescentConductor, IridescentConductorConfig, "Iridescent Conductor"),
                     (RoughIridescentConductor, RoughIridescentConductorConfig, "Rough Iridescent Conductor"),
                     (IridescentDielectric, IridescentDielectricConfig, "Iridescent Dielectric"),
+                    (RoughIridescentDielectric, RoughIridescentDielectricConfig, "Rough Iridescent Dielectric"),
                     (MultiIridescentDielectric, MultiIridescentDielectricConfig, "Multi Iridescent Dielectric")
                 );
             });

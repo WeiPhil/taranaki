@@ -221,7 +221,7 @@ impl BsdfInterface for RoughConductor {
     }
 
     fn lobes(&self) -> BsdfLobe {
-        // TODO : add anysotropy based on roughness
+        // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 

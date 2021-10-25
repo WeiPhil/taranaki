@@ -40,10 +40,7 @@ pub enum RenderError {
 pub enum ProgressData {
     #[cfg(feature = "gui")]
     StartBlock((Bbox2i, ThreadId)),
-    #[cfg(feature = "gui")]
     EndBlock((usize, ThreadId)),
-    #[cfg(not(feature = "gui"))]
-    EndBlock(usize),
 }
 
 /// Entry point for any render with an optional argument in case the render is always diplayed in the gui

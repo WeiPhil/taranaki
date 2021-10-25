@@ -2,12 +2,13 @@ pub mod iridescentconductor;
 pub mod iridescentdielectric;
 pub mod multiiridescentdielectric;
 pub mod roughiridescentconductor;
+pub mod roughiridescentdielectric;
 
 use crate::{base::Float, gen_struct_config};
 
 pub use self::{
     iridescentconductor::*, iridescentdielectric::*, multiiridescentdielectric::*,
-    roughiridescentconductor::*,
+    roughiridescentconductor::*, roughiridescentdielectric::*,
 };
 
 #[derive(Debug, Clone)]

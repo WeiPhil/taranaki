@@ -59,7 +59,7 @@ gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, 
 impl RoughIridescentConductor {
     pub fn new(mut config: RoughIridescentConductorConfig) -> RoughIridescentConductor {
         let config_id = config.id();
-        // We clamp the roughness to 1e-4 to avoid any issues
+        // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist = match config.distribution.as_ref() {
             "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
@@ -291,7 +291,7 @@ impl BsdfInterface for RoughIridescentConductor {
     }
 
     fn lobes(&self) -> BsdfLobe {
-        // TODO : add anysotropy based on roughness
+        // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 

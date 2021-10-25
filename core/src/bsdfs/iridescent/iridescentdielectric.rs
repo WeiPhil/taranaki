@@ -311,7 +311,7 @@ impl BsdfInterface for IridescentDielectric {
     }
 
     fn lobes(&self) -> BsdfLobe {
-        BsdfLobe::DIRAC_REFLECTION | BsdfLobe::FRONT_SIDE
+        BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 
     fn config_id(&self) -> TnkiConfigId {
