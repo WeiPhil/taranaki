@@ -462,6 +462,15 @@ impl<'film> FilmBlock<'film> {
         let width = self.bounds.max.x - self.bounds.min.x;
         let offset = (pos.x - self.bounds.min.x) + (pos.y - self.bounds.min.y) * width;
         let pixel = &mut self.data[offset as usize];
+        pixel.radiance_estimate += weighted_radiance_estimate;
+        pixel.filter_weights += filter_weight;
+    }
+
+    /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras
+    /// (1.0 for thinlens/perspective camera) multiplied by the spectral weight associated to the selected wavelength (for rgb this is simply 1)
+    pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
+        let weighted_radiance_estimate = radiance_estimate * sample_weight;
+
         if !weighted_radiance_estimate.x.is_finite()
             || !weighted_radiance_estimate.y.is_finite()
             || !weighted_radiance_estimate.z.is_finite()
@@ -470,16 +479,8 @@ impl<'film> FilmBlock<'film> {
                 "Got invalid radiance value : {:?}, discarding sample",
                 weighted_radiance_estimate.as_slice()
             );
-        } else {
-            pixel.radiance_estimate += weighted_radiance_estimate;
-            pixel.filter_weights += filter_weight;
+            return;
         }
-    }
-
-    /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras
-    /// (1.0 for thinlens/perspective camera) multiplied by the spectral weight associated to the selected wavelength (for rgb this is simply 1)
-    pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
-        let weighted_radiance_estimate = radiance_estimate * sample_weight;
 
         if self.preview_steps_left.map_or(false, |steps| steps > 0) {
             // We use a simple box filter and splat the values to the full resolution film

@@ -310,6 +310,10 @@ impl GgxDistribution {
 */
 impl MicrofacetDistributionInterface for GgxDistribution {
     fn eval(&self, m: &Normal3f) -> Float {
+        if Frame::cos_theta(m) <= 0.0 {
+            return 0.0;
+        }
+
         let cos_theta_sqr = Frame::cos_theta(m) * Frame::cos_theta(m);
         let beckmann_exp = ((m.x * m.x) / (self.alpha_x * self.alpha_x)
             + (m.y * m.y) / (self.alpha_y * self.alpha_y))
