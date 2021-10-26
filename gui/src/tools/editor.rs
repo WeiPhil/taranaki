@@ -2,16 +2,10 @@ use std::collections::HashMap;
 
 use futures::executor::ThreadPool;
 use glium::glutin::event_loop::EventLoopProxy;
-use taranaki_core::{
-    base::{
+use taranaki_core::{base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
         logger::{self, error, warn},
-    },
-    film::BLOCK_SIZE,
-    renderer::{self},
-    renderjob::{ActiveRenderJob, RenderJob},
-    scene::{SceneConfig, SceneEdit},
-};
+    }, film::{BLOCK_SIZE, PreviewModeConfig}, renderer::{self}, renderjob::{ActiveRenderJob, RenderJob}, scene::{SceneConfig, SceneEdit}};
 
 use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
 
@@ -20,7 +14,7 @@ pub struct SceneEditor {
     editor_visible: bool,
     detached: bool,
     preview_mode: bool,
-    preview_steps: i8,
+    preview_mode_config: PreviewModeConfig,
     auto_rebuild: bool,
     scene_edits: HashMap<TnkiConfigId, SceneEdit>,
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
@@ -33,7 +27,7 @@ impl SceneEditor {
             detached: false,
             raw_scene_config_text: None,
             preview_mode: false,
-            preview_steps: 3,
+            preview_mode_config: PreviewModeConfig::new(3,1),
             auto_rebuild: false,
             scene_edits: HashMap::new(),
             event_loop_proxy,
@@ -167,7 +161,7 @@ impl SceneEditor {
         let auto_rebuild = &mut self.auto_rebuild;
         let scene_edits = &mut self.scene_edits;
         let event_loop_proxy = &self.event_loop_proxy;
-        let preview_steps = &mut self.preview_steps;
+        let preview_mode_config = &mut self.preview_mode_config;
         let raw_scene_config_text = &mut self.raw_scene_config_text;
 
         let mut editor_content = |ui: &mut egui::Ui| {
@@ -182,7 +176,7 @@ impl SceneEditor {
                             .as_mut()
                             .and_then(|active| active.try_job_mut())
                         {
-                            job.set_preview_mode(Some(*preview_steps));
+                            job.set_preview_mode_config(Some(*preview_mode_config));
                             // Dummy edit to trigger a redraw
                             scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
                         }
@@ -191,7 +185,7 @@ impl SceneEditor {
                         if let Some(active) = active_render_job.as_mut() {
                             active.job.set_should_stop(true);
                             if let Some(job) = active.try_job_mut() {
-                                job.set_preview_mode(None);
+                                job.set_preview_mode_config(None);
                             }
                             active.set_running(false);
                             event_loop_proxy
@@ -203,12 +197,27 @@ impl SceneEditor {
                 if *preview_mode {
                     ui.indent("preview_mod_settings", |ui| {
                         ui.horizontal(|ui| {
-                            ui.label("Progressive steps ").on_hover_text("How many progressions at (adaptively) smaller resolutions should be rendered before using the full resolution");
+                            ui.label("Progressive steps").on_hover_text("How many frame at (adaptively) down sampled resolutions should be rendered before using the full resolution");
                             if ui
                                 .add(
-                                    egui::DragValue::new(preview_steps)
+                                    egui::DragValue::new(&mut preview_mode_config.steps_left)
                                         .speed(1)
-                                        .clamp_range(0..=((BLOCK_SIZE as f32).log(2.0) as i8 - 1)),
+                                        .clamp_range(0..=(7-(preview_mode_config.down_sampling_factor as f32).log2() as u8)),
+                                )
+                                .changed()
+                            {
+                                // Dummy edit to trigger a redraw
+                                scene_edits
+                                    .insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Down sampling factor").on_hover_text("The down sampling factor with respect to the target resolution");
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut preview_mode_config.down_sampling_factor)
+                                        .speed(1)
+                                        .clamp_range(1..=((BLOCK_SIZE-1) as u8)),
                                 )
                                 .changed()
                             {
@@ -341,7 +350,7 @@ impl SceneEditor {
                     if job.scene().valid() {
                         job.film_mut().clear();
                         job.update_num_blocks_samples();
-                        job.set_preview_mode(Some(self.preview_steps));
+                        job.set_preview_mode_config(Some(self.preview_mode_config));
                         *render_progress = 0;
                         active.set_running(true);
 

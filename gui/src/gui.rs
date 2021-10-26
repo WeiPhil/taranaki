@@ -269,7 +269,7 @@ impl Gui {
                                     // Clear film and set preview mode off
                                     if let Some(active) = self.active_render_job.as_mut() {
                                         if let Some(render_job) = active.try_job_mut() {
-                                            render_job.set_preview_mode(None);
+                                            render_job.set_preview_mode_config(None);
                                             render_job.film_mut().clear();
                                         } else {
                                             error!("Could not clear the film : there are more than one reference to the active job!");

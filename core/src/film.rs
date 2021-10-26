@@ -77,6 +77,21 @@ gen_struct_config!(FilmConfig for Film, {
     filter: RecFilterConfig where "default_filter" = RecFilterConfig::Gaussian(GaussianConfig::default()),
 });
 
+#[derive(Debug, Clone, Copy)]
+pub struct PreviewModeConfig {
+    pub steps_left: i8,
+    pub down_sampling_factor: u8,
+}
+
+impl PreviewModeConfig {
+    pub fn new(steps_left: i8, down_sampling_factor: u8) -> Self {
+        PreviewModeConfig {
+            steps_left,
+            down_sampling_factor,
+        }
+    }
+}
+
 /// To provide a clean film without possible loss of pixel data we always wipe its content
 /// To also copy the pixel data use the clone_with_data function instead
 impl Clone for Film {
@@ -381,7 +396,7 @@ pub struct FilmBlock<'film> {
     /// Pre-allocated vector of weights used for pixel filtering
     filter_weights_y: Vec<Float>,
     filter_lookup_rescale: Float,
-    preview_steps_left: Option<i8>,
+    preview_mode_config: Option<PreviewModeConfig>,
 }
 
 impl Debug for FilmBlock<'_> {
@@ -407,7 +422,7 @@ impl<'film> FilmBlock<'film> {
         film: &'film Film,
         bounds: Bbox2i,
         pixel_area: Bbox2i,
-        preview_steps_left: Option<i8>,
+        preview_mode_config: Option<PreviewModeConfig>,
     ) -> FilmBlock<'film> {
         let len = bounds.volume() as usize;
 
@@ -426,7 +441,7 @@ impl<'film> FilmBlock<'film> {
             filter_weights_x: vec![0.0; pixel_filter_extent],
             filter_weights_y: vec![0.0; pixel_filter_extent],
             filter_lookup_rescale: FILTER_RES as Float / film.filter.radius(),
-            preview_steps_left,
+            preview_mode_config,
         }
     }
 
@@ -443,12 +458,16 @@ impl<'film> FilmBlock<'film> {
     /// Returns an iterator to the processable (x,y) coordinates of the film block
     pub fn pixel_area_iter(&self) -> (StepBy<Range<Int>>, StepBy<Range<Int>>) {
         // 2^(steps+1)
-        let step_size =
-            self.preview_steps_left
-                .map_or(1, |steps| if steps > 0 { 2 << (steps + 1) } else { 1 });
+        let step_size = self.preview_mode_config.map_or(1, |config| {
+            if config.steps_left > 0 {
+                config.down_sampling_factor << config.steps_left
+            } else {
+                1
+            }
+        });
         (
-            (self.pixel_area.min.x..self.pixel_area.max.x).step_by(step_size),
-            (self.pixel_area.min.y..self.pixel_area.max.y).step_by(step_size),
+            (self.pixel_area.min.x..self.pixel_area.max.x).step_by(step_size as usize),
+            (self.pixel_area.min.y..self.pixel_area.max.y).step_by(step_size as usize),
         )
     }
 
@@ -482,15 +501,22 @@ impl<'film> FilmBlock<'film> {
             return;
         }
 
-        if self.preview_steps_left.map_or(false, |steps| steps > 0) {
+        if let Some(active_preview_mode) = self.preview_mode_config.and_then(|config| {
+            if config.steps_left > 0 {
+                Some(config)
+            } else {
+                None
+            }
+        }) {
             // We use a simple box filter and splat the values to the full resolution film
-            let pixel_range = 2 << (self.preview_steps_left.unwrap() + 1);
+            let step_size =
+                (active_preview_mode.down_sampling_factor << active_preview_mode.steps_left) as i32;
 
             let discrete_pixel = Point2i::new(pos.x as Int, pos.y as Int);
 
             // Loop over pixel range of current preview step
-            for y in discrete_pixel.y..(discrete_pixel.y + pixel_range) {
-                for x in discrete_pixel.x..(discrete_pixel.x + pixel_range) {
+            for y in discrete_pixel.y..(discrete_pixel.y + step_size) {
+                for x in discrete_pixel.x..(discrete_pixel.x + step_size) {
                     // We use NEGATIVE weights to indicate an invalid pixel buffer that needs to be overwritten
                     let pos = Point2i::new(x, y);
                     if self.bounds.contains_exclusive(&pos) {
@@ -660,11 +686,11 @@ impl<'film> FilmBlockGenerator<'film> {
             mut_data.left_steps = 1;
 
             // And decrement the number of preview iterations while adjusting the total number of rounds left
-            if let Some(steps_left) = mut_data.preview_steps_left.as_mut() {
-                if *steps_left >= 0 {
-                    *steps_left -= 1;
+            if let Some(config) = mut_data.preview_mode_config.as_mut() {
+                if config.steps_left >= 0 {
+                    config.steps_left -= 1;
                 } else {
-                    mut_data.preview_steps_left.take();
+                    mut_data.preview_mode_config.take();
                 }
             };
         }
@@ -685,15 +711,15 @@ struct FilmBlockGeneratorMutData {
     left_steps: UInt,
     next_max_steps: UInt,
     round_blocks_left: UInt,
-    /// An indicator of how many progressive steps to use if using the preview mode
-    preview_steps_left: Option<i8>,
+    /// An optional configuration when using the preview mode
+    preview_mode_config: Option<PreviewModeConfig>,
 }
 
 impl<'sampler> FilmBlockGenerator<'sampler> {
     pub fn new(
         film: &'sampler Film,
         sampler: &'sampler Sampler,
-        preview_mode: Option<i8>,
+        preview_mode_config: Option<PreviewModeConfig>,
     ) -> FilmBlockGenerator<'sampler> {
         let spp = sampler.sample_count();
         let samples_per_progression = sampler.samples_per_progression();
@@ -715,9 +741,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             (spp / samples_per_progression) as UInt
         };
 
-        if let Some(preview_steps) = preview_mode {
-            num_rounds += preview_steps as UInt
-        }
+        num_rounds += preview_mode_config.map_or(0, |config| config.steps_left) as UInt;
 
         FilmBlockGenerator {
             film,
@@ -733,7 +757,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
                 left_steps: 1,
                 next_max_steps: 1,
                 round_blocks_left: num_blocks.x * num_blocks.y,
-                preview_steps_left: preview_mode,
+                preview_mode_config,
             }),
         }
     }
@@ -742,11 +766,11 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
     fn next_block(
         &self,
         pixel_bounds: Bbox2i,
-        preview_steps_left: Option<i8>,
+        preview_mode_config: Option<PreviewModeConfig>,
     ) -> FilmBlock<'sampler> {
         // Compute discrete pixel bounds to which samples can contribute to (note that this includes )
         let half_pixel = Vector2f::new(0.5, 0.5);
-        let filter_radius = if preview_steps_left.map_or(false, |steps| steps > 0) {
+        let filter_radius = if preview_mode_config.map_or(false, |config| config.steps_left > 0) {
             // We use a simple box filter for the progressive preview steps
             Vector2f::new(0.5, 0.5)
         } else {
@@ -776,7 +800,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             self.film,
             clipped_block_bounds,
             pixel_bounds,
-            preview_steps_left,
+            preview_mode_config,
         )
     }
 }
@@ -871,17 +895,21 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                 self.advance_block_generator(&mut mut_data);
                 // We force the samples per progression to 1 during the preview
-                let preview_steps_left = mut_data.preview_steps_left.as_ref().map(|value| {
-                    if *value > 0 {
-                        block_samples = 1;
-                    };
-                    *value
-                });
+                let preview_mode_config =
+                    mut_data
+                        .preview_mode_config
+                        .as_ref()
+                        .map_or(None, |config| {
+                            if config.steps_left > 0 {
+                                block_samples = 1;
+                            };
+                            Some(*config)
+                        });
 
                 drop(mut_data);
 
                 (
-                    self.next_block(pixel_area_bounds, preview_steps_left),
+                    self.next_block(pixel_area_bounds, preview_mode_config),
                     self.sampler.clone_with(sampler_seed as u64),
                     block_samples,
                 )

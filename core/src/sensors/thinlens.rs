@@ -242,6 +242,18 @@ mod gui {
                 });
 
                 ui.horizontal(|ui| {
+                    ui.label("focus distance");
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.focus_dist)
+                                .clamp_range(0.0001..=Float::MAX)
+                                .speed(0.005),
+                        ),
+                        &mut update_sensor_except_film,
+                    );
+                });
+
+                ui.horizontal(|ui| {
                     ui.label("shutter");
                     update_on_drag_or_lost_focus(
                         ui.add(

@@ -64,7 +64,7 @@ impl Renderer {
             let mut film_block_generator = FilmBlockGenerator::new(
                 self.film(),
                 &self.scene().sampler,
-                self.render_job.preview_mode_steps(),
+                self.render_job.preview_mode_config(),
             );
 
             match &self.scene().integrator {

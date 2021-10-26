@@ -11,7 +11,7 @@ use crossbeam_channel::{unbounded, Receiver, Sender};
 
 use crate::{
     base::{bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
-    film::{Film, BLOCK_SIZE},
+    film::{Film, PreviewModeConfig, BLOCK_SIZE},
     renderer::ProgressData,
     samplers::SamplerInterface,
     scene::{Scene, SceneConfig, SceneEdit},
@@ -33,8 +33,8 @@ pub struct RenderJob {
     num_blocks_samples: usize,
     /// Indicator if the job should be stopped or not
     should_stop: Arc<AtomicBool>,
-    /// Indicates if a job is running in preview mode and if yes how many progressive steps are used?
-    preview_mode: Option<i8>,
+    /// An optional configuration when using the preview mode
+    preview_mode_config: Option<PreviewModeConfig>,
 }
 
 impl RenderJob {
@@ -63,7 +63,7 @@ impl RenderJob {
             single_threaded,
             num_blocks_samples,
             should_stop: Arc::new(AtomicBool::new(false)),
-            preview_mode: None,
+            preview_mode_config: None,
         }
     }
 
@@ -107,20 +107,20 @@ impl RenderJob {
             single_threaded,
             num_blocks_samples,
             should_stop: Arc::new(AtomicBool::new(false)),
-            preview_mode: None,
+            preview_mode_config: None,
         }
     }
 
     pub fn preview_mode(&self) -> bool {
-        self.preview_mode.is_some()
+        self.preview_mode_config.is_some()
     }
 
-    pub fn preview_mode_steps(&self) -> Option<i8> {
-        self.preview_mode
+    pub fn preview_mode_config(&self) -> Option<PreviewModeConfig> {
+        self.preview_mode_config
     }
 
-    pub fn set_preview_mode(&mut self, preview_steps: Option<i8>) {
-        self.preview_mode = preview_steps;
+    pub fn set_preview_mode_config(&mut self, preview_mode_config: Option<PreviewModeConfig>) {
+        self.preview_mode_config = preview_mode_config;
     }
 
     pub fn clone_should_stop(&self) -> Arc<AtomicBool> {
