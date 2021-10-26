@@ -13,8 +13,7 @@ pub mod sellmeier;
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*,
-    iridescent::iridescentconductor::*, iridescent::iridescentdielectric::*,
-    iridescent::multiiridescentdielectric::*, iridescent::roughiridescentconductor::*,iridescent::roughiridescentdielectric::*,
+    iridescent::*,
     normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
@@ -49,6 +48,7 @@ pub enum Bsdf {
     IridescentDielectric(IridescentDielectric),
     RoughIridescentDielectric(RoughIridescentDielectric),
     MultiIridescentDielectric(MultiIridescentDielectric),
+    RoughMultiIridescentDielectric(RoughMultiIridescentDielectric),
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -68,6 +68,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     IridescentDielectric as "iridescentdielectric" : IridescentDielectricConfig,
     RoughIridescentDielectric as "roughiridescentdielectric" : RoughIridescentDielectricConfig,
     MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
+    RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
 });
 
 #[enum_dispatch]
@@ -129,6 +130,7 @@ impl Configurable for BsdfConfig {
             BsdfConfig::IridescentDielectric(config) => config.id(),
             BsdfConfig::RoughIridescentDielectric(config) => config.id(),
             BsdfConfig::MultiIridescentDielectric(config) => config.id(),
+            BsdfConfig::RoughMultiIridescentDielectric(config) => config.id(),
         }
     }
 }
@@ -154,6 +156,7 @@ mod gui {
         IridescentDielectric,
         RoughIridescentDielectric,
         MultiIridescentDielectric,
+        RoughMultiIridescentDielectric,
     }
 
     use super::*;
@@ -232,7 +235,8 @@ mod gui {
                     (RoughIridescentConductor, RoughIridescentConductorConfig, "Rough Iridescent Conductor"),
                     (IridescentDielectric, IridescentDielectricConfig, "Iridescent Dielectric"),
                     (RoughIridescentDielectric, RoughIridescentDielectricConfig, "Rough Iridescent Dielectric"),
-                    (MultiIridescentDielectric, MultiIridescentDielectricConfig, "Multi Iridescent Dielectric")
+                    (MultiIridescentDielectric, MultiIridescentDielectricConfig, "Multi Iridescent Dielectric"),
+                    (RoughMultiIridescentDielectric, RoughMultiIridescentDielectricConfig, "Rough Multi Iridescent Dielectric")
                 );
             });
 

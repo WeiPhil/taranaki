@@ -311,43 +311,47 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tlayers");
-            ui.add_space(-4.0);
-            ui.separator();
-            let mut remove_layer_idx = usize::MAX;
-            for (idx, layer_config) in self.layers.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    if ui
-                        .add(
-                            egui::Button::new("🗑")
-                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                        )
-                        .on_hover_text("Remove the thin layer")
-                        .clicked()
-                    {
-                        update_parent = true;
-                        remove_layer_idx = idx;
-                    }
-                    if layer_config.configurable_ui(ui, ctx, scene_edits) {
-                        update_parent = true;
-                    }
-                });
-
+            ui.group(|ui| {
+                ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tlayers");
+                ui.add_space(-4.0);
                 ui.separator();
-            }
 
-            if remove_layer_idx != usize::MAX {
-                self.layers.remove(remove_layer_idx);
-            }
+                let mut remove_layer_idx = usize::MAX;
 
-            if ui
-                .button("➕ Layer")
-                .on_hover_text("Add a thin layer")
-                .clicked()
-            {
-                self.layers.push(ThinFilmLayerConfig::default());
-                update_parent = true;
-            }
+                for (idx, layer_config) in self.layers.iter_mut().enumerate() {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add(
+                                egui::Button::new("🗑")
+                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                            )
+                            .on_hover_text("Remove the thin layer")
+                            .clicked()
+                        {
+                            update_parent = true;
+                            remove_layer_idx = idx;
+                        }
+                        if layer_config.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+
+                    ui.separator();
+                }
+
+                if remove_layer_idx != usize::MAX {
+                    self.layers.remove(remove_layer_idx);
+                }
+
+                if ui
+                    .button("➕ Layer")
+                    .on_hover_text("Add a thin layer")
+                    .clicked()
+                {
+                    self.layers.push(ThinFilmLayerConfig::default());
+                    update_parent = true;
+                }
+            });
 
             update_parent
         }

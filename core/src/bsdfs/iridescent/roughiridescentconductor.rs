@@ -44,16 +44,16 @@ pub struct RoughIridescentConductor {
 }
 
 gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, {
-    eta_ext: Float where "default_eta_ext" = 1.0,
-    eta_film: Float where "default_eta_film" = 1.0,
+    eta_ext: Float where "default_eta_ext" = 1.000277,
+    eta_film: Float where "default_eta_film" = 1.5046,
     film_thickness: Float where "default_film_thickness" = 400.0,
     distribution : String where "default_distribution" = String::from("ggx"),
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta_base: TextureConfig where "default_eta_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
+    eta_base: TextureConfig where "default_eta_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
 });
 
 impl RoughIridescentConductor {
@@ -319,93 +319,93 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("eta exterior (constant spectrum)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.eta_ext).speed(0.1)),
-                        &mut update_parent,
-                    );
-                });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("eta film(constant spectrum)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.eta_film).speed(0.1)),
-                        &mut update_parent,
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("film thickness(constant spectrum)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.film_thickness).speed(0.1)),
-                        &mut update_parent,
-                    );
-                });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("eta base(constant spectrum)");
-                    use crate::textures::constant::ConstantConfig;
-                    let eta_base_const = &mut match &mut self.eta_base {
-                        TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                            RgbSpectrum::Reflectance { rgb } => rgb[0],
-                            RgbSpectrum::Illuminant { rgb } => rgb[0],
-                        },
-                        TextureConfig::Checkerboard(_) => 0.0,
-                        TextureConfig::Bitmap(_) => 0.0,
-                    };
+            ui.horizontal(|ui| {
+                ui.label("roughness (alpha)");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.alpha[0])
+                            .speed(0.0005)
+                            .clamp_range(0.0001..=10.0)
+                            .prefix("x: "),
+                    ),
+                    &mut update_parent,
+                );
 
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(eta_base_const).speed(0.1)),
-                        &mut update_parent,
-                    );
-                    self.eta_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                        rgb: Color3f::repeat(*eta_base_const),
-                    })
-                });
-                ui.horizontal(|ui| {
-                    ui.label("kappa base(constant spectrum)");
-                    use crate::textures::constant::ConstantConfig;
-                    let kappa_base_const = &mut match &mut self.kappa_base {
-                        TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                            RgbSpectrum::Reflectance { rgb } => rgb[0],
-                            RgbSpectrum::Illuminant { rgb } => rgb[0],
-                        },
-                        TextureConfig::Checkerboard(_) => 0.0,
-                        TextureConfig::Bitmap(_) => 0.0,
-                    };
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(kappa_base_const).speed(0.1)),
-                        &mut update_parent,
-                    );
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.alpha[1])
+                            .speed(0.0005)
+                            .clamp_range(0.0001..=10.0)
+                            .prefix("y: "),
+                    ),
+                    &mut update_parent,
+                );
+            });
 
-                    self.kappa_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                        rgb: Color3f::repeat(*kappa_base_const),
-                    })
-                });
+            ui.separator();
 
-                ui.horizontal(|ui| {
-                    ui.label("roughness (alpha)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.alpha[0])
-                                .speed(0.0005)
-                                .clamp_range(0.0001..=10.0)
-                                .prefix("x: "),
-                        ),
-                        &mut update_parent,
-                    );
+            ui.horizontal(|ui| {
+                ui.label("eta exterior (constant spectrum)");
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.eta_ext).speed(0.1)),
+                    &mut update_parent,
+                );
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("eta film(constant spectrum)");
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.eta_film).speed(0.1)),
+                    &mut update_parent,
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label("film thickness(constant spectrum)");
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(&mut self.film_thickness).speed(0.1)),
+                    &mut update_parent,
+                );
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("eta base(constant spectrum)");
+                use crate::textures::constant::ConstantConfig;
+                let eta_base_const = &mut match &mut self.eta_base {
+                    TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
+                        RgbSpectrum::Reflectance { rgb } => rgb[0],
+                        RgbSpectrum::Illuminant { rgb } => rgb[0],
+                    },
+                    TextureConfig::Checkerboard(_) => 0.0,
+                    TextureConfig::Bitmap(_) => 0.0,
+                };
 
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.alpha[1])
-                                .speed(0.0005)
-                                .clamp_range(0.0001..=10.0)
-                                .prefix("y: "),
-                        ),
-                        &mut update_parent,
-                    );
-                });
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(eta_base_const).speed(0.1)),
+                    &mut update_parent,
+                );
+                self.eta_base = TextureConfig::from(RgbSpectrum::Reflectance {
+                    rgb: Color3f::repeat(*eta_base_const),
+                })
+            });
+            ui.horizontal(|ui| {
+                ui.label("kappa base(constant spectrum)");
+                use crate::textures::constant::ConstantConfig;
+                let kappa_base_const = &mut match &mut self.kappa_base {
+                    TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
+                        RgbSpectrum::Reflectance { rgb } => rgb[0],
+                        RgbSpectrum::Illuminant { rgb } => rgb[0],
+                    },
+                    TextureConfig::Checkerboard(_) => 0.0,
+                    TextureConfig::Bitmap(_) => 0.0,
+                };
+                update_on_drag_or_lost_focus(
+                    ui.add(egui::DragValue::new(kappa_base_const).speed(0.1)),
+                    &mut update_parent,
+                );
+
+                self.kappa_base = TextureConfig::from(RgbSpectrum::Reflectance {
+                    rgb: Color3f::repeat(*kappa_base_const),
+                })
             });
             update_parent
         }

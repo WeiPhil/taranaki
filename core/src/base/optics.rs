@@ -413,7 +413,7 @@ fn characteristic_matrix(
 }
 
 fn cos_theta_transmitted(cos_theta_1: Float, n1: Float, n2: Float) -> (Float, bool) {
-    assert!(cos_theta_1 >= 0.0);
+    debug_assert!(cos_theta_1 >= 0.0);
     //Scale depending on incident direction
     let scale = n1 / n2;
     //Compute the squared sin_theta using Snell's law
@@ -462,9 +462,7 @@ pub fn multilayered_thin_film_reflectance(
 
     let mut layer = layers_iter.next().unwrap();
     loop {
-        if cos_theta_i < 0.0 {
-            error!("error");
-        }
+        debug_assert!(cos_theta_i >= 0.0);
 
         // Compute the characteristic matrices for each wavelenght/channel
         // for both parrallel and perpendicular polarization

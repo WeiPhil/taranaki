@@ -37,9 +37,9 @@ pub struct RoughIridescentDielectric {
 
 gen_struct_config!(RoughIridescentDielectricConfig for RoughIridescentDielectric, {
     eta_ext: Float where "default_eta_ext" = 1.000277,
-    eta_film: Float where "default_eta_film" = 1.000277,
+    eta_film: Float where "default_eta_film" = 1.5046,
     film_thickness: Float where "default_film_thickness" = 400.0,
-    eta_base: Float where "default_eta_base" = 1.5046,
+    eta_base: Float where "default_eta_base" = 1.000277,
     distribution : String where "default_distribution" = String::from("ggx"),
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
@@ -125,7 +125,7 @@ impl BsdfInterface for RoughIridescentDielectric {
                 return Spectrum::zero();
             }
 
-            (wo, Spectrum::from(reflectance / reflectance.mean()))
+            (wo, reflectance / reflectance.mean())
         } else {
             let eta = self.eta_base / self.eta_ext;
             let inv_eta = self.eta_ext / self.eta_base;
@@ -165,7 +165,7 @@ impl BsdfInterface for RoughIridescentDielectric {
         // We use visible normal sampling
         let g1 = self.micro_dist.smith_g1(&wo, &m);
 
-        Spectrum::from(weight * g1)
+        weight * g1
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -227,7 +227,7 @@ impl BsdfInterface for RoughIridescentDielectric {
         if reflected {
             // The cos_theta(wo) factor in the denominator cancels out because
             // we evalute eval * cos_theta(wo)
-            Spectrum::from(reflectance * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi).abs()))
+            reflectance * g * d / (4.0 * Frame::cos_theta(&bsdf_rec.wi).abs())
         } else {
             // let compression;
             let eta = if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
@@ -389,7 +389,7 @@ impl BsdfInterface for RoughIridescentDielectric {
 
             (
                 wo,
-                Spectrum::from(reflectance / reflectance.mean()),
+                reflectance / reflectance.mean(),
                 jacobian * reflectance.mean(),
             )
         } else {
@@ -441,7 +441,7 @@ impl BsdfInterface for RoughIridescentDielectric {
         let g1 = self.micro_dist.smith_g1(&wo, &m);
 
         (
-            Spectrum::from(weight * g1),
+            weight * g1,
             SpectralPdf::from((micro_facet_pdf * jacobian_reflectance).abs()),
         )
     }
@@ -478,77 +478,75 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("eta exterior");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.eta_ext)
-                                .speed(0.1)
-                                .clamp_range(0.0..=Float::MAX),
-                        ),
-                        &mut update_parent,
-                    );
-                });
-                ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("roughness (alpha)");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.alpha[0])
+                            .speed(0.0005)
+                            .clamp_range(0.0001..=10.0)
+                            .prefix("x: "),
+                    ),
+                    &mut update_parent,
+                );
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.alpha[1])
+                            .speed(0.0005)
+                            .clamp_range(0.0001..=10.0)
+                            .prefix("y: "),
+                    ),
+                    &mut update_parent,
+                );
+            });
+            ui.separator();
 
-                ui.horizontal(|ui| {
-                    ui.label("film roughness (alpha)");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.alpha[0])
-                                .speed(0.0005)
-                                .clamp_range(0.0001..=10.0)
-                                .prefix("x: "),
-                        ),
-                        &mut update_parent,
-                    );
+            ui.horizontal(|ui| {
+                ui.label("eta exterior");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.eta_ext)
+                            .speed(0.1)
+                            .clamp_range(0.0..=Float::MAX),
+                    ),
+                    &mut update_parent,
+                );
+            });
+            ui.separator();
 
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.alpha[1])
-                                .speed(0.0005)
-                                .clamp_range(0.0001..=10.0)
-                                .prefix("y: "),
-                        ),
-                        &mut update_parent,
-                    );
-                });
-
-                ui.horizontal(|ui| {
-                    ui.label("eta film");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.eta_film)
-                                .speed(0.1)
-                                .clamp_range(0.0..=Float::MAX),
-                        ),
-                        &mut update_parent,
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("film thickness");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.film_thickness)
-                                .speed(0.1)
-                                .clamp_range(0.0..=Float::MAX),
-                        ),
-                        &mut update_parent,
-                    );
-                });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("eta base");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.eta_base)
-                                .speed(0.1)
-                                .clamp_range(0.0..=Float::MAX),
-                        ),
-                        &mut update_parent,
-                    );
-                });
+            ui.horizontal(|ui| {
+                ui.label("eta film");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.eta_film)
+                            .speed(0.1)
+                            .clamp_range(0.0..=Float::MAX),
+                    ),
+                    &mut update_parent,
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label("film thickness");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.film_thickness)
+                            .speed(0.1)
+                            .clamp_range(0.0..=Float::MAX),
+                    ),
+                    &mut update_parent,
+                );
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("eta base");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.eta_base)
+                            .speed(0.1)
+                            .clamp_range(0.0..=Float::MAX),
+                    ),
+                    &mut update_parent,
+                );
             });
             update_parent
         }
