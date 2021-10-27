@@ -17,7 +17,10 @@ use crate::{
 };
 
 #[cfg(feature = "rgb")]
-use crate::base::spectrum::SampledWavelengths;
+use crate::{
+    base::spectrum::{SampledWavelengths, INV_SPECTRUM_SAMPLES},
+    samplers::SamplerInterface,
+};
 
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
@@ -74,7 +77,8 @@ impl IridescentConductor {
 }
 
 impl BsdfInterface for IridescentConductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
+    #[allow(dead_code)]
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
             Spectrum::zero()
@@ -84,28 +88,43 @@ impl BsdfInterface for IridescentConductor {
             bsdf_rec.eta = 1.0;
             bsdf_rec.measure = Measure::Dirac;
 
-            let sampled_wavelengths = {
-                // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            let reflectance = {
+                // For RGB we stochastically sample three wavelength for which we compute the
                 #[cfg(feature = "rgb")]
                 {
-                    &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+                    let (sampled_wavelengths, _, weight) =
+                        &SampledWavelengths::sample_spectrum(sampler.next());
+
+                    let sampled_reflectance = thin_film_conductor_reflectance(
+                        self.eta_ext,
+                        self.eta_film,
+                        self.eta_base.eval(&bsdf_rec.its)[0],
+                        self.kappa_base.eval(&bsdf_rec.its)[0],
+                        self.film_thickness,
+                        Frame::cos_theta(&bsdf_rec.its.wi),
+                        sampled_wavelengths,
+                    );
+                    Spectrum::from_rgb(
+                        &(sampled_reflectance * weight * INV_SPECTRUM_SAMPLES)
+                            .to_rgb_at_sampled_wavelengths(sampled_wavelengths),
+                    )
                 }
                 // Otherwise we use the incoming wavelength at the intersection
                 #[cfg(feature = "spectral")]
                 {
-                    &bsdf_rec.its.wavelengths
+                    thin_film_conductor_reflectance(
+                        self.eta_ext,
+                        self.eta_film,
+                        self.eta_base.eval(&bsdf_rec.its)[0],
+                        self.kappa_base.eval(&bsdf_rec.its)[0],
+                        self.film_thickness,
+                        Frame::cos_theta(&bsdf_rec.its.wi),
+                        &bsdf_rec.its.wavelengths,
+                    )
                 }
             };
 
-            thin_film_conductor_reflectance(
-                self.eta_ext,
-                self.eta_film,
-                self.eta_base.eval(&bsdf_rec.its)[0],
-                self.kappa_base.eval(&bsdf_rec.its)[0],
-                self.film_thickness,
-                Frame::cos_theta(&bsdf_rec.its.wi),
-                &sampled_wavelengths,
-            )
+            reflectance
         }
     }
 
@@ -122,28 +141,45 @@ impl BsdfInterface for IridescentConductor {
         {
             Spectrum::zero()
         } else {
-            let sampled_wavelengths = {
-                // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            let reflectance = {
+                // For RGB we stochastically sample three wavelength for which we compute the
                 #[cfg(feature = "rgb")]
                 {
-                    &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+                    use rand::thread_rng;
+                    use rand::Rng;
+                    let (sampled_wavelengths, _, weight) =
+                        &SampledWavelengths::sample_spectrum(thread_rng().gen::<Float>());
+
+                    let sampled_reflectance = thin_film_conductor_reflectance(
+                        self.eta_ext,
+                        self.eta_film,
+                        self.eta_base.eval(&bsdf_rec.its)[0],
+                        self.kappa_base.eval(&bsdf_rec.its)[0],
+                        self.film_thickness,
+                        Frame::cos_theta(&bsdf_rec.its.wi),
+                        sampled_wavelengths,
+                    );
+                    Spectrum::from_rgb(
+                        &(sampled_reflectance * weight * INV_SPECTRUM_SAMPLES)
+                            .to_rgb_at_sampled_wavelengths(sampled_wavelengths),
+                    )
                 }
                 // Otherwise we use the incoming wavelength at the intersection
                 #[cfg(feature = "spectral")]
                 {
-                    &bsdf_rec.its.wavelengths
+                    thin_film_conductor_reflectance(
+                        self.eta_ext,
+                        self.eta_film,
+                        self.eta_base.eval(&bsdf_rec.its)[0],
+                        self.kappa_base.eval(&bsdf_rec.its)[0],
+                        self.film_thickness,
+                        Frame::cos_theta(&bsdf_rec.its.wi),
+                        &bsdf_rec.its.wavelengths,
+                    )
                 }
             };
 
-            thin_film_conductor_reflectance(
-                self.eta_ext,
-                self.eta_film,
-                self.eta_base.eval(&bsdf_rec.its)[0],
-                self.kappa_base.eval(&bsdf_rec.its)[0],
-                self.film_thickness,
-                Frame::cos_theta(&bsdf_rec.its.wi),
-                &sampled_wavelengths,
-            )
+            reflectance
         }
     }
 
@@ -167,7 +203,7 @@ impl BsdfInterface for IridescentConductor {
     fn sample_and_pdf(
         &self,
         bsdf_rec: &mut BsdfRecord,
-        _sampler: &mut Sampler,
+        sampler: &mut Sampler,
     ) -> (Spectrum, SpectralPdf) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
@@ -178,28 +214,42 @@ impl BsdfInterface for IridescentConductor {
             bsdf_rec.eta = 1.0;
             bsdf_rec.measure = Measure::Dirac;
 
-            let sampled_wavelengths = {
-                // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
+            let reflectance = {
+                // For RGB we stochastically sample three wavelength for which we compute the
                 #[cfg(feature = "rgb")]
                 {
-                    &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
+                    let (sampled_wavelengths, _, weight) =
+                        &SampledWavelengths::sample_spectrum(sampler.next());
+
+                    let sampled_reflectance = thin_film_conductor_reflectance(
+                        self.eta_ext,
+                        self.eta_film,
+                        self.eta_base.eval(&bsdf_rec.its)[0],
+                        self.kappa_base.eval(&bsdf_rec.its)[0],
+                        self.film_thickness,
+                        Frame::cos_theta(&bsdf_rec.its.wi),
+                        sampled_wavelengths,
+                    );
+                    Spectrum::from_rgb(
+                        &(sampled_reflectance * weight * INV_SPECTRUM_SAMPLES)
+                            .to_rgb_at_sampled_wavelengths(sampled_wavelengths),
+                    )
                 }
                 // Otherwise we use the incoming wavelength at the intersection
                 #[cfg(feature = "spectral")]
                 {
-                    &bsdf_rec.its.wavelengths
+                    thin_film_conductor_reflectance(
+                        self.eta_ext,
+                        self.eta_film,
+                        self.eta_base.eval(&bsdf_rec.its)[0],
+                        self.kappa_base.eval(&bsdf_rec.its)[0],
+                        self.film_thickness,
+                        Frame::cos_theta(&bsdf_rec.its.wi),
+                        &bsdf_rec.its.wavelengths,
+                    )
                 }
             };
 
-            let reflectance = thin_film_conductor_reflectance(
-                self.eta_ext,
-                self.eta_film,
-                self.eta_base.eval(&bsdf_rec.its)[0],
-                self.kappa_base.eval(&bsdf_rec.its)[0],
-                self.film_thickness,
-                Frame::cos_theta(&bsdf_rec.its.wi),
-                &sampled_wavelengths,
-            );
             (reflectance, SpectralPdf::from(1.0))
         }
     }

@@ -106,10 +106,10 @@ impl<const N: usize> Wavelengths<N> {
     }
 
     /// Probability distribution of sampling the given wavelength (assuming sample_spectrum was used to generate the wavelength packet)
-    pub fn pdf_spectrum(wavelengths: &Wavelengths<N>) -> Float {
+    pub fn pdf_spectrum(wavelength: Float) -> Float {
         if SAMPLE_RGB_WAVELENGTHS {
-            if wavelengths[0] >= MIN_WAVELENGTH && wavelengths[0] <= MAX_WAVELENGTH {
-                let tmp = (0.0072 * (wavelengths[0] - 538.0)).cosh().recip();
+            if wavelength >= MIN_WAVELENGTH && wavelength <= MAX_WAVELENGTH {
+                let tmp = (0.0072 * (wavelength - 538.0)).cosh().recip();
                 0.003939804229326285 * tmp * tmp
             } else {
                 0.0

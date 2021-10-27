@@ -82,9 +82,12 @@ impl Renderer {
 
                                 self.film().merge_film_block(rendered_block);
                                 #[cfg(not(feature = "gui"))]
-                                self.progress_sender
-                                    .as_ref()
-                                    .map(|sender| sender.send(ProgressData::EndBlock(spp)));
+                                self.progress_sender.as_ref().map(|sender| {
+                                    sender.send(ProgressData::EndBlock((
+                                        spp,
+                                        std::thread::current().id(),
+                                    )))
+                                });
 
                                 Ok(())
                             },
@@ -100,9 +103,12 @@ impl Renderer {
 
                                 self.film().merge_film_block(rendered_block);
                                 #[cfg(not(feature = "gui"))]
-                                self.progress_sender
-                                    .as_ref()
-                                    .map(|sender| sender.send(ProgressData::EndBlock(spp)));
+                                self.progress_sender.as_ref().map(|sender| {
+                                    sender.send(ProgressData::EndBlock((
+                                        spp,
+                                        std::thread::current().id(),
+                                    )))
+                                });
 
                                 Ok(())
                             },
@@ -178,9 +184,9 @@ impl Renderer {
                 if self.render_job.should_stop() {
                     // A last signal to wake up the receiving end
                     #[cfg(not(feature = "gui"))]
-                    self.progress_sender
-                        .as_ref()
-                        .map(|sender| sender.send(ProgressData::EndBlock(0)));
+                    self.progress_sender.as_ref().map(|sender| {
+                        sender.send(ProgressData::EndBlock((0, std::thread::current().id())))
+                    });
 
                     return Err(RenderError::Interrupted);
                 }

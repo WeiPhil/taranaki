@@ -1,5 +1,4 @@
-#[cfg(feature = "spectral")]
-mod cie;
+pub mod cie;
 pub mod rgb;
 #[cfg(feature = "spectral")]
 pub mod smits;
@@ -13,7 +12,6 @@ use approx::AbsDiffEq;
 use na::*;
 use std::ops::*;
 
-#[cfg(feature = "spectral")]
 use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
 #[cfg(feature = "spectral")]
 use self::rgb::RgbSpectrumType;
@@ -37,8 +35,30 @@ impl Spectrum {
         color::rgb_to_xyz(&Color3f::from_data(self.0.data))
     }
 
+    /// Converts an rgb spectrum to xyz assuming it was sampled at the given wavelenghts.
+    pub fn to_xyz_at_sampled_wavelengths(&self, wavelengths: &SampledWavelengths) -> Color3f {
+        // Compute a Riemann sum
+        let mut xyz = Color3f::zeros();
+        for i in 0..SPECTRUM_SAMPLES {
+            xyz.x += self[i] * cie_lerp(&CIE_X, wavelengths[i] as f64);
+            xyz.y += self[i] * cie_lerp(&CIE_Y, wavelengths[i] as f64);
+            xyz.z += self[i] * cie_lerp(&CIE_Z, wavelengths[i] as f64);
+        }
+
+        // We rescale by the inverse of the integrated luminance Y to ensure that
+        // a unit-valued spectrum integrates to unit luminance
+        xyz *= CIE_Y_NORMALISATION;
+
+        xyz
+    }
+
     pub fn to_rgb(self) -> Color3f {
         Color3f::from_data(self.0.data)
+    }
+
+    /// Converts the spectrum to rgb assuming it was sampled at the given wavelenghts.
+    pub fn to_rgb_at_sampled_wavelengths(&self, wavelengths: &SampledWavelengths) -> Color3f {
+        color::xyz_to_rgb(&self.to_xyz_at_sampled_wavelengths(wavelengths))
     }
 
     pub fn from_rgb(rgb: &Color3f) -> Self {

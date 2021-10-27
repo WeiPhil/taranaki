@@ -532,13 +532,29 @@ mod gui {
 
 test_sample_equal_eval_over_pdf!(
     RoughMultiIridescentDielectric,
-    RoughMultiIridescentDielectricConfig::default(),
+    RoughMultiIridescentDielectricConfig::new(
+        "ggx".into(),
+        Vector2f::new(0.1, 0.1),
+        vec![
+            ThinFilmLayerConfig::new(1.0, 400.0),
+            ThinFilmLayerConfig::new(1.5, 400.0),
+            ThinFilmLayerConfig::new(1.3, 400.0),
+        ]
+    ),
     1000,
     1e-5
 );
 test_sample_and_pdf_consistent!(
     RoughMultiIridescentDielectric,
-    RoughMultiIridescentDielectricConfig::default(),
+    RoughMultiIridescentDielectricConfig::new(
+        "ggx".into(),
+        Vector2f::new(0.1, 0.1),
+        vec![
+            ThinFilmLayerConfig::new(1.0, 400.0),
+            ThinFilmLayerConfig::new(1.5, 400.0),
+            ThinFilmLayerConfig::new(1.3, 400.0),
+        ]
+    ),
     100,
     1e-3
 );

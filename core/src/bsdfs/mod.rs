@@ -311,8 +311,8 @@ macro_rules! test_sample_equal_eval_over_pdf {
                 let eval = bsdf.eval(&bsdf_rec);
                 let pdf = bsdf.pdf(&bsdf_rec);
 
-                // println!("sampled : {:?}", sampled);
-                // println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
+                println!("sampled : {:?}", sampled);
+                println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
 
                 #[cfg(feature="rgb")]
                 {
@@ -398,10 +398,10 @@ macro_rules! test_sample_and_pdf_consistent {
                 let sample_b = bsdf.sample(&mut bsdf_rec, &mut sampler_b);
                 let pdf_b = bsdf.pdf(&bsdf_rec);
 
-                // println!("sample_a : {:?}", sample_a);
-                // println!("sample_b : {:?}", sample_b);
-                // println!("pdf_a : {:?}", pdf_a);
-                // println!("pdf_b : {:?}", pdf_b);
+                println!("sample_a : {:?}", sample_a);
+                println!("sample_b : {:?}", sample_b);
+                println!("pdf_a : {:?}", pdf_a);
+                println!("pdf_b : {:?}", pdf_b);
 
                 assert!(abs_diff_eq!(sample_a, sample_b $(,epsilon = $epsilon)*));
                 assert!(abs_diff_eq!(pdf_a, pdf_b $(,epsilon = $epsilon)*));

@@ -555,13 +555,27 @@ mod gui {
 
 test_sample_equal_eval_over_pdf!(
     RoughIridescentDielectric,
-    RoughIridescentDielectricConfig::default(),
+    RoughIridescentDielectricConfig::new(
+        1.0,
+        1.5,
+        400.0,
+        1.3,
+        "ggx".into(),
+        Vector2f::new(0.1, 0.1)
+    ),
     1000,
     1e-5
 );
 test_sample_and_pdf_consistent!(
     RoughIridescentDielectric,
-    RoughIridescentDielectricConfig::default(),
+    RoughIridescentDielectricConfig::new(
+        1.0,
+        1.5,
+        400.0,
+        1.3,
+        "ggx".into(),
+        Vector2f::new(0.1, 0.1)
+    ),
     100,
     1e-3
 );
