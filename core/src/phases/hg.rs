@@ -118,7 +118,7 @@ mod gui {
                     ui.add(
                         egui::DragValue::new(&mut self.g)
                             .speed(0.01)
-                            .clamp_range(-1.0..=1.0),
+                            .clamp_range(-0.99999..=0.99999),
                     ),
                     &mut update_parent,
                 );

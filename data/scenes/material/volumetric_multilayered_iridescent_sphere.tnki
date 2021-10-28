@@ -1,0 +1,219 @@
+name = 'Empty Scene'
+
+[[emitter]]
+type = 'constant'
+
+[emitter.intensity]
+type = 'illuminant'
+rgb = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[[shape]]
+type = 'sphere'
+center = [
+    0.0,
+    0.0,
+    0.0,
+]
+radius = 1.0
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.64648837,
+    0.52126354,
+    0.52126354,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'rectangle'
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.5,
+    0.5,
+    0.5,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'sphere'
+center = [
+    0.0,
+    0.0,
+    0.0,
+]
+radius = 1.03
+
+[shape.bsdf]
+type = 'roughmultiiridescentdielectric'
+distribution = 'ggx'
+alpha = [
+    0.01,
+    0.06,
+]
+
+[[shape.bsdf.layers]]
+eta = 1.0
+thickness = 0.0
+
+[[shape.bsdf.layers]]
+eta = 1.4
+thickness = 540.0
+
+[[shape.bsdf.layers]]
+eta = 1.2
+thickness = 0.0
+
+[[shape.bsdf.layers]]
+eta = 1.000277
+thickness = 0.0
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[shape.medium]
+type = 'homogeneous'
+
+[shape.medium.mu_a]
+type = 'constant'
+
+[shape.medium.mu_a.value]
+type = 'reflectance'
+rgb = [
+    0.43,
+    1.28,
+    3.04,
+]
+
+[shape.medium.mu_s]
+type = 'constant'
+
+[shape.medium.mu_s.value]
+type = 'reflectance'
+rgb = [
+    10.09,
+    5.43,
+    9.02,
+]
+
+[shape.medium.phase_function]
+type = 'isotropic'
+
+[sampler]
+type = 'independent'
+seed = 0
+sample_count = 2048
+samples_per_progression = 1
+
+[integrator]
+type = 'pathvol'
+max_depth = -1
+rr_start_depth = 5
+
+[sensor]
+type = 'perspective'
+fov = 30.0
+
+[sensor.film]
+width = 960
+height = 540
+output_format = 'auto'
+
+[sensor.film.filter]
+type = 'gaussian'
+radius = 2.0
+std_dev = 0.5
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    0.0,
+    3.0,
+    -7.0,
+]
+target = [
+    0.0,
+    0.23,
+    0.0,
+]
+up = [
+    0.0,
+    1.0,
+    0.0,
+]
