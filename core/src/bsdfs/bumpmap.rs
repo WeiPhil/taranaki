@@ -91,7 +91,11 @@ impl BumpMap {
 }
 
 impl BsdfInterface for BumpMap {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         let mut displaced_its = bsdf_rec.its.clone();
         // Get the perturbed frame
         displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
@@ -100,10 +104,10 @@ impl BsdfInterface for BumpMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let sampled = self.bsdf.sample(&mut displaced_bsdf_rec, sampler);
+        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sampler);
 
         // If the contribution is not null handle the transformation back to the original frame
-        if !sampled.is_zero() {
+        if !pdf.is_zero() {
             let displaced_wo = displaced_bsdf_rec.wo.unwrap();
             bsdf_rec.wo = Some(
                 bsdf_rec
@@ -113,15 +117,15 @@ impl BsdfInterface for BumpMap {
 
             // Check if in the same hemisphere
             if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                Spectrum::zero()
+                (Spectrum::zero(), SpectralPdf::zero())
             } else {
                 bsdf_rec.eta = displaced_bsdf_rec.eta;
                 bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
 
-                sampled
+                (sampled, pdf)
             }
         } else {
-            Spectrum::zero()
+            (Spectrum::zero(), SpectralPdf::zero())
         }
     }
 
@@ -175,44 +179,6 @@ impl BsdfInterface for BumpMap {
             displaced_bsdf_rec.eta = bsdf_rec.eta;
             displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
             self.bsdf.pdf(&displaced_bsdf_rec)
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        let mut displaced_its = bsdf_rec.its.clone();
-        // Get the perturbed frame
-        displaced_its.sh_frame = self.displaced_frame(bsdf_rec.its);
-        // Get wi in the displaced frame coordinate system
-        displaced_its.wi = displaced_its.to_local(&bsdf_rec.its.to_world(&bsdf_rec.wi));
-
-        // Create the record to be used by the underlying bsdf
-        let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sampler);
-
-        // If the contribution is not null handle the transformation back to the original frame
-        if !pdf.is_zero() {
-            let displaced_wo = displaced_bsdf_rec.wo.unwrap();
-            bsdf_rec.wo = Some(
-                bsdf_rec
-                    .its
-                    .to_local(&displaced_its.to_world(&displaced_wo)),
-            );
-
-            // Check if in the same hemisphere
-            if Frame::cos_theta(&bsdf_rec.wo.unwrap()) * Frame::cos_theta(&displaced_wo) <= 0.0 {
-                (Spectrum::zero(), SpectralPdf::zero())
-            } else {
-                bsdf_rec.eta = displaced_bsdf_rec.eta;
-                bsdf_rec.sampled_lobe = displaced_bsdf_rec.sampled_lobe;
-
-                (sampled, pdf)
-            }
-        } else {
-            (Spectrum::zero(), SpectralPdf::zero())
         }
     }
 

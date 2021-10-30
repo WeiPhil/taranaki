@@ -64,7 +64,11 @@ impl RoughDielectric {
 }
 
 impl BsdfInterface for RoughDielectric {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // Sample the distribution of visible microfacet normal
         let m = self.micro_dist.sample(
             &(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi),
@@ -73,23 +77,34 @@ impl BsdfInterface for RoughDielectric {
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         let (cos_theta_t, fresnel) = fresnel(bsdf_rec.wi.dot(&m), self.eta, self.inv_eta);
 
-        let (wo, weight) = if sampler.next() <= fresnel {
+        let micro_facet_pdf = self
+            .micro_dist
+            .pdf(&(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi), &m);
+
+        if micro_facet_pdf == 0.0 {
+            return (Spectrum::zero(), SpectralPdf::zero());
+        }
+
+        let (wo, weight, jacobian_fresnel) = if sampler.next() <= fresnel {
             // Reflected incident direction about m
             let wo = reflect_around(&bsdf_rec.wi, &m);
+
             bsdf_rec.eta = 1.0;
             bsdf_rec.wo = Some(wo);
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
             if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-                return Spectrum::zero();
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
 
-            (wo, 1.0)
+            let jacobian = 1.0 / (4.0 * wo.dot(&m));
+
+            (wo, 1.0, jacobian * fresnel)
         } else {
             // Refracted direction with respect to the halfvector m
             let wo = refract_around(&bsdf_rec.wi, &m, cos_theta_t, self.eta, self.inv_eta);
@@ -113,16 +128,23 @@ impl BsdfInterface for RoughDielectric {
             };
 
             if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
-                return Spectrum::zero();
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
 
-            (wo, compression * compression)
+            let denom = bsdf_rec.wi.dot(&m) + bsdf_rec.eta * wo.dot(&m);
+
+            let jacobian = bsdf_rec.eta * bsdf_rec.eta * wo.dot(&m) / (denom * denom);
+
+            (wo, compression * compression, jacobian * (1.0 - fresnel))
         };
 
         // We use visible normal sampling
         let g1 = self.micro_dist.smith_g1(&wo, &m);
 
-        Spectrum::from(weight * g1)
+        (
+            Spectrum::from(weight * g1),
+            SpectralPdf::from((micro_facet_pdf * jacobian_fresnel).abs()),
+        )
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -239,89 +261,6 @@ impl BsdfInterface for RoughDielectric {
         } else {
             SpectralPdf::from(((1.0 - fresnel) * micro_facet_pdf * jacobian).abs())
         }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // Sample the distribution of visible microfacet normal
-        let m = self.micro_dist.sample(
-            &(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi),
-            sampler.next_2d(),
-        );
-
-        // Avoids a rare case where the normal constructed had infinite slope
-        if !m.x.is_finite() || !m.y.is_finite() {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        let (cos_theta_t, fresnel) = fresnel(bsdf_rec.wi.dot(&m), self.eta, self.inv_eta);
-
-        let micro_facet_pdf = self
-            .micro_dist
-            .pdf(&(Frame::cos_theta(&bsdf_rec.wi).signum() * bsdf_rec.wi), &m);
-
-        if micro_facet_pdf == 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        let (wo, weight, jacobian_fresnel) = if sampler.next() <= fresnel {
-            // Reflected incident direction about m
-            let wo = reflect_around(&bsdf_rec.wi, &m);
-
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.wo = Some(wo);
-            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
-
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-                return (Spectrum::zero(), SpectralPdf::zero());
-            }
-
-            let jacobian = 1.0 / (4.0 * wo.dot(&m));
-
-            (wo, 1.0, jacobian * fresnel)
-        } else {
-            // Refracted direction with respect to the halfvector m
-            let wo = refract_around(&bsdf_rec.wi, &m, cos_theta_t, self.eta, self.inv_eta);
-
-            bsdf_rec.wo = Some(wo);
-            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_TRANSMISSION;
-
-            /*
-             *  When a transmission occurs we need to rescale the radiance to take into
-             *  account the solid angle compression. This usually cancels out along a path
-             *  but can lead to small errors in certain setups.
-             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
-             */
-            let compression;
-            if cos_theta_t < 0.0 {
-                bsdf_rec.eta = self.eta;
-                compression = self.inv_eta;
-            } else {
-                bsdf_rec.eta = self.inv_eta;
-                compression = self.eta;
-            };
-
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&bsdf_rec.wi) >= 0.0 {
-                return (Spectrum::zero(), SpectralPdf::zero());
-            }
-
-            let denom = bsdf_rec.wi.dot(&m) + bsdf_rec.eta * wo.dot(&m);
-
-            let jacobian = bsdf_rec.eta * bsdf_rec.eta * wo.dot(&m) / (denom * denom);
-
-            (wo, compression * compression, jacobian * (1.0 - fresnel))
-        };
-
-        // We use visible normal sampling
-        let g1 = self.micro_dist.smith_g1(&wo, &m);
-
-        (
-            Spectrum::from(weight * g1),
-            SpectralPdf::from((micro_facet_pdf * jacobian_fresnel).abs()),
-        )
     }
 
     fn lobes(&self) -> BsdfLobe {

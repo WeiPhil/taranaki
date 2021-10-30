@@ -94,7 +94,11 @@ impl Sellmeier {
 }
 
 impl BsdfInterface for Sellmeier {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // Compute the wavelength dependent ior
         let int_ior = self.sellmeier_ior(bsdf_rec.its);
         let eta = int_ior / self.ext_ior;
@@ -114,11 +118,11 @@ impl BsdfInterface for Sellmeier {
             // Only the first wavelength is non-zero in the spectral case
             #[cfg(feature = "spectral")]
             {
-                Spectrum::first(1.0)
+                (Spectrum::first(1.0), SpectralPdf::first(fresnel))
             }
             #[cfg(feature = "rgb")]
             {
-                Spectrum::from(1.0)
+                (Spectrum::from(1.0), SpectralPdf::from(fresnel))
             }
         } else {
             // sampling a refraction
@@ -144,11 +148,17 @@ impl BsdfInterface for Sellmeier {
             // Only the first wavelength is non-zero in the spectral case
             #[cfg(feature = "spectral")]
             {
-                Spectrum::first(compression * compression)
+                (
+                    Spectrum::first(compression * compression),
+                    SpectralPdf::first(1.0 - fresnel),
+                )
             }
             #[cfg(feature = "rgb")]
             {
-                Spectrum::from(compression * compression)
+                (
+                    Spectrum::from(compression * compression),
+                    SpectralPdf::from(1.0 - fresnel),
+                )
             }
         }
     }
@@ -257,75 +267,6 @@ impl BsdfInterface for Sellmeier {
             #[cfg(feature = "rgb")]
             {
                 SpectralPdf::from(1.0 - fresnel)
-            }
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // Compute the wavelength dependent ior
-        let int_ior = self.sellmeier_ior(bsdf_rec.its);
-        let eta = int_ior / self.ext_ior;
-        let inv_eta = self.ext_ior / int_ior;
-
-        // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
-
-        if sampler.next() <= fresnel {
-            // sampling a reflection
-
-            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.measure = Measure::Dirac;
-
-            // Only the first wavelength is non-zero in the spectral case
-            #[cfg(feature = "spectral")]
-            {
-                (Spectrum::first(1.0), SpectralPdf::first(fresnel))
-            }
-            #[cfg(feature = "rgb")]
-            {
-                (Spectrum::from(1.0), SpectralPdf::from(fresnel))
-            }
-        } else {
-            // sampling a refraction
-
-            bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, eta, inv_eta));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
-            bsdf_rec.measure = Measure::Dirac;
-
-            /*
-             *  When a transmission occurs we need to rescale the radiance to take into
-             *  account the solid angle compression. This usually cancels out along a path
-             *  but can lead to small errors in certain setups.
-             */
-            let compression;
-            if cos_theta_t < 0.0 {
-                bsdf_rec.eta = eta;
-                compression = inv_eta;
-            } else {
-                bsdf_rec.eta = inv_eta;
-                compression = eta;
-            };
-
-            // Only the first wavelength is non-zero in the spectral case
-            #[cfg(feature = "spectral")]
-            {
-                (
-                    Spectrum::first(compression * compression),
-                    SpectralPdf::first(1.0 - fresnel),
-                )
-            }
-            #[cfg(feature = "rgb")]
-            {
-                (
-                    Spectrum::from(compression * compression),
-                    SpectralPdf::from(1.0 - fresnel),
-                )
             }
         }
     }

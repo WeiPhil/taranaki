@@ -79,10 +79,14 @@ impl RoughConductor {
 }
 
 impl BsdfInterface for RoughConductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         bsdf_rec.eta = 1.0;
@@ -92,27 +96,35 @@ impl BsdfInterface for RoughConductor {
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         // Reflected incident direction about m
-        bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
+        let wo = reflect_around(&bsdf_rec.wi, &m);
+        bsdf_rec.wo = Some(wo);
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
-        // Check that we are on the correct side of the hemisphere
-        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) <= 0.0 {
-            return Spectrum::zero();
+        if Frame::cos_theta(&wo) <= 0.0 {
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
-        let g_wo = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+        let g_wo = self.micro_dist.smith_g1(&wo, &m);
         let f: Spectrum = fresnel_complex_exact(
             bsdf_rec.wi.dot(&m),
             &self.eta.eval(bsdf_rec.its),
             &self.kappa.eval(bsdf_rec.its),
         );
+        let d = self.micro_dist.eval(&m);
 
-        // eval / pdf
-        f * g_wo
+        if d == 0.0 {
+            return (Spectrum::zero(), SpectralPdf::zero());
+        }
+
+        // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
+        let g_wi = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+        let pdf = SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
+
+        (f * g_wo, pdf)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -170,54 +182,6 @@ impl BsdfInterface for RoughConductor {
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
         SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // If the incident direction is not in the right hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        bsdf_rec.eta = 1.0;
-
-        // Sample the distribution of visible microfacet normal
-        let m = self.micro_dist.sample(&bsdf_rec.wi, sampler.next_2d());
-
-        // Avoids a rare case where the normal constructed had infinite slope
-        if !m.x.is_finite() || !m.y.is_finite() {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        // Reflected incident direction about m
-        let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
-        if Frame::cos_theta(&wo) <= 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        bsdf_rec.wo = Some(wo);
-        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
-
-        let g_wo = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-        let f: Spectrum = fresnel_complex_exact(
-            bsdf_rec.wi.dot(&m),
-            &self.eta.eval(bsdf_rec.its),
-            &self.kappa.eval(bsdf_rec.its),
-        );
-        let d = self.micro_dist.eval(&m);
-
-        if d == 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-        let g_wi = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
-        let pdf = SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
-
-        (f * g_wo, pdf)
     }
 
     fn lobes(&self) -> BsdfLobe {

@@ -45,19 +45,26 @@ impl Conductor {
 }
 
 impl BsdfInterface for Conductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        _sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            Spectrum::zero()
+            (Spectrum::zero(), SpectralPdf::zero())
         } else {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
             bsdf_rec.measure = Measure::Dirac;
-            fresnel_complex_exact(
-                Frame::cos_theta(&bsdf_rec.wi),
-                &self.eta.eval(bsdf_rec.its),
-                &self.kappa.eval(bsdf_rec.its),
+            (
+                fresnel_complex_exact(
+                    Frame::cos_theta(&bsdf_rec.wi),
+                    &self.eta.eval(bsdf_rec.its),
+                    &self.kappa.eval(bsdf_rec.its),
+                ),
+                SpectralPdf::from(1.0),
             )
         }
     }
@@ -97,30 +104,6 @@ impl BsdfInterface for Conductor {
             SpectralPdf::zero()
         } else {
             SpectralPdf::from(1.0)
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        _sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // Check that we are on the correct side of the hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            (Spectrum::zero(), SpectralPdf::zero())
-        } else {
-            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.measure = Measure::Dirac;
-            (
-                fresnel_complex_exact(
-                    Frame::cos_theta(&bsdf_rec.wi),
-                    &self.eta.eval(bsdf_rec.its),
-                    &self.kappa.eval(bsdf_rec.its),
-                ),
-                SpectralPdf::from(1.0),
-            )
         }
     }
 

@@ -48,20 +48,26 @@ impl Dielectric {
 }
 
 impl BsdfInterface for Dielectric {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // Compute the fresnel to know if we should sample a reflection or a refraction
         let (cos_theta_t, fresnel) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         if sampler.next() <= fresnel {
-            // Reflected direction with respect to the halfvector m
+            // sampling a reflection
+
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
             bsdf_rec.measure = Measure::Dirac;
-            Spectrum::from(1.0)
+            (Spectrum::from(1.0), SpectralPdf::from(fresnel))
         } else {
-            // Refracted direction with respect to the halfvector m
+            // sampling a refraction
+
             bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
             bsdf_rec.measure = Measure::Dirac;
@@ -70,7 +76,6 @@ impl BsdfInterface for Dielectric {
              *  When a transmission occurs we need to rescale the radiance to take into
              *  account the solid angle compression. This usually cancels out along a path
              *  but can lead to small errors in certain setups.
-             *  TODO: only apply the compression for radiance, i.e. not for importance when light tracing
              */
             let compression;
             if cos_theta_t < 0.0 {
@@ -81,7 +86,10 @@ impl BsdfInterface for Dielectric {
                 compression = self.eta;
             };
 
-            Spectrum::from(compression * compression)
+            (
+                Spectrum::from(compression * compression),
+                SpectralPdf::from(1.0 - fresnel),
+            )
         }
     }
 
@@ -153,51 +161,6 @@ impl BsdfInterface for Dielectric {
                 return SpectralPdf::zero();
             }
             SpectralPdf::from(1.0 - fresnel)
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (cos_theta_t, fresnel) =
-            fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
-
-        if sampler.next() <= fresnel {
-            // sampling a reflection
-
-            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.measure = Measure::Dirac;
-            (Spectrum::from(1.0), SpectralPdf::from(fresnel))
-        } else {
-            // sampling a refraction
-
-            bsdf_rec.wo = Some(refract(&bsdf_rec.wi, cos_theta_t, self.eta, self.inv_eta));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
-            bsdf_rec.measure = Measure::Dirac;
-
-            /*
-             *  When a transmission occurs we need to rescale the radiance to take into
-             *  account the solid angle compression. This usually cancels out along a path
-             *  but can lead to small errors in certain setups.
-             */
-            let compression;
-            if cos_theta_t < 0.0 {
-                bsdf_rec.eta = self.eta;
-                compression = self.inv_eta;
-            } else {
-                bsdf_rec.eta = self.inv_eta;
-                compression = self.eta;
-            };
-
-            (
-                Spectrum::from(compression * compression),
-                SpectralPdf::from(1.0 - fresnel),
-            )
         }
     }
 

@@ -78,10 +78,14 @@ impl IridescentConductor {
 }
 
 impl BsdfInterface for IridescentConductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        _sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            Spectrum::zero()
+            (Spectrum::zero(), SpectralPdf::zero())
         } else {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
@@ -101,14 +105,17 @@ impl BsdfInterface for IridescentConductor {
                 }
             };
 
-            thin_film_conductor_reflectance(
-                self.eta_ext,
-                self.eta_film,
-                self.eta_base.eval(&bsdf_rec.its)[0],
-                self.kappa_base.eval(&bsdf_rec.its)[0],
-                self.film_thickness,
-                Frame::cos_theta(&bsdf_rec.its.wi),
-                &sampled_wavelengths,
+            (
+                thin_film_conductor_reflectance(
+                    self.eta_ext,
+                    self.eta_film,
+                    self.eta_base.eval(&bsdf_rec.its)[0],
+                    self.kappa_base.eval(&bsdf_rec.its)[0],
+                    self.film_thickness,
+                    Frame::cos_theta(&bsdf_rec.its.wi),
+                    &sampled_wavelengths,
+                ),
+                SpectralPdf::from(1.0),
             )
         }
     }
@@ -165,48 +172,6 @@ impl BsdfInterface for IridescentConductor {
             SpectralPdf::zero()
         } else {
             SpectralPdf::from(1.0)
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        _sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // Check that we are on the correct side of the hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            (Spectrum::zero(), SpectralPdf::zero())
-        } else {
-            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.measure = Measure::Dirac;
-
-            let sampled_wavelengths = {
-                // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
-                #[cfg(feature = "rgb")]
-                {
-                    &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
-                }
-                // Otherwise we use the incoming wavelength at the intersection
-                #[cfg(feature = "spectral")]
-                {
-                    &bsdf_rec.its.wavelengths
-                }
-            };
-
-            (
-                thin_film_conductor_reflectance(
-                    self.eta_ext,
-                    self.eta_film,
-                    self.eta_base.eval(&bsdf_rec.its)[0],
-                    self.kappa_base.eval(&bsdf_rec.its)[0],
-                    self.film_thickness,
-                    Frame::cos_theta(&bsdf_rec.its.wi),
-                    &sampled_wavelengths,
-                ),
-                SpectralPdf::from(1.0),
-            )
         }
     }
 

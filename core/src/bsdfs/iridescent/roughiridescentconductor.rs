@@ -99,32 +99,35 @@ impl RoughIridescentConductor {
 }
 
 impl BsdfInterface for RoughIridescentConductor {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
-
-        bsdf_rec.eta = 1.0;
 
         // Sample the distribution of visible microfacet normal
         let m = self.micro_dist.sample(&bsdf_rec.wi, sampler.next_2d());
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         // Reflected incident direction about m
-        bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
-        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
+        let wo = reflect_around(&bsdf_rec.wi, &m);
 
-        // Check that we are on the correct side of the hemisphere
-        if Frame::cos_theta(&bsdf_rec.wo.unwrap()) <= 0.0 {
-            return Spectrum::zero();
+        bsdf_rec.wo = Some(wo);
+        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
+        bsdf_rec.eta = 1.0;
+        if Frame::cos_theta(&wo) <= 0.0 {
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
-        let g_wo = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
+        let g_wo = self.micro_dist.smith_g1(&wo, &m);
 
         let sampled_wavelengths = {
             // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
@@ -149,8 +152,17 @@ impl BsdfInterface for RoughIridescentConductor {
             &sampled_wavelengths,
         );
 
-        // eval / pdf
-        f_airy * g_wo
+        let d = self.micro_dist.eval(&m);
+
+        if d == 0.0 {
+            return (Spectrum::zero(), SpectralPdf::zero());
+        }
+
+        // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
+        let g_wi = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
+        let pdf = SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
+
+        (f_airy * g_wo, pdf)
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -226,73 +238,6 @@ impl BsdfInterface for RoughIridescentConductor {
 
         // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
         SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // If the incident direction is not in the right hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        bsdf_rec.eta = 1.0;
-
-        // Sample the distribution of visible microfacet normal
-        let m = self.micro_dist.sample(&bsdf_rec.wi, sampler.next_2d());
-
-        // Avoids a rare case where the normal constructed had infinite slope
-        if !m.x.is_finite() || !m.y.is_finite() {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        // Reflected incident direction about m
-        let wo = 2.0 * (m.dot(&bsdf_rec.wi)) * m - bsdf_rec.wi;
-        if Frame::cos_theta(&wo) <= 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        bsdf_rec.wo = Some(wo);
-        bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
-
-        let g_wo = self.micro_dist.smith_g1(&bsdf_rec.wo.unwrap(), &m);
-
-        let sampled_wavelengths = {
-            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
-            #[cfg(feature = "rgb")]
-            {
-                &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
-            }
-            // Otherwise we use the incoming wavelength at the intersection
-            #[cfg(feature = "spectral")]
-            {
-                &bsdf_rec.its.wavelengths
-            }
-        };
-
-        let f_airy = thin_film_conductor_reflectance(
-            self.eta_ext,
-            self.eta_film,
-            self.eta_base.eval(&bsdf_rec.its)[0],
-            self.kappa_base.eval(&bsdf_rec.its)[0],
-            self.film_thickness,
-            bsdf_rec.wi.dot(&m),
-            &sampled_wavelengths,
-        );
-
-        let d = self.micro_dist.eval(&m);
-
-        if d == 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        // PDF_visible / jacobian , jacobian = wi.dot(&m).abs()
-        let g_wi = self.micro_dist.smith_g1(&bsdf_rec.wi, &m);
-        let pdf = SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)));
-
-        (f_airy * g_wo, pdf)
     }
 
     fn lobes(&self) -> BsdfLobe {

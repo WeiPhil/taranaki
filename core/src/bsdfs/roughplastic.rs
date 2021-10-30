@@ -89,12 +89,15 @@ impl RoughPlastic {
     }
 }
 
-// TODO : Add naive sampling strategies
 impl BsdfInterface for RoughPlastic {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // If the incident direction is not in the right hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
 
         // Relative index of refraction
@@ -112,7 +115,7 @@ impl BsdfInterface for RoughPlastic {
 
             // Avoids a rare case where the normal constructed had infinite slope
             if !m.x.is_finite() || !m.y.is_finite() {
-                return Spectrum::zero();
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
 
             // Reflected incident direction about m
@@ -121,7 +124,7 @@ impl BsdfInterface for RoughPlastic {
 
             cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
             if cos_theta_wo <= 0.0 {
-                return Spectrum::zero();
+                return (Spectrum::zero(), SpectralPdf::zero());
             }
         } else {
             // diffuse case
@@ -134,9 +137,9 @@ impl BsdfInterface for RoughPlastic {
         let pdf = self.pdf(bsdf_rec);
 
         if pdf.is_zero() {
-            Spectrum::zero()
+            (Spectrum::zero(), SpectralPdf::zero())
         } else {
-            self.eval(bsdf_rec) / pdf
+            (self.eval(bsdf_rec) / pdf, pdf)
         }
     }
 
@@ -195,59 +198,6 @@ impl BsdfInterface for RoughPlastic {
             self.ks * d * g1 / (4.0 * Frame::cos_theta(&bsdf_rec.wi))
                 + (1.0 - self.ks) * warp::square_to_cosine_hemisphere_pdf(wo),
         )
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // If the incident direction is not in the right hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-
-        // Relative index of refraction
-        bsdf_rec.eta = 1.0;
-
-        let mut sample = sampler.next_2d();
-
-        let cos_theta_wo;
-        if sample.x < self.ks {
-            // specular case
-            sample.x /= self.ks;
-
-            // Sample the distribution of visible microfacet normal
-            let m = self.micro_dist.sample(&bsdf_rec.wi, sample);
-
-            // Avoids a rare case where the normal constructed had infinite slope
-            if !m.x.is_finite() || !m.y.is_finite() {
-                return (Spectrum::zero(), SpectralPdf::zero());
-            }
-
-            // Reflected incident direction about m
-            bsdf_rec.wo = Some(reflect_around(&bsdf_rec.wi, &m));
-            bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
-
-            cos_theta_wo = Frame::cos_theta(&bsdf_rec.wo.unwrap());
-            if cos_theta_wo <= 0.0 {
-                return (Spectrum::zero(), SpectralPdf::zero());
-            }
-        } else {
-            // diffuse case
-            sample.x = (sample.x - self.ks) / (1.0 - self.ks);
-
-            bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sample));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
-        }
-
-        let pdf = self.pdf(bsdf_rec);
-
-        if pdf.is_zero() {
-            (Spectrum::zero(), SpectralPdf::zero())
-        } else {
-            (self.eval(bsdf_rec) / pdf, pdf)
-        }
     }
 
     fn lobes(&self) -> BsdfLobe {

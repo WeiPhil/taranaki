@@ -73,11 +73,26 @@ gen_enum_config!(BsdfConfig for Bsdf, {
 
 #[enum_dispatch]
 pub trait BsdfInterface {
+
+    /**     
+     *  Samples a direction from the BSDF and returns the pdf as a byproduct.
+     *  This is usefull when doing multiple importance sampling
+     */
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf);
+
     /**     
      *  Samples a direction from a BSDF and returns fr/pdf * cos(theta).
      *  (fr : reflection function)
      */
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum;
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum{
+        // For most bsdfs the overhead of computing the pdf is insignificant and avoids
+        // code duplication. However, if needed, sample can still be implemented manually. 
+        self.sample_and_pdf(bsdf_rec,sampler).0
+    }
 
     /**     
      *  Evaluates a given set of incoming and outgoing direction for the BSDF
@@ -89,16 +104,6 @@ pub trait BsdfInterface {
      *  Returns the probability density function value for the sampled outgoing direction.
      */
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf;
-
-    /**     
-     *  Samples a direction from the BSDF and returns the pdf as a byproduct.
-     *  This is usefull when doing multiple importance sampling
-     */
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf);
 
     /**     
      *  Returns the samplable components of this BSDF, usefull e.g to avoid sampling the
@@ -311,8 +316,10 @@ macro_rules! test_sample_equal_eval_over_pdf {
                 let eval = bsdf.eval(&bsdf_rec);
                 let pdf = bsdf.pdf(&bsdf_rec);
 
-                println!("sampled : {:?}", sampled);
-                println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
+                // println!("sampled : {:?}", sampled);
+                // println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
+                // println!("sampled : {:?}", sampled);
+        
 
                 #[cfg(feature="rgb")]
                 {
@@ -398,10 +405,10 @@ macro_rules! test_sample_and_pdf_consistent {
                 let sample_b = bsdf.sample(&mut bsdf_rec, &mut sampler_b);
                 let pdf_b = bsdf.pdf(&bsdf_rec);
 
-                println!("sample_a : {:?}", sample_a);
-                println!("sample_b : {:?}", sample_b);
-                println!("pdf_a : {:?}", pdf_a);
-                println!("pdf_b : {:?}", pdf_b);
+                // println!("sample_a : {:?}", sample_a);
+                // println!("sample_b : {:?}", sample_b);
+                // println!("pdf_a : {:?}", pdf_a);
+                // println!("pdf_b : {:?}", pdf_b);
 
                 assert!(abs_diff_eq!(sample_a, sample_b $(,epsilon = $epsilon)*));
                 assert!(abs_diff_eq!(pdf_a, pdf_b $(,epsilon = $epsilon)*));

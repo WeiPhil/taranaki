@@ -52,15 +52,21 @@ impl Diffuse {
 }
 
 impl BsdfInterface for Diffuse {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         // Check that we are on the correct side of the hemisphere
         if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return Spectrum::zero();
+            return (Spectrum::zero(), SpectralPdf::zero());
         }
         bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
         bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
-        bsdf_rec.eta = 1.0;
-        self.albedo.eval(bsdf_rec.its)
+        (
+            self.albedo.eval(bsdf_rec.its),
+            SpectralPdf::from(warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap())),
+        )
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -92,23 +98,6 @@ impl BsdfInterface for Diffuse {
             return SpectralPdf::zero();
         }
         SpectralPdf::from(warp::square_to_cosine_hemisphere_pdf(wo))
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        // Check that we are on the correct side of the hemisphere
-        if Frame::cos_theta(&bsdf_rec.wi) <= 0.0 {
-            return (Spectrum::zero(), SpectralPdf::zero());
-        }
-        bsdf_rec.wo = Some(warp::square_to_cosine_hemisphere(sampler.next_2d()));
-        bsdf_rec.sampled_lobe = BsdfLobe::DIFFUSE_REFLECTION;
-        (
-            self.albedo.eval(bsdf_rec.its),
-            SpectralPdf::from(warp::square_to_cosine_hemisphere_pdf(&bsdf_rec.wo.unwrap())),
-        )
     }
 
     fn lobes(&self) -> BsdfLobe {

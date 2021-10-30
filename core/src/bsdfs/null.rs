@@ -31,12 +31,16 @@ impl Null {
 }
 
 impl BsdfInterface for Null {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, _sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        _sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         bsdf_rec.measure = Measure::Dirac;
         bsdf_rec.eta = 1.0;
-        Spectrum::from(1.0)
+        (Spectrum::from(1.0), SpectralPdf::from(1.0))
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -53,16 +57,6 @@ impl BsdfInterface for Null {
         } else {
             SpectralPdf::from(1.0)
         }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        _sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        bsdf_rec.wo = Some(-bsdf_rec.its.wi);
-        bsdf_rec.sampled_lobe = BsdfLobe::NULL;
-        (Spectrum::from(1.0), SpectralPdf::from(1.0))
     }
 
     fn lobes(&self) -> BsdfLobe {

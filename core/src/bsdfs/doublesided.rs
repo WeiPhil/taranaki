@@ -57,20 +57,24 @@ impl DoubleSided {
 }
 
 impl BsdfInterface for DoubleSided {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-            self.bsdf.sample(bsdf_rec, sampler)
+            self.bsdf.sample_and_pdf(bsdf_rec, sampler)
         } else {
             // flip the ingoing direction to simulate a front-like material
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            let sampled = self.bsdf_back.sample(bsdf_rec, sampler);
+            let (sampled, pdf) = self.bsdf_back.sample_and_pdf(bsdf_rec, sampler);
 
             // Revert the directions sampled
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
             if let Some(wo) = bsdf_rec.wo.as_mut() {
                 wo.z = -wo.z;
             }
-            sampled
+            (sampled, pdf)
         }
     }
 
@@ -103,27 +107,6 @@ impl BsdfInterface for DoubleSided {
             }
 
             self.bsdf_back.pdf(&flipped_rec)
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-            self.bsdf.sample_and_pdf(bsdf_rec, sampler)
-        } else {
-            // flip the ingoing direction to simulate a front-like material
-            bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            let (sampled, pdf) = self.bsdf_back.sample_and_pdf(bsdf_rec, sampler);
-
-            // Revert the directions sampled
-            bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            if let Some(wo) = bsdf_rec.wo.as_mut() {
-                wo.z = -wo.z;
-            }
-            (sampled, pdf)
         }
     }
 

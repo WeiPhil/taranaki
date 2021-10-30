@@ -57,7 +57,11 @@ impl IridescentDielectric {
 }
 
 impl BsdfInterface for IridescentDielectric {
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
+    fn sample_and_pdf(
+        &self,
+        bsdf_rec: &mut BsdfRecord,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, SpectralPdf) {
         let cos_theta_i = Frame::cos_theta(&bsdf_rec.its.wi);
 
         let sampled_wavelengths = {
@@ -88,8 +92,10 @@ impl BsdfInterface for IridescentDielectric {
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
             bsdf_rec.eta = 1.0;
             bsdf_rec.measure = Measure::Dirac;
-
-            Spectrum::from(reflectance / reflectance.mean())
+            (
+                Spectrum::from(reflectance / reflectance.mean()),
+                SpectralPdf::from(reflectance.mean()),
+            )
         } else {
             // sampling a refraction
             bsdf_rec.wo = Some(refract(
@@ -115,8 +121,11 @@ impl BsdfInterface for IridescentDielectric {
                 compression = self.eta_base / self.eta_ext;
             };
 
-            compression * compression * (Spectrum::from(1.0) - reflectance)
-                / (1.0 - reflectance.mean())
+            (
+                compression * compression * (Spectrum::from(1.0) - reflectance)
+                    / (1.0 - reflectance.mean()),
+                SpectralPdf::from(1.0 - reflectance.mean()),
+            )
         }
     }
 
@@ -239,78 +248,6 @@ impl BsdfInterface for IridescentDielectric {
                 return SpectralPdf::zero();
             }
             SpectralPdf::from(1.0 - reflectance.mean())
-        }
-    }
-
-    fn sample_and_pdf(
-        &self,
-        bsdf_rec: &mut BsdfRecord,
-        sampler: &mut Sampler,
-    ) -> (Spectrum, SpectralPdf) {
-        let cos_theta_i = Frame::cos_theta(&bsdf_rec.its.wi);
-
-        let sampled_wavelengths = {
-            // For RGB we take the wavelength corresponding to the mode of each CIE XYZ sensitivity curve
-            #[cfg(feature = "rgb")]
-            {
-                &SampledWavelengths::from_slice(&[580.0, 550.0, 450.0])
-            }
-            // Otherwise we use the incoming wavelength at the intersection
-            #[cfg(feature = "spectral")]
-            {
-                &bsdf_rec.its.wavelengths
-            }
-        };
-
-        let (reflectance, cos_theta_t) = thin_film_dielectric_reflectance(
-            self.eta_ext,
-            self.eta_film,
-            self.eta_base,
-            self.film_thickness,
-            cos_theta_i,
-            sampled_wavelengths,
-        );
-
-        if sampler.next() <= reflectance.mean() {
-            // sampling a reflection
-            bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
-            bsdf_rec.measure = Measure::Dirac;
-            (
-                Spectrum::from(reflectance / reflectance.mean()),
-                SpectralPdf::from(reflectance.mean()),
-            )
-        } else {
-            // sampling a refraction
-            bsdf_rec.wo = Some(refract(
-                &bsdf_rec.wi,
-                cos_theta_t,
-                self.eta_base / self.eta_ext,
-                self.eta_ext / self.eta_base,
-            ));
-            bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_TRANSMISSION;
-            bsdf_rec.measure = Measure::Dirac;
-
-            /*
-             *  When a transmission occurs we need to rescale the radiance to take into
-             *  account the solid angle compression. This usually cancels out along a path
-             *  but can lead to small errors in certain setups.
-             */
-            let compression;
-            if cos_theta_t < 0.0 {
-                bsdf_rec.eta = self.eta_base / self.eta_ext;
-                compression = self.eta_ext / self.eta_base;
-            } else {
-                bsdf_rec.eta = self.eta_ext / self.eta_base;
-                compression = self.eta_base / self.eta_ext;
-            };
-
-            (
-                compression * compression * (Spectrum::from(1.0) - reflectance)
-                    / (1.0 - reflectance.mean()),
-                SpectralPdf::from(1.0 - reflectance.mean()),
-            )
         }
     }
 
