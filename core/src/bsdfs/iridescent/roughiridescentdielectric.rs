@@ -49,6 +49,10 @@ impl RoughIridescentDielectric {
     pub fn new(config: RoughIridescentDielectricConfig) -> RoughIridescentDielectric {
         let config_id = config.id();
 
+        if cfg!(not(feature = "spectral")) {
+            warn!("Iridescent materials are subject to spectral aliasing and should only be used in spectral mode.");
+        }
+
         // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist = match config.distribution.as_ref() {

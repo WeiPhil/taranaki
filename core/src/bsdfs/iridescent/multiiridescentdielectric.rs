@@ -36,6 +36,10 @@ impl MultiIridescentDielectric {
     pub fn new(config: MultiIridescentDielectricConfig) -> MultiIridescentDielectric {
         let config_id = config.id();
 
+        if cfg!(not(feature = "spectral")) {
+            warn!("Iridescent materials are subject to spectral aliasing and should only be used in spectral mode.");
+        }
+
         MultiIridescentDielectric {
             layers: config
                 .layers

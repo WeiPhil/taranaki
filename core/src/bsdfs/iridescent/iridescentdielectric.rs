@@ -42,6 +42,10 @@ impl IridescentDielectric {
     pub fn new(config: IridescentDielectricConfig) -> IridescentDielectric {
         let config_id = config.id();
 
+        if cfg!(not(feature = "spectral")) {
+            warn!("Iridescent materials are subject to spectral aliasing and should only be used in spectral mode.");
+        }
+
         IridescentDielectric {
             eta_ext: config.eta_ext,
             eta_film: config.eta_film,
