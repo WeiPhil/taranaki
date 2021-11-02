@@ -9,6 +9,7 @@ use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
 use serde::de;
 use serde::de::{MapAccess, SeqAccess, Visitor};
+
 use serde::{Deserialize, Deserializer};
 
 /// This specialized deserializer can both handle generic TextureConfigs as well as

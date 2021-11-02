@@ -27,7 +27,10 @@ mod directlight {
             let sample_count = 10000;
             let mut sampler = scene.sampler.clone();
 
-            let Integrator::Sampling(integrator) = &scene.integrator;
+            let integrator = match &scene.integrator {
+                Integrator::Sampling(integrator) => integrator,
+                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            };
 
             let mut ttest = TTest::new(0.05);
             for _ in 0..sample_count {
@@ -65,7 +68,10 @@ mod directlight {
             let sample_count = 10000;
             let mut sampler = scene.sampler.clone();
 
-            let Integrator::Sampling(integrator) = &scene.integrator;
+            let integrator = match &scene.integrator {
+                Integrator::Sampling(integrator) => integrator,
+                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            };
 
             let mut ttest = TTest::new(0.05);
             for _ in 0..sample_count {
@@ -103,7 +109,10 @@ mod directlight {
             let sample_count = 10000;
             let mut sampler = scene.sampler.clone();
 
-            let Integrator::Sampling(integrator) = &scene.integrator;
+            let integrator = match &scene.integrator {
+                Integrator::Sampling(integrator) => integrator,
+                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            };
 
             let mut ttest = TTest::new(0.05);
             for _ in 0..sample_count {
@@ -141,7 +150,10 @@ mod directlight {
             let sample_count = 10000;
             let mut sampler = scene.sampler.clone();
 
-            let Integrator::Sampling(integrator) = &scene.integrator;
+            let integrator = match &scene.integrator {
+                Integrator::Sampling(integrator) => integrator,
+                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            };
 
             let mut ttest = TTest::new(0.05);
             for _ in 0..sample_count {
@@ -179,7 +191,10 @@ mod directlight {
             let sample_count = 10000;
             let mut sampler = scene.sampler.clone();
 
-            let Integrator::Sampling(integrator) = &scene.integrator;
+            let integrator = match &scene.integrator {
+                Integrator::Sampling(integrator) => integrator,
+                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            };
 
             let mut ttest = TTest::new(0.05);
             for _ in 0..sample_count {

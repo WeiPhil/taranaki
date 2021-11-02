@@ -6,13 +6,12 @@ use crate::{
     },
     bsdfs::{BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
-    integrators::path::PathIntegratorConfig,
-    integrators::{Integrator, SamplingIntegratorConfig},
+    integrators::{Integrator, IntegratorConfig},
     kdtree::KdTree,
     lighthierarchy::LightHierarchy,
     mediums::MediumInterface,
     phases::{PhaseFunctionConfig, PhaseFunctionInterface},
-    samplers::independent::IndependentConfig,
+    samplers::independent::IndependentSamplerConfig,
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
@@ -70,7 +69,7 @@ pub struct SceneConfig {
     pub emitter: Option<Vec<EmitterConfig>>,
     pub shape: Vec<ShapeConfig>,
     pub sampler: SamplerConfig,
-    pub integrator: SamplingIntegratorConfig,
+    pub integrator: IntegratorConfig,
     pub sensor: SensorConfig,
     #[cfg(feature = "gui")]
     #[serde(skip)]
@@ -85,8 +84,8 @@ impl Default for SceneConfig {
             name: String::from("Empty Scene"),
             emitter: Some(Vec::new()),
             shape: Vec::new(),
-            sampler: SamplerConfig::Independent(IndependentConfig::default()),
-            integrator: SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
+            sampler: SamplerConfig::Independent(IndependentSamplerConfig::default()),
+            integrator: IntegratorConfig::default(),
             sensor: SensorConfig::Perspective(PerspectiveConfig::default()),
             filename: PathBuf::from("./empty_scene.tnki"),
             #[cfg(feature = "gui")]
@@ -105,8 +104,8 @@ impl Scene {
     /// Creates a new scene from a scene configuration and updates the scene configuration with
     /// the created references between shapes and emitters
     pub fn new(config: &mut SceneConfig) -> Scene {
-        let sensor: Sensor = config.sensor.clone().into();
-        let integrator = Integrator::Sampling(config.integrator.clone().into());
+        let sensor = config.sensor.clone().into();
+        let integrator = config.integrator.clone().into();
         let sampler = config.sampler.clone().into();
 
         // Parse all shapes and associated instances
@@ -217,8 +216,8 @@ impl Scene {
         self.valid = !self.kdtree.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
 
-    pub fn replace_sampling_integrator(&mut self, new_config: SamplingIntegratorConfig) {
-        self.integrator = Integrator::Sampling(new_config.into());
+    pub fn replace_integrator(&mut self, new_config: IntegratorConfig) {
+        self.integrator = new_config.into();
     }
 
     pub fn replace_sampler(&mut self, new_config: SamplerConfig) {

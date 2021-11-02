@@ -25,3 +25,26 @@ impl SamplingIntegratorInterface for NormalsIntegrator {
         }
     }
 }
+
+#[cfg(feature = "gui")]
+mod gui {
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
+
+    impl ConfigurableUi for NormalsIntegratorConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            ui.label("No parameters");
+            false
+        }
+    }
+}

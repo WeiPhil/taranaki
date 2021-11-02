@@ -44,6 +44,7 @@ pub const INV_PI: Float = consts::FRAC_1_PI;
 pub const INV_2PI: Float = 1.0 / (2.0 * PI);
 pub const INV_4PI: Float = 1.0 / (4.0 * PI);
 pub const INV_SQRT_PI: Float = 0.5 * consts::FRAC_2_SQRT_PI;
+pub const SQRT_2: Float = consts::SQRT_2;
 
 pub const INF: Float = Float::INFINITY;
 pub const NEG_INF: Float = Float::NEG_INFINITY;

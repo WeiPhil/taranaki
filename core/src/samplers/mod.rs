@@ -18,12 +18,13 @@ use std::{fmt::Debug, ops::Range};
 #[enum_dispatch(SamplerInterface)]
 #[derive(Clone, Debug)]
 pub enum Sampler {
-    Independent(Independent),
-    Metropolis(Metropolis),
+    Independent(IndependentSampler),
+    Metropolis(MetropolisSampler),
 }
 
 gen_enum_config!(SamplerConfig for Sampler, {
-    Independent as "independent" : IndependentConfig,
+    Independent as "independent" : IndependentSamplerConfig,
+    Metropolis as "metropolis" : MetropolisSamplerConfig,
 });
 
 #[enum_dispatch]
@@ -57,6 +58,7 @@ impl Configurable for SamplerConfig {
     fn id(&self) -> TnkiConfigId {
         match &self {
             SamplerConfig::Independent(config) => config.id(),
+            SamplerConfig::Metropolis(config) => config.id(),
         }
     }
 }
@@ -100,6 +102,20 @@ mod gui {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
                                     new_config_tuple = Some((
                                         SamplerConfig::Independent(config.clone()),
+                                        config.id(),
+                                    ));
+                                }
+                            });
+                    }
+                    SamplerConfig::Metropolis(config) => {
+                        _sampler_initial_type = SamplerType::Independent;
+                        egui::CollapsingHeader::new("Metropolis Sampler")
+                            .default_open(true)
+                            .id_source(config.id())
+                            .show(ui, |ui| {
+                                if config.configurable_ui(ui, ctx, scene_edits) {
+                                    new_config_tuple = Some((
+                                        SamplerConfig::Metropolis(config.clone()),
                                         config.id(),
                                     ));
                                 }

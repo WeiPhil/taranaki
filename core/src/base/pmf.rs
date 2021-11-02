@@ -48,14 +48,18 @@ impl Pmf {
 
     /// Normalizes the cdf stored and
     pub fn normalize(&mut self) {
-        self.sum = self.cdf[self.cdf.len() - 1];
-        if self.sum > 0.0 {
-            self.normalization = 1.0 / self.sum;
-            for i in 1..self.cdf.len() {
-                self.cdf[i] *= self.normalization;
+        if !self.is_valid {
+            self.sum = self.cdf[self.cdf.len() - 1];
+            if self.sum > 0.0 {
+                self.normalization = 1.0 / self.sum;
+                for i in 1..self.cdf.len() {
+                    self.cdf[i] *= self.normalization;
+                }
             }
+            self.is_valid = true;
+        } else {
+            warn!("pmf already normalized!");
         }
-        self.is_valid = true;
     }
 
     /// Returns the unormalized sum of the added probabilities

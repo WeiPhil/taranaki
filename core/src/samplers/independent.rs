@@ -10,30 +10,30 @@ use std::{fmt::Debug, ops::Range};
  *  All samples are i.i.d (independent and idemtically distributied). The sampler uses
  *  the PCG32 random number generator.
  */
-#[derive(Clone)]
-pub struct Independent {
+#[derive(Clone, Debug)]
+pub struct IndependentSampler {
     rng: Pcg32,
     seed: u64,
     sample_count: usize,
     samples_per_progression: usize,
 }
 
-gen_struct_config!(IndependentConfig for Independent, {
+gen_struct_config!(IndependentSamplerConfig for IndependentSampler, {
     seed: u64 where "default_seed" = 0,
     sample_count: usize where "default_sample_count" = 128,
     samples_per_progression: usize where "default_samples_per_progression" = 32,
 });
 
-impl Independent {
+impl IndependentSampler {
     /// Creates a new independent sampler from a seed value
-    pub fn new(mut config: IndependentConfig) -> Self {
+    pub fn new(mut config: IndependentSamplerConfig) -> Self {
         // The special value of 0 indicates the max sample count
         if config.samples_per_progression > config.sample_count {
             warn!("samples_per_progression can't be larger than sample_count : clamping to the sample_count");
             config.samples_per_progression = config.sample_count;
         }
 
-        Independent {
+        IndependentSampler {
             rng: Pcg32::from(config.seed),
             seed: config.seed,
             sample_count: config.sample_count,
@@ -42,7 +42,7 @@ impl Independent {
     }
 }
 
-impl SamplerInterface for Independent {
+impl SamplerInterface for IndependentSampler {
     fn next(&mut self) -> Float {
         self.rng.gen::<Float>()
     }
@@ -79,22 +79,13 @@ impl SamplerInterface for Independent {
     }
 
     fn clone_with(&self, seed: u64) -> Sampler {
-        Independent {
+        IndependentSampler {
             rng: Pcg32::from(seed + self.seed),
             seed,
             sample_count: self.sample_count,
             samples_per_progression: self.samples_per_progression,
         }
         .into()
-    }
-}
-
-impl Debug for Independent {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        fmt.debug_struct("Sampler::Independent ")
-            .field("seed", &self.seed)
-            .field("sample_count", &self.sample_count)
-            .finish()
     }
 }
 
@@ -111,7 +102,7 @@ mod gui {
     };
     use std::collections::HashMap;
 
-    impl ConfigurableUi for IndependentConfig {
+    impl ConfigurableUi for IndependentSamplerConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,

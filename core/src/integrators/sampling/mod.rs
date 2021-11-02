@@ -1,0 +1,231 @@
+pub mod ao;
+pub mod normals;
+pub mod path;
+pub mod pathbsdf;
+pub mod pathnee;
+pub mod pathvol;
+
+use crossbeam_channel::Sender;
+use rayon::iter::ParallelIterator;
+
+use crate::{
+    base::{
+        configparsing::{Configurable, TnkiConfigId},
+        ray::Ray,
+        spectrum::{Spectrum, Zero},
+        vector::{Point2f, Vector2f},
+        Float,
+    },
+    film::{FilmBlock, FilmBlockGenerator},
+    gen_enum_config,
+    renderer::{ProgressData, RenderError, RenderSuccess},
+    renderjob::RenderJob,
+    samplers::{Sampler, SamplerInterface},
+    scene::Scene,
+    sensors::SensorInterface,
+};
+
+pub use self::ao::*;
+pub use self::normals::*;
+pub use self::path::*;
+pub use self::pathbsdf::*;
+pub use self::pathnee::*;
+pub use self::pathvol::*;
+
+#[enum_dispatch(SamplingIntegratorInterface)]
+#[derive(Debug, Clone)]
+pub enum SamplingIntegrator {
+    Normals(NormalsIntegrator),
+    AmbientOcclusion(AmbientOcclusionIntegrator),
+    Path(PathIntegrator),
+    PathBsdf(PathBsdfIntegrator),
+    PathNee(PathNeeIntegrator),
+    PathVol(PathVolIntegrator),
+}
+
+gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
+    Normals as "normals" : NormalsIntegratorConfig,
+    AmbientOcclusion as "ao" : AmbientOcclusionIntegratorConfig,
+    Path as "path" : PathIntegratorConfig,
+    PathBsdf as "pathbsdf" : PathBsdfIntegratorConfig,
+    PathNee as "pathnee" : PathNeeIntegratorConfig,
+    PathVol as "pathvol" : PathVolIntegratorConfig,
+});
+
+#[enum_dispatch]
+pub trait SamplingIntegratorInterface {
+    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum;
+}
+
+impl SamplingIntegrator {
+    pub fn render(
+        &self,
+        render_job: &RenderJob,
+        progress_sender: Option<&Sender<ProgressData>>,
+    ) -> Result<RenderSuccess, RenderError> {
+        let scene = render_job.scene();
+        let film = render_job.film();
+
+        let inv_res = film.inv_resolution;
+
+        let mut film_block_generator =
+            FilmBlockGenerator::new(film, &scene.sampler, render_job.preview_mode_config());
+
+        let render_block_impl =
+            |(film_block, sampler, spp): (FilmBlock, Sampler, usize)| -> Result<(), RenderError> {
+                // Send progress info to gui
+                let thread_id = std::thread::current().id();
+                progress_sender.map(|sender| {
+                    // We assume an unbounded channel hence send never blocks
+                    sender.send(ProgressData::StartBlock((film_block.bounds(), thread_id)))
+                });
+
+                // Render a progression for a block
+                let rendered_block = self.render_block(
+                    render_job,
+                    film_block,
+                    sampler,
+                    inv_res,
+                    spp,
+                    progress_sender,
+                )?;
+
+                scene.sensor.film().merge_film_block(rendered_block);
+
+                // Send progress confirmation
+                progress_sender.map(|sender| sender.send(ProgressData::EndBlock((spp, thread_id))));
+
+                Ok(())
+            };
+
+        // While the interior of the closure is the same for single and multi-threaded, we need
+        // to clone the senders for the parralel iterator
+        let result = if render_job.single_threaded {
+            // Single-Threaded
+            Iterator::try_for_each(&mut film_block_generator, render_block_impl)
+        } else {
+            // Multi-Threaded
+            ParallelIterator::try_for_each(film_block_generator, render_block_impl)
+        };
+
+        if let Err(RenderError::Interrupted) = result {
+            warn!("Received interrupt signal : render incomplete.");
+            Err(RenderError::Interrupted)
+        } else {
+            Ok(RenderSuccess)
+        }
+    }
+
+    fn render_block<'film>(
+        &self,
+        render_job: &RenderJob,
+        mut film_block: FilmBlock<'film>,
+        mut sampler: Sampler,
+        inv_res: Vector2f, // TODO:remove
+        spp: usize,
+        progress_sender: Option<&Sender<ProgressData>>,
+    ) -> Result<FilmBlock<'film>, RenderError> {
+        let scene = render_job.scene();
+
+        let (x_positions, y_positions) = film_block.pixel_area_iter();
+        for y in y_positions {
+            for x in x_positions.clone() {
+                for _ in 0..spp {
+                    let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
+
+                    let (mut ray, ray_weight) = scene.sensor.sample_ray(
+                        Point2f::from(pixel_pos.coords.component_mul(&inv_res)),
+                        &mut sampler,
+                    );
+
+                    #[cfg(feature = "spectral")]
+                    if ray.wavelength_pdf[0].is_zero() {
+                        continue;
+                    }
+
+                    let radiance_estimate: Spectrum = self.sample(&mut ray, scene, &mut sampler);
+
+                    #[cfg(feature = "spectral")]
+                    {
+                        let weighted_radiance_estimate =
+                            (radiance_estimate * ray_weight).to_xyz(&ray.wavelengths);
+
+                        // the ray_weight is simply 1 over the probability of the selected sampled wavelength
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
+                    }
+                    #[cfg(feature = "rgb")]
+                    {
+                        let weighted_radiance_estimate = (radiance_estimate * ray_weight).to_xyz();
+
+                        // ray_weight is just one for rgb
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
+                    }
+                }
+
+                if render_job.should_stop() {
+                    // A last signal to wake up the receiving end
+                    progress_sender.map(|sender| {
+                        sender.send(ProgressData::EndBlock((0, std::thread::current().id())))
+                    });
+
+                    return Err(RenderError::Interrupted);
+                }
+            }
+        }
+
+        Ok(film_block)
+    }
+}
+
+impl Configurable for SamplingIntegratorConfig {
+    fn id(&self) -> TnkiConfigId {
+        match &self {
+            SamplingIntegratorConfig::PathVol(config) => config.id(),
+            SamplingIntegratorConfig::Path(config) => config.id(),
+            SamplingIntegratorConfig::PathBsdf(config) => config.id(),
+            SamplingIntegratorConfig::PathNee(config) => config.id(),
+            SamplingIntegratorConfig::AmbientOcclusion(config) => config.id(),
+            SamplingIntegratorConfig::Normals(config) => config.id(),
+        }
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for SamplingIntegratorConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            match self {
+                SamplingIntegratorConfig::Normals(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+                SamplingIntegratorConfig::AmbientOcclusion(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+                SamplingIntegratorConfig::Path(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+                SamplingIntegratorConfig::PathBsdf(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+                SamplingIntegratorConfig::PathNee(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+                SamplingIntegratorConfig::PathVol(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+            }
+        }
+    }
+}

@@ -278,7 +278,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
             #[cfg(feature = "spectral")]
             use crate::base::spectrum::SampledWavelengths;
 
-            let mut sampler = Sampler::Independent(IndependentConfig::default().into());
+            let mut sampler = Sampler::Independent(IndependentSamplerConfig::default().into());
 
             let bsdf: Bsdf = Bsdf::$bsdfvariant(($bsdfvariantconfig).into());
             let dummy_shape: Sphere = SphereConfig::default().into();
@@ -362,8 +362,8 @@ macro_rules! test_sample_and_pdf_consistent {
             #[cfg(feature = "spectral")]
             use crate::base::spectrum::SampledWavelengths;
 
-            let mut sampler_a = Sampler::Independent(IndependentConfig::default().into());
-            let mut sampler_b = Sampler::Independent(IndependentConfig::default().into());
+            let mut sampler_a = Sampler::Independent(IndependentSamplerConfig::default().into());
+            let mut sampler_b = Sampler::Independent(IndependentSamplerConfig::default().into());
 
             let bsdf: Bsdf = Bsdf::$bsdfvariant(($bsdfvariantconfig).into());
             let dummy_shape: Sphere = SphereConfig::default().into();
