@@ -219,15 +219,10 @@ impl Film {
      *  and finally convert back to discrete boundaries by rounding outward.
      */
     fn compute_sampling_bounds(film_bounds: &Bbox2i, filter_radius: Float) -> Bbox2i {
-        let half_pixel = Vector2f::new(0.5, 0.5);
-        let filter_radius = Vector2f::new(filter_radius, filter_radius);
-        let min_bound: Vector2f =
-            Vector2f::new(film_bounds.min.x as Float, film_bounds.min.y as Float) + half_pixel
-                - filter_radius;
-
-        let max_bound: Vector2f =
-            Vector2f::new(film_bounds.max.x as Float, film_bounds.max.y as Float) - half_pixel
-                + filter_radius;
+        let half_pixel = Vector2f::repeat(0.5);
+        let filter_radius = Vector2f::repeat(filter_radius);
+        let min_bound = film_bounds.min.cast::<Float>() + half_pixel - filter_radius;
+        let max_bound = film_bounds.max.cast::<Float>() - half_pixel - filter_radius;
 
         Bbox2i::new(
             Point2i::new(min_bound.x.floor() as Int, min_bound.y.floor() as Int),

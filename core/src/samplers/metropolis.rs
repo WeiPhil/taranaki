@@ -62,7 +62,7 @@ gen_struct_config!(MetropolisSamplerConfig for MetropolisSampler, {
     seed: u64 where "default_seed" = 0,
     mutation_per_pixel: usize where "default_mutation_per_pixel" = 100,
     sigma : Float where "default_sigma" = 0.1,
-    large_step_prob : Float where "default_large_step_prob" = 0.3,
+    large_step_prob : Float where "default_large_step_prob" = 0.1,
     stream_count: usize where "default_stream_count" = 1,
 });
 
