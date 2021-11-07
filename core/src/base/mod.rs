@@ -37,6 +37,12 @@ use std::f64::consts;
 pub type Int = i32;
 pub type UInt = u32;
 
+pub type UInt32 = u32;
+pub type Int32 = i32;
+
+pub type UInt64 = u64;
+pub type Int64 = i64;
+
 pub const PI: Float = consts::PI;
 pub const PI_2: Float = consts::FRAC_PI_2;
 pub const PI_4: Float = consts::FRAC_PI_4;

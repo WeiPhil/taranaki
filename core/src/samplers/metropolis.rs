@@ -141,11 +141,12 @@ impl MetropolisSampler {
             // Generates a normal sample with variance n*sigma^2 (i.e sigma_eff = sqrt(n) * sigma)
             // TODO : check if we can safely use the f64 gen instead of using the two casts
             let normal_sample =
-                SQRT_2 * erf_inv((2.0 * self.rng.gen::<Float>() - 1.0) as f64) as Float;
+                SQRT_2 * erf_inv(2.0 * self.rng.gen::<f64>() - 1.0).clamp(-4.0, 4.0) as Float;
             let sigma_eff = self.sigma * (small_steps as Float).sqrt();
             primary_sample.value += normal_sample * sigma_eff;
+
             // Wrap value in [0,1) to ensure symmetric transition probabilities
-            primary_sample.value -= primary_sample.value.floor();
+            primary_sample.value = primary_sample.value.fract().abs();
         }
         primary_sample.last_modif_iter = self.current_iter;
     }
@@ -184,20 +185,8 @@ impl SamplerInterface for MetropolisSampler {
         self.rng.in_range(range)
     }
 
-    fn clone_with(&self, seed: u64) -> Sampler {
-        MetropolisSampler {
-            rng: Pcg32::from(seed + self.seed),
-            seed,
-            primary_sample_space: Vec::new(),
-            current_iter: 0,
-            large_step: true,
-            last_large_step_iter: 0,
-            last_modif_iter: 0,
-            stream_idx: 0,
-            sample_idx: 0,
-            ..*self
-        }
-        .into()
+    fn clone_with(&self, _seed: u64) -> Sampler {
+        todo!()
     }
 }
 

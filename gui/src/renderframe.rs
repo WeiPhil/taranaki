@@ -118,7 +118,7 @@ impl RenderFrame {
                     &self.render_texture_draw_data.2,
                     &self.render_texture_draw_data.0,
                     &uniform! {
-                        tex: self.render_texture.sampled(),
+                        tex: self.render_texture.sampled().magnify_filter(glium::uniforms::MagnifySamplerFilter::Nearest),
                         to_frame: to_frame
                     },
                     &Default::default(),

@@ -222,7 +222,7 @@ impl Film {
         let half_pixel = Vector2f::repeat(0.5);
         let filter_radius = Vector2f::repeat(filter_radius);
         let min_bound = film_bounds.min.cast::<Float>() + half_pixel - filter_radius;
-        let max_bound = film_bounds.max.cast::<Float>() - half_pixel - filter_radius;
+        let max_bound = film_bounds.max.cast::<Float>() - half_pixel + filter_radius;
 
         Bbox2i::new(
             Point2i::new(min_bound.x.floor() as Int, min_bound.y.floor() as Int),
@@ -251,6 +251,36 @@ impl Film {
             } else {
                 pixel_mutex.radiance_estimate += pixel.radiance_estimate;
                 pixel_mutex.filter_weights += pixel.filter_weights;
+            }
+            drop(pixel_mutex);
+
+            if column_processed == (film_block.bounds_width - 1) {
+                running_index += film_width - film_block.bounds_width + 1;
+                column_processed = 0;
+            } else {
+                running_index += 1;
+                column_processed += 1;
+            }
+        }
+        self.merged_new_block.store(true, AtomicOrdering::Relaxed);
+    }
+
+    pub fn merge_weighted_film_block(&self, film_block: FilmBlock, weight: Float) {
+        let film_block_min_x = film_block.bounds.min.x as usize;
+        let film_width = self.resolution.x as usize;
+        let start_index = (film_block.bounds.min.y as usize) * film_width + film_block_min_x;
+        let mut running_index = start_index;
+
+        let mut column_processed = 0;
+        for pixel in film_block.data {
+            let mut pixel_mutex = self.pixels[running_index].write();
+            // In preview mode we use negative weights to indicate temporary values
+            if pixel_mutex.filter_weights < 0.0 {
+                pixel_mutex.radiance_estimate = pixel.radiance_estimate;
+                pixel_mutex.filter_weights = pixel.filter_weights;
+            } else {
+                pixel_mutex.radiance_estimate += pixel.radiance_estimate;
+                pixel_mutex.filter_weights = weight;
             }
             drop(pixel_mutex);
 
@@ -772,14 +802,9 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             Vector2f::new(self.film.filter.radius(), self.film.filter.radius())
         };
 
-        let min_bound: Vector2f =
-            Vector2f::new(pixel_bounds.min.x as Float, pixel_bounds.min.y as Float)
-                - half_pixel
-                - filter_radius;
+        let min_bound = pixel_bounds.min.cast::<Float>() - half_pixel - filter_radius;
+        let max_bound = pixel_bounds.max.cast::<Float>() - half_pixel + filter_radius;
 
-        let max_bound: Vector2f =
-            Vector2f::new(pixel_bounds.max.x as Float, pixel_bounds.max.y as Float) - half_pixel
-                + filter_radius;
         let block_bounds = Bbox2i::new(
             Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),
             Point2i::new(
