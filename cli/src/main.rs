@@ -6,8 +6,7 @@ use taranaki_core::{
         bitmap::DataFormat,
         logger::{self, error, info, warn},
     },
-    renderer::{render, ProgressData, RenderError, RenderSuccess},
-    renderjob::ActiveRenderJob,
+    renderjob::{ActiveRenderJob, ProgressData, RenderError, RenderSuccess},
 };
 
 fn main() {
@@ -43,7 +42,7 @@ fn main() {
     // Spawn the main rendering thread
     let handle = std::thread::spawn(move || {
         info!("Rendering... ");
-        let result = render(render_job_clone, Some(render_progress_sender));
+        let result = render_job_clone.render(Some(render_progress_sender));
         end_render_stop.store(true, Ordering::Relaxed);
         result
     });

@@ -5,7 +5,7 @@ use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
         logger::{self, error, warn},
-    }, film::{BLOCK_SIZE, PreviewModeConfig}, renderer::{self}, renderjob::{ActiveRenderJob, RenderJob}, scene::{SceneConfig, SceneEdit}};
+    }, film::{BLOCK_SIZE, PreviewModeConfig}, renderjob::{ActiveRenderJob, RenderJob}, scene::{SceneConfig, SceneEdit}};
 
 use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
 
@@ -359,7 +359,7 @@ impl SceneEditor {
                         executor.spawn_ok(async move {
                             // Make sure we reset the stop flag
                             render_job.set_should_stop(false);
-                            renderer::render(render_job, Some(sender)).ok();
+                            render_job.render( Some(sender)).ok();
                         });
                     }
                 }

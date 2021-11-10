@@ -1,7 +1,7 @@
 use std::{fs, path::PathBuf};
 
 use crate::{
-    base::pathmanager::{PathManager, PathManagerError},
+    base::filemanager::{FileManager, FileManagerError},
     emitters::{Emitter, EmitterConfig},
     scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
     shapes::ShapeConfig,
@@ -17,8 +17,8 @@ impl SceneParser {
      *  for intuitive scene description.
      */
     pub fn parse_scene_from_file<P: Into<PathBuf>>(filename: P) -> (Scene, SceneConfig) {
-        let filename = match PathManager::resolve(filename) {
-            Err(PathManagerError::FilenameNotInPath(missing_file)) => {
+        let filename = match FileManager::resolve(filename) {
+            Err(FileManagerError::FilenameNotInPath(missing_file)) => {
                 panic!(
                     "The specified scene file {:?} does not exist on disk",
                     missing_file
@@ -29,7 +29,7 @@ impl SceneParser {
 
         if let Some(scene_directory) = filename.parent() {
             debug!("Adding '{}' to the path manager", scene_directory.display());
-            PathManager::add_path(scene_directory);
+            FileManager::add_path(scene_directory);
         }
 
         let toml_string =
@@ -58,8 +58,8 @@ impl SceneParser {
      *  for intuitive scene description.
      */
     pub fn parse_multi_scene_from_file<P: Into<PathBuf>>(filename: P) -> Vec<Scene> {
-        let filename = match PathManager::resolve(filename) {
-            Err(PathManagerError::FilenameNotInPath(missing_file)) => {
+        let filename = match FileManager::resolve(filename) {
+            Err(FileManagerError::FilenameNotInPath(missing_file)) => {
                 panic!(
                     "The specified scene file {:?} does not exist on disk",
                     missing_file
@@ -70,7 +70,7 @@ impl SceneParser {
 
         if let Some(scene_directory) = filename.parent() {
             debug!("Adding '{}' to the path manager", scene_directory.display());
-            PathManager::add_path(scene_directory);
+            FileManager::add_path(scene_directory);
         }
 
         let toml_string =

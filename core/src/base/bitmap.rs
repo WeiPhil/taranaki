@@ -1,6 +1,6 @@
 use super::{color, spectrum::Spectrum};
 use crate::base::{
-    pathmanager::{PathManager, PathManagerError},
+    filemanager::{FileManager, FileManagerError},
     vector::*,
     Float,
 };
@@ -233,8 +233,8 @@ impl BitmapStorage {
         data_format: DataFormat,
     ) -> Result<BitmapStorage, Box<dyn Error>> {
         // Check if file exists
-        let filename = match PathManager::resolve(filename) {
-            Err(PathManagerError::FilenameNotInPath(file)) => {
+        let filename = match FileManager::resolve(filename) {
+            Err(FileManagerError::FilenameNotInPath(file)) => {
                 return Err(
                     format!("The specified image doesn't exist on disk : {:?}", file).into(),
                 )

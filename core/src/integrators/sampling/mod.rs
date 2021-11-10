@@ -18,8 +18,8 @@ use crate::{
     },
     film::{FilmBlock, FilmBlockGenerator},
     gen_enum_config,
-    renderer::{ProgressData, RenderError, RenderSuccess},
-    renderjob::RenderJob,
+    integrators::IntegratorInterface,
+    renderjob::{ProgressData, RenderError, RenderJob, RenderSuccess},
     samplers::{Sampler, SamplerInterface},
     scene::Scene,
     sensors::SensorInterface,
@@ -58,64 +58,6 @@ pub trait SamplingIntegratorInterface {
 }
 
 impl SamplingIntegrator {
-    pub fn render(
-        &self,
-        render_job: &RenderJob,
-        progress_sender: Option<&Sender<ProgressData>>,
-    ) -> Result<RenderSuccess, RenderError> {
-        let scene = render_job.scene();
-        let film = render_job.film();
-
-        let inv_res = film.inv_resolution;
-
-        let mut film_block_generator =
-            FilmBlockGenerator::new(film, &scene.sampler, render_job.preview_mode_config());
-
-        let render_block_impl =
-            |(film_block, sampler, spp): (FilmBlock, Sampler, usize)| -> Result<(), RenderError> {
-                // Send progress info to gui
-                let thread_id = std::thread::current().id();
-                progress_sender.map(|sender| {
-                    // We assume an unbounded channel hence send never blocks
-                    sender.send(ProgressData::StartBlock((film_block.bounds(), thread_id)))
-                });
-
-                // Render a progression for a block
-                let rendered_block = self.render_block(
-                    render_job,
-                    film_block,
-                    sampler,
-                    inv_res,
-                    spp,
-                    progress_sender,
-                )?;
-
-                scene.sensor.film().merge_film_block(rendered_block);
-
-                // Send progress confirmation
-                progress_sender.map(|sender| sender.send(ProgressData::EndBlock((spp, thread_id))));
-
-                Ok(())
-            };
-
-        // While the interior of the closure is the same for single and multi-threaded, we need
-        // to clone the senders for the parralel iterator
-        let result = if render_job.single_threaded {
-            // Single-Threaded
-            Iterator::try_for_each(&mut film_block_generator, render_block_impl)
-        } else {
-            // Multi-Threaded
-            ParallelIterator::try_for_each(film_block_generator, render_block_impl)
-        };
-
-        if let Err(RenderError::Interrupted) = result {
-            warn!("Received interrupt signal : render incomplete.");
-            Err(RenderError::Interrupted)
-        } else {
-            Ok(RenderSuccess)
-        }
-    }
-
     fn render_block<'film>(
         &self,
         render_job: &RenderJob,
@@ -174,6 +116,66 @@ impl SamplingIntegrator {
         }
 
         Ok(film_block)
+    }
+}
+
+impl IntegratorInterface for SamplingIntegrator {
+    fn render(
+        &self,
+        render_job: &RenderJob,
+        progress_sender: Option<&Sender<ProgressData>>,
+    ) -> Result<RenderSuccess, RenderError> {
+        let scene = render_job.scene();
+        let film = render_job.film();
+
+        let inv_res = film.inv_resolution;
+
+        let mut film_block_generator =
+            FilmBlockGenerator::new(film, &scene.sampler, render_job.preview_mode_config());
+
+        let render_block_impl =
+            |(film_block, sampler, spp): (FilmBlock, Sampler, usize)| -> Result<(), RenderError> {
+                // Send progress info to gui
+                let thread_id = std::thread::current().id();
+                progress_sender.map(|sender| {
+                    // We assume an unbounded channel hence send never blocks
+                    sender.send(ProgressData::StartBlock((film_block.bounds(), thread_id)))
+                });
+
+                // Render a progression for a block
+                let rendered_block = self.render_block(
+                    render_job,
+                    film_block,
+                    sampler,
+                    inv_res,
+                    spp,
+                    progress_sender,
+                )?;
+
+                scene.sensor.film().merge_film_block(rendered_block);
+
+                // Send progress confirmation
+                progress_sender.map(|sender| sender.send(ProgressData::EndBlock((spp, thread_id))));
+
+                Ok(())
+            };
+
+        // While the interior of the closure is the same for single and multi-threaded, we need
+        // to clone the senders for the parralel iterator
+        let result = if render_job.single_threaded {
+            // Single-Threaded
+            Iterator::try_for_each(&mut film_block_generator, render_block_impl)
+        } else {
+            // Multi-Threaded
+            ParallelIterator::try_for_each(film_block_generator, render_block_impl)
+        };
+
+        if let Err(RenderError::Interrupted) = result {
+            warn!("Received interrupt signal : render incomplete.");
+            Err(RenderError::Interrupted)
+        } else {
+            Ok(RenderSuccess)
+        }
     }
 }
 

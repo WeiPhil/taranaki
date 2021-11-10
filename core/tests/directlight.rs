@@ -5,7 +5,7 @@ extern crate hypothesis;
 mod directlight {
     use hypothesis::TTest;
     use std::path::PathBuf;
-    use taranaki_core::base::pathmanager::PathManager;
+    use taranaki_core::base::filemanager::FileManager;
     use taranaki_core::integrators::{Integrator, SamplingIntegratorInterface};
     use taranaki_core::samplers::SamplerInterface;
     use taranaki_core::sceneparser::SceneParser;
@@ -16,8 +16,8 @@ mod directlight {
     /// illuminated by an area light against the different integrators used in Taranaki.
     #[test]
     fn directlight1() {
-        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_1.tnki").unwrap();
+        FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = FileManager::resolve("tests/scenes/directlight_1.tnki").unwrap();
 
         let ref_value = 0.0898394;
 
@@ -57,8 +57,8 @@ mod directlight {
     /// illuminated by an area light against the different integrators used in Taranaki.
     #[test]
     fn directlight2() {
-        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_2.tnki").unwrap();
+        FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = FileManager::resolve("tests/scenes/directlight_2.tnki").unwrap();
 
         let ref_value = 0.02292;
 
@@ -98,8 +98,8 @@ mod directlight {
     /// illuminated by an area light against the different integrators used in Taranaki.
     #[test]
     fn directlight3() {
-        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_3.tnki").unwrap();
+        FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = FileManager::resolve("tests/scenes/directlight_3.tnki").unwrap();
 
         let ref_value = 0.0534198;
 
@@ -139,8 +139,8 @@ mod directlight {
     /// illuminated by an area light against the different integrators used in Taranaki.
     #[test]
     fn directlight4() {
-        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_4.tnki").unwrap();
+        FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = FileManager::resolve("tests/scenes/directlight_4.tnki").unwrap();
 
         let ref_value = 0.0205314;
 
@@ -180,8 +180,8 @@ mod directlight {
     /// illuminated by an area light against the different integrators used in Taranaki.
     #[test]
     fn directlight5() {
-        PathManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-        let filename = PathManager::resolve("tests/scenes/directlight_5.tnki").unwrap();
+        FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        let filename = FileManager::resolve("tests/scenes/directlight_5.tnki").unwrap();
 
         let ref_value = 0.26174;
 

@@ -1,24 +1,38 @@
-pub mod mlt;
+pub mod pssmlt;
 pub mod sampling;
+
+use crossbeam_channel::Sender;
 
 use crate::{
     base::configparsing::{Configurable, TnkiConfigId},
     gen_nested_enum_config,
+    renderjob::{ProgressData, RenderError, RenderJob, RenderSuccess},
 };
 
-pub use self::mlt::*;
+pub use self::pssmlt::*;
 pub use self::sampling::*;
 
+#[enum_dispatch(IntegratorInterface)]
 #[derive(Debug, Clone)]
 pub enum Integrator {
     Sampling(SamplingIntegrator),
-    Mlt(MltIntegrator),
+    Pssmlt(PssmltIntegrator),
 }
 
 gen_nested_enum_config!(IntegratorConfig for Integrator, {
     Sampling : SamplingIntegratorConfig,
-    Mlt : MltIntegratorConfig
+    Pssmlt : PssmltIntegratorConfig,
 });
+
+#[enum_dispatch]
+pub trait IntegratorInterface {
+    /// The entry point to any algorithm that renders an image
+    fn render(
+        &self,
+        render_job: &RenderJob,
+        progress_sender: Option<&Sender<ProgressData>>,
+    ) -> Result<RenderSuccess, RenderError>;
+}
 
 impl Default for IntegratorConfig {
     fn default() -> Self {
@@ -32,7 +46,7 @@ impl Configurable for IntegratorConfig {
     fn id(&self) -> TnkiConfigId {
         match &self {
             IntegratorConfig::Sampling(config) => config.id(),
-            IntegratorConfig::Mlt(config) => config.id(),
+            IntegratorConfig::Pssmlt(config) => config.id(),
         }
     }
 }
@@ -147,7 +161,7 @@ mod gui {
                                 }
                             });
                     }
-                    IntegratorConfig::Mlt(MltIntegratorConfig::Pssmlt(config)) => {
+                    IntegratorConfig::Pssmlt(config) => {
                         integrator_initial_type = IntegratorType::Pssmlt;
                         egui::CollapsingHeader::new("Primary Sample Space Metropolis")
                             .default_open(true)
@@ -155,9 +169,7 @@ mod gui {
                             .show(ui, |ui| {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
                                     new_config_tuple = Some((
-                                        IntegratorConfig::Mlt(MltIntegratorConfig::Pssmlt(
-                                            config.clone(),
-                                        )),
+                                        IntegratorConfig::Pssmlt(config.clone()),
                                         config.id(),
                                     ));
                                 }
@@ -230,9 +242,9 @@ mod gui {
                         IntegratorType::Normals => IntegratorConfig::Sampling(
                             SamplingIntegratorConfig::Normals(NormalsIntegratorConfig::default()),
                         ),
-                        IntegratorType::Pssmlt => IntegratorConfig::Mlt(
-                            MltIntegratorConfig::Pssmlt(PssmltIntegratorConfig::default()),
-                        ),
+                        IntegratorType::Pssmlt => {
+                            IntegratorConfig::Pssmlt(PssmltIntegratorConfig::default())
+                        }
                     };
                     new_config_tuple = Some((new_default_integrator.clone(), self.id()));
                     *self = new_default_integrator;

@@ -1,8 +1,6 @@
 pub mod independent;
-pub mod metropolis;
 
 pub use self::independent::*;
-pub use self::metropolis::*;
 
 use crate::{
     base::{
@@ -11,6 +9,7 @@ use crate::{
         Float,
     },
     gen_enum_config,
+    integrators::pssmlt::PssmltSampler,
 };
 use std::{fmt::Debug, ops::Range};
 
@@ -19,12 +18,11 @@ use std::{fmt::Debug, ops::Range};
 #[derive(Clone, Debug)]
 pub enum Sampler {
     Independent(IndependentSampler),
-    Metropolis(MetropolisSampler),
+    Pssmlt(PssmltSampler),
 }
 
 gen_enum_config!(SamplerConfig for Sampler, {
     Independent as "independent" : IndependentSamplerConfig,
-    Metropolis as "metropolis" : MetropolisSamplerConfig,
 });
 
 #[enum_dispatch]
@@ -58,7 +56,6 @@ impl Configurable for SamplerConfig {
     fn id(&self) -> TnkiConfigId {
         match &self {
             SamplerConfig::Independent(config) => config.id(),
-            SamplerConfig::Metropolis(config) => config.id(),
         }
     }
 }
@@ -102,20 +99,6 @@ mod gui {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
                                     new_config_tuple = Some((
                                         SamplerConfig::Independent(config.clone()),
-                                        config.id(),
-                                    ));
-                                }
-                            });
-                    }
-                    SamplerConfig::Metropolis(config) => {
-                        _sampler_initial_type = SamplerType::Independent;
-                        egui::CollapsingHeader::new("Metropolis Sampler")
-                            .default_open(true)
-                            .id_source(config.id())
-                            .show(ui, |ui| {
-                                if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        SamplerConfig::Metropolis(config.clone()),
                                         config.id(),
                                     ));
                                 }

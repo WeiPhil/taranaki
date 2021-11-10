@@ -33,7 +33,6 @@ pub mod lighthierarchy;
 pub mod measured;
 pub mod mediums;
 pub mod phases;
-pub mod renderer;
 pub mod renderjob;
 pub mod samplers;
 pub mod scene;

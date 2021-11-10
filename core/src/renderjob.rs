@@ -4,15 +4,16 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
+    thread::ThreadId,
     time::{Duration, Instant},
 };
 
 use crossbeam_channel::{unbounded, Receiver, Sender};
 
 use crate::{
-    base::{bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
+    base::{bbox::Bbox2i, bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
     film::{Film, PreviewModeConfig, BLOCK_SIZE},
-    renderer::ProgressData,
+    integrators::IntegratorInterface,
     samplers::SamplerInterface,
     scene::{Scene, SceneConfig, SceneEdit},
     sceneparser::SceneParser,
@@ -35,6 +36,18 @@ pub struct RenderJob {
     should_stop: Arc<AtomicBool>,
     /// An optional configuration when using the preview mode
     preview_mode_config: Option<PreviewModeConfig>,
+}
+
+/// The result of a successfull render
+pub struct RenderSuccess;
+/// The result of an incomplete render
+pub enum RenderError {
+    Interrupted,
+}
+
+pub enum ProgressData {
+    StartBlock((Bbox2i, ThreadId)),
+    EndBlock((usize, ThreadId)),
 }
 
 impl RenderJob {
@@ -109,6 +122,16 @@ impl RenderJob {
             should_stop: Arc::new(AtomicBool::new(false)),
             preview_mode_config: None,
         }
+    }
+
+    /// Entry point for any render with an optional argument in case the render is diplayed in the gui
+    pub fn render(
+        &self,
+        progress_sender: Option<Sender<ProgressData>>,
+    ) -> Result<RenderSuccess, RenderError> {
+        self.scene()
+            .integrator
+            .render(&self, progress_sender.as_ref())
     }
 
     pub fn preview_mode(&self) -> bool {

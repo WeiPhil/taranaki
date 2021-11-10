@@ -12,22 +12,22 @@ lazy_static! {
     });
 }
 
-pub struct PathManager;
+pub struct FileManager;
 
 #[derive(Debug)]
-pub enum PathManagerError {
+pub enum FileManagerError {
     FilenameNotInPath(PathBuf),
 }
 
-impl Display for PathManagerError {
+impl Display for FileManagerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }
 }
 
-impl Error for PathManagerError {}
+impl Error for FileManagerError {}
 
-impl PathManager {
+impl FileManager {
     pub fn add_path<P: Into<PathBuf>>(path: P) {
         let path = path.into();
         assert!(
@@ -52,7 +52,7 @@ impl PathManager {
         }
     }
 
-    pub fn resolve<P: Into<PathBuf>>(filename: P) -> Result<PathBuf, PathManagerError> {
+    pub fn resolve<P: Into<PathBuf>>(filename: P) -> Result<PathBuf, FileManagerError> {
         let filename = filename.into();
         if filename.is_relative() {
             for mut path in PATHS.read().iter().cloned() {
@@ -61,7 +61,7 @@ impl PathManager {
                     return Ok(path);
                 }
             }
-            Err(PathManagerError::FilenameNotInPath(filename))
+            Err(FileManagerError::FilenameNotInPath(filename))
         } else {
             Ok(filename)
         }
@@ -74,8 +74,8 @@ impl PathManager {
 
 #[test]
 fn add_path_and_check_if_file_exists() {
-    PathManager::add_path(std::env::current_dir().unwrap());
-    PathManager::add_path(std::env::current_exe().unwrap().parent().unwrap());
+    FileManager::add_path(std::env::current_dir().unwrap());
+    FileManager::add_path(std::env::current_exe().unwrap().parent().unwrap());
 
-    assert!(PathManager::exists("./src/base/pathmanager.rs"));
+    assert!(FileManager::exists("./src/base/pathmanager.rs"));
 }

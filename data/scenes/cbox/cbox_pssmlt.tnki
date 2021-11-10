@@ -1,0 +1,316 @@
+name = 'Simple Cornell Box'
+emitter = []
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/walls.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/light.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[shape.emitter]
+type = 'area'
+
+[shape.emitter.radiance]
+type = 'constant'
+
+[shape.emitter.radiance.value]
+type = 'illuminant'
+rgb = [
+    40.0,
+    40.0,
+    40.0,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/sphere1.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.09609715,
+    0.18576969,
+    0.36946875,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/sphere2.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.5,
+    0.5,
+    0.5,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/leftwall.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.63,
+    0.065,
+    0.05,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/rightwall.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.161,
+    0.133,
+    0.427,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[sampler]
+type = 'independent'
+seed = 0
+sample_count = 100
+samples_per_progression = 1
+
+[integrator]
+type = 'pssmlt'
+max_depth = -1
+num_bootstrap_samples = 100000
+num_chains = 1000
+mutations_per_pixel = 10
+large_step_probability = 0.3
+sigma = 0.01
+
+[integrator.nested_integrator]
+type = 'path'
+max_depth = 3
+rr_start_depth = -1
+
+[sensor]
+type = 'perspective'
+fov = 27.7856
+
+[sensor.film]
+width = 800
+height = 600
+output_format = 'auto'
+
+[sensor.film.filter]
+type = 'gaussian'
+radius = 2.0
+std_dev = 0.5
+
+[[sensor.to_world]]
+type = 'scaling'
+scale = [
+    -1.0,
+    1.0,
+    1.0,
+]
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    0.0,
+    0.919769,
+    5.41159,
+]
+target = [
+    0.0,
+    0.893051,
+    4.41198,
+]
+up = [
+    0.0,
+    1.0,
+    0.0,
+]

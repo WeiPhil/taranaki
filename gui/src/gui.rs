@@ -3,8 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f32;
-use taranaki_core::renderer::ProgressData;
-use taranaki_core::renderer::{self, RenderError, RenderSuccess};
+use taranaki_core::renderjob::{ProgressData, RenderError, RenderSuccess};
 use taranaki_core::scene::SceneConfig;
 
 use glium::glutin::event_loop::EventLoopProxy;
@@ -283,7 +282,7 @@ impl Gui {
                                         self.executor.spawn_ok(async move {
                                             info!("Rendering... ");
                                             render_job.set_should_stop(false);
-                                            match renderer::render(render_job, Some(sender)) {
+                                            match render_job.render( Some(sender)) {
                                                 Ok(RenderSuccess) => {
                                                     event_loop_proxy
                                                         .send_event(TnkiEvent::RenderJobEnd(true))

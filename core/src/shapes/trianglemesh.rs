@@ -2,8 +2,8 @@ use crate::{
     base::{
         bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
+        filemanager::FileManager,
         frame::Frame,
-        pathmanager::PathManager,
         pmf::Pmf,
         ray::RAY_EPSILON,
         ray::{Ray, ShadowRay},
@@ -104,13 +104,13 @@ impl TriangleMesh {
         let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 
-        if !PathManager::exists(&config.filename) {
+        if !FileManager::exists(&config.filename) {
             panic!(
                 "The specified mesh file doesn't exist on disk : {}",
                 config.filename.display()
             );
         }
-        let filename = PathManager::resolve(config.filename).unwrap();
+        let filename = FileManager::resolve(config.filename).unwrap();
 
         let mut triangle_mesh_file = BufReader::new(File::open(filename.as_path()).unwrap());
 
@@ -921,7 +921,7 @@ mod gui {
                         let mut filename_str = self.filename.display().to_string();
                         let response = ui.text_edit_singleline(&mut filename_str);
                         self.filename = std::path::PathBuf::from(filename_str);
-                        let filename_exists = PathManager::exists(&self.filename);
+                        let filename_exists = FileManager::exists(&self.filename);
                         if response.lost_focus() && filename_exists {
                             update_parent = true
                         } else if !filename_exists {
