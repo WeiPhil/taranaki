@@ -746,7 +746,7 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
         sampler: &'sampler Sampler,
         preview_mode_config: Option<PreviewModeConfig>,
     ) -> FilmBlockGenerator<'sampler> {
-        let spp = sampler.sample_count();
+        let spp = sampler.samples_per_pixel();
         let samples_per_progression = sampler.samples_per_progression();
 
         let sampling_bounds = film.sampling_bounds().clone();
@@ -841,7 +841,7 @@ impl<'sampler> Iterator for FilmBlockGenerator<'sampler> {
             let samples_per_progression = self.sampler.samples_per_progression();
             // Make sure we don't exceed the maximum number of samples specified for the last iteration
             let block_samples = if mut_data.num_rounds_left == 1 {
-                let spp = self.sampler.sample_count();
+                let spp = self.sampler.samples_per_pixel();
                 if spp % samples_per_progression != 0 {
                     spp - spp / samples_per_progression * samples_per_progression
                 } else {
@@ -891,7 +891,7 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
                 let samples_per_progression = self.sampler.samples_per_progression();
                 // Make sure we don't exceed the maximum number of samples specified for the last iteration
                 let mut block_samples = if mut_data.num_rounds_left == 1 {
-                    let spp = self.sampler.sample_count();
+                    let spp = self.sampler.samples_per_pixel();
                     if spp % samples_per_progression != 0 {
                         spp - spp / samples_per_progression * samples_per_progression
                     } else {

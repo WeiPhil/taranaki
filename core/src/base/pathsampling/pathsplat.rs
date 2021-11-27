@@ -6,7 +6,7 @@ use crate::base::{
 
 /// Contains a path contribution from a sampling strategy and the screen-space coordinate it corresponds to.
 /// The contribution is assumed to be in the XYZ color space already.
-pub struct PathSplat(Point2f, Color3f);
+pub type PathSplat = (Point2f, Color3f);
 
 /// A structure holding a vector of image-space path contributions
 pub struct PathSplatVec {

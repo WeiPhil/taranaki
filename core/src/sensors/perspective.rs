@@ -91,7 +91,8 @@ impl Perspective {
 impl SensorInterface for Perspective {
     /// Samples a ray for a sample position on the normalized image plane
     #[allow(unused_variables)]
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum) {
+    fn sample_ray(&self, pixel_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum) {
+        let sample_pos = pixel_pos.coords.component_mul(&self.film.inv_resolution);
         let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
 
         // Create a new ray at passing through the near_p point on the plane

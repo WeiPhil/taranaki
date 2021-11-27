@@ -3,7 +3,7 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 256
+samples_per_pixel = 256
 
 [integrator]
 type = "pathbsdf"
@@ -12,15 +12,31 @@ max_depth = -1
 [sensor]
 type = "perspective"
 to_world = [
-  { type = "scaling", scale = [-1, 1, 1] },
-  { type = "lookat", origin = [0, 0.919769, 5.41159], target = [0, 0.893051, 4.41198], up = [0.0, 1.0, 0.0] },
+  { type = "scaling", scale = [
+    -1,
+    1,
+    1,
+  ] },
+  { type = "lookat", origin = [
+    0,
+    0.919769,
+    5.41159,
+  ], target = [
+    0,
+    0.893051,
+    4.41198,
+  ], up = [
+    0.0,
+    1.0,
+    0.0,
+  ] },
 ]
 fov = 27.7856
 
-  [sensor.film]
-  width = 400
-  height = 300
-  # [sensor.film.crop_region]                                                                                                                                                                                                                                                                                                                                                  
+[sensor.film]
+width = 400
+height = 300
+# [sensor.film.crop_region]                                                                                                                                                                                                                                                                                                                                                  
 # min = [150, 340]                                                                                                                                                                                                                                                                                                                                                  
 # max = [360, 560]                                                                                                                                                                                                                                                                                                                                  
 #  middle of the scene                                                                                                                                                                                                                                                                                                                      
@@ -31,8 +47,8 @@ fov = 27.7856
 [[shape]]
 type = "obj"
 filename = "meshes/walls.obj"
-  [shape.bsdf]
-  type = "diffuse"
+[shape.bsdf]
+type = "diffuse"
 
 
 [[shape]]
@@ -44,47 +60,55 @@ to_world = [
   { type = "translation", translate = [0.8, 2.5, 0] },
   { type = "scaling", scale = 0.5 },
 ]
-  [shape.bsdf]
-  type = "doublesided"
-  bsdf_back = { type = "conductor", albedo = [0.1, 0.2, 0.3] }
-  bsdf = { type = "conductor", albedo = [0.1, 0.2, 0.3] }
+[shape.bsdf]
+type = "doublesided"
+bsdf_back = { type = "conductor", albedo = [0.1, 0.2, 0.3] }
+bsdf = { type = "conductor", albedo = [0.1, 0.2, 0.3] }
 
 
 [[shape]]
 type = "obj"
 filename = "meshes/light.obj"
-  # to_world = [{ type = "translation", translate = [0, -0.3, 0] }]
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = [0.0, 0.0, 0.0]
+# to_world = [{ type = "translation", translate = [0, -0.3, 0] }]
+[shape.bsdf]
+type = "diffuse"
+albedo = [0.0, 0.0, 0.0]
 
-  [shape.emitter]
-  type = "area"
-  radiance = [40, 40, 40]
+[shape.emitter]
+type = "area"
+radiance = [40, 40, 40]
 
 [[shape]]
 # type = "obj"
 # filename = "meshes/sphere1.obj"
 type = "sphere"
 to_world = [
-  { type = "scaling", scale = [0.326, 0.326, 0.326] },
-  { type = "translation", translate = [0.0, 0.33, -0.279538] },
+  { type = "scaling", scale = [
+    0.326,
+    0.326,
+    0.326,
+  ] },
+  { type = "translation", translate = [
+    0.0,
+    0.33,
+    -0.279538,
+  ] },
 ]
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = [0.5, 0.2, 0.2]
+[shape.bsdf]
+type = "diffuse"
+albedo = [0.5, 0.2, 0.2]
 
 [[shape]]
 type = "obj"
 filename = "meshes/leftwall.obj"
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = [0.630, 0.065, 0.05]
+[shape.bsdf]
+type = "diffuse"
+albedo = [0.630, 0.065, 0.05]
 
 
 [[shape]]
 type = "obj"
 filename = "meshes/rightwall.obj"
-  [shape.bsdf]
-  albedo = [0.161, 0.133, 0.427]
-  type = "diffuse"
+[shape.bsdf]
+albedo = [0.161, 0.133, 0.427]
+type = "diffuse"

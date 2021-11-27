@@ -36,13 +36,16 @@ pub trait SamplerInterface {
     /// Samples a random index in the specified range
     fn in_range(&mut self, range: Range<usize>) -> usize;
 
+    /// Returns the seed used by the underlying random number generator
+    fn seed(&self) -> u64;
+
     /// Returns the configured number of samples per pixels
-    fn sample_count(&self) -> usize;
+    fn samples_per_pixel(&self) -> usize;
 
     /// Sets the samples per pixel to the specified value
-    fn set_sample_count(&mut self, spp: usize);
+    fn set_samples_per_pixel(&mut self, spp: usize);
 
-    /// Returns the configured samples per pixel
+    /// Returns the configured samples per pixel per progression
     fn samples_per_progression(&self) -> usize;
 
     /// Sets the samples per pixel to the specified value

@@ -3,7 +3,7 @@ name = "Simple Cornell Box"
 
 [sampler]
 type = "independent"
-sample_count = 32
+samples_per_pixel = 32
 
 [integrator]
 type = "path"
@@ -12,8 +12,24 @@ type = "path"
 [sensor]
 type = "perspective"
 to_world = [
-  { type = "scaling", scale = [1, 1, 1] },
-  { type = "lookat", origin = [0, 0.919769, 5.41159], target = [0, 0.893051, 4.41198], up = [0.0, 1.0, 0.0] },
+  { type = "scaling", scale = [
+    1,
+    1,
+    1,
+  ] },
+  { type = "lookat", origin = [
+    0,
+    0.919769,
+    5.41159,
+  ], target = [
+    0,
+    0.893051,
+    4.41198,
+  ], up = [
+    0.0,
+    1.0,
+    0.0,
+  ] },
 ]
 fov = 27.7856
 
@@ -26,7 +42,16 @@ type = "obj"
 filename = "meshes/walls.obj"
 [shape.bsdf]
 type = "diffuse"
-albedo = { type = "checkerboard", color0 = [0.2, 0.4, 0.8], transform = [{ type = "scaling", scale = [5, 5] }] }
+albedo = { type = "checkerboard", color0 = [
+  0.2,
+  0.4,
+  0.8,
+], transform = [
+  { type = "scaling", scale = [
+    5,
+    5,
+  ] },
+] }
 
 
 [[shape]]
@@ -44,20 +69,45 @@ radiance = [40, 40, 40]
 [[shape]]
 type = "sphere"
 to_world = [
-  { type = "scaling", scale = [0.4, 0.4, 0.4] },
-  { type = "translation", translate = [0.5, 0.4, 0.0] },
-  { type = "rotation", axis = [0, 1, 0], angle = 180 },
+  { type = "scaling", scale = [
+    0.4,
+    0.4,
+    0.4,
+  ] },
+  { type = "translation", translate = [
+    0.5,
+    0.4,
+    0.0,
+  ] },
+  { type = "rotation", axis = [
+    0,
+    1,
+    0,
+  ], angle = 180 },
 ]
 [shape.bsdf]
 type = "diffuse"
-albedo = { type = "bitmap", filename = "../../textures/grid.png", transform = [{ type = "scaling", scale = [1, 1] }] }
+albedo = { type = "bitmap", filename = "../../textures/grid.png", transform = [
+  { type = "scaling", scale = [
+    1,
+    1,
+  ] },
+] }
 
 [[shape]]
 type = "obj"
 filename = "../material/meshes/cube_uv.obj"
 to_world = [
-  { type = "scaling", scale = [0.3, 0.3, 0.3] },
-  { type = "translation", translate = [0.3, 0.3, 0.0] },
+  { type = "scaling", scale = [
+    0.3,
+    0.3,
+    0.3,
+  ] },
+  { type = "translation", translate = [
+    0.3,
+    0.3,
+    0.0,
+  ] },
 ]
 [shape.bsdf]
 type = "diffuse"
@@ -81,4 +131,6 @@ type = "diffuse"
 #   { type = "scaling", scale = [0.4, 0.4] },                                    
 #   { type = "rotation", angle = 45 },                                    
 # ] }
-albedo = { type = "bitmap", filename = "../../textures/solitude_night_2k.hdr", transform = [{ type = "rotation", angle = 90 }] }
+albedo = { type = "bitmap", filename = "../../textures/solitude_night_2k.hdr", transform = [
+  { type = "rotation", angle = 90 },
+] }

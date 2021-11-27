@@ -29,10 +29,7 @@ matrix = [
 
 [[emitter.uv_transform]]
 type = 'scaling'
-scale = [
-    1.0,
-    1.0,
-]
+scale = [1.0, 1.0]
 
 [[shape]]
 type = 'rectangle'
@@ -45,34 +42,19 @@ type = 'checkerboard'
 
 [shape.bsdf.albedo.color0]
 type = 'reflectance'
-rgb = [
-    0.725,
-    0.71,
-    0.68,
-]
+rgb = [0.725, 0.71, 0.68]
 
 [shape.bsdf.albedo.color1]
 type = 'reflectance'
-rgb = [
-    0.325,
-    0.31,
-    0.25,
-]
+rgb = [0.325, 0.31, 0.25]
 
 [[shape.bsdf.albedo.transform]]
 type = 'scaling'
-scale = [
-    10.0,
-    10.0,
-]
+scale = [10.0, 10.0]
 
 [[shape.to_world]]
 type = 'rotation'
-axis = [
-    1.0,
-    0.0,
-    0.0,
-]
+axis = [1.0, 0.0, 0.0]
 angle = -90.0
 
 [[shape.to_world]]
@@ -109,11 +91,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.2,
-    0.2,
-    0.2,
-]
+rgb = [0.2, 0.2, 0.2]
 
 [[shape.to_world]]
 type = 'raw'
@@ -237,7 +215,7 @@ matrix = [
 [sampler]
 type = 'independent'
 seed = 0
-sample_count = 1024
+samples_per_pixel = 1024
 samples_per_progression = 1
 
 [integrator]
@@ -261,18 +239,6 @@ std_dev = 0.5
 
 [[sensor.to_world]]
 type = 'lookat'
-origin = [
-    3.04068,
-    3.17153,
-    3.20454,
-]
-target = [
-    2.45723,
-    2.63277,
-    2.59682,
-]
-up = [
-    -0.373123,
-    0.842456,
-    -0.388647,
-]
+origin = [3.04068, 3.17153, 3.20454]
+target = [2.45723, 2.63277, 2.59682]
+up = [-0.373123, 0.842456, -0.388647]

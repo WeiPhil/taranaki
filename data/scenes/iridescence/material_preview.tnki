@@ -3,7 +3,7 @@ name = "Material Preview"
 
 [sampler]
 type = "independent"
-sample_count = 64
+samples_per_pixel = 64
 samples_per_progression = 64
 
 [integrator]

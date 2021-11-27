@@ -146,7 +146,7 @@ matrix = [
 [sampler]
 type = 'independent'
 seed = 0
-sample_count = 64
+samples_per_pixel = 64
 samples_per_progression = 64
 
 [integrator]

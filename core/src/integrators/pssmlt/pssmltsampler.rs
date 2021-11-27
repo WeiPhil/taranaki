@@ -41,10 +41,8 @@ impl PrimarySample {
 pub struct PssmltSampler {
     rng: Pcg32,
     seed: u64,
-    mutation_per_pixel: usize,
     sigma: Float,
     large_step_prob: Float,
-    stream_count: usize,
     // An infinite dimensional space of random numbers X in [0,1)^inf
     primary_sample_space: Vec<PrimarySample>,
     /// A running counter of the current Metropolis-Hastings iteration index.
@@ -54,16 +52,13 @@ pub struct PssmltSampler {
     /// Index of the last iteration where a successful large step took place.
     last_large_step_iter: Int,
     last_modif_iter: Int,
-    stream_idx: usize,
     sample_idx: usize,
 }
 
 gen_struct_config!(PssmltSamplerConfig for PssmltSampler, {
     seed: u64 where "default_seed" = 0,
-    mutation_per_pixel: usize where "default_mutation_per_pixel" = 100,
     sigma : Float where "default_sigma" = 0.1,
     large_step_prob : Float where "default_large_step_prob" = 0.1,
-    stream_count: usize where "default_stream_count" = 1,
 });
 
 impl PssmltSampler {
@@ -72,28 +67,22 @@ impl PssmltSampler {
         PssmltSampler {
             rng: Pcg32::from(config.seed),
             seed: config.seed,
-            mutation_per_pixel: config.mutation_per_pixel,
             sigma: config.sigma,
             large_step_prob: config.large_step_prob,
-            stream_count: config.stream_count,
             primary_sample_space: Vec::new(),
             current_iter: 0,
             large_step: true,
             last_large_step_iter: 0,
             last_modif_iter: 0,
-            stream_idx: 0,
             sample_idx: 0,
         }
     }
 
-    pub fn start_iteration(&mut self) {
+    /// Resets the sampler for the next iteration
+    pub fn next_iteration(&mut self) {
+        self.sample_idx = 0;
         self.current_iter += 1;
         self.large_step = self.rng.gen::<Float>() < self.large_step_prob;
-    }
-
-    pub fn start_stream(&mut self, idx: usize) {
-        self.stream_idx = idx;
-        self.sample_idx = 0;
     }
 
     pub fn accept(&mut self) {
@@ -111,13 +100,7 @@ impl PssmltSampler {
         self.current_iter -= 1;
     }
 
-    fn get_next_index(&mut self) -> usize {
-        let next_index = self.stream_idx + self.stream_count * self.sample_idx;
-        self.sample_idx += 1;
-        next_index
-    }
-
-    fn ensure_ready(&mut self, idx: usize) {
+    fn primary_sample_at(&mut self, idx: usize) -> Float {
         // Enlarge the primary_samples vector if necessary and get the primary sample at the queried index
         // Reset the primary sample if a large step took place in the meantime
         // And apply any mutations since the last large step took place
@@ -153,40 +136,57 @@ impl PssmltSampler {
             }
         }
         primary_sample.last_modif_iter = self.current_iter;
+
+        primary_sample.value
     }
 }
 
 impl SamplerInterface for PssmltSampler {
     fn next(&mut self) -> Float {
-        // TODO : rename all index to dim
-        let index = self.get_next_index();
-        self.ensure_ready(index);
-        self.primary_sample_space[index].value
+        let next_sample = self.primary_sample_at(self.sample_idx);
+        self.sample_idx += 1;
+        next_sample
     }
 
     fn next_2d(&mut self) -> Vector2f {
-        Vector2f::new(self.next(), self.next())
+        // Ensure execution order
+        let sample_1 = self.next();
+        let sample_2 = self.next();
+        Vector2f::new(sample_1, sample_2)
     }
 
-    fn sample_count(&self) -> usize {
-        self.mutation_per_pixel
+    fn seed(&self) -> u64 {
+        self.seed
     }
 
-    fn set_sample_count(&mut self, mutation_per_pixel: usize) {
-        self.mutation_per_pixel = mutation_per_pixel;
+    fn samples_per_pixel(&self) -> usize {
+        unimplemented!(
+            "Use the scene sampler to control the (expected) ammount of mutations per pixel"
+        );
+    }
+
+    fn set_samples_per_pixel(&mut self, _: usize) {
+        unimplemented!(
+            "Use the scene sampler to control the (expected) ammount of mutations per pixel"
+        );
     }
 
     fn samples_per_progression(&self) -> usize {
-        todo!()
+        unimplemented!("The PSSMLT Sampler doesn't allow an arbitrary samples per progression");
     }
 
     /// Sets the samples per pixel to the specified value
-    fn set_samples_per_progression(&mut self, _samples_per_progression: usize) {
-        todo!()
+    fn set_samples_per_progression(&mut self, _: usize) {
+        unimplemented!("The PSSMLT Sampler doesn't allow an arbitrary samples per progression");
     }
 
     fn in_range(&mut self, range: Range<usize>) -> usize {
-        self.rng.in_range(range)
+        let sample =
+            range.start + (self.next() * (range.end - range.start) as Float).floor() as usize;
+
+        assert!(sample < range.end);
+        assert!(sample >= range.start);
+        sample
     }
 
     fn clone_with(&self, _seed: u64) -> Sampler {
@@ -218,18 +218,6 @@ mod gui {
 
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label("mutation per pixels");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.mutation_per_pixel)
-                                .clamp_range(1..=usize::MAX)
-                                .speed(1),
-                        ),
-                        &mut update_parent,
-                    )
-                });
-
-                ui.horizontal(|ui| {
                     ui.label("sigma (small step size)");
                     update_on_drag_or_lost_focus(
                         ui.add(egui::DragValue::new(&mut self.sigma).clamp_range(0.0..=1.0)),
@@ -243,14 +231,6 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.large_step_prob).clamp_range(0.0..=1.0),
                         ),
-                        &mut update_parent,
-                    )
-                });
-
-                ui.horizontal(|ui| {
-                    ui.label("stream count");
-                    update_on_drag_or_lost_focus(
-                        ui.add(egui::DragValue::new(&mut self.stream_count).clamp_range(1..=3)),
                         &mut update_parent,
                     )
                 });

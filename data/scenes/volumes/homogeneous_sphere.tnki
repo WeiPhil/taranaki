@@ -2,11 +2,7 @@ name = 'Empty Scene'
 
 [[shape]]
 type = 'sphere'
-center = [
-    0.0,
-    1.0,
-    0.0,
-]
+center = [0.0, 1.0, 0.0]
 radius = 1.0
 
 [shape.bsdf]
@@ -16,16 +12,8 @@ int_ior = 1.5046
 
 [shape.medium]
 type = 'homogeneous'
-mu_a = [
-    0.0,
-    0.0,
-    0.0,
-]
-mu_s = [
-    1.0,
-    1.0,
-    1.0,
-]
+mu_a = [0.0, 0.0, 0.0]
+mu_s = [1.0, 1.0, 1.0]
 
 [shape.medium.phase_function]
 type = 'isotropic'
@@ -41,31 +29,23 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.5,
-    0.5,
-    0.5,
-]
+rgb = [0.5, 0.5, 0.5]
 
 [[shape.to_world]]
 type = 'scaling'
-scale = [8.0,1.0,8.0]
+scale = [8.0, 1.0, 8.0]
 
 [[emitter]]
 type = 'constant'
 
 [emitter.intensity]
 type = 'illuminant'
-rgb = [
-    1.0,
-    1.0,
-    1.0,
-]
+rgb = [1.0, 1.0, 1.0]
 
 [sampler]
 type = 'independent'
 seed = 0
-sample_count = 128
+samples_per_pixel = 128
 samples_per_progression = 1
 
 [integrator]
@@ -89,18 +69,6 @@ std_dev = 0.5
 
 [[sensor.to_world]]
 type = 'lookat'
-origin = [
-    0.0,
-    5.0,
-    -5.0,
-]
-target = [
-    0.0,
-    0.0,
-    0.85,
-]
-up = [
-    0.0,
-    1.0,
-    0.0,
-]
+origin = [0.0, 5.0, -5.0]
+target = [0.0, 0.0, 0.85]
+up = [0.0, 1.0, 0.0]

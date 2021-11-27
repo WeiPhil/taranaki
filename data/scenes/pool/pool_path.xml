@@ -25,7 +25,7 @@
             <lookat target="-15.9616, 11.7558, -1.48863" origin="-16.7588, 12.3537, -1.57168" up="0.596265, 0.801439, 0.0465163" />
         </transform>
         <sampler type="independent">
-            <integer name="sample_count" value="$spp" />
+            <integer name="samples_per_pixel" value="$spp" />
         </sampler>
         <film type="hdrfilm">
             <integer name="height" value="1080" />

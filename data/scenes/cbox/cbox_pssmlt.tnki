@@ -14,11 +14,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.725,
-    0.71,
-    0.68,
-]
+rgb = [0.725, 0.71, 0.68]
 
 [[shape.to_world]]
 type = 'raw'
@@ -54,11 +50,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.0,
-    0.0,
-    0.0,
-]
+rgb = [0.0, 0.0, 0.0]
 
 [shape.emitter]
 type = 'area'
@@ -68,11 +60,7 @@ type = 'constant'
 
 [shape.emitter.radiance.value]
 type = 'illuminant'
-rgb = [
-    40.0,
-    40.0,
-    40.0,
-]
+rgb = [40.0, 40.0, 40.0]
 
 [[shape.to_world]]
 type = 'raw'
@@ -108,11 +96,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.09609715,
-    0.18576969,
-    0.36946875,
-]
+rgb = [0.09609715, 0.18576969, 0.36946875]
 
 [[shape.to_world]]
 type = 'raw'
@@ -148,11 +132,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.5,
-    0.5,
-    0.5,
-]
+rgb = [0.5, 0.5, 0.5]
 
 [[shape.to_world]]
 type = 'raw'
@@ -188,11 +168,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.63,
-    0.065,
-    0.05,
-]
+rgb = [0.63, 0.065, 0.05]
 
 [[shape.to_world]]
 type = 'raw'
@@ -228,11 +204,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.161,
-    0.133,
-    0.427,
-]
+rgb = [0.161, 0.133, 0.427]
 
 [[shape.to_world]]
 type = 'raw'
@@ -258,7 +230,7 @@ matrix = [
 [sampler]
 type = 'independent'
 seed = 0
-sample_count = 100
+samples_per_pixel = 100
 samples_per_progression = 1
 
 [integrator]
@@ -291,26 +263,10 @@ std_dev = 0.5
 
 [[sensor.to_world]]
 type = 'scaling'
-scale = [
-    -1.0,
-    1.0,
-    1.0,
-]
+scale = [-1.0, 1.0, 1.0]
 
 [[sensor.to_world]]
 type = 'lookat'
-origin = [
-    0.0,
-    0.919769,
-    5.41159,
-]
-target = [
-    0.0,
-    0.893051,
-    4.41198,
-]
-up = [
-    0.0,
-    1.0,
-    0.0,
-]
+origin = [0.0, 0.919769, 5.41159]
+target = [0.0, 0.893051, 4.41198]
+up = [0.0, 1.0, 0.0]

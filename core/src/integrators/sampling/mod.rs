@@ -13,7 +13,7 @@ use crate::{
         configparsing::{Configurable, TnkiConfigId},
         ray::Ray,
         spectrum::{Spectrum, Zero},
-        vector::{Point2f, Vector2f},
+        vector::Point2f,
         Float,
     },
     film::{FilmBlock, FilmBlockGenerator},
@@ -63,7 +63,6 @@ impl SamplingIntegrator {
         render_job: &RenderJob,
         mut film_block: FilmBlock<'film>,
         mut sampler: Sampler,
-        inv_res: Vector2f, // TODO:remove
         spp: usize,
         progress_sender: Option<&Sender<ProgressData>>,
     ) -> Result<FilmBlock<'film>, RenderError> {
@@ -75,17 +74,14 @@ impl SamplingIntegrator {
                 for _ in 0..spp {
                     let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
 
-                    let (mut ray, ray_weight) = scene.sensor.sample_ray(
-                        Point2f::from(pixel_pos.coords.component_mul(&inv_res)),
-                        &mut sampler,
-                    );
+                    let (mut ray, ray_weight) = scene.sensor.sample_ray(pixel_pos, &mut sampler);
 
                     #[cfg(feature = "spectral")]
                     if ray.wavelength_pdf[0].is_zero() {
                         continue;
                     }
 
-                    let radiance_estimate: Spectrum = self.sample(&mut ray, scene, &mut sampler);
+                    let radiance_estimate = self.sample(&mut ray, scene, &mut sampler);
 
                     #[cfg(feature = "spectral")]
                     {
@@ -128,8 +124,6 @@ impl IntegratorInterface for SamplingIntegrator {
         let scene = render_job.scene();
         let film = render_job.film();
 
-        let inv_res = film.inv_resolution;
-
         let mut film_block_generator =
             FilmBlockGenerator::new(film, &scene.sampler, render_job.preview_mode_config());
 
@@ -143,14 +137,8 @@ impl IntegratorInterface for SamplingIntegrator {
                 });
 
                 // Render a progression for a block
-                let rendered_block = self.render_block(
-                    render_job,
-                    film_block,
-                    sampler,
-                    inv_res,
-                    spp,
-                    progress_sender,
-                )?;
+                let rendered_block =
+                    self.render_block(render_job, film_block, sampler, spp, progress_sender)?;
 
                 scene.sensor.film().merge_film_block(rendered_block);
 

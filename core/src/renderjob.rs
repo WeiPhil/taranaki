@@ -67,7 +67,7 @@ impl RenderJob {
             .fold(1, |acc, val| {
                 acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
             })
-            * scene.sampler.sample_count() as UInt) as usize;
+            * scene.sampler.samples_per_pixel() as UInt) as usize;
 
         RenderJob {
             output_filename: output_filename.into(),
@@ -111,7 +111,7 @@ impl RenderJob {
             .fold(1, |acc, val| {
                 acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
             })
-            * scene.sampler.sample_count() as UInt) as usize;
+            * scene.sampler.samples_per_pixel() as UInt) as usize;
 
         RenderJob {
             output_filename: output_filename.into(),
@@ -194,7 +194,8 @@ impl RenderJob {
             .fold(1, |acc, val| {
                 acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
             })
-            * self.scene.sampler.sample_count() as UInt) as usize;
+            * self.scene.sampler.samples_per_pixel() as UInt)
+            as usize;
     }
 
     /// Sets the image output filename for the current render job

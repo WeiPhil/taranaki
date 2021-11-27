@@ -3,7 +3,7 @@ name = "Material Preview"
 
 [sampler]
 type = "independent"
-sample_count = 64
+samples_per_pixel = 64
 samples_per_progression = 64
 
 [integrator]
@@ -29,9 +29,9 @@ to_world = [
   ] },
 ]
 
-  [sensor.film]
-  width = 960
-  height = 540
+[sensor.film]
+width = 960
+height = 540
 
 [[shape]]
 type = "rectangle"
@@ -44,22 +44,22 @@ to_world = [
     [-0.708772, 0, -0.732108, 1],
   ] },
 ]
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = { type = "checkerboard", color1 = [
-    0.325,
-    0.31,
-    0.25,
-  ], color0 = [
-    0.725,
-    0.71,
-    0.68,
-  ], transform = [
-    { type = "scaling", scale = [
-      10,
-      10,
-    ] },
-  ] }
+[shape.bsdf]
+type = "diffuse"
+albedo = { type = "checkerboard", color1 = [
+  0.325,
+  0.31,
+  0.25,
+], color0 = [
+  0.725,
+  0.71,
+  0.68,
+], transform = [
+  { type = "scaling", scale = [
+    10,
+    10,
+  ] },
+] }
 
 [[shape]]
 type = "obj"
@@ -72,9 +72,9 @@ to_world = [
     [0.110507, 0.494301, 0.126194, 1],
   ] },
 ]
-  [shape.bsdf]
-  type = "diffuse"
-  albedo = [0.2, 0.2, 0.2]
+[shape.bsdf]
+type = "diffuse"
+albedo = [0.2, 0.2, 0.2]
 
 [[shape]]
 type = "obj"
@@ -88,10 +88,10 @@ to_world = [
   ] },
 ]
 
-  [shape.bsdf]
-  type = "conductor" 
-  eta = [1.2,1.2,1.2]
-  kappa = [0.5,0.5,0.5]
+[shape.bsdf]
+type = "conductor"
+eta = [1.2, 1.2, 1.2]
+kappa = [0.5, 0.5, 0.5]
 
 [[shape]]
 type = "obj"
@@ -105,10 +105,10 @@ to_world = [
   ] },
 ]
 
-  [shape.bsdf]
-  type = "conductor" 
-  eta = [1.2,1.2,1.2]
-  kappa = [0.5,0.5,0.5]
+[shape.bsdf]
+type = "conductor"
+eta = [1.2, 1.2, 1.2]
+kappa = [0.5, 0.5, 0.5]
 
 
 [[emitter]]

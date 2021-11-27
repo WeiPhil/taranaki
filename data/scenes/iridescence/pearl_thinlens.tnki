@@ -29,27 +29,17 @@ matrix = [
 
 [[emitter.uv_transform]]
 type = 'scaling'
-scale = [
-    1.0,
-    1.0,
-]
+scale = [1.0, 1.0]
 
 [[shape]]
 type = 'sphere'
-center = [
-    0.0,
-    0.2,
-    0.0,
-]
+center = [0.0, 0.2, 0.0]
 radius = 0.5
 
 [shape.bsdf]
 type = 'roughmultiiridescentdielectric'
 distribution = 'ggx'
-alpha = [
-    0.1,
-    0.05,
-]
+alpha = [0.1, 0.05]
 
 [[shape.bsdf.layers]]
 eta = 1.0
@@ -96,42 +86,27 @@ type = 'constant'
 
 [shape.medium.mu_a.value]
 type = 'reflectance'
-rgb = [
-    2.0,
-    3.0,
-    5.0,
-]
+rgb = [2.0, 3.0, 5.0]
 
 [shape.medium.mu_s]
 type = 'constant'
 
 [shape.medium.mu_s.value]
 type = 'reflectance'
-rgb = [
-    50.0,
-    40.0,
-    50.0,
-]
+rgb = [50.0, 40.0, 50.0]
 
 [shape.medium.phase_function]
 type = 'isotropic'
 
 [[shape]]
 type = 'sphere'
-center = [
-    -2.11,
-    0.0,
-    -0.55,
-]
+center = [-2.11, 0.0, -0.55]
 radius = 0.3
 
 [shape.bsdf]
 type = 'roughmultiiridescentdielectric'
 distribution = 'ggx'
-alpha = [
-    0.1,
-    0.05,
-]
+alpha = [0.1, 0.05]
 
 [[shape.bsdf.layers]]
 eta = 1.0
@@ -178,42 +153,27 @@ type = 'constant'
 
 [shape.medium.mu_a.value]
 type = 'reflectance'
-rgb = [
-    2.0,
-    3.0,
-    5.0,
-]
+rgb = [2.0, 3.0, 5.0]
 
 [shape.medium.mu_s]
 type = 'constant'
 
 [shape.medium.mu_s.value]
 type = 'reflectance'
-rgb = [
-    50.0,
-    40.0,
-    50.0,
-]
+rgb = [50.0, 40.0, 50.0]
 
 [shape.medium.phase_function]
 type = 'isotropic'
 
 [[shape]]
 type = 'sphere'
-center = [
-    -0.14,
-    0.09,
-    -2.21,
-]
+center = [-0.14, 0.09, -2.21]
 radius = 0.4
 
 [shape.bsdf]
 type = 'roughmultiiridescentdielectric'
 distribution = 'ggx'
-alpha = [
-    0.1,
-    0.05,
-]
+alpha = [0.1, 0.05]
 
 [[shape.bsdf.layers]]
 eta = 1.0
@@ -260,22 +220,14 @@ type = 'constant'
 
 [shape.medium.mu_a.value]
 type = 'reflectance'
-rgb = [
-    2.0,
-    3.0,
-    5.0,
-]
+rgb = [2.0, 3.0, 5.0]
 
 [shape.medium.mu_s]
 type = 'constant'
 
 [shape.medium.mu_s.value]
 type = 'reflectance'
-rgb = [
-    50.0,
-    40.0,
-    50.0,
-]
+rgb = [50.0, 40.0, 50.0]
 
 [shape.medium.phase_function]
 type = 'isotropic'
@@ -291,11 +243,7 @@ type = 'constant'
 
 [shape.bsdf.albedo.value]
 type = 'reflectance'
-rgb = [
-    0.41721216,
-    0.314091,
-    0.104036756,
-]
+rgb = [0.41721216, 0.314091, 0.104036756]
 
 [[shape.to_world]]
 type = 'raw'
@@ -321,7 +269,7 @@ matrix = [
 [sampler]
 type = 'independent'
 seed = 0
-sample_count = 10000
+samples_per_pixel = 10000
 samples_per_progression = 1000
 
 [integrator]
@@ -349,18 +297,6 @@ std_dev = 0.5
 
 [[sensor.to_world]]
 type = 'lookat'
-origin = [
-    3.09,
-    2.65,
-    4.05,
-]
-target = [
-    0.0,
-    0.21,
-    0.0,
-]
-up = [
-    0.0,
-    1.0,
-    0.0,
-]
+origin = [3.09, 2.65, 4.05]
+target = [0.0, 0.21, 0.0]
+up = [0.0, 1.0, 0.0]

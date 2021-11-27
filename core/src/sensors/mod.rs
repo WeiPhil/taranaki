@@ -25,7 +25,7 @@ gen_enum_config!(SensorConfig for Sensor, {
 #[enum_dispatch]
 pub trait SensorInterface {
     /// Samples a ray from the sensor
-    fn sample_ray(&self, sample_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum);
+    fn sample_ray(&self, pixel_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum);
 
     /// Returns an reference to the sensor's film
     fn film(&self) -> &Film;

@@ -77,5 +77,5 @@ fn add_path_and_check_if_file_exists() {
     FileManager::add_path(std::env::current_dir().unwrap());
     FileManager::add_path(std::env::current_exe().unwrap().parent().unwrap());
 
-    assert!(FileManager::exists("./src/base/pathmanager.rs"));
+    assert!(FileManager::exists("./src/base/filemanager.rs"));
 }

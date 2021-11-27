@@ -24,16 +24,16 @@ mod directlight {
         let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
-            let sample_count = 10000;
+            let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
                 Integrator::Sampling(integrator) => integrator,
-                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
             };
 
             let mut ttest = TTest::new(0.05);
-            for _ in 0..sample_count {
+            for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
                 let (mut ray, _) = scene
@@ -65,16 +65,16 @@ mod directlight {
         let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
-            let sample_count = 10000;
+            let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
                 Integrator::Sampling(integrator) => integrator,
-                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
             };
 
             let mut ttest = TTest::new(0.05);
-            for _ in 0..sample_count {
+            for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
                 let (mut ray, _) = scene
@@ -106,16 +106,16 @@ mod directlight {
         let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
-            let sample_count = 10000;
+            let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
                 Integrator::Sampling(integrator) => integrator,
-                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
             };
 
             let mut ttest = TTest::new(0.05);
-            for _ in 0..sample_count {
+            for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
                 let (mut ray, _) = scene
@@ -147,16 +147,16 @@ mod directlight {
         let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
-            let sample_count = 10000;
+            let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
                 Integrator::Sampling(integrator) => integrator,
-                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
             };
 
             let mut ttest = TTest::new(0.05);
-            for _ in 0..sample_count {
+            for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
                 let (mut ray, _) = scene
@@ -188,16 +188,16 @@ mod directlight {
         let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
-            let sample_count = 10000;
+            let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
                 Integrator::Sampling(integrator) => integrator,
-                Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
             };
 
             let mut ttest = TTest::new(0.05);
-            for _ in 0..sample_count {
+            for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
                 let (mut ray, _) = scene

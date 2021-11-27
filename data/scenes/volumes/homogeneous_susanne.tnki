@@ -11,50 +11,50 @@ fov = 30.0
 aperture = 0.005
 focus_dist = 1.0
 
-    [sensor.film]
-    width = 512
-    height = 512
+[sensor.film]
+width = 512
+height = 512
 
-    [[sensor.to_world]]
-    type = 'lookat'
-    origin = [0.0, 2.03, -5.03]
-    target = [0.0, 0.83, 0.0]
-    up = [0.0, 1.0, 0.0]
+[[sensor.to_world]]
+type = 'lookat'
+origin = [0.0, 2.03, -5.03]
+target = [0.0, 0.83, 0.0]
+up = [0.0, 1.0, 0.0]
 
 [sampler]
 type = 'independent'
-sample_count = 1024
+samples_per_pixel = 1024
 samples_per_progression = 4
 
 [[shape]]
 type = 'rectangle'
 bsdf = { type = 'diffuse', albedo = [0.075, 0.075, 0.075] }
 
-    [[shape.to_world]]
-    type = 'scaling'
-    scale = [8.0, 1.0, 8.0]
+[[shape.to_world]]
+type = 'scaling'
+scale = [8.0, 1.0, 8.0]
 
 [[shape]]
 type = 'obj'
 filename = '../../meshes/susanne.obj'
 
-    [shape.bsdf]
-    type = 'roughdielectric'
-    alpha = [0.1, 0.1]
-    ext_ior = 1.000277
-    int_ior = 1.5046
-    distribution = 'ggx'
+[shape.bsdf]
+type = 'roughdielectric'
+alpha = [0.1, 0.1]
+ext_ior = 1.000277
+int_ior = 1.5046
+distribution = 'ggx'
 
-    [[shape.to_world]]
-    type = 'rotation'
-    axis = [0.0, 1.0, 0.0]
-    angle = 180.0
+[[shape.to_world]]
+type = 'rotation'
+axis = [0.0, 1.0, 0.0]
+angle = 180.0
 
-    [shape.medium]
-    type = 'homogeneous'
-    mu_a = [2.41, 14.35, 20.23]
-    mu_s = [82.0, 72.71, 73.89]
-    phase_function = { type = 'isotropic' }
+[shape.medium]
+type = 'homogeneous'
+mu_a = [2.41, 14.35, 20.23]
+mu_s = [82.0, 72.71, 73.89]
+phase_function = { type = 'isotropic' }
 
 [[emitter]]
 type = 'environment'
@@ -62,6 +62,6 @@ format = 'illuminant_rgb'
 rescale = 1.0
 filename = '../../textures/ballroom_1k.hdr'
 
-    [[emitter.uv_transform]]
-    type = 'scaling'
-    scale = [1.0, 1.0]
+[[emitter.uv_transform]]
+type = 'scaling'
+scale = [1.0, 1.0]

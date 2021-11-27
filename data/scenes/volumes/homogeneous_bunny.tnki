@@ -5,28 +5,28 @@ type = 'obj'
 filename = '../../meshes/bunny.obj'
 geometric_normals = false
 
-    [shape.bsdf]
-    type = 'dielectric'
+[shape.bsdf]
+type = 'dielectric'
 
-    [shape.medium]
-    type = 'homogeneous'
-    mu_a = [0,0,0]
-    mu_s = [1,1,1]
+[shape.medium]
+type = 'homogeneous'
+mu_a = [0, 0, 0]
+mu_s = [1, 1, 1]
 
-    [[shape.to_world]]
-    type = 'translation'
-    translate = [0.0, -0.034, 0.0]
+[[shape.to_world]]
+type = 'translation'
+translate = [0.0, -0.034, 0.0]
 
 [[shape]]
 type = 'rectangle'
 
-    [shape.bsdf]
-    type = 'diffuse'
-    albedo = [1.0, 1.0, 1.0]
+[shape.bsdf]
+type = 'diffuse'
+albedo = [1.0, 1.0, 1.0]
 
-    [[shape.to_world]]
-    type = 'scaling'
-    scale = [8.0, 1.0, 8.00]
+[[shape.to_world]]
+type = 'scaling'
+scale = [8.0, 1.0, 8.00]
 
 [[emitter]]
 type = 'constant'
@@ -35,7 +35,7 @@ intensity = [1.0, 1.0, 1.0]
 [sampler]
 type = 'independent'
 seed = 0
-sample_count = 32
+samples_per_pixel = 32
 samples_per_progression = 1
 
 [integrator]
@@ -47,13 +47,13 @@ rr_start_depth = 5
 type = 'perspective'
 fov = 20.0
 
-    [sensor.film]
-    width = 512
-    height = 512
-    output_format = 'Auto'
+[sensor.film]
+width = 512
+height = 512
+output_format = 'Auto'
 
-    [[sensor.to_world]]
-    type = 'lookat'
-    origin = [0.0, 0.5, 1.0]
-    target = [0.0, 0.05, 0.0]
-    up = [0.0, 1.0, 0.0]
+[[sensor.to_world]]
+type = 'lookat'
+origin = [0.0, 0.5, 1.0]
+target = [0.0, 0.05, 0.0]
+up = [0.0, 1.0, 0.0]

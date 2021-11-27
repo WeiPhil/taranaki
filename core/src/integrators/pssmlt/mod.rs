@@ -1,5 +1,6 @@
 pub mod pssmltsampler;
 
+use na::ComplexField;
 pub use pssmltsampler::PssmltSampler;
 
 use std::sync::atomic::AtomicU64;
@@ -10,9 +11,11 @@ use rayon::prelude::*;
 use crate::{
     base::pmf::Pmf,
     base::Float,
-    base::{pathsampling::pathsplat::PathSplat, random::Pcg32, spectrum::Spectrum},
+    base::{
+        pathsampling::pathsplat::PathSplat, random::Pcg32, spectrum::Spectrum, vector::Point2f,
+    },
     base::{ray::Ray, vector::Vector2f, Int, UInt, UInt64},
-    film::FilmBlock,
+    film::{Film, FilmBlock},
     gen_struct_config,
     integrators::{
         pssmltsampler::PssmltSamplerConfig, IntegratorInterface, PathIntegratorConfig,
@@ -28,18 +31,16 @@ use crate::{
 pub struct PssmltIntegrator {
     nested_integrator: SamplingIntegrator,
     max_depth: Int,
-    num_bootstrap_samples: UInt,
-    num_chains: UInt,
-    mutations_per_pixel: UInt,
+    luminance_samples: UInt,
+    parallel_chains: UInt,
     large_step_probability: Float,
     sigma: Float,
 }
 
 gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
     max_depth : Int where "default_max_depth" = -1,
-    num_bootstrap_samples : UInt where "default_num_bootstrap_samples" = 100000,
-    num_chains : UInt where "default_num_chains" = 1000,
-    mutations_per_pixel : UInt where "default_mutations_per_pixel" = 4,
+    luminance_samples : UInt where "default_luminance_samples" = 100000,
+    parallel_chains : UInt where "default_parallel_chains" = 1000,
     large_step_probability : Float where "default_large_step_probability" = 0.3,
     sigma : Float where "default_sigma" = 0.01,
     nested_integrator: SamplingIntegratorConfig where "default_nested_integrator" = SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
@@ -50,19 +51,42 @@ impl PssmltIntegrator {
         PssmltIntegrator {
             nested_integrator: config.nested_integrator.into(),
             max_depth: config.max_depth,
-            num_bootstrap_samples: config.num_bootstrap_samples,
-            num_chains: config.num_chains,
-            mutations_per_pixel: config.mutations_per_pixel,
+            luminance_samples: config.luminance_samples,
+            parallel_chains: config.parallel_chains,
             large_step_probability: config.large_step_probability,
             sigma: config.sigma,
         }
     }
 
-    fn sample_path_splat(sampler: &mut Sampler) -> PathSplat {
-        todo!()
+    fn sample_path_splat(&self, scene: &Scene, sampler: &mut Sampler, film: &Film) -> PathSplat {
+        let min_xy = film.sampling_bounds().min.cast::<Float>();
+        let max_xy = film.sampling_bounds().max.cast::<Float>();
+
+        let sample_xy = sampler.next_2d();
+
+        let pixel_pos = Point2f::from(
+            (Vector2f::repeat(1.0) - sample_xy).component_mul(&min_xy.coords)
+                + sample_xy.component_mul(&max_xy.coords),
+        );
+
+        let (mut ray, ray_weight) = scene.sensor.sample_ray(pixel_pos, sampler);
+
+        let radiance_estimate = self.sample_nested(&mut ray, scene, sampler);
+
+        let xyz_radiance = {
+            #[cfg(feature = "spectral")]
+            {
+                (radiance_estimate * ray_weight).to_xyz(&ray.wavelengths)
+            }
+            #[cfg(feature = "rgb")]
+            {
+                (radiance_estimate * ray_weight).to_xyz()
+            }
+        };
+        (pixel_pos.into(), xyz_radiance)
     }
 
-    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample_nested(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         self.nested_integrator.sample(ray, scene, sampler)
     }
 }
@@ -75,224 +99,172 @@ impl IntegratorInterface for PssmltIntegrator {
     ) -> Result<RenderSuccess, RenderError> {
         let scene = render_job.scene();
         let film = render_job.film();
+        let samples_per_pixel = scene.sampler.samples_per_pixel();
+        let base_seed = scene.sampler.seed();
+        dbg!(base_seed);
 
-        let inv_res = film.inv_resolution;
-
-        let min_xy = film.sampling_bounds().min.cast::<Float>();
-        let max_xy = film.sampling_bounds().max.cast::<Float>();
-
-        let bootstrap_weights = (0..self.num_bootstrap_samples)
+        let luminance_values = (0..self.luminance_samples)
             .into_par_iter()
-            .map(|bootstrap_index| {
-                let mut bootstrap_sampler = Sampler::Pssmlt(
+            .map(|seed| {
+                let mut sampler = Sampler::Pssmlt(
                     PssmltSamplerConfig::new(
-                        bootstrap_index as u64,
-                        self.mutations_per_pixel as usize,
+                        base_seed + seed as u64,
                         self.sigma,
                         self.large_step_probability,
-                        1,
                     )
                     .into(),
                 );
 
-                let sample_xy = bootstrap_sampler.next_2d();
-
-                let pixel_pos = (Vector2f::repeat(1.0) - sample_xy).component_mul(&min_xy.coords)
-                    + sample_xy.component_mul(&max_xy.coords);
-
-                let (mut ray, ray_weight) = scene.sensor.sample_ray(
-                    pixel_pos.component_mul(&inv_res).into(),
-                    &mut bootstrap_sampler,
-                );
-
-                let radiance_estimate: Spectrum =
-                    self.sample(&mut ray, scene, &mut bootstrap_sampler);
-
-                #[cfg(feature = "spectral")]
-                {
-                    (radiance_estimate * ray_weight).to_xyz(&ray.wavelengths).y
-                }
-                #[cfg(feature = "rgb")]
-                {
-                    (radiance_estimate * ray_weight).to_xyz().y
-                }
+                let path_splat_luminance = self.sample_path_splat(scene, &mut sampler, film).1.y;
+                path_splat_luminance
             })
             .collect::<Vec<Float>>();
 
-        let mut bootstrap_dist = Pmf::new(self.num_bootstrap_samples as usize);
-        for weight in bootstrap_weights {
-            bootstrap_dist.add_value(weight);
+        let mut luminance_dist = Pmf::new(self.luminance_samples as usize);
+        for luminance in luminance_values {
+            luminance_dist.add_value(luminance);
         }
-        bootstrap_dist.normalize();
+        luminance_dist.normalize();
 
-        assert_eq!(
-            bootstrap_dist.curr_space_size(),
-            self.num_bootstrap_samples as usize
-        );
-
-        let b = bootstrap_dist.sum() / bootstrap_dist.curr_space_size() as Float;
+        let b = luminance_dist.sum() / luminance_dist.curr_space_size() as Float;
 
         let num_total_mutations =
-            self.mutations_per_pixel as UInt64 * film.sampling_bounds().volume() as UInt64;
+            samples_per_pixel as UInt64 * film.sampling_bounds().volume() as UInt64;
 
-        let bias_correction = b / self.mutations_per_pixel as Float;
+        let bias_correction = b / samples_per_pixel as Float;
 
         let num_total_mutations_test = AtomicU64::new(0);
 
-        let num_chains = self.num_chains as UInt64;
+        let parallel_chains = self.parallel_chains as UInt64;
 
-        let result = (0..num_chains).into_par_iter().try_for_each(|chain_idx| {
-            let num_chain_mutations = ((chain_idx + 1) * num_total_mutations / num_chains)
-                .min(num_total_mutations)
-                - chain_idx * num_total_mutations / num_chains;
+        let result = (0..parallel_chains)
+            .into_par_iter()
+            .try_for_each(|chain_idx| {
+                let num_chain_mutations = ((chain_idx + 1) * num_total_mutations / parallel_chains)
+                    .min(num_total_mutations)
+                    - chain_idx * num_total_mutations / parallel_chains;
 
-            num_total_mutations_test
-                .fetch_add(num_chain_mutations, std::sync::atomic::Ordering::SeqCst);
+                num_total_mutations_test
+                    .fetch_add(num_chain_mutations, std::sync::atomic::Ordering::SeqCst);
 
-            let mut film_block = FilmBlock::new(
-                film,
-                film.bounds().clone(),
-                film.sampling_bounds().clone(),
-                None,
-            );
-
-            let thread_id = std::thread::current().id();
-
-            progress_sender.map(|sender| {
-                // We assume an unbounded channel hence send never blocks
-                sender.send(ProgressData::StartBlock((
-                    film_block.bounds(),
-                    std::thread::current().id(),
-                )))
-            });
-
-            let mut rng = Pcg32::from(chain_idx as u64);
-
-            let bootstrap_sample = rng.gen::<Float>();
-            let bootstrap_index = bootstrap_dist.sample(bootstrap_sample);
-
-            let mut sampler = Sampler::Pssmlt(
-                PssmltSamplerConfig::new(
-                    bootstrap_index as u64,
-                    self.mutations_per_pixel as usize,
-                    self.sigma,
-                    self.large_step_probability,
-                    1,
-                )
-                .into(),
-            );
-
-            let sample_xy = sampler.next_2d();
-
-            let mut current_pixel_pos = (Vector2f::repeat(1.0) - sample_xy)
-                .component_mul(&min_xy.coords)
-                + sample_xy.component_mul(&max_xy.coords);
-
-            let (mut ray, ray_weight) = scene.sensor.sample_ray(
-                current_pixel_pos.component_mul(&inv_res).into(),
-                &mut sampler,
-            );
-
-            let current_radiance_estimate: Spectrum = self.sample(&mut ray, scene, &mut sampler);
-
-            let mut current_weighted_radiance_estimate = {
-                #[cfg(feature = "spectral")]
-                {
-                    (current_radiance_estimate * ray_weight).to_xyz(&ray.wavelengths)
-                }
-                #[cfg(feature = "rgb")]
-                {
-                    (current_radiance_estimate * ray_weight).to_xyz()
-                }
-            };
-
-            for _ in 0..num_chain_mutations {
-                if let Sampler::Pssmlt(mlt_sampler) = &mut sampler {
-                    mlt_sampler.start_iteration();
-                    mlt_sampler.start_stream(0);
-                } else {
-                    panic!();
-                }
-
-                let sample_xy = sampler.next_2d();
-
-                let proposed_pixel_pos = (Vector2f::repeat(1.0) - sample_xy)
-                    .component_mul(&min_xy.coords)
-                    + sample_xy.component_mul(&max_xy.coords);
-
-                let (mut ray, ray_weight) = scene.sensor.sample_ray(
-                    proposed_pixel_pos.component_mul(&inv_res).into(),
-                    &mut sampler,
+                let mut film_block = FilmBlock::new(
+                    film,
+                    film.bounds().clone(),
+                    film.sampling_bounds().clone(),
+                    None,
                 );
 
-                let proposed_radiance_estimate: Spectrum =
-                    self.sample(&mut ray, scene, &mut sampler);
+                let thread_id = std::thread::current().id();
 
-                let proposed_weighted_radiance_estimate = {
-                    #[cfg(feature = "spectral")]
-                    {
-                        (proposed_radiance_estimate * ray_weight).to_xyz(&ray.wavelengths)
+                progress_sender.map(|sender| {
+                    // We assume an unbounded channel hence send never blocks
+                    sender.send(ProgressData::StartBlock((
+                        film_block.bounds(),
+                        std::thread::current().id(),
+                    )))
+                });
+
+                let mut rng = Pcg32::from(base_seed + self.luminance_samples as u64 + chain_idx);
+
+                let seed = luminance_dist.sample(rng.gen::<Float>());
+
+                let mut sampler = Sampler::Pssmlt(
+                    PssmltSamplerConfig::new(
+                        base_seed + seed as u64,
+                        self.sigma,
+                        self.large_step_probability,
+                    )
+                    .into(),
+                );
+
+                let (mut current_pixel_pos, mut current_xyz) =
+                    self.sample_path_splat(scene, &mut sampler, film);
+
+                // TODO check if seed has equal luminance than at the start
+                let mut current_weight;
+                let mut proposed_weight;
+                let mut cumulative_weight = 0.0;
+
+                for _ in 0..num_chain_mutations {
+                    if let Sampler::Pssmlt(pssmlt_sampler) = &mut sampler {
+                        pssmlt_sampler.next_iteration();
                     }
-                    #[cfg(feature = "rgb")]
-                    {
-                        (proposed_radiance_estimate * ray_weight).to_xyz()
+
+                    let (proposed_pixel_pos, proposed_xyz) =
+                        self.sample_path_splat(scene, &mut sampler, film);
+
+                    let mut accept = (proposed_xyz.y / current_xyz.y).min(1.0);
+
+                    if !proposed_xyz.y.is_finite() || proposed_xyz.y < 0.0 {
+                        warn!(
+                            "Got invalid radiance value : {:?}, discarding sample",
+                            proposed_xyz.y
+                        );
+                        accept = 0.0;
                     }
-                };
 
-                let accept = (proposed_weighted_radiance_estimate.y
-                    / current_weighted_radiance_estimate.y)
-                    .min(1.0);
+                    if accept > 0.0 {
+                        // Using the expectated-value technique for estimation
+                        current_weight = 1.0 - accept;
+                        proposed_weight = accept;
 
-                if accept > 0.0 {
+                        film_block.add_sample(
+                            proposed_pixel_pos.into(),
+                            proposed_xyz * bias_correction,
+                            accept / proposed_xyz.y,
+                        );
+                    } else {
+                        current_weight = 1.0;
+                        proposed_weight = 0.0;
+                    }
+
+                    cumulative_weight += current_weight;
+
                     film_block.add_sample(
-                        proposed_pixel_pos.into(),
-                        proposed_weighted_radiance_estimate * bias_correction,
-                        accept / proposed_weighted_radiance_estimate.y,
+                        current_pixel_pos.into(),
+                        current_xyz * bias_correction,
+                        (1.0 - accept) / current_xyz.y,
                     );
-                }
-                film_block.add_sample(
-                    current_pixel_pos.into(),
-                    current_weighted_radiance_estimate * bias_correction,
-                    (1.0 - accept) / current_weighted_radiance_estimate.y,
-                );
 
-                if rng.gen::<Float>() < accept {
-                    current_pixel_pos = proposed_pixel_pos;
-                    current_weighted_radiance_estimate = proposed_weighted_radiance_estimate;
-                    if let Sampler::Pssmlt(mlt_sampler) = &mut sampler {
-                        mlt_sampler.accept();
+                    if rng.gen::<Float>() < accept {
+                        current_pixel_pos = proposed_pixel_pos;
+                        current_xyz = proposed_xyz;
+                        if let Sampler::Pssmlt(pssmlt_sampler) = &mut sampler {
+                            pssmlt_sampler.accept();
+                        }
+                    } else {
+                        if let Sampler::Pssmlt(pssmlt_sampler) = &mut sampler {
+                            pssmlt_sampler.reject();
+                        }
                     }
-                } else {
-                    if let Sampler::Pssmlt(mlt_sampler) = &mut sampler {
-                        mlt_sampler.reject();
+
+                    if render_job.should_stop() {
+                        // A last signal to wake up the receiving end
+                        progress_sender
+                            .map(|sender| sender.send(ProgressData::EndBlock((0, thread_id))));
+
+                        warn!("Received interrupt signal : render incomplete.");
+                        return Err(RenderError::Interrupted);
                     }
                 }
 
-                if render_job.should_stop() {
-                    // A last signal to wake up the receiving end
-                    progress_sender
-                        .map(|sender| sender.send(ProgressData::EndBlock((0, thread_id))));
+                scene
+                    .sensor
+                    .film()
+                    .merge_weighted_film_block(film_block, 1.0);
 
-                    warn!("Received interrupt signal : render incomplete.");
-                    return Err(RenderError::Interrupted);
-                }
-            }
+                // Send progress confirmation
+                progress_sender.map(|sender| {
+                    sender.send(ProgressData::EndBlock((
+                        (scene.sampler.samples_per_pixel() as Float
+                            * film.sampling_bounds().volume() as Float
+                            / num_chain_mutations as Float) as usize,
+                        thread_id,
+                    )))
+                });
 
-            scene
-                .sensor
-                .film()
-                .merge_weighted_film_block(film_block, 1.0);
-
-            // Send progress confirmation
-            progress_sender.map(|sender| {
-                sender.send(ProgressData::EndBlock((
-                    (scene.sampler.sample_count() as Float / num_chains as Float) as usize,
-                    thread_id,
-                )))
+                Ok(())
             });
-
-            Ok(())
-        });
 
         if let Err(RenderError::Interrupted) = result {
             Err(RenderError::Interrupted)
@@ -329,10 +301,10 @@ mod gui {
             let mut update_parent = false;
 
             ui.horizontal(|ui| {
-                ui.label("mutations per pixel");
+                ui.label("burn-in samples");
                 update_on_drag_or_lost_focus(
                     ui.add(
-                        egui::DragValue::new(&mut self.mutations_per_pixel)
+                        egui::DragValue::new(&mut self.luminance_samples)
                             .clamp_range(1..=Int::MAX)
                             .speed(1),
                     ),
@@ -341,22 +313,10 @@ mod gui {
             });
 
             ui.horizontal(|ui| {
-                ui.label("num bootstrap samples");
+                ui.label("parallel chains");
                 update_on_drag_or_lost_focus(
                     ui.add(
-                        egui::DragValue::new(&mut self.num_bootstrap_samples)
-                            .clamp_range(1..=Int::MAX)
-                            .speed(1),
-                    ),
-                    &mut update_parent,
-                );
-            });
-
-            ui.horizontal(|ui| {
-                ui.label("num chains");
-                update_on_drag_or_lost_focus(
-                    ui.add(
-                        egui::DragValue::new(&mut self.num_chains)
+                        egui::DragValue::new(&mut self.parallel_chains)
                             .clamp_range(1..=Int::MAX)
                             .speed(1),
                     ),

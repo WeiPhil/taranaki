@@ -14,13 +14,13 @@ use std::{fmt::Debug, ops::Range};
 pub struct IndependentSampler {
     rng: Pcg32,
     seed: u64,
-    sample_count: usize,
+    samples_per_pixel: usize,
     samples_per_progression: usize,
 }
 
 gen_struct_config!(IndependentSamplerConfig for IndependentSampler, {
     seed: u64 where "default_seed" = 0,
-    sample_count: usize where "default_sample_count" = 128,
+    samples_per_pixel: usize where "default_samples_per_pixel" = 128,
     samples_per_progression: usize where "default_samples_per_progression" = 32,
 });
 
@@ -28,15 +28,15 @@ impl IndependentSampler {
     /// Creates a new independent sampler from a seed value
     pub fn new(mut config: IndependentSamplerConfig) -> Self {
         // The special value of 0 indicates the max sample count
-        if config.samples_per_progression > config.sample_count {
-            warn!("samples_per_progression can't be larger than sample_count : clamping to the sample_count");
-            config.samples_per_progression = config.sample_count;
+        if config.samples_per_progression > config.samples_per_pixel {
+            warn!("samples_per_progression can't be larger than samples_per_pixel : clamping to the samples_per_pixel");
+            config.samples_per_progression = config.samples_per_pixel;
         }
 
         IndependentSampler {
             rng: Pcg32::from(config.seed),
             seed: config.seed,
-            sample_count: config.sample_count,
+            samples_per_pixel: config.samples_per_pixel,
             samples_per_progression: config.samples_per_progression,
         }
     }
@@ -51,12 +51,16 @@ impl SamplerInterface for IndependentSampler {
         Vector2f::new(self.rng.gen::<Float>(), self.rng.gen::<Float>())
     }
 
-    fn sample_count(&self) -> usize {
-        self.sample_count
+    fn seed(&self) -> u64 {
+        self.seed
     }
 
-    fn set_sample_count(&mut self, spp: usize) {
-        self.sample_count = spp;
+    fn samples_per_pixel(&self) -> usize {
+        self.samples_per_pixel
+    }
+
+    fn set_samples_per_pixel(&mut self, spp: usize) {
+        self.samples_per_pixel = spp;
     }
 
     /// Returns the configured samples per pixel
@@ -66,9 +70,9 @@ impl SamplerInterface for IndependentSampler {
 
     /// Sets the samples per pixel to the specified value
     fn set_samples_per_progression(&mut self, samples_per_progression: usize) {
-        if samples_per_progression > self.sample_count {
+        if samples_per_progression > self.samples_per_pixel {
             warn!("Can't set a higher samples per progression than total sample count! Setting maximum value.");
-            self.samples_per_progression = self.sample_count;
+            self.samples_per_progression = self.samples_per_pixel;
         } else {
             self.samples_per_progression = samples_per_progression;
         }
@@ -82,7 +86,7 @@ impl SamplerInterface for IndependentSampler {
         IndependentSampler {
             rng: Pcg32::from(seed + self.seed),
             seed,
-            sample_count: self.sample_count,
+            samples_per_pixel: self.samples_per_pixel,
             samples_per_progression: self.samples_per_progression,
         }
         .into()
@@ -116,7 +120,7 @@ mod gui {
                     ui.label("sample count");
                     update_on_drag_or_lost_focus(
                         ui.add(
-                            egui::DragValue::new(&mut self.sample_count)
+                            egui::DragValue::new(&mut self.samples_per_pixel)
                                 .clamp_range(1..=usize::MAX)
                                 .speed(1),
                         ),
@@ -129,7 +133,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.samples_per_progression)
-                                .clamp_range(1..=self.sample_count)
+                                .clamp_range(1..=self.samples_per_pixel)
                                 .speed(1),
                         ),
                         &mut update_parent,
@@ -151,8 +155,8 @@ mod gui {
             });
 
             // Needed as the clamping only happens if the value is changed
-            if self.samples_per_progression > self.sample_count {
-                self.samples_per_progression = self.sample_count;
+            if self.samples_per_progression > self.samples_per_pixel {
+                self.samples_per_progression = self.samples_per_pixel;
                 update_parent = true;
             }
 

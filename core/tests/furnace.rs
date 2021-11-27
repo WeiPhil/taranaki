@@ -23,7 +23,7 @@ mod furnace {
         FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
         let filename = FileManager::resolve("tests/scenes/furnace_pathbsdf.tnki").unwrap();
 
-        let sample_count = 10000;
+        let samples_per_pixel = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene();
@@ -32,11 +32,11 @@ mod furnace {
 
         let integrator = match &scene.integrator {
             Integrator::Sampling(integrator) => integrator,
-            Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
         };
 
         let mut ttest = TTest::new(0.05);
-        for _ in 0..sample_count {
+        for _ in 0..samples_per_pixel {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
             let (mut ray, _) = scene
@@ -64,7 +64,7 @@ mod furnace {
         FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
         let filename = FileManager::resolve("tests/scenes/furnace_pathnee.tnki").unwrap();
 
-        let sample_count = 10000;
+        let samples_per_pixel = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene();
@@ -72,11 +72,11 @@ mod furnace {
 
         let integrator = match &scene.integrator {
             Integrator::Sampling(integrator) => integrator,
-            Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
         };
 
         let mut ttest = TTest::new(0.05);
-        for _ in 0..sample_count {
+        for _ in 0..samples_per_pixel {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
             let (mut ray, _) = scene
@@ -104,7 +104,7 @@ mod furnace {
         FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
         let filename = FileManager::resolve("tests/scenes/furnace_path.tnki").unwrap();
 
-        let sample_count = 10000;
+        let samples_per_pixel = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene();
@@ -112,11 +112,11 @@ mod furnace {
 
         let integrator = match &scene.integrator {
             Integrator::Sampling(integrator) => integrator,
-            Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
         };
 
         let mut ttest = TTest::new(0.05);
-        for _ in 0..sample_count {
+        for _ in 0..samples_per_pixel {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
             let (mut ray, _) = scene
@@ -144,7 +144,7 @@ mod furnace {
         FileManager::add_path(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
         let filename = FileManager::resolve("tests/scenes/furnace_pathvol.tnki").unwrap();
 
-        let sample_count = 10000;
+        let samples_per_pixel = 10000;
         let render_job = RenderJob::new(filename, PathBuf::from(""), false);
 
         let scene = render_job.scene();
@@ -152,11 +152,11 @@ mod furnace {
 
         let integrator = match &scene.integrator {
             Integrator::Sampling(integrator) => integrator,
-            Integrator::Mlt(_) => panic!("The test only supports sampling integrators"),
+            Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
         };
 
         let mut ttest = TTest::new(0.05);
-        for _ in 0..sample_count {
+        for _ in 0..samples_per_pixel {
             let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
             let (mut ray, _) = scene
