@@ -103,7 +103,7 @@ impl SamplingIntegrator {
                 if render_job.should_stop() {
                     // A last signal to wake up the receiving end
                     progress_sender.map(|sender| {
-                        sender.send(ProgressData::EndBlock((0, std::thread::current().id())))
+                        sender.send(ProgressData::EndBlock((0.0, std::thread::current().id())))
                     });
 
                     return Err(RenderError::Interrupted);
@@ -133,7 +133,10 @@ impl IntegratorInterface for SamplingIntegrator {
                 let thread_id = std::thread::current().id();
                 progress_sender.map(|sender| {
                     // We assume an unbounded channel hence send never blocks
-                    sender.send(ProgressData::StartBlock((film_block.bounds(), thread_id)))
+                    sender.send(ProgressData::StartBlock((
+                        film_block.bounds().clone(),
+                        thread_id,
+                    )))
                 });
 
                 // Render a progression for a block
@@ -143,7 +146,8 @@ impl IntegratorInterface for SamplingIntegrator {
                 scene.sensor.film().merge_film_block(rendered_block);
 
                 // Send progress confirmation
-                progress_sender.map(|sender| sender.send(ProgressData::EndBlock((spp, thread_id))));
+                progress_sender
+                    .map(|sender| sender.send(ProgressData::EndBlock((spp as f32, thread_id))));
 
                 Ok(())
             };

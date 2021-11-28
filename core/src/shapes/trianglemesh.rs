@@ -136,7 +136,8 @@ impl TriangleMesh {
 
         if models.len() > 1 {
             info!(
-                "Merging all objects in the file {} into a single mesh",
+                "Merging all {} objects in the file {} into a single mesh",
+                models.len(),
                 filename.display()
             );
         }

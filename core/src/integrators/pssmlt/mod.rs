@@ -1,9 +1,9 @@
 pub mod pssmltsampler;
 
-use na::ComplexField;
+use num_traits::Zero;
 pub use pssmltsampler::PssmltSampler;
 
-use std::sync::atomic::AtomicU64;
+use std::sync::Arc;
 
 use crossbeam_channel::Sender;
 use rayon::prelude::*;
@@ -12,7 +12,10 @@ use crate::{
     base::pmf::Pmf,
     base::Float,
     base::{
-        pathsampling::pathsplat::PathSplat, random::Pcg32, spectrum::Spectrum, vector::Point2f,
+        pathsampling::{pathsplat::PathSplat, PathSplatVec},
+        random::Pcg32,
+        spectrum::Spectrum,
+        vector::Point2f,
     },
     base::{ray::Ray, vector::Vector2f, Int, UInt, UInt64},
     film::{Film, FilmBlock},
@@ -83,12 +86,35 @@ impl PssmltIntegrator {
                 (radiance_estimate * ray_weight).to_xyz()
             }
         };
-        (pixel_pos.into(), xyz_radiance)
+        PathSplat(pixel_pos.into(), xyz_radiance)
+    }
+
+    fn sample_path_splat_into(
+        &self,
+        path_splats: &mut PathSplatVec,
+        scene: &Scene,
+        sampler: &mut Sampler,
+        film: &Film,
+    ) {
+        path_splats.clear();
+        let path_splat = self.sample_path_splat(scene, sampler, film);
+        path_splats.append(path_splat);
+        path_splats.normalise();
     }
 
     fn sample_nested(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         self.nested_integrator.sample(ray, scene, sampler)
     }
+}
+
+macro_rules! as_pssmlt_sampler_call {
+    ($sampler:expr,$function:ident($($opt:expr),*)) => {
+        if let Sampler::Pssmlt(pssmlt_sampler) = &mut $sampler {
+            pssmlt_sampler.$function($($opt),*);
+        } else {
+            unreachable!()
+        }
+    };
 }
 
 impl IntegratorInterface for PssmltIntegrator {
@@ -101,39 +127,41 @@ impl IntegratorInterface for PssmltIntegrator {
         let film = render_job.film();
         let samples_per_pixel = scene.sampler.samples_per_pixel();
         let base_seed = scene.sampler.seed();
-        dbg!(base_seed);
 
-        let luminance_values = (0..self.luminance_samples)
-            .into_par_iter()
-            .map(|seed| {
-                let mut sampler = Sampler::Pssmlt(
-                    PssmltSamplerConfig::new(
-                        base_seed + seed as u64,
-                        self.sigma,
-                        self.large_step_probability,
-                    )
-                    .into(),
-                );
+        let block_progress =
+            render_job.num_blocks_samples() as Float / self.parallel_chains as Float;
 
-                let path_splat_luminance = self.sample_path_splat(scene, &mut sampler, film).1.y;
-                path_splat_luminance
-            })
-            .collect::<Vec<Float>>();
+        let luminance_values = Arc::new(
+            (0..self.luminance_samples)
+                .into_par_iter()
+                .map(|seed| {
+                    let mut sampler = Sampler::Pssmlt(
+                        PssmltSamplerConfig::new(
+                            base_seed + seed as u64,
+                            self.sigma,
+                            self.large_step_probability,
+                        )
+                        .into(),
+                    );
+
+                    let path_splat_luminance =
+                        self.sample_path_splat(scene, &mut sampler, film).1.y;
+                    path_splat_luminance
+                })
+                .collect::<Vec<Float>>(),
+        );
 
         let mut luminance_dist = Pmf::new(self.luminance_samples as usize);
-        for luminance in luminance_values {
+        let mut mean_seed_path_luminance = 0.0;
+        for luminance in luminance_values.iter().copied() {
             luminance_dist.add_value(luminance);
+            mean_seed_path_luminance += luminance;
         }
         luminance_dist.normalize();
-
-        let b = luminance_dist.sum() / luminance_dist.curr_space_size() as Float;
+        mean_seed_path_luminance /= self.luminance_samples as Float;
 
         let num_total_mutations =
             samples_per_pixel as UInt64 * film.sampling_bounds().volume() as UInt64;
-
-        let bias_correction = b / samples_per_pixel as Float;
-
-        let num_total_mutations_test = AtomicU64::new(0);
 
         let parallel_chains = self.parallel_chains as UInt64;
 
@@ -144,9 +172,6 @@ impl IntegratorInterface for PssmltIntegrator {
                     .min(num_total_mutations)
                     - chain_idx * num_total_mutations / parallel_chains;
 
-                num_total_mutations_test
-                    .fetch_add(num_chain_mutations, std::sync::atomic::Ordering::SeqCst);
-
                 let mut film_block = FilmBlock::new(
                     film,
                     film.bounds().clone(),
@@ -154,12 +179,16 @@ impl IntegratorInterface for PssmltIntegrator {
                     None,
                 );
 
+                // In the unidirectional case this will always just contain a single element
+                let mut current = PathSplatVec::new();
+                let mut proposed = PathSplatVec::new();
+
                 let thread_id = std::thread::current().id();
 
                 progress_sender.map(|sender| {
                     // We assume an unbounded channel hence send never blocks
                     sender.send(ProgressData::StartBlock((
-                        film_block.bounds(),
+                        film_block.bounds().clone(),
                         std::thread::current().id(),
                     )))
                 });
@@ -177,28 +206,26 @@ impl IntegratorInterface for PssmltIntegrator {
                     .into(),
                 );
 
-                let (mut current_pixel_pos, mut current_xyz) =
-                    self.sample_path_splat(scene, &mut sampler, film);
+                self.sample_path_splat_into(&mut current, scene, &mut sampler, film);
 
-                // TODO check if seed has equal luminance than at the start
+                // Sanity check : the seed's luminance should be equal to the first generated sample
+                assert_eq!(luminance_values[seed], current.luminance());
+
                 let mut current_weight;
                 let mut proposed_weight;
                 let mut cumulative_weight = 0.0;
 
                 for _ in 0..num_chain_mutations {
-                    if let Sampler::Pssmlt(pssmlt_sampler) = &mut sampler {
-                        pssmlt_sampler.next_iteration();
-                    }
+                    as_pssmlt_sampler_call!(sampler, next_iteration());
 
-                    let (proposed_pixel_pos, proposed_xyz) =
-                        self.sample_path_splat(scene, &mut sampler, film);
+                    self.sample_path_splat_into(&mut proposed, scene, &mut sampler, film);
 
-                    let mut accept = (proposed_xyz.y / current_xyz.y).min(1.0);
+                    let mut accept = (proposed.luminance() / current.luminance()).min(1.0);
 
-                    if !proposed_xyz.y.is_finite() || proposed_xyz.y < 0.0 {
+                    if !proposed.luminance().is_finite() || proposed.luminance() < 0.0 {
                         warn!(
                             "Got invalid radiance value : {:?}, discarding sample",
-                            proposed_xyz.y
+                            proposed.luminance()
                         );
                         accept = 0.0;
                     }
@@ -207,12 +234,6 @@ impl IntegratorInterface for PssmltIntegrator {
                         // Using the expectated-value technique for estimation
                         current_weight = 1.0 - accept;
                         proposed_weight = accept;
-
-                        film_block.add_sample(
-                            proposed_pixel_pos.into(),
-                            proposed_xyz * bias_correction,
-                            accept / proposed_xyz.y,
-                        );
                     } else {
                         current_weight = 1.0;
                         proposed_weight = 0.0;
@@ -220,48 +241,54 @@ impl IntegratorInterface for PssmltIntegrator {
 
                     cumulative_weight += current_weight;
 
-                    film_block.add_sample(
-                        current_pixel_pos.into(),
-                        current_xyz * bias_correction,
-                        (1.0 - accept) / current_xyz.y,
-                    );
-
                     if rng.gen::<Float>() < accept {
-                        current_pixel_pos = proposed_pixel_pos;
-                        current_xyz = proposed_xyz;
-                        if let Sampler::Pssmlt(pssmlt_sampler) = &mut sampler {
-                            pssmlt_sampler.accept();
+                        for current_splat in current.iter() {
+                            let value = current_splat.xyz() * cumulative_weight;
+                            if !value.is_zero() {
+                                film_block.add_sample(*current_splat.pixel_pos(), value, 1.0)
+                            }
                         }
+                        cumulative_weight = proposed_weight;
+                        std::mem::swap(&mut proposed, &mut current);
+
+                        as_pssmlt_sampler_call!(sampler, accept());
                     } else {
-                        if let Sampler::Pssmlt(pssmlt_sampler) = &mut sampler {
-                            pssmlt_sampler.reject();
+                        for proposed_splat in proposed.iter() {
+                            let value = proposed_splat.xyz() * proposed_weight;
+                            if !value.is_zero() {
+                                film_block.add_sample(*proposed_splat.pixel_pos(), value, 1.0)
+                            }
                         }
+
+                        as_pssmlt_sampler_call!(sampler, reject());
                     }
 
                     if render_job.should_stop() {
                         // A last signal to wake up the receiving end
                         progress_sender
-                            .map(|sender| sender.send(ProgressData::EndBlock((0, thread_id))));
+                            .map(|sender| sender.send(ProgressData::EndBlock((0.0, thread_id))));
 
                         warn!("Received interrupt signal : render incomplete.");
                         return Err(RenderError::Interrupted);
                     }
                 }
 
+                // Perform the last splat
+                for current_splat in current.iter() {
+                    let value = current_splat.xyz() * cumulative_weight;
+                    if !value.is_zero() {
+                        film_block.add_sample(*current_splat.pixel_pos(), value, 1.0)
+                    }
+                }
+
                 scene
                     .sensor
                     .film()
-                    .merge_weighted_film_block(film_block, 1.0);
+                    .merge_mlt_film_block(film_block, mean_seed_path_luminance);
 
                 // Send progress confirmation
-                progress_sender.map(|sender| {
-                    sender.send(ProgressData::EndBlock((
-                        (scene.sampler.samples_per_pixel() as Float
-                            * film.sampling_bounds().volume() as Float
-                            / num_chain_mutations as Float) as usize,
-                        thread_id,
-                    )))
-                });
+                progress_sender
+                    .map(|sender| sender.send(ProgressData::EndBlock((block_progress, thread_id))));
 
                 Ok(())
             });
@@ -269,10 +296,6 @@ impl IntegratorInterface for PssmltIntegrator {
         if let Err(RenderError::Interrupted) = result {
             Err(RenderError::Interrupted)
         } else {
-            assert_eq!(
-                num_total_mutations_test.load(std::sync::atomic::Ordering::SeqCst),
-                num_total_mutations
-            );
             Ok(RenderSuccess)
         }
     }
@@ -301,7 +324,7 @@ mod gui {
             let mut update_parent = false;
 
             ui.horizontal(|ui| {
-                ui.label("burn-in samples");
+                ui.label("luminance samples");
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.luminance_samples)

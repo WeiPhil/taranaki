@@ -31,7 +31,7 @@ pub struct Gui {
     active_render_job: Option<ActiveRenderJob>,
     scene_editor: SceneEditor,
     render_frame: RenderFrame,
-    render_progress: usize,
+    render_progress: f32,
     display_block_progress: bool,
 }
 
@@ -65,7 +65,7 @@ impl Gui {
             active_render_job,
             scene_editor,
             render_frame,
-            render_progress: 0,
+            render_progress: 0.0,
             display_block_progress: true,
         }
     }
@@ -274,7 +274,7 @@ impl Gui {
                                             error!("Could not clear the film : there are more than one reference to the active job!");
                                         }
                                         self.render_frame.reset_to_black(&self.display);
-                                        self.render_progress = 0;
+                                        self.render_progress = 0.0;
                                         active.set_running(true);
                                         let render_job = active.job.clone();
                                         let event_loop_proxy = self.event_loop_proxy.clone();
@@ -318,9 +318,9 @@ impl Gui {
 
                     ui.vertical_centered_justified(|ui| {
                         if let Some(active) =  self.active_render_job.as_ref(){
-                            let num_blocks_samples = active.num_blocks_samples();
+                            let num_blocks_samples = active.num_blocks_samples() as f32;
                             let percentage =
-                                100.0 * self.render_progress as f32 / num_blocks_samples as f32;
+                                100.0 * self.render_progress / num_blocks_samples;
 
                             let (mut rect, _response) =
                                 ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
@@ -334,8 +334,8 @@ impl Gui {
                             if self.render_progress <= num_blocks_samples && percentage > 1.0 {
                                 let underlying_width = rect.width();
                                 rect.set_width(
-                                    underlying_width * self.render_progress as f32
-                                        / num_blocks_samples as f32,
+                                    underlying_width * self.render_progress
+                                        / num_blocks_samples,
                                 );
                                 ui.painter().rect(
                                     rect,
@@ -708,7 +708,7 @@ impl Gui {
         // Simply take the active job to remove it
         self.active_render_job.take();
         self.render_frame.reset_to_black(&self.display);
-        self.render_progress = 0;
+        self.render_progress = 0.0;
 
         // And replace it with the next render job from the queue if available
         if let Some(render_job) = queued_render_job {
@@ -726,7 +726,7 @@ impl Gui {
 
         self.active_render_job = Some(new_active_render_job);
         self.render_frame.reset_to_black(&self.display);
-        self.render_progress = 0;
+        self.render_progress = 0.0;
     }
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {

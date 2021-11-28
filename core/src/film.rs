@@ -124,7 +124,7 @@ impl Film {
             .crop_region
             .map(|crop_region_config| crop_region_config.into());
 
-        let cropped_res = match crop_region.clone() {
+        let cropped_res = match &crop_region {
             None => resolution,
             Some(bbox) => bbox.extent(),
         };
@@ -265,34 +265,25 @@ impl Film {
         self.merged_new_block.store(true, AtomicOrdering::Relaxed);
     }
 
-    pub fn merge_weighted_film_block(&self, film_block: FilmBlock, weight: Float) {
-        let film_block_min_x = film_block.bounds.min.x as usize;
-        let film_width = self.resolution.x as usize;
-        let start_index = (film_block.bounds.min.y as usize) * film_width + film_block_min_x;
-        let mut running_index = start_index;
+    /// Merges a film block where the computed pixels need to be rescaled by a correction factor
+    /// that corresponds to the seeded path's mean luminance over the average computed
+    /// luminance in the film block.
+    /// This is used by techniques that rely on the metropolis-hasting sampling algorithm only.
+    pub fn merge_mlt_film_block(&self, mut film_block: FilmBlock, mean_seed_path_luminance: Float) {
+        let mut avg_luminance = film_block
+            .data
+            .iter()
+            .map(|pixel| pixel.radiance_estimate.y)
+            .sum::<Float>();
+        avg_luminance /= film_block.data.len() as Float;
+        let luminance_weight = avg_luminance / mean_seed_path_luminance;
 
-        let mut column_processed = 0;
-        for pixel in film_block.data {
-            let mut pixel_mutex = self.pixels[running_index].write();
-            // In preview mode we use negative weights to indicate temporary values
-            if pixel_mutex.filter_weights < 0.0 {
-                pixel_mutex.radiance_estimate = pixel.radiance_estimate;
-                pixel_mutex.filter_weights = pixel.filter_weights;
-            } else {
-                pixel_mutex.radiance_estimate += pixel.radiance_estimate;
-                pixel_mutex.filter_weights = weight;
-            }
-            drop(pixel_mutex);
-
-            if column_processed == (film_block.bounds_width - 1) {
-                running_index += film_width - film_block.bounds_width + 1;
-                column_processed = 0;
-            } else {
-                running_index += 1;
-                column_processed += 1;
-            }
+        // We set the filter weight to the appropriate correction factor.
+        // The filtering has already been accounted for when computing the avg_luminance in the block.
+        for pixel in &mut film_block.data {
+            pixel.filter_weights = luminance_weight;
         }
-        self.merged_new_block.store(true, AtomicOrdering::Relaxed);
+        self.merge_film_block(film_block)
     }
 
     /// Returns a copy of the film's pixel buffer
@@ -476,8 +467,8 @@ impl<'film> FilmBlock<'film> {
     }
 
     /// Returns the bounds of the film block
-    pub fn bounds(&self) -> Bbox2i {
-        self.bounds.clone()
+    pub fn bounds(&self) -> &Bbox2i {
+        &self.bounds
     }
 
     /// Returns an iterator to the processable (x,y) coordinates of the film block
@@ -496,7 +487,7 @@ impl<'film> FilmBlock<'film> {
         )
     }
 
-    pub fn add_contribution(
+    fn add_contribution(
         &mut self,
         pos: Point2i,
         weighted_radiance_estimate: Color3f,
@@ -543,9 +534,9 @@ impl<'film> FilmBlock<'film> {
             for y in discrete_pixel.y..(discrete_pixel.y + step_size) {
                 for x in discrete_pixel.x..(discrete_pixel.x + step_size) {
                     // We use NEGATIVE weights to indicate an invalid pixel buffer that needs to be overwritten
-                    let pos = Point2i::new(x, y);
-                    if self.bounds.contains_exclusive(&pos) {
-                        self.add_contribution(pos, weighted_radiance_estimate, -1.0);
+                    let discrete_pos = Point2i::new(x, y);
+                    if self.bounds.contains_exclusive(&discrete_pos) {
+                        self.add_contribution(discrete_pos, weighted_radiance_estimate, -1.0);
                     }
                 }
             }

@@ -47,7 +47,7 @@ pub enum RenderError {
 
 pub enum ProgressData {
     StartBlock((Bbox2i, ThreadId)),
-    EndBlock((usize, ThreadId)),
+    EndBlock((f32, ThreadId)),
 }
 
 impl RenderJob {

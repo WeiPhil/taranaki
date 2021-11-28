@@ -152,7 +152,7 @@ impl SceneEditor {
         mut active_render_job: Option<ActiveRenderJob>,
         render_frame: &mut RenderFrame,
         executor: &ThreadPool,
-        render_progress: &mut usize,
+        render_progress: &mut f32,
     ) -> Option<ActiveRenderJob> {
         let attached = !self.detached;
         let editor_visible = &mut self.editor_visible;
@@ -351,7 +351,7 @@ impl SceneEditor {
                         job.film_mut().clear();
                         job.update_num_blocks_samples();
                         job.set_preview_mode_config(Some(self.preview_mode_config));
-                        *render_progress = 0;
+                        *render_progress = 0.0;
                         active.set_running(true);
 
                         let render_job = active.job.clone();
