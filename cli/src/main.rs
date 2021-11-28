@@ -34,7 +34,7 @@ fn main() {
     .unwrap();
 
     // Compute total number of blocks
-    let num_blocks_samples = render_job.num_blocks_samples();
+    let num_blocks_samples = render_job.num_blocks_samples() as f32;
 
     let active_render_job = ActiveRenderJob::new(render_job);
     let render_job_clone = active_render_job.job.clone();
@@ -55,8 +55,8 @@ fn main() {
     );
 
     let mut increment;
-    let mut last_processed = 0;
-    let mut processed = 0;
+    let mut last_processed = 0.0;
+    let mut processed = 0.0;
     loop {
         processed = if let Ok(ProgressData::EndBlock((spp, _))) =
             active_render_job.progress_receiver().recv()
