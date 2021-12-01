@@ -24,7 +24,7 @@ use crate::{
         pssmltsampler::PssmltSamplerConfig, IntegratorInterface, PathIntegratorConfig,
         SamplingIntegrator, SamplingIntegratorConfig, SamplingIntegratorInterface,
     },
-    renderjob::{ProgressData, RenderError, RenderJob, RenderSuccess},
+    renderjob::{ProgressReport, RenderError, RenderJob, RenderSuccess},
     samplers::{Sampler, SamplerInterface},
     scene::Scene,
     sensors::SensorInterface,
@@ -33,9 +33,8 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct PssmltIntegrator {
     nested_integrator: SamplingIntegrator,
-    max_depth: Int,
     luminance_samples: UInt,
-    parallel_chains: UInt,
+    parallel_chains: usize,
     large_step_probability: Float,
     sigma: Float,
 }
@@ -43,7 +42,7 @@ pub struct PssmltIntegrator {
 gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
     max_depth : Int where "default_max_depth" = -1,
     luminance_samples : UInt where "default_luminance_samples" = 100000,
-    parallel_chains : UInt where "default_parallel_chains" = 1000,
+    parallel_chains : usize where "default_parallel_chains" = 1000,
     large_step_probability : Float where "default_large_step_probability" = 0.3,
     sigma : Float where "default_sigma" = 0.01,
     nested_integrator: SamplingIntegratorConfig where "default_nested_integrator" = SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
@@ -53,7 +52,6 @@ impl PssmltIntegrator {
     pub fn new(config: PssmltIntegratorConfig) -> PssmltIntegrator {
         PssmltIntegrator {
             nested_integrator: config.nested_integrator.into(),
-            max_depth: config.max_depth,
             luminance_samples: config.luminance_samples,
             parallel_chains: config.parallel_chains,
             large_step_probability: config.large_step_probability,
@@ -121,15 +119,15 @@ impl IntegratorInterface for PssmltIntegrator {
     fn render(
         &self,
         render_job: &RenderJob,
-        progress_sender: Option<&Sender<ProgressData>>,
+        progress_sender: Option<&Sender<ProgressReport>>,
     ) -> Result<RenderSuccess, RenderError> {
         let scene = render_job.scene();
         let film = render_job.film();
         let samples_per_pixel = scene.sampler.samples_per_pixel();
         let base_seed = scene.sampler.seed();
 
-        let block_progress =
-            render_job.num_blocks_samples() as Float / self.parallel_chains as Float;
+        // Approximate percentage progress per block (This is approximate as some chains might do more work than others)
+        let block_progress = 1.0 / (self.parallel_chains as Float);
 
         let luminance_values = Arc::new(
             (0..self.luminance_samples)
@@ -187,7 +185,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                 progress_sender.map(|sender| {
                     // We assume an unbounded channel hence send never blocks
-                    sender.send(ProgressData::StartBlock((
+                    sender.send(ProgressReport::StartBlock((
                         film_block.bounds().clone(),
                         std::thread::current().id(),
                     )))
@@ -209,7 +207,7 @@ impl IntegratorInterface for PssmltIntegrator {
                 self.sample_path_splat_into(&mut current, scene, &mut sampler, film);
 
                 // Sanity check : the seed's luminance should be equal to the first generated sample
-                assert_eq!(luminance_values[seed], current.luminance());
+                debug_assert_eq!(luminance_values[seed], current.luminance());
 
                 let mut current_weight;
                 let mut proposed_weight;
@@ -244,7 +242,7 @@ impl IntegratorInterface for PssmltIntegrator {
                     if rng.gen::<Float>() < accept {
                         for current_splat in current.iter() {
                             let value = current_splat.xyz() * cumulative_weight;
-                            if !value.is_zero() {
+                            if !cumulative_weight.is_zero() {
                                 film_block.add_sample(*current_splat.pixel_pos(), value, 1.0)
                             }
                         }
@@ -255,7 +253,7 @@ impl IntegratorInterface for PssmltIntegrator {
                     } else {
                         for proposed_splat in proposed.iter() {
                             let value = proposed_splat.xyz() * proposed_weight;
-                            if !value.is_zero() {
+                            if !proposed_weight.is_zero() {
                                 film_block.add_sample(*proposed_splat.pixel_pos(), value, 1.0)
                             }
                         }
@@ -263,10 +261,10 @@ impl IntegratorInterface for PssmltIntegrator {
                         as_pssmlt_sampler_call!(sampler, reject());
                     }
 
-                    if render_job.should_stop() {
+                    if render_job.interrupted() {
                         // A last signal to wake up the receiving end
                         progress_sender
-                            .map(|sender| sender.send(ProgressData::EndBlock((0.0, thread_id))));
+                            .map(|sender| sender.send(ProgressReport::EndBlock((0.0, thread_id))));
 
                         warn!("Received interrupt signal : render incomplete.");
                         return Err(RenderError::Interrupted);
@@ -276,7 +274,7 @@ impl IntegratorInterface for PssmltIntegrator {
                 // Perform the last splat
                 for current_splat in current.iter() {
                     let value = current_splat.xyz() * cumulative_weight;
-                    if !value.is_zero() {
+                    if !cumulative_weight.is_zero() {
                         film_block.add_sample(*current_splat.pixel_pos(), value, 1.0)
                     }
                 }
@@ -287,12 +285,14 @@ impl IntegratorInterface for PssmltIntegrator {
                     .merge_mlt_film_block(film_block, mean_seed_path_luminance);
 
                 // Send progress confirmation
-                progress_sender
-                    .map(|sender| sender.send(ProgressData::EndBlock((block_progress, thread_id))));
+                progress_sender.map(|sender| {
+                    sender.send(ProgressReport::EndBlock((block_progress, thread_id)))
+                });
 
                 Ok(())
             });
 
+        progress_sender.map(|sender| sender.send(ProgressReport::RenderEnd));
         if let Err(RenderError::Interrupted) = result {
             Err(RenderError::Interrupted)
         } else {
@@ -340,7 +340,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.parallel_chains)
-                            .clamp_range(1..=Int::MAX)
+                            .clamp_range(1..=usize::MAX)
                             .speed(1),
                     ),
                     &mut update_parent,

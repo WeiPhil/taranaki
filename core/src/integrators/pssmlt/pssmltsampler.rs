@@ -51,7 +51,6 @@ pub struct PssmltSampler {
     large_step: bool,
     /// Index of the last iteration where a successful large step took place.
     last_large_step_iter: Int,
-    last_modif_iter: Int,
     sample_idx: usize,
 }
 
@@ -73,7 +72,6 @@ impl PssmltSampler {
             current_iter: 0,
             large_step: true,
             last_large_step_iter: 0,
-            last_modif_iter: 0,
             sample_idx: 0,
         }
     }

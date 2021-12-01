@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use taranaki_core::base::logger::{error, info};
 use taranaki_core::base::vector::Vector2f32;
-use taranaki_core::renderjob::{ProgressData, RenderError, RenderSuccess};
+use taranaki_core::renderjob::{ProgressReport, RenderError, RenderSuccess};
 use taranaki_core::scene::SceneConfig;
 
 use glium::glutin::event_loop::EventLoopProxy;
@@ -235,8 +235,8 @@ impl Gui {
                         if let Some(active) =  self.active_render_job.take(){
                             self.event_loop_proxy.send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
                                 active.scene_filename(),
-                                &active.job.output_filename,
-                                active.job.single_threaded,
+                                active.output_filename(),
+                                active.is_single_threaded(),
                             ))))
                             .ok();
                         }
@@ -252,7 +252,7 @@ impl Gui {
                             let valid_scene = self
                                 .active_render_job
                                 .as_ref()
-                                .map_or(false, |active| active.job.scene().valid());
+                                .map_or(false, |active| active.scene().valid());
 
                             if !(valid_scene || self.active_render_job().is_none()) {
                                 ui.colored_label(
@@ -276,13 +276,11 @@ impl Gui {
                                         self.render_frame.reset_to_black(&self.display);
                                         self.render_progress = 0.0;
                                         active.set_running(true);
-                                        let render_job = active.job.clone();
-                                        let event_loop_proxy = self.event_loop_proxy.clone();
-                                        let sender = active.progress_sender().clone();
+                                        let (render_job,sender) = active.spawn_render_job();
+                                        let event_loop_proxy = self.event_loop_proxy.clone(); 
                                         self.executor.spawn_ok(async move {
-                                            info!("Rendering... ");
-                                            render_job.set_should_stop(false);
-                                            match render_job.render( Some(sender)) {
+                                            info!("Rendering... "); 
+                                            match render_job.render( sender) {
                                                 Ok(RenderSuccess) => {
                                                     event_loop_proxy
                                                         .send_event(TnkiEvent::RenderJobEnd(true))
@@ -309,7 +307,7 @@ impl Gui {
                                     if self.preview_mode(){
                                         self.scene_editor.stop_preview(self.active_render_job.as_mut());
                                     }else if let Some(active) = self.active_render_job.as_mut() {
-                                        active.job.set_should_stop(true);
+                                        active.interrupt();
                                     }
                                 }
                             });
@@ -318,10 +316,6 @@ impl Gui {
 
                     ui.vertical_centered_justified(|ui| {
                         if let Some(active) =  self.active_render_job.as_ref(){
-                            let num_blocks_samples = active.num_blocks_samples() as f32;
-                            let percentage =
-                                100.0 * self.render_progress / num_blocks_samples;
-
                             let (mut rect, _response) =
                                 ui.allocate_at_least(egui::vec2(100.0, 20.0), egui::Sense::hover());
                             ui.painter().rect(
@@ -331,11 +325,11 @@ impl Gui {
                                 egui::Stroke::new(2.0, egui::Color32::WHITE),
                             );
 
-                            if self.render_progress <= num_blocks_samples && percentage > 1.0 {
+                            if self.render_progress > 0.0 {
                                 let underlying_width = rect.width();
+                                // Clamp to a minimal width that also looks good visually
                                 rect.set_width(
-                                    underlying_width * self.render_progress
-                                        / num_blocks_samples,
+                                    underlying_width * self.render_progress.clamp(0.01,1.0),
                                 );
                                 ui.painter().rect(
                                     rect,
@@ -345,14 +339,20 @@ impl Gui {
                                 );
                             }
 
+                            // TODO : Create helper function for formating 
                             if is_job_running{
-                                ui.label(format!("⏳ Progress : {:.2}% \t", percentage));
+                                ui.label(format!("⏳ Progress : {:.2}% \t", self.render_progress * 100.0));
                             }else{
                                 let elapsed_time = active.last_render_time().as_secs();
-                                if elapsed_time > 60 {
-                                    ui.label(format!("✅ Rendered in {}m{}", elapsed_time / 60, elapsed_time % 60));
-                                } else {
-                                    ui.label(format!("✅ Rendered in {}s", elapsed_time));
+                                let seconds = elapsed_time % 60;
+                                let minutes = (elapsed_time / 60) % 60;
+                                let hours = (elapsed_time / 60) / 60; 
+                                if elapsed_time > 3600 {
+                                    ui.label(format!("✅ Rendered in {}h {}m {}s",hours,minutes,seconds));
+                                } else if elapsed_time > 60{
+                                    ui.label(format!("✅ Rendered in {}m {}s", minutes,seconds));
+                                }else {
+                                    ui.label(format!("✅ Rendered in {}s",  seconds));
                                 }
                             }
                         }
@@ -394,14 +394,14 @@ impl Gui {
 
                             ui.label("Output filename").on_hover_text("Supported formats are : exr/hdr or tiff/png/jpg/gif");
                             let mut output_filename = if let Some(active) = self.active_render_job.as_mut(){
-                                active.job.output_filename.display().to_string()
+                                active.output_filename().display().to_string()
                             } else{
                                 String::from("no scene loaded")
                             };
 
                             ui.text_edit_singleline(&mut output_filename);
                             if let Some(Some(job)) = self.active_render_job.as_mut().map(|active|active.try_job_mut()){
-                                job.output_filename = PathBuf::from(output_filename);
+                                job.set_output_filename(output_filename);
                             }
                         });
 
@@ -430,7 +430,7 @@ impl Gui {
         {
             for progress_data in receiver.try_iter() {
                 match progress_data {
-                    ProgressData::StartBlock((block_bounds, thread_id)) => {
+                    ProgressReport::StartBlock((block_bounds, thread_id)) => {
                         if let Some(film) = self.active_film() {
                             if self.display_block_progress {
                                 let extent = block_bounds.extent();
@@ -459,11 +459,14 @@ impl Gui {
                             }
                         }
                     }
-                    ProgressData::EndBlock((samples_per_block, thread_id)) => {
+                    ProgressReport::EndBlock((percent_progress, thread_id)) => {
                         self.render_frame
                             .progress_quads_transforms
                             .remove(&thread_id);
-                        self.render_progress += samples_per_block;
+                        self.render_progress += percent_progress;
+                    }
+                    ProgressReport::RenderEnd => {
+                        self.render_progress = 1.0;
                     }
                 }
             }
@@ -480,7 +483,8 @@ impl Gui {
                 // Avoid any extra copy of the framebuffer if we have not received the previous udpate yet
                 if active_render_job.film().updated() {
                     self.render_frame.update_render_texture = false;
-                    let render_job = active_render_job.job.clone();
+                    // TODO : better optimised using Arc<Film> ? 
+                    let (render_job,_) = active_render_job.spawn_render_job();
                     let event_loop_proxy = self.event_loop_proxy.clone();
                     self.executor.spawn_ok(async move {
                         if let Some(data) = render_job.film().pixel_data_lazy() {
@@ -497,7 +501,7 @@ impl Gui {
     pub fn render_job_end(&mut self, write_bitmap: bool) {
         if let Some(active_render_job) = self.active_render_job.as_mut() {
             // let event_loop_proxy = self.event_loop_proxy.clone();
-            let render_job = active_render_job.job.clone();
+            let (render_job,_) = active_render_job.spawn_render_job();
             let event_loop_proxy = self.event_loop_proxy.clone();
             // Do a last (blocking) read of the film without try_lock
             self.executor.spawn_ok(async move {

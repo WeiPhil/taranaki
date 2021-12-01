@@ -6,7 +6,7 @@ use crossbeam_channel::Sender;
 use crate::{
     base::configparsing::{Configurable, TnkiConfigId},
     gen_nested_enum_config,
-    renderjob::{ProgressData, RenderError, RenderJob, RenderSuccess},
+    renderjob::{ProgressReport, RenderError, RenderJob, RenderSuccess},
 };
 
 pub use self::pssmlt::*;
@@ -30,7 +30,7 @@ pub trait IntegratorInterface {
     fn render(
         &self,
         render_job: &RenderJob,
-        progress_sender: Option<&Sender<ProgressData>>,
+        progress_sender: Option<&Sender<ProgressReport>>,
     ) -> Result<RenderSuccess, RenderError>;
 }
 

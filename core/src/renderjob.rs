@@ -11,10 +11,9 @@ use std::{
 use crossbeam_channel::{unbounded, Receiver, Sender};
 
 use crate::{
-    base::{bbox::Bbox2i, bitmap::DataFormat, configparsing::TnkiConfigId, UInt},
-    film::{Film, PreviewModeConfig, BLOCK_SIZE},
+    base::{bbox::Bbox2i, bitmap::DataFormat, configparsing::TnkiConfigId},
+    film::{Film, PreviewModeConfig},
     integrators::IntegratorInterface,
-    samplers::SamplerInterface,
     scene::{Scene, SceneConfig, SceneEdit},
     sceneparser::SceneParser,
     sensors::SensorInterface,
@@ -23,17 +22,15 @@ use crate::{
 #[derive(Debug)]
 pub struct RenderJob {
     /// Ouput path of the render
-    pub output_filename: PathBuf,
+    output_filename: PathBuf,
     /// The scene to render
     scene: Scene,
     /// The configuration of the scene to render (passed to the active render job when running)
     scene_config: Option<SceneConfig>,
     /// Use single threaded? (debug)
-    pub single_threaded: bool,
-    /// The number of block times the sample count (only used to indicate progress)
-    num_blocks_samples: usize,
+    single_threaded: bool,
     /// Indicator if the job should be stopped or not
-    should_stop: Arc<AtomicBool>,
+    interrupted: Arc<AtomicBool>,
     /// An optional configuration when using the preview mode
     preview_mode_config: Option<PreviewModeConfig>,
 }
@@ -45,9 +42,10 @@ pub enum RenderError {
     Interrupted,
 }
 
-pub enum ProgressData {
+pub enum ProgressReport {
     StartBlock((Bbox2i, ThreadId)),
     EndBlock((f32, ThreadId)),
+    RenderEnd,
 }
 
 impl RenderJob {
@@ -58,24 +56,12 @@ impl RenderJob {
     ) -> RenderJob {
         let (scene, scene_config) = SceneParser::parse_scene_from_file(scene_filename);
 
-        // This is only used to get an estimate of the overall progress and should not be used for other purpose
-        let num_blocks_samples = (scene
-            .sensor
-            .film()
-            .sampling_bounds()
-            .extent()
-            .fold(1, |acc, val| {
-                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-            })
-            * scene.sampler.samples_per_pixel() as UInt) as usize;
-
         RenderJob {
             output_filename: output_filename.into(),
             scene,
             scene_config: Some(scene_config),
             single_threaded,
-            num_blocks_samples,
-            should_stop: Arc::new(AtomicBool::new(false)),
+            interrupted: Arc::new(AtomicBool::new(false)),
             preview_mode_config: None,
         }
     }
@@ -102,24 +88,12 @@ impl RenderJob {
         std::env::set_current_dir(current_working_dir)
             .expect("Could not set saved working directory");
 
-        // This is only used to get an estimate of the overall progress and should not be used for other purpose
-        let num_blocks_samples = (scene
-            .sensor
-            .film()
-            .sampling_bounds()
-            .extent()
-            .fold(1, |acc, val| {
-                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-            })
-            * scene.sampler.samples_per_pixel() as UInt) as usize;
-
         RenderJob {
             output_filename: output_filename.into(),
             scene,
             scene_config: Some(scene_config),
             single_threaded,
-            num_blocks_samples,
-            should_stop: Arc::new(AtomicBool::new(false)),
+            interrupted: Arc::new(AtomicBool::new(false)),
             preview_mode_config: None,
         }
     }
@@ -127,8 +101,10 @@ impl RenderJob {
     /// Entry point for any render with an optional argument in case the render is diplayed in the gui
     pub fn render(
         &self,
-        progress_sender: Option<Sender<ProgressData>>,
+        progress_sender: Option<Sender<ProgressReport>>,
     ) -> Result<RenderSuccess, RenderError> {
+        // We make sure the interrupted variable is reset
+        self.interrupted.store(false, Ordering::SeqCst);
         self.scene()
             .integrator
             .render(&self, progress_sender.as_ref())
@@ -146,16 +122,20 @@ impl RenderJob {
         self.preview_mode_config = preview_mode_config;
     }
 
-    pub fn clone_should_stop(&self) -> Arc<AtomicBool> {
-        self.should_stop.clone()
+    pub fn clone_interrupted(&self) -> Arc<AtomicBool> {
+        self.interrupted.clone()
     }
 
-    pub fn should_stop(&self) -> bool {
-        self.should_stop.load(Ordering::Relaxed)
+    pub fn interrupted(&self) -> bool {
+        self.interrupted.load(Ordering::SeqCst)
     }
 
-    pub fn set_should_stop(&self, should_stop: bool) {
-        self.should_stop.store(should_stop, Ordering::Relaxed)
+    pub fn interrupt(&self) {
+        self.interrupted.store(true, Ordering::SeqCst)
+    }
+
+    pub fn is_single_threaded(&self) -> bool {
+        self.single_threaded
     }
 
     pub fn scene(&self) -> &Scene {
@@ -178,29 +158,14 @@ impl RenderJob {
         self.scene_config = Some(scene_config);
     }
 
-    /// Get the number of blocks times max sample count (only suited for progress indication)
-    pub fn num_blocks_samples(&self) -> usize {
-        self.num_blocks_samples
-    }
-
-    /// Get the number of blocks times max sample count (only suited for progress indication)
-    pub fn update_num_blocks_samples(&mut self) {
-        self.num_blocks_samples = (self
-            .scene
-            .sensor
-            .film()
-            .sampling_bounds()
-            .extent()
-            .fold(1, |acc, val| {
-                acc * ((val as UInt + BLOCK_SIZE - 1) / BLOCK_SIZE)
-            })
-            * self.scene.sampler.samples_per_pixel() as UInt)
-            as usize;
-    }
-
     /// Sets the image output filename for the current render job
     pub fn set_output_filename<P: Into<PathBuf>>(&mut self, output_filename: P) {
         self.output_filename = output_filename.into();
+    }
+
+    /// Return the output filename for the current render job
+    pub fn output_filename(&self) -> &Path {
+        &self.output_filename
     }
 
     /// Reference to the scene's film
@@ -216,8 +181,8 @@ impl RenderJob {
 
 #[derive(Debug)]
 pub struct ActiveRenderJob {
-    pub job: Arc<RenderJob>,
-    render_progress: (Sender<ProgressData>, Receiver<ProgressData>),
+    job: Arc<RenderJob>,
+    render_progress: (Sender<ProgressReport>, Receiver<ProgressReport>),
     scene_config: SceneConfig,
     last_render_time: Duration,
     start_render_time: Option<Instant>,
@@ -236,6 +201,24 @@ impl ActiveRenderJob {
             last_render_time: Duration::from_secs(0),
             start_render_time: None,
         }
+    }
+
+    /// Creates a new render job with an associated progress report sender
+    /// that can be used safely to render in a separate thread
+    pub fn spawn_render_job(&self) -> (Arc<RenderJob>, Option<Sender<ProgressReport>>) {
+        (self.job.clone(), Some(self.render_progress.0.clone()))
+    }
+
+    pub fn output_filename(&self) -> &Path {
+        self.job.output_filename()
+    }
+
+    pub fn interrupted(&self) -> bool {
+        self.job.interrupted()
+    }
+
+    pub fn is_single_threaded(&self) -> bool {
+        self.job.single_threaded
     }
 
     /// Returns the interior job if no handle exists and only one mutable reference exists, otherwise panics
@@ -270,11 +253,19 @@ impl ActiveRenderJob {
         self.scene_config.filename.as_path()
     }
 
-    pub fn progress_receiver(&self) -> &Receiver<ProgressData> {
+    pub fn scene(&self) -> &Scene {
+        &self.job.scene
+    }
+
+    pub fn interrupt(&self) {
+        self.job.interrupt()
+    }
+
+    pub fn progress_receiver(&self) -> &Receiver<ProgressReport> {
         &self.render_progress.1
     }
 
-    pub fn progress_sender(&self) -> &Sender<ProgressData> {
+    pub fn progress_sender(&self) -> &Sender<ProgressReport> {
         &self.render_progress.0
     }
 
@@ -293,11 +284,6 @@ impl ActiveRenderJob {
 
     pub fn last_render_time(&self) -> Duration {
         self.last_render_time
-    }
-
-    /// Get the number of blocks times max sample count (only suited for progress indication)
-    pub fn num_blocks_samples(&self) -> usize {
-        self.job.num_blocks_samples()
     }
 
     /// Reference to the scene's film

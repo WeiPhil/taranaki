@@ -6,7 +6,7 @@ use taranaki_core::{
         bitmap::DataFormat,
         logger::{self, error, info, warn},
     },
-    renderjob::{ActiveRenderJob, ProgressData, RenderError, RenderSuccess},
+    renderjob::{ActiveRenderJob, ProgressReport, RenderError, RenderSuccess},
 };
 
 fn main() {
@@ -25,75 +25,72 @@ fn main() {
         return;
     }
 
-    let ctrlhandler_should_stop = render_job.clone_should_stop();
-    let end_render_stop = render_job.clone_should_stop();
+    let ctrlhandler_interupted = render_job.clone_interrupted();
 
     ctrlc::set_handler(move || {
-        ctrlhandler_should_stop.store(true, Ordering::Relaxed);
+        ctrlhandler_interupted.store(true, Ordering::Relaxed);
     })
     .unwrap();
 
-    // Compute total number of blocks
-    let num_blocks_samples = render_job.num_blocks_samples() as f32;
-
     let active_render_job = ActiveRenderJob::new(render_job);
-    let render_job_clone = active_render_job.job.clone();
-    let render_progress_sender = active_render_job.progress_sender().clone();
+    let (render_job_spawned, render_progress_sender) = active_render_job.spawn_render_job();
+
     // Spawn the main rendering thread
     let handle = std::thread::spawn(move || {
         info!("Rendering... ");
-        let result = render_job_clone.render(Some(render_progress_sender));
-        end_render_stop.store(true, Ordering::Relaxed);
+        let result = render_job_spawned.render(render_progress_sender);
         result
     });
 
-    let pb = indicatif::ProgressBar::new(num_blocks_samples as u64);
+    let pb = indicatif::ProgressBar::new(10000);
     pb.set_style(
         indicatif::ProgressStyle::default_bar()
             .template("[{elapsed_precise}] [{wide_bar:.green}] ETA : {eta} ")
             .progress_chars("#>-"),
     );
 
-    let mut increment;
-    let mut last_processed = 0.0;
-    let mut processed = 0.0;
+    let mut render_done = false;
     loop {
-        processed = if let Ok(ProgressData::EndBlock((spp, _))) =
-            active_render_job.progress_receiver().recv()
-        {
-            processed += spp;
-            processed
-        } else {
-            processed
-        };
-        increment = processed - last_processed;
-        last_processed = processed;
-        pb.inc(increment as u64);
-        if active_render_job.job.should_stop() || processed == num_blocks_samples {
+        match active_render_job.progress_receiver().recv() {
+            Ok(ProgressReport::EndBlock((progress, _))) => {
+                pb.inc((progress * 10000.0) as u64);
+            }
+            Ok(ProgressReport::RenderEnd) => {
+                render_done = true;
+            }
+            _ => (),
+        }
+
+        if active_render_job.interrupted() || render_done {
             pb.finish_and_clear();
 
             let elapsed_time = pb.elapsed().as_secs();
-            if elapsed_time > 60 {
-                info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
+            let seconds = elapsed_time % 60;
+            let minutes = (elapsed_time / 60) % 60;
+            let hours = (elapsed_time / 60) / 60;
+            if elapsed_time > 3600 {
+                info!("✅ Rendered in {}h {}m {}s", hours, minutes, seconds);
+            } else if elapsed_time > 60 {
+                info!("✅ Rendered in {}m {}s", minutes, seconds);
             } else {
-                info!("Done in {}s", elapsed_time);
+                info!("✅ Rendered in {}s", seconds);
             }
 
             if let Ok(join_result) = handle.join() {
                 match join_result {
                     Ok(RenderSuccess) => info!(
                         "Writting {:?} to disk...",
-                        active_render_job.job.output_filename
+                        active_render_job.output_filename()
                     ),
                     Err(RenderError::Interrupted) => warn!(
                         "Writting partial result {:?} to disk...",
-                        active_render_job.job.output_filename
+                        active_render_job.output_filename()
                     ),
                 }
 
                 let mut bitmap = active_render_job.film().create_bitmap_from_film();
                 bitmap.write(
-                    &active_render_job.job.output_filename,
+                    active_render_job.output_filename(),
                     active_render_job.film().output_format == DataFormat::Auto,
                 );
 

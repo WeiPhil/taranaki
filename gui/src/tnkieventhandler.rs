@@ -78,7 +78,7 @@ impl TnkiEventHandler {
             }
             TnkiEvent::Exit => {
                 if let Some(active_render_job) = gui.active_render_job() {
-                    active_render_job.job.set_should_stop(true);
+                    active_render_job.interrupt();
                 }
                 *control_flow = ControlFlow::Exit;
             }

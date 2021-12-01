@@ -53,7 +53,7 @@ impl SceneEditor {
     pub fn stop_preview(&mut self, active_render_job: Option<&mut ActiveRenderJob>) {
         if self.preview_mode {
             if let Some(active) = active_render_job {
-                active.job.set_should_stop(true);
+                active.interrupt();
                 active.set_running(false);
                 self.event_loop_proxy
                     .send_event(TnkiEvent::RenderJobEnd(false))
@@ -112,10 +112,10 @@ impl SceneEditor {
                                 match toml::from_str::<SceneConfig>(&raw_scene_config_text.take().unwrap()) {
                                     Ok(mut scene_config) => {
                                         let active = active_render_job.take().unwrap();
-                                        active.job.set_should_stop(true);
+                                        active.interrupt();
 
                                         scene_config.filename = active.scene_filename().into();
-                                        let output_filename = active.job.output_filename.clone();
+                                        let output_filename = active.output_filename().clone();
                                         // Simply load a new job and remove the active job
                                         event_loop_proxy
                                             .send_event(TnkiEvent::AddRenderJob(Box::new(
@@ -183,7 +183,7 @@ impl SceneEditor {
                     } else {
                         logger::set_initial_level();
                         if let Some(active) = active_render_job.as_mut() {
-                            active.job.set_should_stop(true);
+                            active.interrupt();
                             if let Some(job) = active.try_job_mut() {
                                 job.set_preview_mode_config(None);
                             }
@@ -251,7 +251,7 @@ impl SceneEditor {
                             Some(toml::to_string_pretty(active.scene_config()).unwrap());
                     }
 
-                    if active.job.scene().invalid_acceleration() {
+                    if active.scene().invalid_acceleration() {
                         if !*auto_rebuild {
                             ui.vertical_centered_justified(|ui| {
                                 if ui
@@ -274,7 +274,7 @@ impl SceneEditor {
                             );
                         }
                     }
-                    if !active.job.scene().invalid_acceleration() && !active.job.scene().valid() {
+                    if !active.scene().invalid_acceleration() && !active.scene().valid() {
                         ui.colored_label(
                             egui::Color32::from_rgb(200, 100, 100),
                             "🔨 Incomplete Scene 🔨",
@@ -340,7 +340,7 @@ impl SceneEditor {
             // If in preview mode and there were changes, stop the previous job
             // and update the scene while clearing the film
             if self.preview_mode && !self.scene_edits.is_empty() {
-                active.job.set_should_stop(true);
+                active.interrupt();
 
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
@@ -349,28 +349,25 @@ impl SceneEditor {
                     // Once the scene edits have been applied make sure the scene is still valid
                     if job.scene().valid() {
                         job.film_mut().clear();
-                        job.update_num_blocks_samples();
                         job.set_preview_mode_config(Some(self.preview_mode_config));
                         *render_progress = 0.0;
                         active.set_running(true);
 
-                        let render_job = active.job.clone();
-                        let sender = active.progress_sender().clone();
+                        let (render_job,sender) = active.spawn_render_job();
+              
                         executor.spawn_ok(async move {
-                            // Make sure we reset the stop flag
-                            render_job.set_should_stop(false);
-                            render_job.render( Some(sender)).ok();
+                            // Make sure we reset the stop flag 
+                            render_job.render( sender).ok();
                         });
                     }
                 }
             }
-            if (!self.preview_mode || !active.job.scene().valid()) && !self.scene_edits.is_empty() {
+            if (!self.preview_mode || !active.scene().valid()) && !self.scene_edits.is_empty() {
                 // If not in preview mode or the scene is currently invalid also apply the changes to the scene if possible
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
                         job.scene_edit(scene_edit, config_id)
                     }
-                    job.update_num_blocks_samples();
                 }
             }
         }
