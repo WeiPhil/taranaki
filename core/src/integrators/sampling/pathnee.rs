@@ -1,8 +1,11 @@
 use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord},
-    base::spectrum::{SpectralPdfAccumulator, Spectrum, Zero},
     base::Int,
+    base::{
+        records::Measure,
+        spectrum::{SpectralPdfAccumulator, Spectrum, Zero},
+    },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
     gen_struct_config,
@@ -106,15 +109,19 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
                     // (the other cosine term is handled in the light hierarchy)
                     let bsdf_eval = its.bsdf.eval(&bsdf_rec);
 
-                    if bsdf_eval.is_zero() {
-                        break;
-                    }
-                    // The spectral weight does not include the current bsdf, we have to include it for
-                    // an unbiased estimate of the direct light.
-                    let spectral_weight = (spectral_pdf * its.bsdf.pdf(&bsdf_rec)).mis_weight();
+                    if !bsdf_eval.is_zero() {
+                        // The spectral weight does not include the current bsdf, we have to include it for
+                        // an unbiased estimate of the direct light except for emitters with Dirac measures where
+                        // the spectral pdf is unchanged.
+                        let spectral_weight = if direct_light_rec.measure == Measure::Dirac {
+                            spectral_pdf.mis_weight()
+                        } else {
+                            (spectral_pdf * its.bsdf.pdf(&bsdf_rec)).mis_weight()
+                        };
 
-                    // add the light contribution to the final estimate
-                    incident_rad += spectral_weight * throughput * emitted_rad * bsdf_eval;
+                        // add the light contribution to the final estimate
+                        incident_rad += spectral_weight * throughput * emitted_rad * bsdf_eval;
+                    }
                 }
             }
 

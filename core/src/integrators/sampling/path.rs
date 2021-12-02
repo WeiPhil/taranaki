@@ -129,8 +129,6 @@ impl SamplingIntegratorInterface for PathIntegrator {
 
             // Ignore emitter sampling for BSDFs that have no smooth lobes (e.g. dirac bsdfs)
             if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
-                // Create a new direct sampling record
-
                 // Sample a light
                 let emitted_rad =
                     scene
@@ -159,14 +157,19 @@ impl SamplingIntegratorInterface for PathIntegrator {
                         let emitter_pdf = direct_light_rec.pdf;
 
                         // The spectral weight does not include the current bsdf, we have to include it for
-                        // an unbiased estimate of the direct light.
-                        let spectrum_weight = (spectral_pdf * bsdf_pdf).mis_weight();
+                        // an unbiased estimate of the direct light except for emitters with Dirac measures where
+                        // the spectral pdf is unchanged.
+                        let spectral_weight = if direct_light_rec.measure == Measure::Dirac {
+                            spectral_pdf.mis_weight()
+                        } else {
+                            (spectral_pdf * bsdf_pdf).mis_weight()
+                        };
 
                         let mis_weight = mis_weight(emitter_pdf, bsdf_pdf);
 
                         // add the MIS weightted light contribution to the final estimate
                         incident_rad +=
-                            spectrum_weight * mis_weight * throughput * emitted_rad * bsdf_eval;
+                            spectral_weight * mis_weight * throughput * emitted_rad * bsdf_eval;
                     }
                 }
             }
