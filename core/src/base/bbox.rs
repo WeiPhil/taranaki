@@ -4,6 +4,7 @@ use crate::{
     gen_struct_config_with_attributes,
 };
 use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd};
+use num_traits::Bounded;
 use std::{fmt::Display, iter::Product};
 
 pub type Bbox3f = Bbox<Float, 3>;
@@ -63,11 +64,20 @@ where
         + ClosedMul
         + Product
         + Product<T>
-        + PartialOrd,
+        + PartialOrd
+        + Bounded,
 {
     /// Creates a new bounding box from two positions (no check is made regarding the validity of the bbox)
     pub fn new(min: Point<T, R>, max: Point<T, R>) -> Bbox<T, R> {
         Bbox { min, max }
+    }
+
+    /// Creates a new empty box where the min is set to the maximum of the underlying type and vice-versa
+    pub fn empty() -> Bbox<T, R> {
+        Bbox {
+            min: Bounded::max_value(),
+            max: Bounded::min_value(),
+        }
     }
 
     /// Creates a new collapsed bounding box from a single point

@@ -45,7 +45,7 @@ impl Constant {
         }
     }
 
-    pub fn configure(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
+    pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
         self.scene_radius = Some((scene_bbox.max - scene_center).norm());
     }

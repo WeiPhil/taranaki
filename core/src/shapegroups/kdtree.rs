@@ -3,9 +3,11 @@ use rayon::slice::ParallelSliceMut;
 use crate::{
     base::bbox::Bbox3f,
     base::{ray::ShadowRay, Float, Int},
+    gen_struct_config,
     scene::{ShapeKey, ShapeSlab},
+    shapegroups::ShapeGroupInterface,
     shapes::PrimIdx as InternalPrimIdx,
-    shapes::{Shape, ShapeInterface},
+    shapes::{Shape, ShapeConfig, ShapeInterface},
 };
 use crate::{base::ray::Ray, base::records::ItsRecord, superslice::Ext};
 
@@ -24,6 +26,7 @@ pub type KdTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).
 /// The implementation in Taranaki is a simple port of PBRT's KD Tree.
+#[derive(Clone)]
 pub struct KdTree {
     /// List of indices to primitives created during kd-tree construction
     primitive_indices: Vec<KdTreePrimId>,
@@ -276,9 +279,13 @@ impl Default for KdTree {
     }
 }
 
+gen_struct_config!(KdTreeConfig for KdTree, {
+    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new()
+});
+
 impl KdTree {
-    /// Create a new uninitialised KdTree
-    pub fn new(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> KdTree {
+    /// Create a new plain shape group
+    pub fn new_from_shapes(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> KdTree {
         let mut shape_offsets = vec![0];
 
         // Create adequate shape offsets for the registered shapes
@@ -303,60 +310,41 @@ impl KdTree {
         }
     }
 
-    /// Returns a reference to a shape from a key without any check (unsafe)
-    pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        unsafe { self.shapes.get_unchecked(shape_key) }
-    }
+    /// Create a new uninitialised KdTree from a configuration
+    pub fn new(config: KdTreeConfig) -> KdTree {
+        let mut shapes = ShapeSlab::new();
+        let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    pub fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
-        unsafe { self.shapes.get_unchecked_mut(shape_key) }
-    }
+        for shape in config.shapes {
+            shape_keys.push(shapes.insert(shape.into()));
+        }
 
-    /// Returns a mutable reference to a shape from a key if it exists
-    pub fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
-        self.shapes.get_mut(shape_key)
-    }
+        let mut shape_offsets = vec![0];
 
-    /// Returns a reference to a shape from a key if it exists
-    pub fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
-        self.shapes.get(shape_key)
-    }
+        // Create adequate shape offsets for the registered shapes
+        for (_, shape) in &shapes {
+            let num_prim_before = *shape_offsets.last().unwrap();
+            let num_prim_after = num_prim_before
+                + match &shape {
+                    Shape::Instance(instance) => shapes[instance.shape].get_num_primitives(),
+                    _ => shape.get_num_primitives(),
+                };
+            shape_offsets.push(num_prim_after);
+        }
 
-    /// Returns a reference to the shapes
-    pub fn shapes(&self) -> &ShapeSlab {
-        &self.shapes
-    }
-
-    /// Returns a mutable reference to the shapes and associated keys
-    pub fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
-        (&mut self.shapes, &mut self.shape_keys)
-    }
-
-    /// Returns a mutable reference to the shapes
-    pub fn shapes_mut(&mut self) -> &mut ShapeSlab {
-        &mut self.shapes
-    }
-
-    /// Removes a shape from the kdtree given its shape key
-    pub fn remove_shape(&mut self, shape_key: ShapeKey) {
-        self.shapes.remove(shape_key);
-        self.shape_keys.remove(
-            self.shape_keys
-                .iter()
-                .position(|x| *x == shape_key)
-                .unwrap(),
-        );
-        // self.rebuild()
-    }
-
-    /// Returns the bbox of the top node, i.e. the boundaries of the scene
-    pub fn bbox(&self) -> Option<Bbox3f> {
-        self.bbox.clone()
+        KdTree {
+            nodes: vec![Default::default(); 512],
+            next_free_node: 0,
+            primitive_indices: Vec::new(),
+            shapes,
+            shape_keys,
+            shape_offsets,
+            bbox: None,
+        }
     }
 
     /// Returns the bbox of the queried primitive id or None if non-existent
-    pub fn bbox_prim_id(&self, prim_id: KdTreePrimId) -> Option<Bbox3f> {
+    fn bbox_prim_id(&self, prim_id: KdTreePrimId) -> Option<Bbox3f> {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         // We don't support motion blur yet
@@ -368,116 +356,14 @@ impl KdTree {
     }
 
     /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
-    pub fn get_shape_idx(&self, prim_id: KdTreePrimId) -> (KdTreeShapeIdx, InternalPrimIdx) {
+    fn get_shape_idx(&self, prim_id: KdTreePrimId) -> (KdTreeShapeIdx, InternalPrimIdx) {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         (shape_idx, prim_idx)
     }
 
-    /// Rebuilds the KdTree assuming all the shapes have been added and a list of
-    /// primitive ids has been generated and no new shapes has been added
-    pub fn rebuild(&mut self) {
-        let mut shape_offsets = vec![0];
-
-        // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &self.shapes {
-            let num_prim_before = *shape_offsets.last().unwrap();
-            let num_prim_after = num_prim_before
-                + match &shape {
-                    Shape::Instance(instance) => self.shapes[instance.shape].get_num_primitives(),
-                    _ => shape.get_num_primitives(),
-                };
-            shape_offsets.push(num_prim_after);
-        }
-
-        self.shape_offsets = shape_offsets;
-        self.nodes = vec![Default::default(); 512];
-        self.next_free_node = 0;
-        self.primitive_indices = Vec::new();
-        self.bbox = None;
-
-        self.build();
-    }
-
-    /// Builds the KdTree assuming all the shapes have been added and a list of
-    /// primitive ids has been generated
-    pub fn build(&mut self) {
-        info!(
-            "Building a KdTree containing {} primitives from {} shapes...",
-            self.shape_offsets.last().unwrap(),
-            self.shapes.len()
-        );
-        if self.shapes.is_empty() {
-            warn!("Can't build an empty acceleration data-structure!");
-            return;
-        }
-
-        let build_time = Instant::now();
-
-        let max_depth;
-        let num_primitives = *self.shape_offsets.last().unwrap();
-
-        // Reserve space for the primitives
-        self.primitive_indices.reserve(num_primitives);
-
-        max_depth = if MAX_DEPTH < 0 {
-            (8.0 + 1.3 * (num_primitives as Float).log2()).round() as Int
-        } else {
-            MAX_DEPTH
-        };
-
-        let mut prim_bboxes = Vec::with_capacity(num_primitives);
-
-        // Initialize prim_nums for kd-tree construction
-        // TODO : this should simply correspond to a clone of self.primitives_indices_original
-        let mut prim_nums = (0..num_primitives).collect::<Vec<_>>();
-
-        // Compute bbox for kd-tree construction
-        for &prim_id in prim_nums.iter() {
-            let bbox = self.bbox_prim_id(prim_id).unwrap();
-            if let Some(kdtree_bbox) = &mut self.bbox {
-                kdtree_bbox.expand_mut(&bbox);
-            } else {
-                self.bbox = Some(bbox.clone());
-            }
-            prim_bboxes.push(bbox);
-        }
-
-        // Allocate working memory for kd-tree construction
-        let mut prims0 = vec![0; num_primitives];
-        let mut prims1 = vec![0; (max_depth as usize + 1) * num_primitives];
-        // Create all the bbox edges
-        let mut edges: [Vec<BboxEdge>; 3] = [
-            vec![BboxEdge::default(); 2 * num_primitives],
-            vec![BboxEdge::default(); 2 * num_primitives],
-            vec![BboxEdge::default(); 2 * num_primitives],
-        ];
-
-        // Start recursive construction of kd-tree
-        self.build_recursive(
-            0,
-            &self.bbox.as_ref().unwrap().clone(),
-            &prim_bboxes,
-            &mut prim_nums,
-            num_primitives,
-            max_depth,
-            &mut edges,
-            &mut prims0,
-            &mut prims1,
-            0,
-            false,
-        );
-
-        let elapsed_time = build_time.elapsed().as_secs();
-        if elapsed_time > 60 {
-            info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
-        } else {
-            info!("Done in {}s", elapsed_time);
-        }
-    }
-
     /// A recursive KdTree construction algorithm
-    pub fn build_recursive(
+    fn build_recursive(
         &mut self,
         node_num: usize,
         node_bbox: &Bbox3f,
@@ -683,8 +569,6 @@ impl KdTree {
         );
     }
 
-    /* Intersection Methods */
-
     /// Helper function to intersect instances transparently
     fn shape_shadow_ray_intersect(
         &self,
@@ -716,8 +600,166 @@ impl KdTree {
             _ => shape.ray_intersect(prim_idx, ray),
         }
     }
+}
 
-    pub fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
+impl ShapeGroupInterface for KdTree {
+    /// Returns a reference to a shape from a key without any check (unsafe)
+    fn shape(&self, shape_key: ShapeKey) -> &Shape {
+        unsafe { self.shapes.get_unchecked(shape_key) }
+    }
+
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+        unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    }
+
+    /// Returns a mutable reference to a shape from a key if it exists
+    fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
+        self.shapes.get_mut(shape_key)
+    }
+
+    /// Returns a reference to a shape from a key if it exists
+    fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
+        self.shapes.get(shape_key)
+    }
+
+    /// Returns a reference to the shapes
+    fn shapes(&self) -> &ShapeSlab {
+        &self.shapes
+    }
+
+    /// Returns a mutable reference to the shapes and associated keys
+    fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
+        (&mut self.shapes, &mut self.shape_keys)
+    }
+
+    /// Returns a mutable reference to the shapes
+    fn shapes_mut(&mut self) -> &mut ShapeSlab {
+        &mut self.shapes
+    }
+
+    /// Removes a shape from the kdtree given its shape key
+    fn remove_shape(&mut self, shape_key: ShapeKey) {
+        self.shapes.remove(shape_key);
+        self.shape_keys.remove(
+            self.shape_keys
+                .iter()
+                .position(|x| *x == shape_key)
+                .unwrap(),
+        );
+        // self.rebuild()
+    }
+
+    /// Returns the bbox of the top node, i.e. the boundaries of the scene
+    fn bbox(&self) -> Option<&Bbox3f> {
+        self.bbox.as_ref()
+    }
+
+    /// Rebuilds the KdTree assuming all the shapes have been added and a list of
+    /// primitive ids has been generated and no new shapes has been added
+    fn rebuild(&mut self) {
+        let mut shape_offsets = vec![0];
+
+        // Create adequate shape offsets for the registered shapes
+        for (_, shape) in &self.shapes {
+            let num_prim_before = *shape_offsets.last().unwrap();
+            let num_prim_after = num_prim_before
+                + match &shape {
+                    Shape::Instance(instance) => self.shapes[instance.shape].get_num_primitives(),
+                    _ => shape.get_num_primitives(),
+                };
+            shape_offsets.push(num_prim_after);
+        }
+
+        self.shape_offsets = shape_offsets;
+        self.nodes = vec![Default::default(); 512];
+        self.next_free_node = 0;
+        self.primitive_indices = Vec::new();
+        self.bbox = None;
+
+        self.build();
+    }
+
+    /// Builds the KdTree assuming all the shapes have been added and a list of
+    /// primitive ids has been generated
+    fn build(&mut self) {
+        info!(
+            "Building a KdTree containing {} primitives from {} shapes...",
+            self.shape_offsets.last().unwrap(),
+            self.shapes.len()
+        );
+        if self.shapes.is_empty() {
+            warn!("Can't build an empty acceleration data-structure!");
+            return;
+        }
+
+        let build_time = Instant::now();
+
+        let max_depth;
+        let num_primitives = *self.shape_offsets.last().unwrap();
+
+        // Reserve space for the primitives
+        self.primitive_indices.reserve(num_primitives);
+
+        max_depth = if MAX_DEPTH < 0 {
+            (8.0 + 1.3 * (num_primitives as Float).log2()).round() as Int
+        } else {
+            MAX_DEPTH
+        };
+
+        let mut prim_bboxes = Vec::with_capacity(num_primitives);
+
+        // Initialize prim_nums for kd-tree construction
+        // TODO : this should simply correspond to a clone of self.primitives_indices_original
+        let mut prim_nums = (0..num_primitives).collect::<Vec<_>>();
+
+        // Compute bbox for kd-tree construction
+        for &prim_id in prim_nums.iter() {
+            let bbox = self.bbox_prim_id(prim_id).unwrap();
+            if let Some(kdtree_bbox) = &mut self.bbox {
+                kdtree_bbox.expand_mut(&bbox);
+            } else {
+                self.bbox = Some(bbox.clone());
+            }
+            prim_bboxes.push(bbox);
+        }
+
+        // Allocate working memory for kd-tree construction
+        let mut prims0 = vec![0; num_primitives];
+        let mut prims1 = vec![0; (max_depth as usize + 1) * num_primitives];
+        // Create all the bbox edges
+        let mut edges: [Vec<BboxEdge>; 3] = [
+            vec![BboxEdge::default(); 2 * num_primitives],
+            vec![BboxEdge::default(); 2 * num_primitives],
+            vec![BboxEdge::default(); 2 * num_primitives],
+        ];
+
+        // Start recursive construction of kd-tree
+        self.build_recursive(
+            0,
+            &self.bbox.as_ref().unwrap().clone(),
+            &prim_bboxes,
+            &mut prim_nums,
+            num_primitives,
+            max_depth,
+            &mut edges,
+            &mut prims0,
+            &mut prims1,
+            0,
+            false,
+        );
+
+        let elapsed_time = build_time.elapsed().as_secs();
+        if elapsed_time > 60 {
+            info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
+        } else {
+            info!("Done in {}s", elapsed_time);
+        }
+    }
+
+    /* Intersection Methods */
+
+    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
         if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
             let mut ray = ray.clone();
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough
@@ -817,24 +859,7 @@ impl KdTree {
         }
     }
 
-    /// Bruteforce ray intersection for debugging
-    pub fn debug_ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
-        if let Some((_min_t, _max_t)) = self.bbox.as_ref().unwrap().ray_intersect(ray) {
-            let mut intersection = None;
-            let mut ray = ray.clone();
-            for (_, shape) in self.shapes() {
-                if let Some(temp_rec) = shape.debug_ray_intersect(&ray) {
-                    ray.max_t = temp_rec.t;
-                    intersection = Some(temp_rec);
-                }
-            }
-            intersection
-        } else {
-            None
-        }
-    }
-
-    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
         if let Some((mut min_t, mut max_t)) = self.bbox.as_ref().unwrap().shadow_ray_intersect(ray)
         {
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough

@@ -7,7 +7,6 @@ use crate::{
     bsdfs::{BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
     integrators::{Integrator, IntegratorConfig},
-    kdtree::KdTree,
     lighthierarchy::LightHierarchy,
     mediums::MediumInterface,
     phases::{PhaseFunctionConfig, PhaseFunctionInterface},
@@ -15,6 +14,7 @@ use crate::{
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
+    shapegroups::*,
     shapes::{Shape, ShapeConfig, ShapeInterface},
 };
 use serde::{Deserialize, Serialize};
@@ -134,7 +134,7 @@ impl Scene {
             config.emitter = Some(Vec::new());
         }
 
-        let kdtree = KdTree::new(shapes, shape_keys);
+        let kdtree = KdTree::new_from_shapes(shapes, shape_keys);
 
         let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
 
@@ -179,14 +179,14 @@ impl Scene {
         let emitter_key = self.lighthierarchy.add_emitter(emitter_config.into());
 
         // Configure if the emitter is an environment map
-        let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+        let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
             Point3f::new(-1.0, -1.0, -1.0),
             Point3f::new(1.0, 1.0, 1.0),
         ));
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
         match self.lighthierarchy.emitter_mut(emitter_key) {
-            Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
-            Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
+            Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
+            Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
             _ => (),
         }
 
@@ -205,13 +205,13 @@ impl Scene {
         self.kdtree.build();
 
         // We provide a default bbox in case the scene is empty
-        let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+        let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
             Point3f::new(-1.0, -1.0, -1.0),
             Point3f::new(1.0, 1.0, 1.0),
         ));
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
-        self.lighthierarchy.build(scene_bbox, scene_center);
+        self.lighthierarchy.build(&scene_bbox, scene_center);
         self.invalid_acceleration = false;
         self.valid = !self.kdtree.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
@@ -391,7 +391,7 @@ impl Scene {
 
                 *self.lighthierarchy.emitter_mut(emitter_key) = new_config.into();
 
-                let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+                let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
                     Point3f::new(-1.0, -1.0, -1.0),
                     Point3f::new(1.0, 1.0, 1.0),
                 ));
@@ -399,8 +399,8 @@ impl Scene {
                     Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
                 match self.lighthierarchy.emitter_mut(emitter_key) {
-                    Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
-                    Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
+                    Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
+                    Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
                     _ => (),
                 }
 
@@ -441,7 +441,7 @@ impl Scene {
         }
         if let Some(env_key) = env_key {
             // We provide a default bbox in case the scene is empty
-            let scene_bbox = self.bbox().unwrap_or(Bbox3f::new(
+            let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
                 Point3f::new(-1.0, -1.0, -1.0),
                 Point3f::new(1.0, 1.0, 1.0),
             ));
@@ -453,11 +453,11 @@ impl Scene {
                 } else {
                     environment.update_from(new_config);
                 }
-                environment.configure(scene_bbox, scene_center);
+                environment.configure(&scene_bbox, scene_center);
                 return;
             } else if let Emitter::Constant(environment) = self.lighthierarchy.emitter_mut(env_key)
             {
-                environment.configure(scene_bbox, scene_center);
+                environment.configure(&scene_bbox, scene_center);
                 return;
             }
         }
@@ -481,7 +481,7 @@ impl Scene {
         self.kdtree.shadow_ray_intersect(ray)
     }
 
-    pub fn bbox(&self) -> Option<Bbox3f> {
+    pub fn bbox(&self) -> Option<&Bbox3f> {
         self.kdtree.bbox()
     }
 

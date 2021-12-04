@@ -28,7 +28,6 @@ pub mod emitters;
 pub mod film;
 pub mod filters;
 pub mod integrators;
-pub mod kdtree;
 pub mod lighthierarchy;
 pub mod measured;
 pub mod mediums;
@@ -38,6 +37,7 @@ pub mod samplers;
 pub mod scene;
 pub mod sceneparser;
 pub mod sensors;
+pub mod shapegroups;
 pub mod shapes;
 pub mod textures;
 

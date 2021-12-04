@@ -111,12 +111,12 @@ impl LightHierarchy {
     }
 
     /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
-    pub fn build(&mut self, scene_bbox: Bbox3f, scene_center: Point3f) {
+    pub fn build(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.set_environment_emitter();
         if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
             match env_emitter {
-                Emitter::Environment(env) => env.configure(scene_bbox, scene_center),
-                Emitter::Constant(env) => env.configure(scene_bbox, scene_center),
+                Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
+                Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
                 _ => (),
             }
         }

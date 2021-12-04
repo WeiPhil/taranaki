@@ -425,10 +425,8 @@ impl TriangleMesh {
 
     /// Computes the bounding box of the triangle mesh
     fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox3f {
-        let (&first_vertex, rest) = vertex_positions.split_first().unwrap();
-        let mut bbox = Bbox3f::new_collapsed(first_vertex);
-
-        for vertex_position in rest {
+        let mut bbox = Bbox3f::empty();
+        for vertex_position in vertex_positions {
             bbox.expand_with(vertex_position);
         }
         bbox

@@ -58,6 +58,18 @@ pub struct ShadowRay {
     pub max_t: Float,
 }
 
+impl From<Ray> for ShadowRay {
+    fn from(ray: Ray) -> Self {
+        ShadowRay {
+            origin: ray.origin,
+            dir: ray.dir,
+            inv_dir: ray.inv_dir,
+            min_t: ray.min_t,
+            max_t: ray.max_t,
+        }
+    }
+}
+
 impl Ray {
     /// Creates a new ray with default minimum and maximum t
     #[cfg(not(feature = "spectral"))]
