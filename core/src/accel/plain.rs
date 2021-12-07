@@ -6,7 +6,6 @@ use crate::{
         records::ItsRecord,
     },
     gen_struct_config,
-    scene::{ShapeKey, ShapeSlab},
     shapes::*,
 };
 
@@ -27,10 +26,8 @@ impl Plain {
         let mut bbox = Bbox3f::empty();
         // Create adequate shape offsets for the registered shapes
         for (_, shape) in &shapes {
-            for i in 0..shape.get_num_primitives() {
-                if let Some(b) = shape.bbox(i, 0.0, 0.0) {
-                    bbox.expand_mut(&b);
-                }
+            for i in 0..shape.stored_prim_num() {
+                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
             }
         }
 
@@ -53,10 +50,8 @@ impl Plain {
         let mut bbox = Bbox3f::empty();
         // Create adequate shape offsets for the registered shapes
         for (_, shape) in &shapes {
-            for i in 0..shape.get_num_primitives() {
-                if let Some(b) = shape.bbox(i, 0.0, 0.0) {
-                    bbox.expand_mut(&b);
-                }
+            for i in 0..shape.stored_prim_num() {
+                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
             }
         }
 
@@ -68,7 +63,7 @@ impl Plain {
     }
 }
 
-impl ShapeGroupInterface for Plain {
+impl ShapeAccelInterface for Plain {
     /// Returns a reference to a shape from a key without any check (unsafe)
     fn shape(&self, shape_key: ShapeKey) -> &Shape {
         unsafe { self.shapes.get_unchecked(shape_key) }
@@ -115,8 +110,8 @@ impl ShapeGroupInterface for Plain {
         );
     }
 
-    fn bbox(&self) -> Option<&Bbox3f> {
-        Some(&self.bbox)
+    fn bbox(&self) -> &Bbox3f {
+        &self.bbox
     }
 
     fn rebuild(&mut self) {
@@ -133,9 +128,11 @@ impl ShapeGroupInterface for Plain {
             let mut intersection = None;
             let mut ray = ray.clone();
             for (_, shape) in self.shapes() {
-                if let Some(temp_rec) = shape.debug_ray_intersect(&ray) {
-                    ray.max_t = temp_rec.t;
-                    intersection = Some(temp_rec);
+                for idx in 0..shape.stored_prim_num() {
+                    if let Some(temp_rec) = shape.ray_intersect(idx, &ray) {
+                        ray.max_t = temp_rec.t;
+                        intersection = Some(temp_rec);
+                    }
                 }
             }
             intersection
@@ -147,7 +144,7 @@ impl ShapeGroupInterface for Plain {
     fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
         if let Some((_min_t, _max_t)) = self.bbox.shadow_ray_intersect(ray) {
             for (_, shape) in self.shapes() {
-                for idx in 0..shape.get_num_primitives() {
+                for idx in 0..shape.stored_prim_num() {
                     if shape.shadow_ray_intersect(idx, &ray) {
                         return true;
                     }

@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
 use crate::{
+    accel::ShapeKey,
     base::configparsing::variants::texture_or_illuminant_spectrum,
     base::Float,
     base::{
@@ -16,7 +17,7 @@ use crate::{
     },
     emitters::EmitterInterface,
     gen_struct_config,
-    scene::{Scene, ShapeKey},
+    scene::Scene,
     shapes::{Shape, ShapeInterface},
     textures::Texture,
     textures::TextureConfig,

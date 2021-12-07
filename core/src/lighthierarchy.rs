@@ -1,5 +1,3 @@
-use core::panic;
-
 use crate::{
     base::ray::Ray,
     base::ray::ShadowRay,
@@ -13,8 +11,13 @@ use crate::{
     emitters::{Emitter, EmitterInterface},
     samplers::Sampler,
     samplers::SamplerInterface,
-    scene::{EmitterKey, EmitterSlab, Scene},
+    scene::Scene,
 };
+
+use slab::Slab;
+
+pub type EmitterSlab = Slab<Emitter>;
+pub type EmitterKey = usize;
 
 /**
  *  A simplistic light hierarchy to sample lights efficiently.

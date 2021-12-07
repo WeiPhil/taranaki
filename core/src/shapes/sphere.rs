@@ -16,8 +16,8 @@ use crate::{
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::Emitter,
-    scene::{EmitterKey, Scene},
-    shapes::instance::InstanceConfig,
+    lighthierarchy::EmitterKey,
+    scene::Scene,
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
@@ -48,7 +48,6 @@ gen_struct_config!(SphereConfig for Sphere, {
     center: Point3f where "default_center" = Point3f::new(0.0,0.0,0.0),
     radius: Float where "default_radius" = 1.0,
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     medium : Option<MediumConfig> where "default_medium" = None,
@@ -87,13 +86,12 @@ impl Sphere {
 }
 
 impl ShapeInterface for Sphere {
-    fn get_num_primitives(&self) -> usize {
+    fn stored_prim_num(&self) -> usize {
         1
     }
 
-    /// brute-force ray intersection for debugging
-    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.ray_intersect(0, ray)
+    fn effective_prim_num(&self, _scene: &Scene) -> usize {
+        1
     }
 
     #[allow(clippy::many_single_char_names)]
@@ -237,11 +235,11 @@ impl ShapeInterface for Sphere {
         false
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        Some(Bbox3f::new(
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+        Bbox3f::new(
             self.center - Vector3f::new(self.radius, self.radius, self.radius),
             self.center + Vector3f::new(self.radius, self.radius, self.radius),
-        ))
+        )
     }
 
     fn is_emitter(&self) -> bool {
@@ -580,18 +578,6 @@ mod gui {
                                 Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
                             update_parent = true;
                         }
-                    }
-
-                    if let Some(instances) = &mut self.instances {
-                        ui.group(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
-                            ui.add_space(-4.0);
-                            ui.separator();
-
-                            for instance in instances {
-                                instance.configurable_ui(ui, ctx, scene_edits);
-                            }
-                        });
                     }
                 });
 

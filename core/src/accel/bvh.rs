@@ -2,12 +2,10 @@ use super::*;
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::Configurable,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
     },
     gen_struct_config,
-    scene::{ShapeKey, ShapeSlab},
     shapes::*,
 };
 
@@ -28,10 +26,8 @@ impl Bvh {
         let mut bbox = Bbox3f::empty();
         // Create adequate shape offsets for the registered shapes
         for (_, shape) in &shapes {
-            for i in 0..shape.get_num_primitives() {
-                if let Some(b) = shape.bbox(i, 0.0, 0.0) {
-                    bbox.expand_mut(&b);
-                }
+            for i in 0..shape.stored_prim_num() {
+                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
             }
         }
 
@@ -54,10 +50,8 @@ impl Bvh {
         let mut bbox = Bbox3f::empty();
         // Create adequate shape offsets for the registered shapes
         for (_, shape) in &shapes {
-            for i in 0..shape.get_num_primitives() {
-                if let Some(b) = shape.bbox(i, 0.0, 0.0) {
-                    bbox.expand_mut(&b);
-                }
+            for i in 0..shape.stored_prim_num() {
+                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
             }
         }
 
@@ -69,20 +63,20 @@ impl Bvh {
     }
 }
 
-impl ShapeGroupInterface for Bvh {
-    fn shape(&self, shape_key: ShapeKey) -> &Shape {
+impl ShapeAccelInterface for Bvh {
+    fn shape(&self, _shape_key: ShapeKey) -> &Shape {
         todo!()
     }
 
-    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+    fn shape_mut(&mut self, _shape_key: ShapeKey) -> &mut Shape {
         todo!()
     }
 
-    fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
+    fn shape_mut_checked(&mut self, _shape_key: ShapeKey) -> Option<&mut Shape> {
         todo!()
     }
 
-    fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
+    fn shape_checked(&self, _shape_key: ShapeKey) -> Option<&Shape> {
         todo!()
     }
 
@@ -98,11 +92,11 @@ impl ShapeGroupInterface for Bvh {
         todo!()
     }
 
-    fn remove_shape(&mut self, shape_key: ShapeKey) {
+    fn remove_shape(&mut self, _shape_key: ShapeKey) {
         todo!()
     }
 
-    fn bbox(&self) -> Option<&Bbox3f> {
+    fn bbox(&self) -> &Bbox3f {
         todo!()
     }
 
@@ -114,11 +108,11 @@ impl ShapeGroupInterface for Bvh {
         todo!()
     }
 
-    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
+    fn ray_intersect<'a, 'b>(&'a self, _ray: &'b Ray) -> Option<ItsRecord<'a>> {
         todo!()
     }
 
-    fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, _ray: &ShadowRay) -> bool {
         todo!()
     }
 }

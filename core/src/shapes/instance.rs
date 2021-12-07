@@ -1,30 +1,29 @@
 use crate::{
+    accel::{ShapeKey, ShapeSlab},
     base::{
         bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
-        records::{DirectLightRecord, ItsRecord, PositionRecord},
+        records::ItsRecord,
         transform::{Transform3, Transform3Config},
-        vector::Vector2f,
         Float,
     },
     bsdfs::{Bsdf, BsdfConfig},
-    emitters::Emitter,
     gen_struct_config,
-    mediums::Medium,
-    scene::{EmitterKey, Scene, ShapeKey, ShapeSlab},
+    scene::Scene,
 };
 use core::panic;
 use std::fmt::Debug;
 
-use crate::shapes::{PrimIdx, ShapeInterface, ShapeRef};
+use crate::shapes::{PrimIdx, ShapeInterface};
+
+use super::Shape;
 
 /// An instance of a shape
 #[derive(Clone)]
 pub struct Instance {
     pub shape: ShapeKey,
-    emitter: Option<EmitterKey>,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Bsdf>,
@@ -36,8 +35,6 @@ gen_struct_config!(InstanceConfig for Instance, {
     bsdf: Option<BsdfConfig> where "default_bsdf" = None,
     #[serde(skip)]
     shape : ShapeKey where "default_shape" = std::usize::MAX,
-    #[serde(skip)]
-    emitter : Option<EmitterKey> where "default_emitter" = None,
 });
 
 impl Instance {
@@ -50,45 +47,10 @@ impl Instance {
 
         Instance {
             shape: config.shape,
-            emitter: config.emitter,
             object_to_world: config.to_world.into(),
             opt_bsdf,
             config_id,
         }
-    }
-
-    pub fn debug_ray_intersect_instance<'a, 'b>(
-        &'a self,
-        ray: &'b Ray,
-        shapes: &'a ShapeSlab,
-    ) -> Option<ItsRecord> {
-        let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = unsafe {
-            shapes
-                .get_unchecked(self.shape)
-                .debug_ray_intersect(&transformed_ray)
-        };
-
-        if let Some(rec) = &mut hit {
-            // change reference to current instance
-            rec.shape = ShapeRef::Instance(self);
-            rec.pos = self.object_to_world * rec.pos;
-
-            rec.dpdu = self.object_to_world * rec.dpdu;
-            rec.dpdv = self.object_to_world * rec.dpdv;
-            let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
-            rec.sh_frame = Frame::from_n_dpdu(sh_n, rec.dpdu);
-
-            let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
-            rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
-
-            rec.wi = self.object_to_world * rec.wi;
-
-            if let Some(bsdf) = &self.opt_bsdf {
-                rec.bsdf = bsdf;
-            }
-        }
-        hit
     }
 
     pub fn ray_intersect_instance<'a, 'b>(
@@ -140,29 +102,30 @@ impl Instance {
         time_start: Float,
         time_end: Float,
         shapes: &ShapeSlab,
-    ) -> Option<Bbox3f> {
-        if let Some(bbox) = &mut shapes[self.shape].bbox(idx, time_start, time_end) {
-            // To compute the transformed bounding box we need to transform each point of the bbox
-            let mut transformed_bbox: Bbox3f =
-                Bbox3f::new_collapsed(self.object_to_world * bbox.corner(0));
-            for i in 1..8 {
-                transformed_bbox.expand_with(&(self.object_to_world * bbox.corner(i)));
-            }
-
-            return Some(transformed_bbox);
+    ) -> Bbox3f {
+        let aggregate_bbox = shapes[self.shape].bbox(idx, time_start, time_end);
+        // To compute the transformed bounding box we need to transform each point of the bbox
+        let mut transformed_bbox =
+            Bbox3f::new_collapsed(self.object_to_world * aggregate_bbox.corner(0));
+        for i in 1..8 {
+            transformed_bbox.expand_with(&(self.object_to_world * aggregate_bbox.corner(i)));
         }
-        None
+
+        return transformed_bbox;
     }
 }
 
 impl ShapeInterface for Instance {
-    fn get_num_primitives(&self) -> usize {
-        panic!("get_num_primitives not available for instances use get_num_primitives_instance instead");
+    fn stored_prim_num(&self) -> usize {
+        1
     }
 
-    /// brute-force ray intersection for debugging
-    fn debug_ray_intersect(&self, _ray: &Ray) -> Option<ItsRecord> {
-        panic!("debug_ray_intersect not available for instances use debug_ray_intersect_instance instead");
+    fn effective_prim_num(&self, scene: &Scene) -> usize {
+        match scene.shape(self.shape) {
+            Shape::Instance(instance) => instance.effective_prim_num(scene),
+            Shape::Aggregate(group) => group.effective_prim_num(scene),
+            shape => shape.stored_prim_num(),
+        }
     }
 
     fn ray_intersect(&self, _idx: PrimIdx, _ray: &Ray) -> Option<ItsRecord> {
@@ -173,76 +136,8 @@ impl ShapeInterface for Instance {
         panic!("shadow_ray_intersect not available for instances use shadow_ray_intersect_instance instead");
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        panic!("bbox not available for instances use bbox_instance instead");
-    }
-
-    fn is_emitter(&self) -> bool {
-        self.emitter.is_some()
-    }
-
-    fn emitter_key(&self) -> Option<EmitterKey> {
-        self.emitter
-    }
-
-    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
-        self.emitter.map(|key| scene.emitter(key))
-    }
-
-    fn set_emitter(&mut self, _key: Option<EmitterKey>) {
-        panic!("Cannot use `set_emitter` through instances")
-    }
-
-    fn inverse_area(&self) -> Float {
-        panic!("Cannot use `inverse_area` through instances")
-    }
-
-    fn area(&self) -> Float {
-        panic!("Cannot use `area` through instances")
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        if let Some(bsdf) = self.opt_bsdf.as_ref() {
-            bsdf
-        } else {
-            todo!("cannot retrieve bsdf from underlying shape yet")
-        }
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        if let Some(bsdf) = self.opt_bsdf.as_mut() {
-            bsdf
-        } else {
-            todo!("cannot retrieve bsdf from underlying shape yet")
-        }
-    }
-
-    fn medium(&self) -> Option<&Medium> {
-        panic!("Cannot use `medium` through instances")
-    }
-
-    fn medium_mut(&mut self) -> Option<&mut Medium> {
-        panic!("Cannot use `medium` through instances")
-    }
-
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
-    }
-
-    fn sample_position(&self, _sample: Vector2f) -> PositionRecord {
-        panic!("Cannot use `sample_position` through instances")
-    }
-
-    fn pdf_position(&self, _pos_rec: &mut PositionRecord) -> Float {
-        panic!("Cannot use `pdf_position` through instances")
-    }
-
-    fn sample_direct(&self, _direct_light_rec: &mut DirectLightRecord, _sample: Vector2f) {
-        panic!("Cannot use `sample_direct` through instances")
-    }
-
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
-        panic!("Cannot use `pdf_direct` through instances")
     }
 }
 

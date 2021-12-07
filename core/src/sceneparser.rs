@@ -1,9 +1,11 @@
 use std::{fs, path::PathBuf};
 
 use crate::{
+    accel::{ShapeKey, ShapeSlab},
     base::filemanager::{FileManager, FileManagerError},
     emitters::{Emitter, EmitterConfig},
-    scene::{EmitterKey, EmitterSlab, MultiSceneConfig, Scene, SceneConfig, ShapeKey, ShapeSlab},
+    lighthierarchy::{EmitterKey, EmitterSlab},
+    scene::{MultiSceneConfig, Scene, SceneConfig},
     shapes::ShapeConfig,
     shapes::{Shape, ShapeInterface},
 };
@@ -110,11 +112,10 @@ impl SceneParser {
         let shape: Shape = shape_config.clone().into();
         let shape_key = shapes.insert(shape);
 
-        macro_rules! parse_shapes_with_instances {
+        macro_rules! parse_shapes {
             ($($shapevariant:ident),+) => {
                 match shape_config {
                     $(ShapeConfig::$shapevariant(config) => {
-                        let mut emitter_key = None;
                         if let Some(emitter_config) = config.emitter.as_mut() {
                             let key = match emitter_config {
                                 EmitterConfig::Area(area_config) => {
@@ -131,24 +132,24 @@ impl SceneParser {
                             shapes[shape_key].set_emitter(Some(key));
 
                             emitter_keys.push(key);
-                            emitter_key = Some(key)
                         };
+
+                        shape_keys.push(shape_key);
+                    }),+
+                    ShapeConfig::Aggregate(config) => {
 
                         if let Some(configs) = config.instances.as_mut() {
                             for mut instance_config in configs {
                                 instance_config.shape = shape_key;
-                                instance_config.emitter = emitter_key;
                                 let instance_key = shapes.insert(Shape::Instance(instance_config.clone().into()));
                                 shape_keys.push(instance_key);
                             }
                         }
-
                         shape_keys.push(shape_key);
-                    }),+
-
+                    },
                 }
             }
         }
-        parse_shapes_with_instances!(TriangleMesh, Rectangle, Cube, Sphere)
+        parse_shapes!(TriangleMesh, Rectangle, Cube, Sphere)
     }
 }

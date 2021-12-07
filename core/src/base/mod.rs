@@ -55,3 +55,9 @@ pub const SQRT_2: Float = consts::SQRT_2;
 
 pub const INF: Float = Float::INFINITY;
 pub const NEG_INF: Float = Float::NEG_INFINITY;
+
+/// Epsilon value adjustment for floating point issues
+#[cfg(not(feature = "double_precision"))]
+pub const EPSILON: Float = 1e-8;
+#[cfg(feature = "double_precision")]
+pub const EPSILON: Float = 1e-12;

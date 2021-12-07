@@ -11,9 +11,9 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
+    lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::{EmitterKey, Scene},
-    shapes::instance::InstanceConfig,
+    scene::Scene,
 };
 use std::{
     fmt::Debug,
@@ -44,7 +44,6 @@ impl DerefMut for Cube {
 
 gen_struct_config!(CubeConfig for Cube, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     medium : Option<MediumConfig> where "default_medium" = None,
@@ -114,13 +113,12 @@ impl Cube {
 }
 
 impl ShapeInterface for Cube {
-    fn get_num_primitives(&self) -> usize {
-        self.0.get_num_primitives()
+    fn stored_prim_num(&self) -> usize {
+        self.0.stored_prim_num()
     }
 
-    /// brute-force ray intersection for debugging
-    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.0.debug_ray_intersect(ray)
+    fn effective_prim_num(&self, scene: &Scene) -> usize {
+        self.0.effective_prim_num(scene)
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
@@ -131,7 +129,7 @@ impl ShapeInterface for Cube {
         self.0.shadow_ray_intersect(idx, ray)
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Option<Bbox3f> {
+    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Bbox3f {
         self.0.bbox(idx, time_start, time_end)
     }
 
@@ -365,18 +363,6 @@ mod gui {
                                 Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
                             update_parent = true;
                         }
-                    }
-
-                    if let Some(instances) = &mut self.instances {
-                        ui.group(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
-                            ui.add_space(-4.0);
-                            ui.separator();
-
-                            for instance in instances {
-                                instance.configurable_ui(ui, ctx, scene_edits);
-                            }
-                        });
                     }
                 });
 

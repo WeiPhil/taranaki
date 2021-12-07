@@ -21,6 +21,7 @@ extern crate superslice;
 extern crate tobj;
 extern crate toml;
 
+pub mod accel;
 pub mod base;
 #[macro_use]
 pub mod bsdfs;
@@ -37,7 +38,6 @@ pub mod samplers;
 pub mod scene;
 pub mod sceneparser;
 pub mod sensors;
-pub mod shapegroups;
 pub mod shapes;
 pub mod textures;
 

@@ -5,34 +5,36 @@ pub mod plain;
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::Configurable,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
     },
     gen_enum_config,
-    scene::{ShapeKey, ShapeSlab},
     shapes::*,
 };
+use slab::Slab;
 
 pub use self::{bvh::*, kdtree::*, plain::*};
 
+pub type ShapeSlab = Slab<Shape>;
+pub type ShapeKey = usize;
+
 /// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
-#[enum_dispatch(ShapeGroupInterface)]
+#[enum_dispatch(ShapeAccelInterface)]
 #[derive(Debug, Clone)]
-pub enum ShapeGroup {
+pub enum ShapeAccel {
     KdTree(KdTree),
     Bvh(Bvh),
     Plain(Plain),
 }
 
-gen_enum_config!(ShapeGroupConfig for ShapeGroup, {
+gen_enum_config!(ShapeAccelConfig for ShapeAccel, {
     KdTree as "kdtree" : KdTreeConfig,
     Bvh as "bvh" : BvhConfig,
     Plain as "plain" : PlainConfig,
 });
 
 #[enum_dispatch]
-pub trait ShapeGroupInterface {
+pub trait ShapeAccelInterface {
     /// Returns a reference to a shape from a key without any check (unsafe)
     fn shape(&self, shape_key: ShapeKey) -> &Shape;
 
@@ -57,8 +59,8 @@ pub trait ShapeGroupInterface {
     /// Removes a shape from the kdtree given its shape key
     fn remove_shape(&mut self, shape_key: ShapeKey);
 
-    /// Returns the bbox of the shape group, i.e. the bbox that includes all the shapes contained
-    fn bbox(&self) -> Option<&Bbox3f>;
+    /// Returns the bbox of the acceleration data-structure, i.e. the bbox that includes all the shapes contained
+    fn bbox(&self) -> &Bbox3f;
 
     /// Rebuilds the shape group
     fn rebuild(&mut self);
@@ -78,11 +80,11 @@ pub trait ShapeGroupInterface {
     // fn config_id(&self) -> TnkiConfigId;
 }
 
-// impl Configurable for ShapeGroupConfig {
+// impl Configurable for ShapeAccelConfig {
 //     fn id(&self) -> TnkiConfigId {
 //         match &self {
-//             ShapeGroupConfig::KdTree(config) => config.id(),
-//             ShapeGroupConfig::Bvh(config) => config.id(),
+//             ShapeAccelConfig::KdTree(config) => config.id(),
+//             ShapeAccelConfig::Bvh(config) => config.id(),
 //         }
 //     }
 // }

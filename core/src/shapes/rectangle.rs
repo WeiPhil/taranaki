@@ -16,8 +16,9 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig},
     emitters::Emitter,
     gen_struct_config,
-    scene::{EmitterKey, Scene},
-    shapes::{instance::InstanceConfig, PrimIdx, ShapeInterface, ShapeRef},
+    lighthierarchy::EmitterKey,
+    scene::Scene,
+    shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
 
@@ -44,7 +45,6 @@ pub struct Rectangle {
 
 gen_struct_config!(RectangleConfig for Rectangle, {
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
 });
@@ -85,13 +85,12 @@ impl Rectangle {
 }
 
 impl ShapeInterface for Rectangle {
-    fn get_num_primitives(&self) -> usize {
+    fn stored_prim_num(&self) -> usize {
         1
     }
 
-    /// brute-force ray intersection for debugging
-    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.ray_intersect(0, ray)
+    fn effective_prim_num(&self, _scene: &Scene) -> usize {
+        1
     }
 
     fn ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
@@ -164,7 +163,7 @@ impl ShapeInterface for Rectangle {
         local_p.x.abs() <= 1.0 && local_p.z.abs() <= 1.0
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
+    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
         let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, 1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, -1.0)));
@@ -172,7 +171,7 @@ impl ShapeInterface for Rectangle {
         // An epsilon height is added to the bounding box to avoid 0-volume-axis-aligned
         // bounding box issues in the acceleration data-structure
         bbox.expand_with(&(self.object_to_world * Point3f::new(0.0, 1e-6, 0.0)));
-        Some(bbox)
+        bbox
     }
 
     fn is_emitter(&self) -> bool {
@@ -295,7 +294,7 @@ impl Debug for Rectangle {
             "Rectangle [ bsdf = {:?}
             bbox = {:?} ]",
             self.bsdf,
-            self.bbox(0, 0.0, 0.0).unwrap(),
+            self.bbox(0, 0.0, 0.0),
         )
     }
 }
@@ -423,18 +422,6 @@ mod gui {
                                 }),
                             );
                         }
-                    }
-
-                    if let Some(instances) = &mut self.instances {
-                        ui.group(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
-                            ui.add_space(-4.0);
-                            ui.separator();
-
-                            for instance in instances {
-                                instance.configurable_ui(ui, ctx, scene_edits);
-                            }
-                        });
                     }
                 });
 

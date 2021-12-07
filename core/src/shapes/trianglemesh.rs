@@ -11,14 +11,14 @@ use crate::{
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float,
+        Float, EPSILON,
     },
     bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
+    lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::{EmitterKey, Scene},
-    shapes::instance::InstanceConfig,
+    scene::Scene,
 };
 use core::panic;
 use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
@@ -93,7 +93,6 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     filename: PathBuf where "default_filename" = PathBuf::new(),
     geometric_normals : bool where "default_geometric_normals" = false,
     bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
     emitter : Option<EmitterConfig> where "default_emitter" = None,
     to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
     medium : Option<MediumConfig> where "default_medium" = None,
@@ -439,21 +438,12 @@ impl TriangleMesh {
 }
 
 impl ShapeInterface for TriangleMesh {
-    fn get_num_primitives(&self) -> usize {
+    fn stored_prim_num(&self) -> usize {
         self.face_count
     }
 
-    /// brute-force ray intersection for debugging
-    fn debug_ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        let mut intersection = None;
-        let mut ray = ray.clone();
-        for idx in 0..self.triangles.len() {
-            if let Some(temp_rec) = self.ray_intersect(idx, &ray) {
-                ray.max_t = temp_rec.t;
-                intersection = Some(temp_rec);
-            }
-        }
-        intersection
+    fn effective_prim_num(&self, _scene: &Scene) -> usize {
+        self.face_count
     }
 
     fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
@@ -464,11 +454,8 @@ impl ShapeInterface for TriangleMesh {
         self.triangles[idx].shadow_ray_intersect(self, ray)
     }
 
-    fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Option<Bbox3f> {
-        if idx > self.triangles.len() {
-            warn!("An out of bound index has been requested for the bbox request, returning None");
-            return None;
-        }
+    fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+        debug_assert!(idx < self.triangles.len());
 
         let triangle = &self.triangles[idx];
 
@@ -485,7 +472,7 @@ impl ShapeInterface for TriangleMesh {
             p1.z + RAY_EPSILON,
         ));
 
-        Some(bbox)
+        bbox
     }
 
     fn is_emitter(&self) -> bool {
@@ -707,7 +694,7 @@ impl Triangle {
         let h: Vector3f = ray.dir.cross(&edge2);
 
         let det = edge1.dot(&h);
-        if det > -1.0e-8 && det < 1.0e-8 {
+        if det.abs() < EPSILON {
             return None; // If This ray is parallel to this triangle.
         }
         let f = 1.0 / det;
@@ -1060,18 +1047,6 @@ mod gui {
                         self.medium = Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
                         update_parent = true;
                     }
-                }
-
-                if let Some(instances) = &mut self.instances {
-                    ui.group(|ui| {
-                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
-                        ui.add_space(-4.0);
-                        ui.separator();
-
-                        for instance in instances {
-                            instance.configurable_ui(ui, ctx, scene_edits);
-                        }
-                    });
                 }
             });
 

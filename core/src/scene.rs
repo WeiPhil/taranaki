@@ -1,4 +1,5 @@
 use crate::{
+    accel::*,
     base::ray::Ray,
     base::{
         bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
@@ -7,27 +8,19 @@ use crate::{
     bsdfs::{BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
     integrators::{Integrator, IntegratorConfig},
-    lighthierarchy::LightHierarchy,
+    lighthierarchy::{EmitterKey, EmitterSlab, LightHierarchy},
     mediums::MediumInterface,
     phases::{PhaseFunctionConfig, PhaseFunctionInterface},
     samplers::independent::IndependentSamplerConfig,
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
-    shapegroups::*,
     shapes::{Shape, ShapeConfig, ShapeInterface},
 };
 use serde::{Deserialize, Serialize};
-use slab::Slab;
 use std::{fmt::Debug, path::PathBuf};
 
 pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId)>;
-
-pub type ShapeSlab = Slab<Shape>;
-pub type EmitterSlab = Slab<Emitter>;
-
-pub type ShapeKey = usize;
-pub type EmitterKey = usize;
 
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
@@ -37,8 +30,8 @@ pub struct Scene {
     /// An indicative name for a scene
     pub name: String,
 
-    /// A K-Dimensional Tree (KDTree) acceleration datastructure
-    kdtree: KdTree,
+    /// The acceleration data-structure used
+    accel: ShapeAccel,
 
     /// The sensor used in the rendering process and used to generate rays
     pub sensor: Sensor,
@@ -134,7 +127,7 @@ impl Scene {
             config.emitter = Some(Vec::new());
         }
 
-        let kdtree = KdTree::new_from_shapes(shapes, shape_keys);
+        let accel = ShapeAccel::KdTree(KdTree::new_from_shapes(shapes, shape_keys));
 
         let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
 
@@ -143,7 +136,7 @@ impl Scene {
             sensor,
             integrator,
             sampler,
-            kdtree,
+            accel,
             lighthierarchy,
             invalid_acceleration: false,
             valid: false,
@@ -156,7 +149,7 @@ impl Scene {
 
     pub fn add_shape(&mut self, mut shape_config: ShapeConfig) {
         let (emitters, emitter_keys) = self.lighthierarchy.emitters_and_keys_mut();
-        let (shapes, shape_keys) = self.kdtree.shapes_and_keys_mut();
+        let (shapes, shape_keys) = self.accel.shapes_and_keys_mut();
         SceneParser::parse_and_update_shape_config(
             &mut shape_config,
             shapes,
@@ -179,10 +172,7 @@ impl Scene {
         let emitter_key = self.lighthierarchy.add_emitter(emitter_config.into());
 
         // Configure if the emitter is an environment map
-        let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
-            Point3f::new(-1.0, -1.0, -1.0),
-            Point3f::new(1.0, 1.0, 1.0),
-        ));
+        let scene_bbox = self.accel.bbox();
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
         match self.lighthierarchy.emitter_mut(emitter_key) {
             Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
@@ -190,30 +180,42 @@ impl Scene {
             _ => (),
         }
 
-        self.valid = self.valid || (!self.invalid_acceleration && !self.kdtree.shapes().is_empty());
+        self.valid = self.valid || (!self.invalid_acceleration && !self.accel.shapes().is_empty());
     }
 
     pub fn rebuild_acceleration(&mut self) {
-        self.kdtree.rebuild();
+        // Rebuild any nested acceleration data-structure
+        for (_, shape) in self.accel.shapes_mut() {
+            match shape {
+                Shape::Aggregate(aggregate) => aggregate.accel_mut().rebuild(),
+                _ => (),
+            }
+        }
+        self.accel.rebuild();
+
         self.invalid_acceleration = false;
-        self.valid = !self.kdtree.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
+        self.valid = !self.accel.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
 
     /// Initializes the scene components, builds the acceleration datastructure
     /// and makes sure all the cyclic dependencies are set up.
     pub fn init(&mut self) {
-        self.kdtree.build();
+        // Rebuild any nested acceleration data-structure
+        for (_, shape) in self.accel.shapes_mut() {
+            match shape {
+                Shape::Aggregate(aggregate) => aggregate.accel_mut().build(),
+                _ => (),
+            }
+        }
+        self.accel.build();
 
         // We provide a default bbox in case the scene is empty
-        let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
-            Point3f::new(-1.0, -1.0, -1.0),
-            Point3f::new(1.0, 1.0, 1.0),
-        ));
+        let scene_bbox = self.accel.bbox();
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
-        self.lighthierarchy.build(&scene_bbox, scene_center);
+        self.lighthierarchy.build(scene_bbox, scene_center);
         self.invalid_acceleration = false;
-        self.valid = !self.kdtree.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
+        self.valid = !self.accel.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
 
     pub fn replace_integrator(&mut self, new_config: IntegratorConfig) {
@@ -247,32 +249,78 @@ impl Scene {
         }
     }
 
-    pub fn replace_bsdf(&mut self, config_id: TnkiConfigId, new_config: BsdfConfig) {
-        for (shape_key, shape) in self.kdtree.shapes() {
-            let bsdf = shape.bsdf();
-            if bsdf.config_id() == config_id {
-                *self.kdtree.shape_mut(shape_key).bsdf_mut() = new_config.into();
-                return;
+    fn replace_bsdf_in_accel(
+        accel: &mut ShapeAccel,
+        config_id: TnkiConfigId,
+        mut new_config: BsdfConfig,
+    ) -> Option<BsdfConfig> {
+        for (_, shape) in accel.shapes_mut() {
+            match shape {
+                Shape::Aggregate(aggregate) => {
+                    if let Some(config) =
+                        Scene::replace_bsdf_in_accel(aggregate.accel_mut(), config_id, new_config)
+                    {
+                        new_config = config;
+                    } else {
+                        return None;
+                    }
+                }
+                shape => {
+                    let bsdf = shape.bsdf();
+                    if bsdf.config_id() == config_id {
+                        *shape.bsdf_mut() = new_config.into();
+                        return None;
+                    }
+                }
             }
         }
-        error!("Failed replacing bsdf, no matching configuration id found")
+        Some(new_config)
+    }
+
+    /// Replaces a bsdf with the given configuration id
+    pub fn replace_bsdf(&mut self, config_id: TnkiConfigId, new_config: BsdfConfig) {
+        if let None = Scene::replace_bsdf_in_accel(&mut self.accel, config_id, new_config) {
+            // The configuration id has been found and the new configuration assigned
+        } else {
+            error!("Failed replacing bsdf, no matching configuration id found")
+        }
+    }
+
+    fn replace_phase_in_accel(
+        accel: &mut ShapeAccel,
+        config_id: TnkiConfigId,
+        mut new_config: PhaseFunctionConfig,
+    ) -> Option<PhaseFunctionConfig> {
+        for (_, shape) in accel.shapes_mut() {
+            match shape {
+                Shape::Aggregate(aggregate) => {
+                    if let Some(config) =
+                        Scene::replace_phase_in_accel(aggregate.accel_mut(), config_id, new_config)
+                    {
+                        new_config = config;
+                    } else {
+                        return None;
+                    }
+                }
+                shape => {
+                    if shape.medium().map_or(false, |medium| {
+                        medium.phase_function().config_id() == config_id
+                    }) {
+                        *shape.medium_mut().unwrap().phase_function_mut() = new_config.into();
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(new_config)
     }
 
     pub fn replace_phase(&mut self, config_id: TnkiConfigId, new_config: PhaseFunctionConfig) {
-        for (shape_key, shape) in self.kdtree.shapes() {
-            if shape.medium().map_or(false, |medium| {
-                medium.phase_function().config_id() == config_id
-            }) {
-                *self
-                    .kdtree
-                    .shape_mut(shape_key)
-                    .medium_mut()
-                    .unwrap()
-                    .phase_function_mut() = new_config.into();
-                return;
-            }
+        if let None = Scene::replace_phase_in_accel(&mut self.accel, config_id, new_config) {
+            // The configuration id has been found and the new configuration assigned
+        } else {
+            error!("Failed replacing phase function, no matching configuration id found")
         }
-        error!("Failed replacing phase function, no matching configuration id found")
     }
 
     pub fn add_emitter_to_shape(
@@ -280,7 +328,7 @@ impl Scene {
         shape_config_id: TnkiConfigId,
         mut emitter_config: EmitterConfig,
     ) {
-        for (shape_key, shape) in self.kdtree.shapes_mut() {
+        for (shape_key, shape) in self.accel.shapes_mut() {
             if shape.config_id() == shape_config_id {
                 match &mut emitter_config {
                     EmitterConfig::Area(area_config) => {
@@ -304,7 +352,7 @@ impl Scene {
     }
 
     pub fn remove_emitter_from_shape(&mut self, shape_config_id: TnkiConfigId) {
-        for (_, shape) in self.kdtree.shapes_mut() {
+        for (_, shape) in self.accel.shapes_mut() {
             if shape.config_id() == shape_config_id {
                 if let Some(emitter_key) = shape.emitter_key() {
                     self.lighthierarchy.remove_emitter(emitter_key);
@@ -320,51 +368,71 @@ impl Scene {
         error!("Failed removing emitter from shape, no matching configuration id found or the shape has no associated emitter")
     }
 
+    fn update_shape_in_accel(
+        accel: &mut ShapeAccel,
+        config_id: TnkiConfigId,
+        mut new_config: ShapeConfig,
+    ) -> Option<ShapeConfig> {
+        for (_, shape) in accel.shapes_mut() {
+            match shape {
+                Shape::TriangleMesh(triangle_mesh) => {
+                    if triangle_mesh.config_id() == config_id {
+                        if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
+                            triangle_mesh.update_from(new_trimesh_config);
+                            return None;
+                        } else {
+                            panic!("Configuration and Shape types don't match!");
+                        }
+                    }
+                }
+                Shape::Aggregate(aggregate) => {
+                    if let Some(config) =
+                        Scene::update_shape_in_accel(aggregate.accel_mut(), config_id, new_config)
+                    {
+                        new_config = config;
+                    } else {
+                        return None;
+                    }
+                }
+                shape => {
+                    if shape.config_id() == config_id {
+                        let emitter_key = shape.emitter_key();
+                        *shape = Shape::from(new_config);
+                        shape.set_emitter(emitter_key);
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(new_config)
+    }
+
     /// Updates a shape given a new configuration. This does not handle any associated emitter
     /// for which `remove_emitter_from_shape` or `add_emitter_to_shape` need to be used.
     /// Triangle meshes are updated lazily and don't reload the geometry from disk.
     pub fn update_shape(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
-        for (shape_key, shape) in self.kdtree.shapes() {
-            if shape.config_id() == config_id {
-                let shape_ref = self.kdtree.shape_mut(shape_key);
-
-                // Triangles meshes are updated without reloading the original geometry from the disk
-                if let Shape::TriangleMesh(triangle_mesh) = shape_ref {
-                    if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
-                        triangle_mesh.update_from(new_trimesh_config);
-                    } else {
-                        error!("Configuration and Shape types don't match!");
-                        return;
-                    }
-                } else {
-                    // If the shape has an emitter make sure to copy the key to the new emitter
-                    let emitter_key = shape_ref.emitter_key();
-                    *shape_ref = new_config.into();
-                    shape_ref.set_emitter(emitter_key);
-                }
-                self.invalid_acceleration = true;
-                return;
-            }
+        if let None = Scene::update_shape_in_accel(&mut self.accel, config_id, new_config) {
+            // The configuration id has been found and the new configuration assigned
+            self.invalid_acceleration = true;
+        } else {
+            error!("Failed replacing shape, no matching configuration id found")
         }
-
-        error!("Failed replacing shape, no matching configuration id found")
     }
 
     pub fn remove_shape(&mut self, config_id: TnkiConfigId) {
         let mut shape_key = None;
-        for (key, shape) in self.kdtree.shapes() {
+        for (key, shape) in self.accel.shapes_mut() {
             if shape.config_id() == config_id {
                 shape_key = Some(key);
-                let shape_ref = self.kdtree.shape(key);
                 // Remove the corresponding emitter if any
-                if let Some(emitter_key) = shape_ref.emitter_key() {
+                if let Some(emitter_key) = shape.emitter_key() {
                     self.lighthierarchy.remove_emitter(emitter_key);
                 }
                 break;
             }
         }
         if let Some(key) = shape_key {
-            self.kdtree.remove_shape(key);
+            self.accel.remove_shape(key);
             self.invalid_acceleration = true;
             self.valid = false;
         } else {
@@ -380,10 +448,10 @@ impl Scene {
                 if let Some(shape) = emitter.shape(&self) {
                     match &mut new_config {
                         EmitterConfig::Area(area_config) => {
-                            area_config.shape = self.kdtree.shapes().key_of(shape);
+                            area_config.shape = self.accel.shapes().key_of(shape);
                         }
                         EmitterConfig::Collimated(collimated_config) => {
-                            collimated_config.shape = self.kdtree.shapes().key_of(shape);
+                            collimated_config.shape = self.accel.shapes().key_of(shape);
                         }
                         _ => panic!("This type of emitter is not handled for shapes"),
                     }
@@ -391,10 +459,7 @@ impl Scene {
 
                 *self.lighthierarchy.emitter_mut(emitter_key) = new_config.into();
 
-                let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
-                    Point3f::new(-1.0, -1.0, -1.0),
-                    Point3f::new(1.0, 1.0, 1.0),
-                ));
+                let scene_bbox = self.accel.bbox();
                 let scene_center =
                     Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
@@ -441,10 +506,7 @@ impl Scene {
         }
         if let Some(env_key) = env_key {
             // We provide a default bbox in case the scene is empty
-            let scene_bbox = self.bbox().cloned().unwrap_or(Bbox3f::new(
-                Point3f::new(-1.0, -1.0, -1.0),
-                Point3f::new(1.0, 1.0, 1.0),
-            ));
+            let scene_bbox = self.accel.bbox();
             let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
             if let Emitter::Environment(environment) = self.lighthierarchy.emitter_mut(env_key) {
@@ -473,20 +535,19 @@ impl Scene {
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.kdtree.ray_intersect(ray)
-        // self.kdtree.debug_ray_intersect(ray)
+        self.accel.ray_intersect(ray)
     }
 
     pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
-        self.kdtree.shadow_ray_intersect(ray)
+        self.accel.shadow_ray_intersect(ray)
     }
 
-    pub fn bbox(&self) -> Option<&Bbox3f> {
-        self.kdtree.bbox()
+    pub fn bbox(&self) -> &Bbox3f {
+        self.accel.bbox()
     }
 
     pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        self.kdtree.shape(shape_key)
+        self.accel.shape(shape_key)
     }
 
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
@@ -494,7 +555,7 @@ impl Scene {
     }
 
     pub fn shapes(&self) -> &ShapeSlab {
-        self.kdtree.shapes()
+        self.accel.shapes()
     }
 }
 
@@ -502,7 +563,7 @@ impl Debug for Scene {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Scene")
             .field("name", &self.name)
-            .field("kdtree", &self.kdtree)
+            .field("accel", &self.accel)
             .field("sensor", &self.sensor)
             .field("integrator", &self.integrator)
             .field("sampler", &self.sampler)
@@ -519,7 +580,9 @@ mod gui {
     use super::*;
     use crate::base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId};
     use crate::emitters::{ConstantEmitterConfig, EnvironmentEmitterConfig, PointEmitterConfig};
-    use crate::shapes::{CubeConfig, RectangleConfig, SphereConfig, TriangleMeshConfig};
+    use crate::shapes::{
+        AggregateConfig, CubeConfig, RectangleConfig, SphereConfig, TriangleMeshConfig,
+    };
 
     use std::collections::HashMap;
 
@@ -538,6 +601,7 @@ mod gui {
         Rectangle,
         Cube,
         Sphere,
+        Aggregate,
     }
 
     #[derive(PartialEq, Eq, Debug, Clone)]
@@ -565,19 +629,20 @@ mod gui {
     }
 
     impl SceneConfig {
-        fn shape_creation_window(
-            &mut self,
+        pub fn shape_creation_window(
+            shapes: &mut Vec<ShapeConfig>,
+            shape_creation: &mut Option<ShapeConfig>,
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) {
-            let mut open_window = self.scene_ui_state.shape_creation.is_some();
+            let mut open_window = shape_creation.is_some();
             egui::Window::new("Shape Creation")
                 .resizable(true)
                 .vscroll(true)
                 .hscroll(true)
                 .open(&mut open_window)
                 .show(ctx, |ui| {
-                    if let Some(shape_config) = self.scene_ui_state.shape_creation.as_mut() {
+                    if let Some(shape_config) = shape_creation {
                         let (mut shape_type, shape_text) = match shape_config {
                             ShapeConfig::TriangleMesh(_) => {
                                 (ShapeType::TriangleMesh, "Triangle Mesh")
@@ -585,6 +650,7 @@ mod gui {
                             ShapeConfig::Sphere(_) => (ShapeType::Sphere, "Sphere"),
                             ShapeConfig::Cube(_) => (ShapeType::Cube, "Cube"),
                             ShapeConfig::Rectangle(_) => (ShapeType::Rectangle, "Rectangle"),
+                            ShapeConfig::Aggregate(_) => (ShapeType::Aggregate, "Shape Group"),
                         };
                         let current_shape_type = shape_type.clone();
                         ui.vertical_centered_justified(|ui| {
@@ -613,6 +679,11 @@ mod gui {
                                             ShapeType::Sphere,
                                             "Sphere",
                                         );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Aggregate,
+                                            "Aggregate",
+                                        );
                                     });
                             })
                         });
@@ -632,6 +703,10 @@ mod gui {
                                 ShapeType::Sphere => {
                                     *shape_config = ShapeConfig::Sphere(SphereConfig::default());
                                 }
+                                ShapeType::Aggregate => {
+                                    *shape_config =
+                                        ShapeConfig::Aggregate(AggregateConfig::default());
+                                }
                             }
                         }
                         let mut dummy_scene_edits = HashMap::new();
@@ -647,10 +722,8 @@ mod gui {
                             )
                             .clicked()
                         {
-                            if let Some(new_shape_config) =
-                                self.scene_ui_state.shape_creation.take()
-                            {
-                                self.shape.push(new_shape_config.clone());
+                            if let Some(new_shape_config) = shape_creation.take() {
+                                shapes.push(new_shape_config.clone());
                                 scene_edits.insert(
                                     TnkiConfigId::invalid(),
                                     Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
@@ -666,13 +739,13 @@ mod gui {
                             )
                             .clicked()
                         {
-                            self.scene_ui_state.shape_creation = None;
+                            *shape_creation = None;
                         }
                     });
                 });
 
             if !open_window {
-                self.scene_ui_state.shape_creation = None;
+                *shape_creation = None;
             }
         }
 
@@ -818,7 +891,12 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            self.shape_creation_window(ctx, scene_edits);
+            SceneConfig::shape_creation_window(
+                &mut self.shape,
+                &mut self.scene_ui_state.shape_creation,
+                ctx,
+                scene_edits,
+            );
             self.emitter_creation_window(ctx, scene_edits);
 
             ui.separator();
