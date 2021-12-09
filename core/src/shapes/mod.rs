@@ -64,15 +64,11 @@ pub enum ShapeRef<'shape> {
 pub trait ShapeInterface {
     /// Returns the number of primitives effectively stored by the shape.
     /// For shapegroups and instances this is then just 1.
-    fn stored_prim_num(&self) -> usize {
-        unimplemented!()
-    }
+    fn stored_prim_num(&self) -> usize;
 
     /// Returns the effective number of primitives associated with the shape.
     /// For shapegroups and instances this includes any referenced primitives.
-    fn effective_prim_num(&self, _scene: &Scene) -> usize {
-        unimplemented!()
-    }
+    fn effective_prim_num(&self, _scene: &Scene) -> usize;
 
     /// A ray intersection with the hittable returning a complete record
     fn ray_intersect(

@@ -42,7 +42,23 @@ pub struct KdTree {
     shape_offsets: Vec<usize>,
     /// The bounding box of the entire kdtree
     bbox: Bbox3f,
+    /// Configuration id associated with this entity
+    /// (Note that the root acceleration data-structure has one assigned even if not generated
+    /// through a configuration structure)
+    config_id: TnkiConfigId,
 }
+
+impl Default for KdTree {
+    fn default() -> Self {
+        KdTreeConfig::default().into()
+    }
+}
+
+gen_struct_config!(KdTreeConfig for KdTree, {
+    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new(),
+    #[serde(skip)]
+    shape_creation : Option<ShapeConfig> where "default_shape_creation" = None,
+});
 
 impl Debug for KdTree {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -265,24 +281,6 @@ struct QueuedNode<'kdtree> {
     max_t: Float,
 }
 
-impl Default for KdTree {
-    fn default() -> Self {
-        KdTree {
-            nodes: vec![Default::default(); 512],
-            next_free_node: 0,
-            primitive_indices: Vec::new(),
-            shapes: ShapeSlab::new(),
-            shape_keys: Vec::new(),
-            shape_offsets: vec![0], // This will have length shape.len()+1
-            bbox: Bbox3f::empty(),
-        }
-    }
-}
-
-gen_struct_config!(KdTreeConfig for KdTree, {
-    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new()
-});
-
 impl KdTree {
     /// Create a new uninitialised KdTree
     pub fn new_from_shapes(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> KdTree {
@@ -303,11 +301,13 @@ impl KdTree {
             shape_keys,
             shape_offsets,
             bbox: Bbox3f::empty(),
+            config_id: TnkiConfigId::gen(), // Not generated through an associated configuration!
         }
     }
 
     /// Create a new uninitialised KdTree from a configuration
     pub fn new(config: KdTreeConfig) -> KdTree {
+        let config_id = config.id();
         let mut shapes = ShapeSlab::new();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
@@ -332,6 +332,7 @@ impl KdTree {
             shape_keys,
             shape_offsets,
             bbox: Bbox3f::empty(),
+            config_id,
         }
     }
 
@@ -600,20 +601,20 @@ impl ShapeAccelInterface for KdTree {
         unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
-        unsafe { self.shapes.get_unchecked_mut(shape_key) }
-    }
+    // /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    // fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+    //     unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    // }
 
-    /// Returns a mutable reference to a shape from a key if it exists
-    fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
-        self.shapes.get_mut(shape_key)
-    }
+    // /// Returns a mutable reference to a shape from a key if it exists
+    // fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
+    //     self.shapes.get_mut(shape_key)
+    // }
 
-    /// Returns a reference to a shape from a key if it exists
-    fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
-        self.shapes.get(shape_key)
-    }
+    // /// Returns a reference to a shape from a key if it exists
+    // fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
+    //     self.shapes.get(shape_key)
+    // }
 
     /// Returns a reference to the shapes
     fn shapes(&self) -> &ShapeSlab {
@@ -934,4 +935,76 @@ impl ShapeAccelInterface for KdTree {
             false
         }
     }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
+    }
 }
+
+// #[cfg(feature = "gui")]
+// mod gui {
+
+//     use std::collections::HashMap;
+
+//     use super::*;
+//     use crate::{
+//         base::configparsing::ui::ConfigurableUi,
+//         scene::{SceneConfig, SceneEdit},
+//         shapes::SphereConfig,
+//     };
+
+//     impl ConfigurableUi for KdTreeConfig {
+//         fn configurable_ui(
+//             &mut self,
+//             ui: &mut egui::Ui,
+//             ctx: &egui::CtxRef,
+//             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+//         ) -> bool {
+//             egui::CollapsingHeader::new(format!("KdTree"))
+//                 .id_source(self.id)
+//                 .show(ui, |ui| {
+//                     // We make the reasonable assumption than only one shape can be removed per frame
+//                     let mut shape_to_delete = None;
+//                     for (shape_idx, shape_config) in &mut self.shapes.iter_mut().enumerate() {
+//                         ui.horizontal(|ui| {
+//                             if ui
+//                                 .add(
+//                                     egui::Button::new("🗑")
+//                                         .text_color(egui::Color32::from_rgb(200, 100, 100)),
+//                                 )
+//                                 .clicked()
+//                             {
+//                                 let shape_id = shape_config.id();
+//                                 scene_edits.insert(
+//                                     shape_id,
+//                                     Box::new(|scene, config_id| scene.remove_shape(config_id)),
+//                                 );
+//                                 shape_to_delete = Some(shape_idx);
+//                             }
+//                             shape_config.configurable_ui(ui, ctx, scene_edits);
+//                         });
+//                         ui.separator();
+//                     }
+//                     if let Some(shape_idx) = shape_to_delete {
+//                         self.shapes.remove(shape_idx);
+//                     }
+
+//                     SceneConfig::shape_creation_window(
+//                         &mut self.shapes,
+//                         &mut self.shape_creation,
+//                         self.id(),
+//                         ctx,
+//                         scene_edits,
+//                     );
+
+//                     if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
+//                         && self.shape_creation.is_none()
+//                     {
+//                         self.shape_creation = Some(ShapeConfig::Sphere(SphereConfig::default()));
+//                     }
+//                 });
+
+//             false
+//         }
+//     }
+// }

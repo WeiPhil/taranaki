@@ -14,11 +14,23 @@ pub struct Plain {
     shapes: ShapeSlab,
     shape_keys: Vec<ShapeKey>,
     bbox: Bbox3f,
+    /// Configuration id associated with this entity
+    /// (Note that the root acceleration data-structure has one assigned even if not generated
+    /// through a configuration structure)
+    config_id: TnkiConfigId,
 }
 
 gen_struct_config!(PlainConfig for Plain, {
-    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new()
+    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new(),
+    #[serde(skip)]
+    shape_creation : Option<ShapeConfig> where "default_shape_creation" = None,
 });
+
+impl Default for Plain {
+    fn default() -> Self {
+        PlainConfig::default().into()
+    }
+}
 
 impl Plain {
     /// Create a new plain shape group
@@ -35,11 +47,13 @@ impl Plain {
             shapes,
             shape_keys,
             bbox,
+            config_id: TnkiConfigId::gen(),
         }
     }
 
     /// Create a new plain shape group from a configuration
     pub fn new(config: PlainConfig) -> Plain {
+        let config_id = config.id();
         let mut shapes = ShapeSlab::new();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
@@ -59,6 +73,7 @@ impl Plain {
             shapes,
             shape_keys,
             bbox,
+            config_id,
         }
     }
 }
@@ -69,27 +84,27 @@ impl ShapeAccelInterface for Plain {
         unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
-        unsafe { self.shapes.get_unchecked_mut(shape_key) }
-    }
+    // /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    // fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+    //     unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    // }
 
-    /// Returns a mutable reference to a shape from a key if it exists
-    fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
-        self.shapes.get_mut(shape_key)
-    }
+    // /// Returns a mutable reference to a shape from a key if it exists
+    // fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
+    //     self.shapes.get_mut(shape_key)
+    // }
 
-    /// Returns a reference to a shape from a key if it exists
-    fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
-        self.shapes.get(shape_key)
-    }
+    // /// Returns a reference to a shape from a key if it exists
+    // fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
+    //     self.shapes.get(shape_key)
+    // }
 
     /// Returns a reference to the shapes
     fn shapes(&self) -> &ShapeSlab {
         &self.shapes
     }
 
-    /// Returns a mutable reference to the shapes and associated keys
+    // /// Returns a mutable reference to the shapes and associated keys
     fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
         (&mut self.shapes, &mut self.shape_keys)
     }
@@ -154,5 +169,9 @@ impl ShapeAccelInterface for Plain {
         } else {
             false
         }
+    }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }

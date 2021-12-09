@@ -128,6 +128,22 @@ impl ShapeInterface for Instance {
         }
     }
 
+    fn bsdf_mut(&mut self) -> &mut Bsdf {
+        if let Some(bsdf) = self.opt_bsdf.as_mut() {
+            bsdf
+        } else {
+            unimplemented!()
+        }
+    }
+
+    fn bsdf(&self) -> &Bsdf {
+        if let Some(bsdf) = self.opt_bsdf.as_ref() {
+            bsdf
+        } else {
+            unimplemented!()
+        }
+    }
+
     fn ray_intersect(&self, _idx: PrimIdx, _ray: &Ray) -> Option<ItsRecord> {
         panic!("ray_intersect not available for instances use ray_intersect_instance instead");
     }

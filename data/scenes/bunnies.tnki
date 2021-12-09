@@ -36,7 +36,7 @@ fov = 30
 
 [[shape]]
 type = "aggregate"
-shapes = [
+accel = { type = "kdtree", shapes = [
     { type = "obj", filename = "../meshes/bunny_subdivided.obj", to_world = [
         { type = "rotation", axis = [
             0,
@@ -53,7 +53,7 @@ shapes = [
         0.3,
         0.0,
     ] } },
-]
+] }
 instances = [
     { to_world = [
         { type = "translation", translate = [

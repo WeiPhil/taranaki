@@ -13,39 +13,28 @@ use crate::{
 };
 use std::fmt::Debug;
 
-use super::{instance::InstanceConfig, ShapeConfig};
+use super::instance::InstanceConfig;
 
 #[derive(Clone, Debug)]
 pub struct Aggregate {
     /// The acceleration data-structure used by the aggregated shapes
     accel: ShapeAccel,
-
+    /// The configuration id associated with this shape
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(AggregateConfig for Aggregate, {
-    shapes : Vec<ShapeConfig> where "default_shapes" = Vec::new(),
+    accel : Box<ShapeAccelConfig> where "default_accel" = Box::new(ShapeAccelConfig::KdTree(KdTreeConfig::default())),
     instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
-    #[serde(skip)]
-    shape_creation_state : Box<Option<ShapeConfig>> where "default_shape_creation_state" = Box::new(None),
 });
 
 impl Aggregate {
     pub fn new(config: AggregateConfig) -> Self {
         let config_id = config.id();
-        let mut shapes = ShapeSlab::new();
-        let mut shape_keys = Vec::with_capacity(config.shapes.len());
-
-        for shape in config.shapes {
-            shape_keys.push(shapes.insert(shape.into()));
-        }
+        let accel = (*config.accel).into();
 
         // The acceleration data-structure is build when the scene is initialised
-
-        Aggregate {
-            accel: ShapeAccel::KdTree(KdTree::new_from_shapes(shapes, shape_keys)),
-            config_id: config_id,
-        }
+        Aggregate { accel, config_id }
     }
 
     pub fn accel(&self) -> &ShapeAccel {
@@ -91,11 +80,7 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{
-        base::configparsing::ui::ConfigurableUi,
-        scene::{SceneConfig, SceneEdit},
-        shapes::SphereConfig,
-    };
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     impl ConfigurableUi for AggregateConfig {
         fn configurable_ui(
@@ -112,23 +97,7 @@ mod gui {
                         ui.add_space(-4.0);
                         ui.separator();
 
-                        for shape in &mut self.shapes {
-                            shape.configurable_ui(ui, ctx, scene_edits);
-                        }
-
-                        SceneConfig::shape_creation_window(
-                            &mut self.shapes,
-                            &mut self.shape_creation_state,
-                            ctx,
-                            scene_edits,
-                        );
-
-                        if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
-                            && self.shape_creation_state.is_none()
-                        {
-                            self.shape_creation_state =
-                                Box::new(Some(ShapeConfig::Sphere(SphereConfig::default())));
-                        }
+                        self.accel.configurable_ui(ui, ctx, scene_edits);
                     });
 
                     if let Some(instances) = &mut self.instances {

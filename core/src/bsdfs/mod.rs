@@ -182,7 +182,6 @@ mod gui {
         ) -> bool {
             let mut new_config_tuple = None;
 
-            ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
                 let bsdf_initial_type;
 

@@ -14,10 +14,22 @@ pub struct Bvh {
     shapes: ShapeSlab,
     shape_keys: Vec<ShapeKey>,
     bbox: Bbox3f,
+    /// Configuration id associated with this entity
+    /// (Note that the root acceleration data-structure has one assigned even if not generated
+    /// through a configuration structure)
+    config_id: TnkiConfigId,
+}
+
+impl Default for Bvh {
+    fn default() -> Self {
+        BvhConfig::default().into()
+    }
 }
 
 gen_struct_config!(BvhConfig for Bvh, {
-    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new()
+    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new(),
+    #[serde(skip)]
+    shape_creation : Option<ShapeConfig> where "default_shape_creation" = None,
 });
 
 impl Bvh {
@@ -35,11 +47,13 @@ impl Bvh {
             shapes,
             shape_keys,
             bbox,
+            config_id: TnkiConfigId::gen(),
         }
     }
 
     /// Create a new plain shape group from a configuration
     pub fn new(config: BvhConfig) -> Bvh {
+        let config_id = config.id();
         let mut shapes = ShapeSlab::new();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
@@ -59,6 +73,7 @@ impl Bvh {
             shapes,
             shape_keys,
             bbox,
+            config_id,
         }
     }
 }
@@ -68,17 +83,17 @@ impl ShapeAccelInterface for Bvh {
         todo!()
     }
 
-    fn shape_mut(&mut self, _shape_key: ShapeKey) -> &mut Shape {
-        todo!()
-    }
+    // fn shape_mut(&mut self, _shape_key: ShapeKey) -> &mut Shape {
+    //     todo!()
+    // }
 
-    fn shape_mut_checked(&mut self, _shape_key: ShapeKey) -> Option<&mut Shape> {
-        todo!()
-    }
+    // fn shape_mut_checked(&mut self, _shape_key: ShapeKey) -> Option<&mut Shape> {
+    //     todo!()
+    // }
 
-    fn shape_checked(&self, _shape_key: ShapeKey) -> Option<&Shape> {
-        todo!()
-    }
+    // fn shape_checked(&self, _shape_key: ShapeKey) -> Option<&Shape> {
+    //     todo!()
+    // }
 
     fn shapes(&self) -> &ShapeSlab {
         todo!()
@@ -114,5 +129,9 @@ impl ShapeAccelInterface for Bvh {
 
     fn shadow_ray_intersect(&self, _ray: &ShadowRay) -> bool {
         todo!()
+    }
+
+    fn config_id(&self) -> TnkiConfigId {
+        self.config_id
     }
 }
