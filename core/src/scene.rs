@@ -11,7 +11,6 @@ use crate::{
     lighthierarchy::{EmitterKey, EmitterSlab, LightHierarchy},
     mediums::MediumInterface,
     phases::{PhaseFunctionConfig, PhaseFunctionInterface},
-    samplers::independent::IndependentSamplerConfig,
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
@@ -53,9 +52,6 @@ pub struct Scene {
     /// data-structure is not necesarly valid but should not crash as it was built at least
     /// once for all the present shapes. Additionally check `invalid_acceleration` if this is not desired.
     valid: bool,
-
-    /// The configuration id associated to the root acceleration data-structure
-    config_id: TnkiConfigId,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -63,7 +59,8 @@ pub struct Scene {
 pub struct SceneConfig {
     pub name: String,
     pub emitter: Option<Vec<EmitterConfig>>,
-    pub shape: Vec<ShapeConfig>,
+    pub accel: ShapeAccelConfig,
+    // pub shape: Vec<ShapeConfig>,
     pub sampler: SamplerConfig,
     pub integrator: IntegratorConfig,
     pub sensor: SensorConfig,
@@ -72,14 +69,6 @@ pub struct SceneConfig {
     pub scene_ui_state: gui::SceneConfigUiState,
     #[serde(skip)]
     pub filename: PathBuf,
-    #[serde(skip)]
-    pub config_id: TnkiConfigId,
-}
-
-impl Configurable for SceneConfig {
-    fn id(&self) -> TnkiConfigId {
-        self.config_id
-    }
 }
 
 impl Default for SceneConfig {
@@ -87,14 +76,13 @@ impl Default for SceneConfig {
         SceneConfig {
             name: String::from("Empty Scene"),
             emitter: Some(Vec::new()),
-            shape: Vec::new(),
-            sampler: SamplerConfig::Independent(IndependentSamplerConfig::default()),
+            accel: ShapeAccelConfig::default(),
+            sampler: SamplerConfig::default(),
             integrator: IntegratorConfig::default(),
             sensor: SensorConfig::Perspective(PerspectiveConfig::default()),
             filename: PathBuf::from("./empty_scene.tnki"),
             #[cfg(feature = "gui")]
             scene_ui_state: gui::SceneConfigUiState::default(),
-            config_id: TnkiConfigId::gen(),
         }
     }
 }
@@ -113,20 +101,31 @@ impl Scene {
         let integrator = config.integrator.clone().into();
         let sampler = config.sampler.clone().into();
 
-        // Parse all shapes and associated instances
-        let mut shapes = ShapeSlab::new();
         let mut emitters = EmitterSlab::new();
-        let mut shape_keys = Vec::new();
         let mut emitter_keys = Vec::new();
 
-        for shape_config in &mut config.shape {
-            SceneParser::parse_and_update_shape_config(
-                shape_config,
-                &mut shapes,
-                &mut emitters,
-                &mut shape_keys,
-                &mut emitter_keys,
-            );
+        let shape_configs = match &config.accel {
+            ShapeAccelConfig::KdTree(config) => &config.shapes,
+            ShapeAccelConfig::Bvh(config) => &config.shapes,
+            ShapeAccelConfig::Plain(config) => &config.shapes,
+        };
+
+        let mut accel: ShapeAccel = config.accel.clone().into();
+
+        let (shape_slab, _) = accel.shapes_and_keys_mut();
+
+        for shape_config in shape_configs {
+            for (shape_key, shape) in &mut *shape_slab {
+                if shape.config_id() == shape_config.id() {
+                    println!("found associated config");
+                    if let Some(emitter_key) =
+                        SceneParser::extract_emitter(shape_config, shape_key, &mut emitters)
+                    {
+                        shape.set_emitter(Some(emitter_key));
+                        emitter_keys.push(emitter_key);
+                    }
+                }
+            }
         }
 
         // Parse and add all emitters (which are not associated with a shape)
@@ -139,8 +138,6 @@ impl Scene {
             config.emitter = Some(Vec::new());
         }
 
-        let accel = ShapeAccel::KdTree(KdTree::new_from_shapes(shapes, shape_keys));
-
         let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
 
         let mut scene = Scene {
@@ -152,7 +149,6 @@ impl Scene {
             lighthierarchy,
             invalid_acceleration: false,
             valid: false,
-            config_id: config.id(),
         };
 
         scene.init();
@@ -160,77 +156,63 @@ impl Scene {
         scene
     }
 
-    fn add_shape_in_accel(
+    fn add_shape_to_accel(
         accel: &mut ShapeAccel,
         lighthierarchy: &mut LightHierarchy,
         mut shape_config: ShapeConfig,
-        accel_parent_config_id: TnkiConfigId,
+        accel_config_id: TnkiConfigId,
     ) -> Option<ShapeConfig> {
-        // Look further down the aggregate shapes
-        for (_, shape) in accel.shapes_mut() {
-            match shape {
-                Shape::Aggregate(aggregate) => {
-                    // We are in the right parent of the acceleration data-structure, add the shape
-                    if aggregate.config_id() == accel_parent_config_id {
-                        let (emitters, emitter_keys) = lighthierarchy.emitters_and_keys_mut();
+        if accel.config_id() == accel_config_id {
+            let (emitters, emitter_keys) = lighthierarchy.emitters_and_keys_mut();
 
-                        let (shapes, shape_keys) = aggregate.accel_mut().shapes_and_keys_mut();
+            let (shapes, shape_keys) = accel.shapes_and_keys_mut();
 
-                        SceneParser::parse_and_update_shape_config(
-                            &mut shape_config,
-                            shapes,
-                            emitters,
-                            shape_keys,
-                            emitter_keys,
-                        );
-                        return None;
+            let (shape_key, instance_keys) =
+                SceneParser::extract_shape_and_instances(&shape_config, shapes);
+
+            shape_keys.push(shape_key);
+            for instance_key in instance_keys {
+                shape_keys.push(instance_key);
+            }
+
+            if let Some(emitter_key) =
+                SceneParser::extract_emitter(&shape_config, shape_key, emitters)
+            {
+                shapes[shape_key].set_emitter(Some(emitter_key));
+                emitter_keys.push(emitter_key);
+            }
+
+            return None;
+        } else {
+            // else look further down in the aggregate shapes for acceleration datastructures
+            for (_, shape) in accel.shapes_mut() {
+                match shape {
+                    Shape::Aggregate(aggregate) => {
+                        if let Some(config) = Scene::add_shape_to_accel(
+                            aggregate.accel_mut(),
+                            lighthierarchy,
+                            shape_config,
+                            accel_config_id,
+                        ) {
+                            shape_config = config;
+                        } else {
+                            return None;
+                        }
                     }
-
-                    if let Some(config) = Scene::add_shape_in_accel(
-                        aggregate.accel_mut(),
-                        lighthierarchy,
-                        shape_config,
-                        accel_parent_config_id,
-                    ) {
-                        shape_config = config;
-                    } else {
-                        return None;
-                    }
+                    _ => (),
                 }
-                _ => (),
             }
         }
-
         Some(shape_config)
     }
 
     /// Adds a new shape to the scene
-    pub fn add_shape(
-        &mut self,
-        mut shape_config: ShapeConfig,
-        accel_parent_config_id: TnkiConfigId,
-    ) {
-        if accel_parent_config_id == self.config_id {
-            let (emitters, emitter_keys) = self.lighthierarchy.emitters_and_keys_mut();
-
-            let (shapes, shape_keys) = self.accel.shapes_and_keys_mut();
-
-            SceneParser::parse_and_update_shape_config(
-                &mut shape_config,
-                shapes,
-                emitters,
-                shape_keys,
-                emitter_keys,
-            );
-
-            // The configuration id has been found and the new shape added
-            self.invalid_acceleration = true;
-            self.valid = false;
-        } else if let None = Scene::add_shape_in_accel(
+    pub fn add_shape(&mut self, shape_config: ShapeConfig, accel_config_id: TnkiConfigId) {
+        if let None = Scene::add_shape_to_accel(
             &mut self.accel,
             &mut self.lighthierarchy,
             shape_config,
-            accel_parent_config_id,
+            accel_config_id,
         ) {
             // The configuration id has been found and the new shape added
             self.invalid_acceleration = true;
@@ -544,7 +526,7 @@ impl Scene {
                 let (shape_slab, shape_keys) = accel.shapes_and_keys_mut();
                 shape_slab.retain(|slab_key, shape| {
                     if let Shape::Instance(instance) = shape {
-                        if instance.shape == key {
+                        if instance.shape() == key {
                             shape_keys
                                 .remove(shape_keys.iter().position(|x| *x == slab_key).unwrap());
                             return false;
@@ -710,9 +692,6 @@ mod gui {
     use super::*;
     use crate::base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId};
     use crate::emitters::{ConstantEmitterConfig, EnvironmentEmitterConfig, PointEmitterConfig};
-    use crate::shapes::{
-        AggregateConfig, CubeConfig, RectangleConfig, SphereConfig, TriangleMeshConfig,
-    };
 
     use std::collections::HashMap;
 
@@ -726,15 +705,6 @@ mod gui {
     }
 
     #[derive(PartialEq, Eq, Debug, Clone)]
-    enum ShapeType {
-        TriangleMesh,
-        Rectangle,
-        Cube,
-        Sphere,
-        Aggregate,
-    }
-
-    #[derive(PartialEq, Eq, Debug, Clone)]
     enum EmitterType {
         Environment,
         Constant,
@@ -744,7 +714,6 @@ mod gui {
     #[derive(Debug, Clone)]
     pub struct SceneConfigUiState {
         open_panel: Panel,
-        shape_creation: Option<ShapeConfig>,
         emitter_creation: Option<EmitterConfig>,
     }
 
@@ -752,136 +721,12 @@ mod gui {
         fn default() -> Self {
             SceneConfigUiState {
                 open_panel: Panel::Sampler,
-                shape_creation: None,
                 emitter_creation: None,
             }
         }
     }
 
     impl SceneConfig {
-        pub fn shape_creation_window(
-            shapes: &mut Vec<ShapeConfig>,
-            shape_creation: &mut Option<ShapeConfig>,
-            accel_parent_config_id: TnkiConfigId,
-            ctx: &egui::CtxRef,
-            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-        ) {
-            let mut open_window = shape_creation.is_some();
-            egui::Window::new("Shape Creation")
-                .resizable(true)
-                .vscroll(true)
-                .hscroll(true)
-                .open(&mut open_window)
-                .show(ctx, |ui| {
-                    if let Some(shape_config) = shape_creation {
-                        let (mut shape_type, shape_text) = match shape_config {
-                            ShapeConfig::TriangleMesh(_) => {
-                                (ShapeType::TriangleMesh, "Triangle Mesh")
-                            }
-                            ShapeConfig::Sphere(_) => (ShapeType::Sphere, "Sphere"),
-                            ShapeConfig::Cube(_) => (ShapeType::Cube, "Cube"),
-                            ShapeConfig::Rectangle(_) => (ShapeType::Rectangle, "Rectangle"),
-                            ShapeConfig::Aggregate(_) => (ShapeType::Aggregate, "Shape Group"),
-                        };
-                        let current_shape_type = shape_type.clone();
-                        ui.vertical_centered_justified(|ui| {
-                            ui.horizontal(|ui| {
-                                ui.label("Shape type: ");
-                                egui::ComboBox::from_id_source("change_shape_combobox")
-                                    .selected_text(shape_text)
-                                    .show_ui(ui, |ui| {
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::TriangleMesh,
-                                            "Triangle Mesh",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Rectangle,
-                                            "Rectangle",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Cube,
-                                            "Cube",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Sphere,
-                                            "Sphere",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Aggregate,
-                                            "Aggregate",
-                                        );
-                                    });
-                            })
-                        });
-                        if current_shape_type != shape_type {
-                            match shape_type {
-                                ShapeType::TriangleMesh => {
-                                    *shape_config =
-                                        ShapeConfig::TriangleMesh(TriangleMeshConfig::default());
-                                }
-                                ShapeType::Rectangle => {
-                                    *shape_config =
-                                        ShapeConfig::Rectangle(RectangleConfig::default());
-                                }
-                                ShapeType::Cube => {
-                                    *shape_config = ShapeConfig::Cube(CubeConfig::default());
-                                }
-                                ShapeType::Sphere => {
-                                    *shape_config = ShapeConfig::Sphere(SphereConfig::default());
-                                }
-                                ShapeType::Aggregate => {
-                                    *shape_config =
-                                        ShapeConfig::Aggregate(AggregateConfig::default());
-                                }
-                            }
-                        }
-                        let mut dummy_scene_edits = HashMap::new();
-                        shape_config.configurable_ui(ui, ctx, &mut dummy_scene_edits);
-                    }
-                    ui.separator();
-
-                    ui.vertical_centered_justified(|ui| {
-                        if ui
-                            .add(
-                                egui::Button::new("✔ Ok")
-                                    .text_color(egui::Color32::from_rgb(65, 150, 60)),
-                            )
-                            .clicked()
-                        {
-                            if let Some(new_shape_config) = shape_creation.take() {
-                                shapes.push(new_shape_config.clone());
-                                scene_edits.insert(
-                                    accel_parent_config_id,
-                                    Box::new(
-                                        move |scene: &mut Scene, accel_parent_config_id: TnkiConfigId| {
-                                            scene.add_shape(new_shape_config, accel_parent_config_id);
-                                        },
-                                    ),
-                                );
-                            }
-                        }
-                        if ui
-                            .add(
-                                egui::Button::new("✖ Cancel")
-                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                            )
-                            .clicked()
-                        {
-                            *shape_creation = None;
-                        }
-                    });
-                });
-
-            if !open_window {
-                *shape_creation = None;
-            }
-        }
-
         fn emitter_creation_window(
             &mut self,
             ctx: &egui::CtxRef,
@@ -1024,13 +869,12 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            SceneConfig::shape_creation_window(
-                &mut self.shape,
-                &mut self.scene_ui_state.shape_creation,
-                self.config_id,
-                ctx,
-                scene_edits,
-            );
+            // SceneConfig::shape_creation_window(
+            //     &mut self.accel,
+            //     &mut self.scene_ui_state.shape_creation,
+            //     ctx,
+            //     scene_edits,
+            // );
             self.emitter_creation_window(ctx, scene_edits);
 
             ui.separator();
@@ -1075,40 +919,7 @@ mod gui {
                             self.sensor.configurable_ui(ui, ctx, scene_edits);
                         }
                         Panel::Shapes => {
-                            // We make the reasonable assumption than only one shape can be removed per frame
-                            let mut shape_to_delete = None;
-                            for (shape_idx, shape_config) in &mut self.shape.iter_mut().enumerate()
-                            {
-                                ui.horizontal(|ui| {
-                                    if ui
-                                        .add(
-                                            egui::Button::new("🗑")
-                                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                        )
-                                        .clicked()
-                                    {
-                                        let shape_id = shape_config.id();
-                                        scene_edits.insert(
-                                            shape_id,
-                                            Box::new(|scene, config_id| {
-                                                scene.remove_shape(config_id)
-                                            }),
-                                        );
-                                        shape_to_delete = Some(shape_idx);
-                                    }
-                                    shape_config.configurable_ui(ui, ctx, scene_edits);
-                                });
-                                ui.separator();
-                            }
-                            if let Some(shape_idx) = shape_to_delete {
-                                self.shape.remove(shape_idx);
-                            }
-                            if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
-                                && self.scene_ui_state.shape_creation.is_none()
-                            {
-                                self.scene_ui_state.shape_creation =
-                                    Some(ShapeConfig::Sphere(SphereConfig::default()));
-                            }
+                            self.accel.configurable_ui(ui, ctx, scene_edits);
                         }
                         Panel::Emitters => {
                             if let Some(emitters) = self.emitter.as_mut() {

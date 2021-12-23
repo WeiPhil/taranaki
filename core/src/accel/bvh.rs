@@ -33,25 +33,7 @@ gen_struct_config!(BvhConfig for Bvh, {
 });
 
 impl Bvh {
-    /// Create a new plain shape group
-    pub fn new_from_shapes(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> Bvh {
-        let mut bbox = Bbox3f::empty();
-        // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &shapes {
-            for i in 0..shape.stored_prim_num() {
-                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
-            }
-        }
-
-        Bvh {
-            shapes,
-            shape_keys,
-            bbox,
-            config_id: TnkiConfigId::gen(),
-        }
-    }
-
-    /// Create a new plain shape group from a configuration
+    /// Create a new BVH from a configuration
     pub fn new(config: BvhConfig) -> Bvh {
         let config_id = config.id();
         let mut shapes = ShapeSlab::new();

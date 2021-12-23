@@ -31,6 +31,12 @@ gen_enum_config!(MediumConfig for Medium, {
     Homogeneous as "homogeneous" : HomogeneousConfig,
 });
 
+impl Default for MediumConfig {
+    fn default() -> Self {
+        MediumConfig::Homogeneous(HomogeneousConfig::default())
+    }
+}
+
 pub enum SampledDistance<'a> {
     // For a sampled distance in a medium we return the associated medium record
     InMedium(MediumRecord<'a>),

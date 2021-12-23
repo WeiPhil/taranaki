@@ -34,6 +34,12 @@ gen_enum_config!(ShapeAccelConfig for ShapeAccel, {
     Plain as "plain" : PlainConfig,
 });
 
+impl Default for ShapeAccelConfig{
+    fn default() -> Self {
+        ShapeAccelConfig::KdTree(KdTreeConfig::default())
+    }
+}
+
 #[enum_dispatch]
 pub trait ShapeAccelInterface {
     /// Returns a reference to a shape from a key without any check (unsafe)
@@ -63,7 +69,7 @@ pub trait ShapeAccelInterface {
     /// Returns the bbox of the acceleration data-structure, i.e. the bbox that includes all the shapes contained
     fn bbox(&self) -> &Bbox3f;
 
-    /// Rebuilds the shape group
+    /// Rebuilds the acceleration data-structure
     fn rebuild(&mut self);
 
     /// Builds the shape group
@@ -99,7 +105,7 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::ui::ConfigurableUi,
-        scene::{SceneConfig, SceneEdit},
+        scene::{ SceneEdit, Scene},
         shapes::SphereConfig,
     };
 
@@ -110,7 +116,143 @@ mod gui {
         Plain, 
     }
 
+    #[derive(PartialEq, Eq, Debug, Clone)]
+    enum ShapeType {
+        TriangleMesh,
+        Rectangle,
+        Cube,
+        Sphere,
+        Aggregate,
+    }
+
+    impl ShapeAccelConfig{
+        fn shape_creation_window(
+            shapes: &mut Vec<ShapeConfig>,
+            shape_creation: &mut Option<ShapeConfig>,
+            accel_config_id : TnkiConfigId,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) {
+            let mut open_window = shape_creation.is_some();
+            egui::Window::new("Shape Creation").id(egui::Id::new(format!("shape_creation_{:?}",accel_config_id)))
+                .resizable(true)
+                .vscroll(true)
+                .hscroll(true)
+                .open(&mut open_window)
+                .show(ctx, |ui| {
+                    if let Some(shape_config) = shape_creation {
+                        let (mut shape_type, shape_text) = match shape_config {
+                            ShapeConfig::TriangleMesh(_) => {
+                                (ShapeType::TriangleMesh, "Triangle Mesh")
+                            }
+                            ShapeConfig::Sphere(_) => (ShapeType::Sphere, "Sphere"),
+                            ShapeConfig::Cube(_) => (ShapeType::Cube, "Cube"),
+                            ShapeConfig::Rectangle(_) => (ShapeType::Rectangle, "Rectangle"),
+                            ShapeConfig::Aggregate(_) => (ShapeType::Aggregate, "Shape Group"),
+                        };
+                        let current_shape_type = shape_type.clone();
+                        ui.vertical_centered_justified(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label("Shape type: ");
+                                egui::ComboBox::from_id_source("change_shape_combobox")
+                                    .selected_text(shape_text)
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::TriangleMesh,
+                                            "Triangle Mesh",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Rectangle,
+                                            "Rectangle",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Cube,
+                                            "Cube",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Sphere,
+                                            "Sphere",
+                                        );
+                                        ui.selectable_value(
+                                            &mut shape_type,
+                                            ShapeType::Aggregate,
+                                            "Aggregate",
+                                        );
+                                    });
+                            })
+                        });
+                        if current_shape_type != shape_type {
+                            match shape_type {
+                                ShapeType::TriangleMesh => {
+                                    *shape_config =
+                                        ShapeConfig::TriangleMesh(TriangleMeshConfig::default());
+                                }
+                                ShapeType::Rectangle => {
+                                    *shape_config =
+                                        ShapeConfig::Rectangle(RectangleConfig::default());
+                                }
+                                ShapeType::Cube => {
+                                    *shape_config = ShapeConfig::Cube(CubeConfig::default());
+                                }
+                                ShapeType::Sphere => {
+                                    *shape_config = ShapeConfig::Sphere(SphereConfig::default());
+                                }
+                                ShapeType::Aggregate => {
+                                    *shape_config =
+                                        ShapeConfig::Aggregate(AggregateConfig::default());
+                                }
+                            }
+                        }
+                        let mut dummy_scene_edits = HashMap::new();
+                        shape_config.configurable_ui(ui, ctx, &mut dummy_scene_edits);
+                    }
+                    ui.separator();
+
+                    ui.vertical_centered_justified(|ui| {
+                        if ui
+                            .add(
+                                egui::Button::new("✔ Ok")
+                                    .text_color(egui::Color32::from_rgb(65, 150, 60)),
+                            )
+                            .clicked()
+                        {
+                            if let Some(new_shape_config) = shape_creation.take() {
+                                
+                                shapes.push(new_shape_config.clone());
+                                scene_edits.insert(
+                                    accel_config_id,
+                                    Box::new(
+                                        move |scene: &mut Scene, accel_config_id: TnkiConfigId| {
+                                            scene.add_shape(new_shape_config, accel_config_id);
+                                        },
+                                    ),
+                                );
+                            }
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new("✖ Cancel")
+                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                            )
+                            .clicked()
+                        {
+                            *shape_creation = None;
+                        }
+                    });
+                });
+
+            if !open_window {
+                *shape_creation = None;
+            }
+        }
+    }
+
     impl ConfigurableUi for ShapeAccelConfig {
+
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -158,7 +300,7 @@ mod gui {
                                             config.shapes.remove(shape_idx);
                                         }
 
-                                        SceneConfig::shape_creation_window(
+                                        Self::shape_creation_window(
                                             &mut config.shapes,
                                             &mut config.shape_creation,
                                             config_id,

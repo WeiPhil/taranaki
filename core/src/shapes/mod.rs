@@ -105,7 +105,7 @@ pub trait ShapeInterface {
         unimplemented!()
     }
 
-    /// Sets the associated emitter for this shape
+    /// Sets the associated emitter for this shape or removes it if None is passed
     fn set_emitter(&mut self, _emitter: Option<EmitterKey>) {
         unimplemented!()
     }

@@ -3,11 +3,11 @@ use std::{fs, path::PathBuf};
 use crate::{
     accel::{ShapeKey, ShapeSlab},
     base::filemanager::{FileManager, FileManagerError},
-    emitters::{Emitter, EmitterConfig},
+    emitters::EmitterConfig,
     lighthierarchy::{EmitterKey, EmitterSlab},
     scene::{MultiSceneConfig, Scene, SceneConfig},
+    shapes::Shape,
     shapes::ShapeConfig,
-    shapes::{Shape, ShapeInterface},
 };
 
 pub struct SceneParser;
@@ -99,57 +99,67 @@ impl SceneParser {
         scenes
     }
 
-    /// Parses a shape while setting every cross reference between shapes, emitters and instances
-    /// Note that the underlying configurations in ShapeConfig are also updated to contain correct
-    /// keys referencing to the instance/emitter the point to.
-    pub fn parse_and_update_shape_config(
-        shape_config: &mut ShapeConfig,
-        shapes: &mut ShapeSlab,
+    /// Parses any nested emitter in the shape (if any) and adds it to the emitter slab./
+    /// If an emitter was found, also return the associated key that can be used to set the
+    /// emitter of the shape.
+    pub fn extract_emitter(
+        shape_config: &ShapeConfig,
+        shape_key: ShapeKey,
         emitters: &mut EmitterSlab,
-        shape_keys: &mut Vec<ShapeKey>,
-        emitter_keys: &mut Vec<EmitterKey>,
-    ) {
-        let shape: Shape = shape_config.clone().into();
-        let shape_key = shapes.insert(shape);
-
+    ) -> Option<EmitterKey> {
         macro_rules! parse_shapes {
             ($($shapevariant:ident),+) => {
                 match shape_config {
                     $(ShapeConfig::$shapevariant(config) => {
-                        if let Some(emitter_config) = config.emitter.as_mut() {
-                            let key = match emitter_config {
+                        if let Some(emitter_config) = &config.emitter{
+                            let mut extracted_emitter_config = emitter_config.clone();
+                            match &mut extracted_emitter_config {
                                 EmitterConfig::Area(area_config) => {
                                     area_config.shape = shape_key;
-                                    emitters.insert(Emitter::Area(area_config.clone().into()))
                                 }
                                 EmitterConfig::Collimated(collimated_config) => {
                                     collimated_config.shape = shape_key;
-                                    emitters.insert(Emitter::Collimated(collimated_config.clone().into()))
                                 }
                                 _ => panic!("Only area or collimated emitters can be associated to shapes"),
                             };
-
-                            shapes[shape_key].set_emitter(Some(key));
-
-                            emitter_keys.push(key);
+                            return Some(emitters.insert(extracted_emitter_config.into()));
                         };
-
-                        shape_keys.push(shape_key);
                     }),+
-                    ShapeConfig::Aggregate(config) => {
-
-                        if let Some(configs) = config.instances.as_mut() {
-                            for mut instance_config in configs {
-                                instance_config.shape = shape_key;
-                                let instance_key = shapes.insert(Shape::Instance(instance_config.clone().into()));
-                                shape_keys.push(instance_key);
-                            }
-                        }
-                        shape_keys.push(shape_key);
-                    },
+                    _ => {}
                 }
             }
         }
-        parse_shapes!(TriangleMesh, Rectangle, Cube, Sphere)
+        parse_shapes!(TriangleMesh, Rectangle, Cube, Sphere);
+        None
+    }
+
+    /// Parses and creates the shape from a configuration. It also creates and add any nested instances to the shape slab (if any).
+    /// Returns the associated shape key aswell as the keys of any linked instances.
+    pub fn extract_shape_and_instances(
+        shape_config: &ShapeConfig,
+        shapes: &mut ShapeSlab,
+    ) -> (ShapeKey, Vec<ShapeKey>) {
+        let mut instance_keys = Vec::new();
+        let shape_key = shapes.insert(shape_config.clone().into());
+
+        match shape_config {
+            ShapeConfig::Aggregate(config) => {
+                if let Some(configs) = &config.instances {
+                    for inst_conf in configs {
+                        let mut instance_config = inst_conf.clone();
+                        instance_config.shape = shape_key;
+                        let instance = Shape::Instance(instance_config.into());
+                        if let Shape::Instance(o) = &instance {
+                            println!("instance shape key : {}", o.shape());
+                        }
+                        let instance_key = shapes.insert(instance);
+                        instance_keys.push(instance_key);
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        (shape_key, instance_keys)
     }
 }

@@ -26,6 +26,12 @@ gen_enum_config!(PhaseFunctionConfig for PhaseFunction, {
     HenyeyGreenstein as "hg" : HenyeyGreensteinConfig,
 });
 
+impl Default for PhaseFunctionConfig {
+    fn default() -> Self {
+        PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
+    }
+}
+
 #[enum_dispatch]
 pub trait PhaseFunctionInterface {
     /// Samples a direction from the phase function.

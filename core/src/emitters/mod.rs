@@ -5,6 +5,7 @@ pub mod environment;
 pub mod point;
 
 use crate::{
+    accel::ShapeKey,
     base::records::{DirectLightRecord, PositionRecord},
     base::{
         configparsing::{Configurable, TnkiConfigId},
@@ -92,6 +93,11 @@ pub trait EmitterInterface {
     /// Returns the associated shape if any or None
     fn shape<'a, 'b>(&'a self, _scene: &'b Scene) -> Option<&'b Shape> {
         None
+    }
+
+    /// Sets the associated shape for this emitter
+    fn set_shape(&mut self, _shape: Option<ShapeKey>) {
+        unimplemented!()
     }
 
     /// Returns if the emitter is an environment emitter or not

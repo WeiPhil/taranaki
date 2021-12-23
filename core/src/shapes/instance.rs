@@ -23,7 +23,7 @@ use super::Shape;
 /// An instance of a shape
 #[derive(Clone)]
 pub struct Instance {
-    pub shape: ShapeKey,
+    shape: ShapeKey,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
     opt_bsdf: Option<Bsdf>,
@@ -112,6 +112,10 @@ impl Instance {
         }
 
         return transformed_bbox;
+    }
+
+    pub fn shape(&self) -> ShapeKey {
+        self.shape
     }
 }
 
@@ -208,7 +212,7 @@ mod gui {
                     }
                 });
 
-            false
+            update_parent
         }
     }
 }

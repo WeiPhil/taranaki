@@ -24,6 +24,12 @@ gen_nested_enum_config!(IntegratorConfig for Integrator, {
     Pssmlt : PssmltIntegratorConfig,
 });
 
+impl Default for IntegratorConfig {
+    fn default() -> Self {
+        IntegratorConfig::Sampling(SamplingIntegratorConfig::default())
+    }
+}
+
 #[enum_dispatch]
 pub trait IntegratorInterface {
     /// The entry point to any algorithm that renders an image
@@ -32,14 +38,6 @@ pub trait IntegratorInterface {
         render_job: &RenderJob,
         progress_sender: Option<&Sender<ProgressReport>>,
     ) -> Result<RenderSuccess, RenderError>;
-}
-
-impl Default for IntegratorConfig {
-    fn default() -> Self {
-        IntegratorConfig::Sampling(SamplingIntegratorConfig::Path(
-            PathIntegratorConfig::default(),
-        ))
-    }
 }
 
 impl Configurable for IntegratorConfig {

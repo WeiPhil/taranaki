@@ -6,6 +6,7 @@ use crate::{
     base::bbox::Bbox3f,
     base::{ray::ShadowRay, Float, Int},
     gen_struct_config,
+    sceneparser::SceneParser,
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapeConfig, ShapeInterface},
 };
@@ -282,37 +283,19 @@ struct QueuedNode<'kdtree> {
 }
 
 impl KdTree {
-    /// Create a new uninitialised KdTree
-    pub fn new_from_shapes(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> KdTree {
-        let mut shape_offsets = vec![0];
-
-        // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &shapes {
-            let num_prim_before = *shape_offsets.last().unwrap();
-            let num_prim_after = num_prim_before + shape.stored_prim_num();
-            shape_offsets.push(num_prim_after);
-        }
-
-        KdTree {
-            nodes: vec![Default::default(); 512],
-            next_free_node: 0,
-            primitive_indices: Vec::new(),
-            shapes,
-            shape_keys,
-            shape_offsets,
-            bbox: Bbox3f::empty(),
-            config_id: TnkiConfigId::gen(), // Not generated through an associated configuration!
-        }
-    }
-
-    /// Create a new uninitialised KdTree from a configuration
+    /// Creates a new KdTree from a configuration
     pub fn new(config: KdTreeConfig) -> KdTree {
         let config_id = config.id();
         let mut shapes = ShapeSlab::new();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
-        for shape in config.shapes {
-            shape_keys.push(shapes.insert(shape.into()));
+        for shape_config in &config.shapes {
+            let (shape_key, instance_keys) =
+                SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
+            shape_keys.push(shape_key);
+            for instance_key in instance_keys {
+                shape_keys.push(instance_key);
+            }
         }
 
         let mut shape_offsets = vec![0];

@@ -71,6 +71,12 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
 });
 
+impl Default for BsdfConfig{
+    fn default() -> Self {
+        BsdfConfig::Diffuse(DiffuseConfig::default())
+    }
+}
+
 #[enum_dispatch]
 pub trait BsdfInterface {
 

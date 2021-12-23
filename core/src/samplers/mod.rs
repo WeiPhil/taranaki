@@ -25,6 +25,11 @@ gen_enum_config!(SamplerConfig for Sampler, {
     Independent as "independent" : IndependentSamplerConfig,
 });
 
+impl Default for SamplerConfig {
+    fn default() -> Self {
+        SamplerConfig::Independent(IndependentSamplerConfig::default())
+    }
+}
 #[enum_dispatch]
 pub trait SamplerInterface {
     /// Samples a uniform random number in [0,1) from the underlying sampler

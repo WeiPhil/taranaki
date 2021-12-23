@@ -12,7 +12,7 @@ use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
         ray::Ray,
-        spectrum::{Spectrum, Zero},
+        spectrum::Spectrum,
         vector::Point2f,
         Float, UInt,
     },
@@ -24,6 +24,9 @@ use crate::{
     scene::Scene,
     sensors::SensorInterface,
 };
+
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::Zero;
 
 pub use self::ao::*;
 pub use self::normals::*;
@@ -51,6 +54,12 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     PathNee as "pathnee" : PathNeeIntegratorConfig,
     PathVol as "pathvol" : PathVolIntegratorConfig,
 });
+
+impl Default for SamplingIntegratorConfig {
+    fn default() -> Self {
+        SamplingIntegratorConfig::Path(PathIntegratorConfig::default())
+    }
+}
 
 #[enum_dispatch]
 pub trait SamplingIntegratorInterface {

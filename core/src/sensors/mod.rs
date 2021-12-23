@@ -22,6 +22,12 @@ gen_enum_config!(SensorConfig for Sensor, {
     Thinlens as "thinlens" : ThinlensConfig,
 });
 
+impl Default for SensorConfig {
+    fn default() -> Self {
+        SensorConfig::Perspective(PerspectiveConfig::default())
+    }
+}
+
 #[enum_dispatch]
 pub trait SensorInterface {
     /// Samples a ray from the sensor
