@@ -1,0 +1,458 @@
+name = 'Poly Deer'
+
+[[emitter]]
+type = 'environment'
+rescale = 1.0
+filename = '/home/phil/Documents/taranaki_debug/data/scenes/poly_deer/textures/quattro_canti_4k.hdr'
+format = 'illuminant_rgb'
+
+[[emitter.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[emitter.uv_transform]]
+type = 'scaling'
+scale = [
+    1.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/vase_1.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'bitmap'
+filename = 'textures/vase_1_albedo.jpg'
+rescale = 1.0
+format = 'auto'
+
+[[shape.bsdf.albedo.transform]]
+type = 'scaling'
+scale = [
+    1.0,
+    1.0,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/vase_2.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'bitmap'
+filename = 'textures/vase_2_albedo.jpg'
+rescale = 1.0
+format = 'auto'
+
+[[shape.bsdf.albedo.transform]]
+type = 'scaling'
+scale = [
+    1.0,
+    1.0,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/deer_head.obj'
+geometric_normals = true
+
+[shape.bsdf]
+type = 'roughplastic'
+alpha = [
+    0.1,
+    0.1,
+]
+ext_ior = 1.000277
+int_ior = 1.5046
+distribution = 'ggx'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.7408147,
+    0.7408147,
+    0.7408147,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/shelf.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'roughplastic'
+alpha = [
+    0.1,
+    0.1,
+]
+ext_ior = 1.000277
+int_ior = 1.5046
+distribution = 'ggx'
+
+[shape.bsdf.albedo]
+type = 'bitmap'
+filename = 'textures/shelf_albedo.jpg'
+rescale = 1.0
+format = 'auto'
+
+[[shape.bsdf.albedo.transform]]
+type = 'scaling'
+scale = [
+    1.0,
+    1.0,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/wall.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.636,
+    0.787,
+    0.786,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/panther.obj'
+geometric_normals = true
+
+[shape.bsdf]
+type = 'diffuse'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.736,
+    0.736,
+    0.736,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/flowers.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'roughplastic'
+alpha = [
+    0.6,
+    0.6,
+]
+ext_ior = 1.000277
+int_ior = 1.5046
+distribution = 'ggx'
+
+[shape.bsdf.albedo]
+type = 'constant'
+
+[shape.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.015547473,
+    0.109500356,
+    0.015161867,
+]
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'obj'
+filename = 'meshes/glass.obj'
+geometric_normals = false
+
+[shape.bsdf]
+type = 'roughdielectric'
+alpha = [
+    0.1,
+    0.1,
+]
+ext_ior = 1.000277
+int_ior = 1.5046
+distribution = 'ggx'
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape]]
+type = 'cube'
+
+[shape.bsdf]
+type = 'dielectric'
+ext_ior = 1.0
+int_ior = 1.1
+
+[[shape.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[shape.to_world]]
+type = 'scaling'
+scale = [
+    4.0,
+    4.0,
+    4.0,
+]
+
+[sampler]
+type = 'independent'
+seed = 0
+samples_per_pixel = 128
+samples_per_progression = 128
+
+[integrator]
+type = 'path'
+max_depth = 40
+rr_start_depth = -1
+
+[sensor]
+type = 'perspective'
+fov = 30.0
+
+[sensor.film]
+width = 1024
+height = 1024
+output_format = 'auto'
+
+[sensor.film.filter]
+type = 'gaussian'
+radius = 2.0
+std_dev = 0.5
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    2.65,
+    1.9,
+    0.0,
+]
+target = [
+    0.0,
+    1.7,
+    0.0,
+]
+up = [
+    0.0,
+    1.0,
+    0.0,
+]

@@ -38,10 +38,15 @@ impl SceneParser {
             fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
 
         let mut scene_config: SceneConfig = toml::from_str(&toml_string).unwrap();
+
         // Set filename of the scene that created this config
         scene_config.filename = filename;
 
-        let scene = Scene::new(&mut scene_config);
+        // This is the only time we need to clone the scene config
+        // The clone is consumed to generate the scene while the main configuration is kept
+        // to further modify the scene through scene_edits.
+        let scene = Scene::new(scene_config.clone());
+
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
 
@@ -84,9 +89,14 @@ impl SceneParser {
             toml::from_str(&toml_string).expect("Couldn't load multiples scenes. The file must describe an array of [[scene]] at the top level.");
 
         for scene_config in &mut multi_scene_config.scene {
-            let scene = Scene::new(scene_config);
             // Set filename of the scene that created this config
+
             scene_config.filename = filename.clone();
+
+            // This is the only time we need to clone the scene config
+            // The clone is consumed to generate the scene while the main configuration is kept
+            // to further modify the scene through scene_edits.
+            let scene = Scene::new(scene_config.clone());
 
             match scene_config.name.as_ref() {
                 "" => info!("Scene loaded!"),

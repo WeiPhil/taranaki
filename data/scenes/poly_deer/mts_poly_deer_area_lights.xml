@@ -1,0 +1,163 @@
+<scene version="0.5.0">
+
+	<integrator type="recursive_path">
+		<integer name="maxDepth" value="40"/> 
+		<integer name="rrDepth" value="2"/>
+
+		<float name="renderingBudget" value="10.0"/>
+		
+		<float name="splittingMin" value="0.0"/>
+		<float name="splittingMax" value="0.95"/>
+		<string name="rrs" value="classicRRA"/>
+ 
+	</integrator>
+
+	<sensor type="perspective">
+		<string name="fovAxis" value="x"/>
+		<float name="fov" value="30.0"/> 
+		<transform name="toWorld"> 
+			<lookat origin="2.65 1.9 0.0" target="0.0 1.7 0.0" up="0 1 0"/> 
+		</transform>
+		<sampler type="independent">
+			<integer name="sampleCount" value="128"/>
+		</sampler>
+		<film type="hdrfilm">
+			<integer name="width" value="1024"/>
+			<integer name="height" value="1024"/>
+			<boolean name="banner" value="false"/>
+		</film> 
+	</sensor>
+
+	<bsdf type="diffuse" id="wall">
+		<rgb value="0.636 0.787 0.786" name="reflectance"/>
+	</bsdf>
+	<bsdf type="diffuse" id="animals">
+		<rgb value="0.7408147" name="reflectance"/>
+	</bsdf>
+	<bsdf type="roughplastic" id="shelf">
+		<texture name="diffuseReflectance" type="bitmap" >
+			<string name="filename" value="textures/shelf_albedo.jpg" />
+		</texture>
+		<string name="distribution" value="ggx"/>
+		<float name="alpha" value="0.1"/>
+	</bsdf>
+	<bsdf type="roughdielectric" id="glass">
+		<string name="distribution" value="ggx"/>
+		<float name="alpha" value="0.1"/>
+	</bsdf>
+	<bsdf type="roughplastic" id="flowers">
+		<rgb value="0.015547473 0.109500356 0.015161867" name="diffuseReflectance"/>
+		<float name="alpha" value="0.6"/>
+		<string name="distribution" value="ggx"/>
+	</bsdf>
+	<bsdf type="diffuse" id="vase_1">
+		<texture name="reflectance" type="bitmap" >
+			<string name="filename" value="textures/vase_1_albedo.jpg" />
+		</texture> 
+	</bsdf>
+	<bsdf type="diffuse" id="vase_2">
+		<texture name="reflectance" type="bitmap" >
+			<string name="filename" value="textures/vase_2_albedo.jpg" />
+		</texture> 
+	</bsdf>
+	    
+
+<!-- Emitters -->
+
+	<shape type="rectangle">
+		<transform name="toWorld">
+			<rotate x="1" angle="-90"/>
+			<rotate z="1" angle="180"/>
+			<scale x="0.5" z="1.8"/> 
+			<translate y="3"/>
+		</transform>
+		<emitter type="area">
+			<rgb value="1.474 1.6 2.0" name="radiance"/>
+		</emitter>
+		<bsdf type="diffuse">
+			<rgb name="reflectance" value="0"/>
+		</bsdf>
+	</shape>
+
+	<shape type="rectangle">
+		<transform name="toWorld">
+			<rotate x="1" angle="-90"/>
+			<rotate z="1" angle="180"/>
+			<rotate x="1" angle="90"/>
+			<translate y="2" z="2"/>
+		</transform>
+		<emitter type="area">
+			<rgb value="1.474 1.6 2.0" name="radiance"/>
+		</emitter>
+		<bsdf type="diffuse">
+			<rgb name="reflectance" value="0"/>
+		</bsdf>
+	</shape>
+
+	<shape type="rectangle">
+		<transform name="toWorld">
+			<rotate x="1" angle="-90"/>
+			<rotate x="1" angle="90"/>
+			<translate y="2" z="-2"/>
+		</transform>
+		<emitter type="area">
+			<rgb value="2.0 1.8 2.0" name="radiance"/>
+		</emitter>
+		<bsdf type="diffuse">
+			<rgb name="reflectance" value="0"/>
+		</bsdf>
+	</shape>
+
+	<shape type="rectangle">
+		<transform name="toWorld">
+			<rotate x="1" angle="-90"/>
+			<scale x="0.5"/>
+			<rotate z="1" angle="129"/>
+			<translate x="5.5" y="2.0"/>
+		</transform>
+		<emitter type="area">
+			<rgb value="1.474 1.6 2.0" name="radiance"/>
+		</emitter>
+		<bsdf type="diffuse">
+			<rgb name="reflectance" value="0"/>
+		</bsdf>
+	</shape>
+
+	
+
+<!-- Shapes -->
+
+	<shape type="obj">
+		<string name="filename" value="meshes/wall.obj"/>
+		<ref id="wall"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/deer_head.obj"/>
+		<ref id="animals"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/panther.obj"/>
+		<ref id="animals"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/shelf.obj"/>
+		<ref id="shelf"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/flowers.obj"/>
+		<ref id="flowers"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/glass.obj"/>
+		<ref id="glass"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/vase_1.obj"/>
+		<ref id="vase_1"/>
+	</shape>
+	<shape type="obj">
+		<string name="filename" value="meshes/vase_2.obj"/>
+		<ref id="vase_2"/>
+	</shape>
+
+</scene>

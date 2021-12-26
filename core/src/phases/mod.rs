@@ -53,15 +53,6 @@ pub trait PhaseFunctionInterface {
     fn config_id(&self) -> TnkiConfigId;
 }
 
-impl Configurable for PhaseFunctionConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            PhaseFunctionConfig::Isotropic(config) => config.id(),
-            PhaseFunctionConfig::HenyeyGreenstein(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

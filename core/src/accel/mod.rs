@@ -87,16 +87,6 @@ pub trait ShapeAccelInterface {
     fn config_id(&self) -> TnkiConfigId;
 }
 
-impl Configurable for ShapeAccelConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            ShapeAccelConfig::KdTree(config) => config.id(),
-            ShapeAccelConfig::Bvh(config) => config.id(),
-            ShapeAccelConfig::Plain(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

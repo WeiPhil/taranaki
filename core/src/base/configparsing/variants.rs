@@ -1,12 +1,16 @@
-use crate::base::{
-    spectrum::rgb::RgbSpectrum,
-    transform::Matrix4f,
-    vector::Color3f,
-    vector::{Vector2f, Vector3f},
-    Float,
-};
 use crate::textures::ConstantTextureConfig;
 use crate::textures::TextureConfig;
+use crate::{
+    accel::ShapeAccelConfig,
+    base::{
+        spectrum::rgb::RgbSpectrum,
+        transform::Matrix4f,
+        vector::Color3f,
+        vector::{Vector2f, Vector3f},
+        Float,
+    },
+    shapes::ShapeConfig,
+};
 use serde::de;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 
@@ -348,5 +352,39 @@ where
             ))
         }
     };
+    Ok(matrix)
+}
+
+/// This allows to deserialize the default acceleration when a vector of shape config is given
+pub fn default_accel_or_shape_vec<'de, D>(deserializer: D) -> Result<ShapeAccelConfig, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum SceneShapes {
+        AsAccelConfig(ShapeAccelConfig),
+        AsVecShapeConfig(Vec<ShapeConfig>),
+    }
+
+    let res: Result<SceneShapes, _> = Deserialize::deserialize(deserializer);
+
+    let matrix =
+        match res {
+            Ok(SceneShapes::AsAccelConfig(accel_config)) => accel_config,
+            Ok(SceneShapes::AsVecShapeConfig(shape_configs)) => {
+                let mut default_accel_config = ShapeAccelConfig::default();
+
+                match &mut default_accel_config {
+                    ShapeAccelConfig::KdTree(accel_config) => accel_config.shapes = shape_configs,
+                    ShapeAccelConfig::Bvh(accel_config) => accel_config.shapes = shape_configs,
+                    ShapeAccelConfig::Plain(accel_config) => accel_config.shapes = shape_configs,
+                }
+                default_accel_config
+            }
+            Err(_) => return Err(de::Error::custom(
+                "Expected a vector of shape configuration or a shape acceleration data-structure",
+            )),
+        };
     Ok(matrix)
 }

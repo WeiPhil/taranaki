@@ -17,11 +17,7 @@ mod transform3 {
         base::configparsing::variants::{array3f_or_float, matrix_4x4},
         base::ray::Ray,
         base::Float,
-        base::{
-            configparsing::{Configurable, TnkiConfigId},
-            ray::ShadowRay,
-            vector::*,
-        },
+        base::{ray::ShadowRay, vector::*},
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
@@ -315,18 +311,6 @@ mod transform3 {
         Lookat as "lookat" : LookatConfig,
     });
 
-    impl Configurable for Transform3VariantConfig {
-        fn id(&self) -> TnkiConfigId {
-            match self {
-                Transform3VariantConfig::RawMatrix(config) => config.id(),
-                Transform3VariantConfig::Scaling(config) => config.id(),
-                Transform3VariantConfig::Translation(config) => config.id(),
-                Transform3VariantConfig::Rotation(config) => config.id(),
-                Transform3VariantConfig::Lookat(config) => config.id(),
-            }
-        }
-    }
-
     gen_anonymous_struct_config!(Transform3Config for Transform3, {
         Vec<Transform3VariantConfig> = vec![Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())]
     });
@@ -371,10 +355,7 @@ mod transform2 {
         ops::{Mul, MulAssign},
     };
 
-    use crate::base::{
-        configparsing::{Configurable, TnkiConfigId},
-        Float,
-    };
+    use crate::base::Float;
     use crate::{base::vector::*, gen_anonymous_struct_config, gen_enum_config, gen_struct_config};
 
     use na::{Matrix3, Projective2, Rotation2};
@@ -577,16 +558,6 @@ mod transform2 {
         Translation2 as "translation" : Translation2Config,
         Rotation2 as "rotation" : Rotation2Config,
     });
-
-    impl Configurable for Transform2VariantConfig {
-        fn id(&self) -> TnkiConfigId {
-            match self {
-                Transform2VariantConfig::Scaling2(config) => config.id(),
-                Transform2VariantConfig::Translation2(config) => config.id(),
-                Transform2VariantConfig::Rotation2(config) => config.id(),
-            }
-        }
-    }
 
     gen_anonymous_struct_config!(Transform2Config for Transform2, {
         Vec<Transform2VariantConfig> = vec![Transform2VariantConfig::Scaling2(Scaling2Config::default())]

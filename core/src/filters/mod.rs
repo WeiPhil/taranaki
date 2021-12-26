@@ -23,6 +23,12 @@ gen_enum_config!(RecFilterConfig for RecFilter, {
     Gaussian as "gaussian" : GaussianConfig,
 });
 
+impl Default for RecFilterConfig {
+    fn default() -> Self {
+        RecFilterConfig::Gaussian(GaussianConfig::default())
+    }
+}
+
 #[enum_dispatch]
 pub trait RecFilterInterface {
     /**
@@ -33,15 +39,6 @@ pub trait RecFilterInterface {
 
     /// Returns the radius of the underlying filter
     fn radius(&self) -> Float;
-}
-
-impl Configurable for RecFilterConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            RecFilterConfig::Mean(config) => config.id(),
-            RecFilterConfig::Gaussian(config) => config.id(),
-        }
-    }
 }
 
 #[cfg(feature = "gui")]

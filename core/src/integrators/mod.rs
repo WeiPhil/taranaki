@@ -40,15 +40,6 @@ pub trait IntegratorInterface {
     ) -> Result<RenderSuccess, RenderError>;
 }
 
-impl Configurable for IntegratorConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            IntegratorConfig::Sampling(config) => config.id(),
-            IntegratorConfig::Pssmlt(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

@@ -10,11 +10,7 @@ use rayon::iter::ParallelIterator;
 
 use crate::{
     base::{
-        configparsing::{Configurable, TnkiConfigId},
-        ray::Ray,
-        spectrum::Spectrum,
-        vector::Point2f,
-        Float, UInt,
+        configparsing::TnkiConfigId, ray::Ray, spectrum::Spectrum, vector::Point2f, Float, UInt,
     },
     film::{FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     gen_enum_config,
@@ -184,19 +180,6 @@ impl IntegratorInterface for SamplingIntegrator {
             Err(RenderError::Interrupted)
         } else {
             Ok(RenderSuccess)
-        }
-    }
-}
-
-impl Configurable for SamplingIntegratorConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            SamplingIntegratorConfig::PathVol(config) => config.id(),
-            SamplingIntegratorConfig::Path(config) => config.id(),
-            SamplingIntegratorConfig::PathBsdf(config) => config.id(),
-            SamplingIntegratorConfig::PathNee(config) => config.id(),
-            SamplingIntegratorConfig::AmbientOcclusion(config) => config.id(),
-            SamplingIntegratorConfig::Normals(config) => config.id(),
         }
     }
 }

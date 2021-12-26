@@ -60,14 +60,6 @@ pub trait SamplerInterface {
     fn clone_with(&self, seed: u64) -> Sampler;
 }
 
-impl Configurable for SamplerConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            SamplerConfig::Independent(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

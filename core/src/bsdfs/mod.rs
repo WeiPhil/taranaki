@@ -122,30 +122,6 @@ pub trait BsdfInterface {
     fn config_id(&self) -> TnkiConfigId;
 }
 
-impl Configurable for BsdfConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            BsdfConfig::Dielectric(config) => config.id(),
-            BsdfConfig::RoughDielectric(config) => config.id(),
-            BsdfConfig::Diffuse(config) => config.id(),
-            BsdfConfig::RoughPlastic(config) => config.id(),
-            BsdfConfig::Conductor(config) => config.id(),
-            BsdfConfig::RoughConductor(config) => config.id(),
-            BsdfConfig::Null(config) => config.id(),
-            BsdfConfig::BumpMap(config) => config.id(),
-            BsdfConfig::NormalMap(config) => config.id(),
-            BsdfConfig::DoubleSided(config) => config.id(),
-            BsdfConfig::Sellmeier(config) => config.id(),
-            BsdfConfig::IridescentConductor(config) => config.id(),
-            BsdfConfig::RoughIridescentConductor(config) => config.id(),
-            BsdfConfig::IridescentDielectric(config) => config.id(),
-            BsdfConfig::RoughIridescentDielectric(config) => config.id(),
-            BsdfConfig::MultiIridescentDielectric(config) => config.id(),
-            BsdfConfig::RoughMultiIridescentDielectric(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

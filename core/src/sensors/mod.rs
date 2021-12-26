@@ -40,15 +40,6 @@ pub trait SensorInterface {
     fn film_mut(&mut self) -> &mut Film;
 }
 
-impl Configurable for SensorConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            SensorConfig::Perspective(config) => config.id(),
-            SensorConfig::Thinlens(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

@@ -373,18 +373,6 @@ impl ShapeInterface for ShapeRef<'_> {
     }
 }
 
-impl Configurable for ShapeConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            ShapeConfig::TriangleMesh(config) => config.id(),
-            ShapeConfig::Rectangle(config) => config.id(),
-            ShapeConfig::Cube(config) => config.id(),
-            ShapeConfig::Sphere(config) => config.id(),
-            ShapeConfig::Aggregate(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

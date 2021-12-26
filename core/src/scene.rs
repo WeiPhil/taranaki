@@ -4,7 +4,10 @@ use crate::{
         bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
         vector::Point3f,
     },
-    base::{configparsing::Configurable, ray::Ray},
+    base::{
+        configparsing::{variants::default_accel_or_shape_vec, Configurable},
+        ray::Ray,
+    },
     bsdfs::{BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
     integrators::{Integrator, IntegratorConfig},
@@ -59,6 +62,10 @@ pub struct Scene {
 pub struct SceneConfig {
     pub name: String,
     pub emitter: Option<Vec<EmitterConfig>>,
+    #[serde(
+        deserialize_with = "default_accel_or_shape_vec",
+        rename(deserialize = "accel", deserialize = "shape")
+    )]
     pub accel: ShapeAccelConfig,
     // pub shape: Vec<ShapeConfig>,
     pub sampler: SamplerConfig,
@@ -96,21 +103,22 @@ pub struct MultiSceneConfig {
 impl Scene {
     /// Creates a new scene from a scene configuration and updates the scene configuration with
     /// the created references between shapes and emitters
-    pub fn new(config: &mut SceneConfig) -> Scene {
-        let sensor = config.sensor.clone().into();
-        let integrator = config.integrator.clone().into();
-        let sampler = config.sampler.clone().into();
+    pub fn new(config: SceneConfig) -> Scene {
+        let sensor = config.sensor.into();
+        let integrator = config.integrator.into();
+        let sampler = config.sampler.into();
 
         let mut emitters = EmitterSlab::new();
         let mut emitter_keys = Vec::new();
 
+        // TODO : can we avoid the clone here?
         let shape_configs = match &config.accel {
-            ShapeAccelConfig::KdTree(config) => &config.shapes,
-            ShapeAccelConfig::Bvh(config) => &config.shapes,
-            ShapeAccelConfig::Plain(config) => &config.shapes,
+            ShapeAccelConfig::KdTree(config) => config.shapes.clone(),
+            ShapeAccelConfig::Bvh(config) => config.shapes.clone(),
+            ShapeAccelConfig::Plain(config) => config.shapes.clone(),
         };
 
-        let mut accel: ShapeAccel = config.accel.clone().into();
+        let mut accel: ShapeAccel = config.accel.into();
 
         let (shape_slab, _) = accel.shapes_and_keys_mut();
 
@@ -119,7 +127,7 @@ impl Scene {
                 if shape.config_id() == shape_config.id() {
                     println!("found associated config");
                     if let Some(emitter_key) =
-                        SceneParser::extract_emitter(shape_config, shape_key, &mut emitters)
+                        SceneParser::extract_emitter(&shape_config, shape_key, &mut emitters)
                     {
                         shape.set_emitter(Some(emitter_key));
                         emitter_keys.push(emitter_key);
@@ -129,19 +137,16 @@ impl Scene {
         }
 
         // Parse and add all emitters (which are not associated with a shape)
-        if let Some(emitter_configs) = &config.emitter {
+        if let Some(emitter_configs) = config.emitter {
             for emitter_config in emitter_configs {
-                emitter_keys.push(emitters.insert(emitter_config.clone().into()));
+                emitter_keys.push(emitters.insert(emitter_config.into()));
             }
-        } else {
-            // This allows us to add new emitters later
-            config.emitter = Some(Vec::new());
         }
 
         let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
 
         let mut scene = Scene {
-            name: config.name.clone(),
+            name: config.name,
             sensor,
             integrator,
             sampler,

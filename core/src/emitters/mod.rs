@@ -109,18 +109,6 @@ pub trait EmitterInterface {
     fn config_id(&self) -> TnkiConfigId;
 }
 
-impl Configurable for EmitterConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            EmitterConfig::Area(config) => config.id(),
-            EmitterConfig::Collimated(config) => config.id(),
-            EmitterConfig::Constant(config) => config.id(),
-            EmitterConfig::Environment(config) => config.id(),
-            EmitterConfig::Point(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 

@@ -36,16 +36,22 @@ pub struct NormalMap {
     config_id: TnkiConfigId,
 }
 
-#[derive(Copy, Clone, Debug, Serialize)]
+#[derive(Copy, Clone, Debug, Serialize, PartialEq)]
 pub enum NormalMapStrategy {
     Auto,
     Unaltered,
     Flip,
 }
 
+impl Default for NormalMapStrategy {
+    fn default() -> Self {
+        NormalMapStrategy::Auto
+    }
+}
+
 gen_struct_config!(NormalMapConfig for NormalMap, {
     #[serde(deserialize_with="from_normal_map_strategy")]
-    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::Auto,
+    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::default(),
     texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
     bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config where "default_transform" = Transform2Config::default(),

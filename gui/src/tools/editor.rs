@@ -344,7 +344,7 @@ impl SceneEditor {
 
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
-                        job.scene_edit(scene_edit, config_id)
+                        job.apply_scene_edit(scene_edit, config_id)
                     }
                     // Once the scene edits have been applied make sure the scene is still valid
                     if job.scene().valid() {
@@ -366,7 +366,7 @@ impl SceneEditor {
                 // If not in preview mode or the scene is currently invalid also apply the changes to the scene if possible
                 if let Some(job) = active.try_job_mut() {
                     for (config_id, scene_edit) in self.scene_edits.drain() {
-                        job.scene_edit(scene_edit, config_id)
+                        job.apply_scene_edit(scene_edit, config_id)
                     }
                 }
             }

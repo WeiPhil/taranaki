@@ -32,6 +32,12 @@ gen_enum_config!(TextureConfig for Texture, {
     Bitmap as "bitmap" : BitmapTextureConfig,
 });
 
+impl Default for TextureConfig {
+    fn default() -> Self {
+        TextureConfig::Constant(ConstantTextureConfig::default())
+    }
+}
+
 impl From<RgbSpectrum> for TextureConfig {
     /// Creates a constant texture config when only a an rgb specturm is specified
     fn from(rgb_spectrum: RgbSpectrum) -> Self {

@@ -92,6 +92,12 @@ impl DataFormat {
     }
 }
 
+impl Default for DataFormat {
+    fn default() -> Self {
+        DataFormat::Auto
+    }
+}
+
 #[derive(Clone)]
 pub struct BitmapStorage {
     /// Raw floating point data stored in row-major order

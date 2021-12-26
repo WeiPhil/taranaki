@@ -19,6 +19,12 @@ pub enum Material {
     Toluene,
 }
 
+impl Default for Material {
+    fn default() -> Self {
+        Material::Bk7
+    }
+}
+
 impl Material {
     /// Returns wether the material has known sellmeier coefficients
     pub fn has_sellmeier_coeffs(&self) -> bool {

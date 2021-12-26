@@ -67,7 +67,7 @@ impl RenderJob {
     }
 
     pub fn new_from_config<P: Into<PathBuf>>(
-        mut scene_config: SceneConfig,
+        scene_config: SceneConfig,
         output_filename: P,
         single_threaded: bool,
     ) -> RenderJob {
@@ -83,7 +83,10 @@ impl RenderJob {
         )
         .expect("Could not set new working directory");
 
-        let scene = Scene::new(&mut scene_config);
+        // This is the only time we need to clone the scene config
+        // The clone is consumed to generate the scene while the main configuration is kept
+        // to further modify the scene through scene_edits.
+        let scene = Scene::new(scene_config.clone());
 
         std::env::set_current_dir(current_working_dir)
             .expect("Could not set saved working directory");
@@ -142,7 +145,7 @@ impl RenderJob {
         &self.scene
     }
 
-    pub fn scene_edit(&mut self, scene_edit: SceneEdit, config_id: TnkiConfigId) {
+    pub fn apply_scene_edit(&mut self, scene_edit: SceneEdit, config_id: TnkiConfigId) {
         scene_edit(&mut self.scene, config_id)
     }
 

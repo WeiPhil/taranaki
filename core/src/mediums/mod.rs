@@ -110,14 +110,6 @@ impl<'medium> MediumInterface for MediumRef<'medium> {
     }
 }
 
-impl Configurable for MediumConfig {
-    fn id(&self) -> TnkiConfigId {
-        match &self {
-            MediumConfig::Homogeneous(config) => config.id(),
-        }
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 
