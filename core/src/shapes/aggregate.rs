@@ -24,8 +24,8 @@ pub struct Aggregate {
 }
 
 gen_struct_config!(AggregateConfig for Aggregate, {
-    accel : Box<ShapeAccelConfig> where "default_accel" = Box::new(ShapeAccelConfig::KdTree(KdTreeConfig::default())),
-    instances : Option<Vec<InstanceConfig>> where "default_instances" = None,
+    accel : Box<ShapeAccelConfig> = Box::new(ShapeAccelConfig::KdTree(KdTreeConfig::default())),
+    instances : Option<Vec<InstanceConfig>> = None,
 });
 
 impl Aggregate {

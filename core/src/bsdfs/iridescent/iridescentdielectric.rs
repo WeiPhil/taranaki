@@ -32,10 +32,10 @@ pub struct IridescentDielectric {
 }
 
 gen_struct_config!(IridescentDielectricConfig for IridescentDielectric, {
-    eta_ext: Float where "default_eta_ext" = 1.000277,
-    eta_film: Float where "default_eta_film" = 1.5046,
-    film_thickness: Float where "default_film_thickness" = 400.0,
-    eta_base: Float where "default_eta_base" = 1.000277,
+    eta_ext: Float = 1.000277,
+    eta_film: Float = 1.5046,
+    film_thickness: Float = 400.0,
+    eta_base: Float = 1.000277,
 });
 
 impl IridescentDielectric {

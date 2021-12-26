@@ -30,7 +30,7 @@ pub struct Constant {
 
 gen_struct_config!(ConstantConfig for Constant, {
     #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
-    intensity : RgbSpectrum where "default_intensity" = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
+    intensity : RgbSpectrum = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
 });
 
 impl Constant {

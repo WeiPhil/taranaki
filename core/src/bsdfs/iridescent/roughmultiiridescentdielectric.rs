@@ -29,10 +29,10 @@ pub struct RoughMultiIridescentDielectric {
 }
 
 gen_struct_config!(RoughMultiIridescentDielectricConfig for RoughMultiIridescentDielectric, {
-    distribution : String where "default_distribution" = String::from("ggx"),
+    distribution : String = String::from("ggx"),
     #[serde(deserialize_with = "array2f_or_float")]
-    alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
-    layers: Vec<ThinFilmLayerConfig> where "default_layers" = vec![ThinFilmLayerConfig::default(),ThinFilmLayerConfig::new(1.5046,400.0),ThinFilmLayerConfig::default()],
+    alpha: Vector2f = Vector2f::new(0.1,0.1),
+    layers: Vec<ThinFilmLayerConfig> = vec![ThinFilmLayerConfig::default(),ThinFilmLayerConfig::new(1.5046,400.0),ThinFilmLayerConfig::default()],
 });
 
 impl RoughMultiIridescentDielectric {

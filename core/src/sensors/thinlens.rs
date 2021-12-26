@@ -37,13 +37,13 @@ pub struct Thinlens {
 }
 
 gen_struct_config!(ThinlensConfig for Thinlens, {
-    fov : Float where "default_fov" = 30.0,
-    aperture: Float where "default_aperture" = 0.01,
-    focus_dist: Float where "default_focus_dist" = 1.0,
-    shutter_start: Float where "default_shutter_start" = 0.0,
-    shutter_end: Float where "default_shutter_end" = 1.0,
-    film: FilmConfig where "default_film" = FilmConfig::default(),
-    to_world: Transform3Config where "default_to_world" = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
+    fov : Float = 30.0,
+    aperture: Float = 0.01,
+    focus_dist: Float = 1.0,
+    shutter_start: Float = 0.0,
+    shutter_end: Float = 1.0,
+    film: FilmConfig = FilmConfig::default(),
+    to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
 
 impl Thinlens {

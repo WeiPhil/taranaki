@@ -90,12 +90,12 @@ pub struct TriangleMesh {
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
-    filename: PathBuf where "default_filename" = PathBuf::new(),
-    geometric_normals : bool where "default_geometric_normals" = false,
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    medium : Option<MediumConfig> where "default_medium" = None,
+    filename: PathBuf = PathBuf::new(),
+    geometric_normals : bool = false,
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
+    emitter : Option<EmitterConfig> = None,
+    to_world: Transform3Config = Transform3Config::default(),
+    medium : Option<MediumConfig> = None,
 });
 
 impl TriangleMesh {

@@ -30,9 +30,9 @@ pub struct Dielectric {
 
 gen_struct_config!(DielectricConfig for Dielectric, {
     // Extorior medium index of refraction, default = air
-    ext_ior : Float where "default_ext_ior" = 1.000277 ,
+    ext_ior : Float = 1.000277 ,
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : Float where "default_int_ior" = 1.5046 ,
+    int_ior : Float = 1.5046 ,
 });
 
 impl Dielectric {

@@ -18,9 +18,9 @@ struct SellmeierData {
 
 gen_struct_config!(SellmeierCoeffsConfig for SellmeierCoeffs, {
     #[serde(deserialize_with="from_material")]
-    material: Material where "default_material" = Material::Bk7,
-    b: Vector3f where "default_b" = Vector3f::new(1.03961212,0.231792344,1.01046945),
-    c: Vector3f where "default_c" = Vector3f::new(0.00600069867,0.0200179144,103.560653),
+    material: Material = Material::Bk7,
+    b: Vector3f = Vector3f::new(1.03961212,0.231792344,1.01046945),
+    c: Vector3f = Vector3f::new(0.00600069867,0.0200179144,103.560653),
 });
 
 impl From<Material> for SellmeierCoeffs {

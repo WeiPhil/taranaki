@@ -33,12 +33,12 @@ pub struct RoughDielectric {
 
 gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
     #[serde(deserialize_with = "array2f_or_float")]
-    alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
+    alpha: Vector2f = Vector2f::new(0.1,0.1),
     // Extorior medium index of refraction, default = air
-    ext_ior : Float where "default_ext_ior" = 1.000277 ,
+    ext_ior : Float = 1.000277 ,
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : Float where "default_int_ior" = 1.5046 ,
-    distribution : String where "default_distribution" = String::from("ggx")
+    int_ior : Float = 1.5046 ,
+    distribution : String = String::from("ggx")
 });
 
 impl RoughDielectric {

@@ -33,10 +33,10 @@ pub struct Sellmeier {
 
 gen_struct_config!(SellmeierConfig for Sellmeier, {
     #[serde(deserialize_with="from_optional_material")]
-    material : Option<Material> where "default_material" = Some(Material::Bk7),
-    b: Option<Vector3f> where "default_b" = None,
-    c: Option<Vector3f> where "default_c" = None,
-    ext_ior : Float where "default_ext_ior" = 1.000277 ,
+    material : Option<Material> = Some(Material::Bk7),
+    b: Option<Vector3f> = None,
+    c: Option<Vector3f> = None,
+    ext_ior : Float = 1.000277 ,
 });
 
 impl Sellmeier {

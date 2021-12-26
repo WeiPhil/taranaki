@@ -38,10 +38,10 @@ pub struct BumpMap {
 }
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
-    epsilon : Float where "default_epsilon" = 0.001,
-    texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
-    bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
-    transform: Transform2Config where "default_transform" = Transform2Config::default(),
+    epsilon : Float = 0.001,
+    texture: TextureConfig = TextureConfig::from(CheckerboardTextureConfig::default()),
+    bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
+    transform: Transform2Config = Transform2Config::default(),
 });
 
 impl BumpMap {

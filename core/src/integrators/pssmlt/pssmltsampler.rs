@@ -55,9 +55,9 @@ pub struct PssmltSampler {
 }
 
 gen_struct_config!(PssmltSamplerConfig for PssmltSampler, {
-    seed: u64 where "default_seed" = 0,
-    sigma : Float where "default_sigma" = 0.1,
-    large_step_prob : Float where "default_large_step_prob" = 0.1,
+    seed: u64 = 0,
+    sigma : Float = 0.1,
+    large_step_prob : Float = 0.1,
 });
 
 impl PssmltSampler {

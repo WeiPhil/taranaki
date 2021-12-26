@@ -312,34 +312,46 @@ mod transform3 {
     });
 
     gen_anonymous_struct_config!(Transform3Config for Transform3, {
-        Vec<Transform3VariantConfig> = vec![Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())]
+        Vec<Transform3VariantConfig> = vec![Transform3VariantConfig::default()]
     });
+
+    impl Default for Transform3VariantConfig {
+        fn default() -> Self {
+            Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())
+        }
+    }
+
+    fn is_identity(m: &Matrix4f) -> bool {
+        m == &Matrix4f::identity()
+    }
 
     // A raw matrix
     gen_struct_config!(RawMatrixConfig, {
-        #[serde(deserialize_with = "matrix_4x4")]
-        matrix : Matrix4f where "default_matrix" = Matrix4f::identity()
+        #[serde(deserialize_with = "matrix_4x4", skip_serializing_if = "is_identity")]
+        matrix: Matrix4f = Matrix4f::identity()
     });
 
     // A lookat transform interpreted as a left handed lookat transform but
     // internally converted to a right handed lookat for the renderer
     gen_struct_config!(LookatConfig, {
-        origin: Point3f where "default_origin" = Point3f::new(0.0,5.0,-5.0),
-        target: Point3f where "default_target" = Point3f::origin(),
-        up: Vector3f where "default_up" = Vector3f::new(0.0,1.0,0.0)
+        origin: Point3f = Point3f::new(0.0,5.0,-5.0),
+        target: Point3f = Point3f::origin(),
+        up: Vector3f = Vector3f::new(0.0,1.0,0.0)
     });
 
     // A translation transform from a vector
-    gen_struct_config!(TranslationConfig, { translate : Vector3f where "default_translate" = Vector3f::new(0.0,0.0,0.0) });
+    gen_struct_config!(TranslationConfig, {
+        translate: Vector3f = Vector3f::new(0.0, 0.0, 0.0)
+    });
     // A scaling transform from a vector
     gen_struct_config!(ScalingConfig, {
         #[serde(deserialize_with = "array3f_or_float")]
-        scale : Vector3f where "default_scale" = Vector3f::new(1.0,1.0,1.0)
+        scale: Vector3f = Vector3f::new(1.0, 1.0, 1.0)
     });
     // A rotation transform from an angle and an axis
     gen_struct_config!(RotationConfig, {
-        axis : Vector3f where "default_axis" = Vector3f::new(0.0,0.0,1.0),
-        angle : Float where "default_angle" = 0.0
+        axis : Vector3f = Vector3f::new(0.0,0.0,1.0),
+        angle : Float = 0.0
     });
 }
 
@@ -564,11 +576,15 @@ mod transform2 {
     });
 
     // A translation transform from a vector
-    gen_struct_config!(Translation2Config, { translate : Vector2f where "default_translate" = Vector2f::new(0.0,0.0) });
+    gen_struct_config!(Translation2Config, {
+        translate: Vector2f = Vector2f::new(0.0, 0.0)
+    });
     // A scaling transform from a vector
-    gen_struct_config!(Scaling2Config, { scale : Vector2f where "default_scale" = Vector2f::new(1.0,1.0) });
+    gen_struct_config!(Scaling2Config, {
+        scale: Vector2f = Vector2f::new(1.0, 1.0)
+    });
     // A rotation transform from an angle and an axis
-    gen_struct_config!(Rotation2Config, { angle : Float where "default_angle" = 0.0 });
+    gen_struct_config!(Rotation2Config, { angle: Float = 0.0 });
 }
 
 #[cfg(feature = "gui")]

@@ -23,8 +23,8 @@ pub struct ThinFilmLayer {
 
 gen_struct_config!(ThinFilmLayerConfig for ThinFilmLayer, {
     // Index of refraction of air
-    eta: Float where "default_eta" = 1.000277,
-    thickness: Float where "default_thickness" = 0.0,
+    eta: Float = 1.000277,
+    thickness: Float = 0.0,
 });
 
 impl ThinFilmLayer {

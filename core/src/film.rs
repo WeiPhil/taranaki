@@ -69,12 +69,12 @@ pub struct Film {
 }
 
 gen_struct_config!(FilmConfig for Film, {
-    width: UInt where "default_width" = 960,
-    height: UInt where "default_height" = 540,
+    width: UInt = 960,
+    height: UInt = 540,
     #[serde(deserialize_with="from_data_format")]
-    output_format: DataFormat where "default_output_format" = DataFormat::Auto,
-    crop_region: Option<Bbox2uConfig> where "default_crop_region" = None,
-    filter: RecFilterConfig where "default_filter" = RecFilterConfig::Gaussian(GaussianConfig::default()),
+    output_format: DataFormat = DataFormat::Auto,
+    crop_region: Option<Bbox2uConfig> = None,
+    filter: RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
 });
 
 #[derive(Debug, Clone, Copy)]

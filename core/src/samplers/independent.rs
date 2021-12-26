@@ -19,9 +19,9 @@ pub struct IndependentSampler {
 }
 
 gen_struct_config!(IndependentSamplerConfig for IndependentSampler, {
-    seed: u64 where "default_seed" = 0,
-    samples_per_pixel: usize where "default_samples_per_pixel" = 128,
-    samples_per_progression: usize where "default_samples_per_progression" = 32,
+    seed: u64 = 0,
+    samples_per_pixel: usize = 128,
+    samples_per_progression: usize = 32,
 });
 
 impl IndependentSampler {

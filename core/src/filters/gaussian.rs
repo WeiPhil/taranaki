@@ -15,8 +15,8 @@ pub struct Gaussian {
 }
 
 gen_struct_config!(GaussianConfig for Gaussian, {
-    radius: Float where "default_radius" = 2.0,
-    std_dev: Float where "default_std_dev" = 0.5
+    radius: Float = 2.0,
+    std_dev: Float = 0.5
 });
 
 impl Gaussian {

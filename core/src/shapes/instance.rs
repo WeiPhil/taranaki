@@ -31,10 +31,10 @@ pub struct Instance {
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    bsdf: Option<BsdfConfig> where "default_bsdf" = None,
+    to_world: Transform3Config = Transform3Config::default(),
+    bsdf: Option<BsdfConfig> = None,
     #[serde(skip)]
-    shape : ShapeKey where "default_shape" = std::usize::MAX,
+    shape : ShapeKey = std::usize::MAX,
 });
 
 impl Instance {

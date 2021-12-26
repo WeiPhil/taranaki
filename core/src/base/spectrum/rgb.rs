@@ -1,4 +1,7 @@
-use crate::base::vector::Color3f;
+use crate::base::{
+    configparsing::{Configurable, TnkiConfigId},
+    vector::Color3f,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -23,5 +26,11 @@ impl Default for RgbSpectrum {
         RgbSpectrum::Reflectance {
             rgb: Color3f::repeat(0.5),
         }
+    }
+}
+
+impl Configurable for RgbSpectrum {
+    fn id(&self) -> TnkiConfigId {
+        TnkiConfigId::invalid()
     }
 }

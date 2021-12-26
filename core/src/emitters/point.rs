@@ -27,9 +27,9 @@ pub struct Point {
 }
 
 gen_struct_config!(PointConfig for Point, {
-    position: Point3f where "default_position" = Point3f::new(0.0,0.0,0.0),
+    position: Point3f = Point3f::new(0.0,0.0,0.0),
     #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
-    intensity : RgbSpectrum where "default_intensity" = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
+    intensity : RgbSpectrum = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
 });
 
 impl Point {

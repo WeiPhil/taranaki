@@ -27,9 +27,9 @@ pub struct Conductor {
 
 gen_struct_config!(ConductorConfig for Conductor, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta: TextureConfig where "default_eta" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
+    eta: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa: TextureConfig where "default_kappa" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    kappa: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
 });
 
 impl Conductor {

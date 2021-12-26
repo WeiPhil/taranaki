@@ -32,9 +32,9 @@ pub struct PathVolIntegrator {
 }
 
 gen_struct_config!(PathVolIntegratorConfig for PathVolIntegrator, {
-    max_depth: Int where "default_max_depth" = -1,
-    rr_start_depth: Int where "default_rr_start_depth" = 5,
-    scene_medium : Option<MediumConfig> where "default_scene_medium" = None,
+    max_depth: Int = -1,
+    rr_start_depth: Int = 5,
+    scene_medium : Option<MediumConfig> = None,
 });
 
 impl PathVolIntegrator {

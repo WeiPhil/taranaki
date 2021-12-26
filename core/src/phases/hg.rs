@@ -25,7 +25,7 @@ pub struct HenyeyGreenstein {
 }
 
 gen_struct_config!(HenyeyGreensteinConfig for HenyeyGreenstein, {
-    g:Float where "default_g" = 0.0,
+    g:Float = 0.0,
 });
 
 impl HenyeyGreenstein {

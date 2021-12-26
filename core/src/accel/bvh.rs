@@ -27,9 +27,9 @@ impl Default for Bvh {
 }
 
 gen_struct_config!(BvhConfig for Bvh, {
-    shapes: Vec<ShapeConfig> where "default_shapes" = Vec::new(),
+    shapes: Vec<ShapeConfig> = Vec::new(),
     #[serde(skip)]
-    shape_creation : Option<ShapeConfig> where "default_shape_creation" = None,
+    shape_creation : Option<ShapeConfig> = None,
 });
 
 impl Bvh {

@@ -40,12 +40,12 @@ pub struct PssmltIntegrator {
 }
 
 gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
-    max_depth : Int where "default_max_depth" = -1,
-    luminance_samples : UInt where "default_luminance_samples" = 100000,
-    parallel_chains : usize where "default_parallel_chains" = 1000,
-    large_step_probability : Float where "default_large_step_probability" = 0.3,
-    sigma : Float where "default_sigma" = 0.01,
-    nested_integrator: SamplingIntegratorConfig where "default_nested_integrator" = SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
+    max_depth : Int = -1,
+    luminance_samples : UInt = 100000,
+    parallel_chains : usize = 1000,
+    large_step_probability : Float = 0.3,
+    sigma : Float = 0.01,
+    nested_integrator: SamplingIntegratorConfig = SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
 });
 
 impl PssmltIntegrator {

@@ -45,12 +45,12 @@ pub struct Sphere {
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
-    center: Point3f where "default_center" = Point3f::new(0.0,0.0,0.0),
-    radius: Float where "default_radius" = 1.0,
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    medium : Option<MediumConfig> where "default_medium" = None,
+    center: Point3f = Point3f::origin(),
+    radius: Float = 1.0,
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
+    emitter : Option<EmitterConfig> = None,
+    to_world: Transform3Config = Transform3Config::default(),
+    medium : Option<MediumConfig> = None,
 });
 
 impl Sphere {

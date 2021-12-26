@@ -1,4 +1,8 @@
-use super::{color, spectrum::Spectrum};
+use super::{
+    color,
+    configparsing::{Configurable, TnkiConfigId},
+    spectrum::Spectrum,
+};
 use crate::base::{
     filemanager::{FileManager, FileManagerError},
     vector::*,
@@ -95,6 +99,12 @@ impl DataFormat {
 impl Default for DataFormat {
     fn default() -> Self {
         DataFormat::Auto
+    }
+}
+
+impl Configurable for DataFormat {
+    fn id(&self) -> TnkiConfigId {
+        TnkiConfigId::invalid()
     }
 }
 

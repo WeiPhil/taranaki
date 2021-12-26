@@ -17,7 +17,7 @@ pub struct Constant {
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
-    value : RgbSpectrum where "default_value" = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
+    value : RgbSpectrum = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
 });
 
 impl Constant {

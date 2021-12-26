@@ -44,9 +44,9 @@ pub struct Rectangle {
 }
 
 gen_struct_config!(RectangleConfig for Rectangle, {
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
+    emitter : Option<EmitterConfig> = None,
+    to_world: Transform3Config = Transform3Config::default(),
 });
 
 impl Rectangle {

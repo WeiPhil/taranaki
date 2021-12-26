@@ -36,13 +36,13 @@ pub struct RoughIridescentDielectric {
 }
 
 gen_struct_config!(RoughIridescentDielectricConfig for RoughIridescentDielectric, {
-    eta_ext: Float where "default_eta_ext" = 1.000277,
-    eta_film: Float where "default_eta_film" = 1.5046,
-    film_thickness: Float where "default_film_thickness" = 400.0,
-    eta_base: Float where "default_eta_base" = 1.000277,
-    distribution : String where "default_distribution" = String::from("ggx"),
+    eta_ext: Float = 1.000277,
+    eta_film: Float = 1.5046,
+    film_thickness: Float = 400.0,
+    eta_base: Float = 1.000277,
+    distribution : String = String::from("ggx"),
     #[serde(deserialize_with = "array2f_or_float")]
-    alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
+    alpha: Vector2f = Vector2f::new(0.1,0.1),
 });
 
 impl RoughIridescentDielectric {

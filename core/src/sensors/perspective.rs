@@ -29,9 +29,9 @@ pub struct Perspective {
 }
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
-    fov : Float where "default_fov" = 30.0,
-    film : FilmConfig where "default_film" = FilmConfig::default(),
-    to_world: Transform3Config where "default_to_world" = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
+    fov : Float = 30.0,
+    film : FilmConfig = FilmConfig::default(),
+    to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
 
 impl Perspective {

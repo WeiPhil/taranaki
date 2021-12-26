@@ -29,7 +29,7 @@ pub struct MultiIridescentDielectric {
 }
 
 gen_struct_config!(MultiIridescentDielectricConfig for MultiIridescentDielectric, {
-    layers: Vec<ThinFilmLayerConfig> where "default_layers" = vec![ThinFilmLayerConfig::default(),ThinFilmLayerConfig::new(1.5046,400.0),ThinFilmLayerConfig::default()],
+    layers: Vec<ThinFilmLayerConfig> = vec![ThinFilmLayerConfig::default(),ThinFilmLayerConfig::new(1.5046,400.0),ThinFilmLayerConfig::default()],
 });
 
 impl MultiIridescentDielectric {

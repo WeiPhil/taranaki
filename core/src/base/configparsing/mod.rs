@@ -39,12 +39,6 @@ impl Default for TnkiConfigId {
     }
 }
 
-// A helper function to check if a configuration needs to be serialized or not
-pub fn is_default<T: Default + PartialEq + std::fmt::Debug>(t: &T) -> bool {
-    println!("{:?} {:?}", t, T::default());
-    t == &T::default()
-}
-
 /// Generates a configuration structure for anonymous struct. This variant can't produce automatic TnkiConfigIds
 #[macro_export]
 macro_rules! gen_anonymous_struct_config {
@@ -116,31 +110,35 @@ macro_rules! gen_struct_config {
 
     };
     // General case
-    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta])* $field:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
+
 
         $(
             paste!{
-            pub fn [<default_ $param>]() -> $typename{
-                $defaultvalue
-            }
+                fn [<default_ $field>]() -> $typename{
+                    $defaultvalue
+                }
             }
         )*
 
-        #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
-        pub struct $configstructname {
-            $(
-            $(#[$serdemetas])*
-            #[serde(default = $paramliteral , skip_serializing_if = "crate::base::configparsing::is_default") ]
-            pub $param: $typename ,
-            )*
-            #[serde(skip)]
-            id : crate::base::configparsing::TnkiConfigId
+
+        paste!{
+            #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
+            pub struct $configstructname {
+                $(
+                $(#[$serdemetas])*
+                #[serde(default = "default_" $field) ]
+                pub $field: $typename ,
+                )*
+                #[serde(skip)]
+                id : crate::base::configparsing::TnkiConfigId
+            }
         }
 
         impl $configstructname {
-            pub fn new( $( $param : $typename ),* ) -> Self {
+            pub fn new( $( $field : $typename ),* ) -> Self {
                 $configstructname {
-                    $($param),*,
+                    $($field),*,
                     id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
             }
@@ -149,7 +147,7 @@ macro_rules! gen_struct_config {
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname {
-                    $($param: $defaultvalue,)*
+                    $($field: $defaultvalue,)*
                     id : crate::base::configparsing::TnkiConfigId::gen(),
                 }
             }
@@ -170,32 +168,34 @@ macro_rules! gen_struct_config {
     };
     // Variants without any associated struct
     // General case without associated struct
-    ( $configstructname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty where $paramliteral:literal = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident,  { $( $(#[$serdemetas:meta])* $field:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
 
         $(
             paste!{
-                pub fn [<default_ $param>]() -> $typename{
+                fn [<default_ $field>]() -> $typename{
                     $defaultvalue
                 }
             }
         )*
 
-        #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
-        pub struct $configstructname {
-            $(
-            $(#[$serdemetas])*
-            #[serde(default = $paramliteral, skip_serializing_if = "crate::base::configparsing::is_default") ]
-            pub $param: $typename ,
-            )*
-            #[serde(skip)]
-            id : crate::base::configparsing::TnkiConfigId
+        paste!{
+            #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
+            pub struct $configstructname {
+                $(
+                $(#[$serdemetas])*
+                #[serde(default = "default_" $field) ]
+                pub $field: $typename ,
+                )*
+                #[serde(skip)]
+                id : crate::base::configparsing::TnkiConfigId
+            }
         }
 
         impl $configstructname {
             #[allow(dead_code)] // Not all config struct necesarly need this
-            pub fn new( $( $param : $typename ),* ) -> Self {
+            pub fn new( $( $field : $typename ),* ) -> Self {
                 $configstructname {
-                    $($param),*,
+                    $($field),*,
                     id : crate::base::configparsing::TnkiConfigId::gen()
                 }
             }
@@ -204,7 +204,7 @@ macro_rules! gen_struct_config {
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname {
-                    $($param: $defaultvalue,)*
+                    $($field: $defaultvalue,)*
                     id : crate::base::configparsing::TnkiConfigId::gen()
                 }
             }
@@ -225,21 +225,20 @@ macro_rules! gen_struct_config {
 #[macro_export]
 macro_rules! gen_struct_config_with_attributes {
     // General case
-    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta])* $param:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
+    ( $configstructname:ident for $structname:ident,  { $( $(#[$serdemetas:meta])* $field:ident : $typename:ty = $defaultvalue:expr ),* $(,)? }  ) => {
 
         #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
         pub struct $configstructname {
             $(
             $(#[$serdemetas])*
-            #[serde(skip_serializing_if = "crate::base::configparsing::is_default")]
-            pub $param: $typename ,
+            pub $field: $typename ,
             )*
         }
 
         impl $configstructname {
-            pub fn new($($param: $typename ),*) -> Self {
+            pub fn new($($field: $typename ),*) -> Self {
                 $configstructname {
-                    $($param),*
+                    $($field),*
                 }
              }
         }
@@ -247,7 +246,7 @@ macro_rules! gen_struct_config_with_attributes {
         impl Default for $configstructname {
             fn default() -> Self {
                 $configstructname {
-                    $($param: $defaultvalue,)*
+                    $($field: $defaultvalue,)*
                 }
              }
         }
@@ -262,7 +261,7 @@ macro_rules! gen_struct_config_with_attributes {
             /// Create a new struct from a given configuration
             fn from(config: $configstructname) -> $structname {
                 $structname::new(
-                    $( From::<$typename>::from(config.$param) ),*
+                    $( From::<$typename>::from(config.$field) ),*
                 )
             }
         }

@@ -43,10 +43,10 @@ impl DerefMut for Cube {
 }
 
 gen_struct_config!(CubeConfig for Cube, {
-    bsdf: BsdfConfig where "default_bsdf" = BsdfConfig::from(DiffuseConfig::default()),
-    emitter : Option<EmitterConfig> where "default_emitter" = None,
-    to_world: Transform3Config where "default_to_world" = Transform3Config::default(),
-    medium : Option<MediumConfig> where "default_medium" = None,
+    bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
+    emitter : Option<EmitterConfig> = None,
+    to_world: Transform3Config = Transform3Config::default(),
+    medium : Option<MediumConfig> = None,
 });
 
 #[rustfmt::skip]

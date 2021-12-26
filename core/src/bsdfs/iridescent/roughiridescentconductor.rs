@@ -44,16 +44,16 @@ pub struct RoughIridescentConductor {
 }
 
 gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, {
-    eta_ext: Float where "default_eta_ext" = 1.000277,
-    eta_film: Float where "default_eta_film" = 1.5046,
-    film_thickness: Float where "default_film_thickness" = 400.0,
-    distribution : String where "default_distribution" = String::from("ggx"),
+    eta_ext: Float = 1.000277,
+    eta_film: Float = 1.5046,
+    film_thickness: Float = 400.0,
+    distribution : String = String::from("ggx"),
     #[serde(deserialize_with = "array2f_or_float")]
-    alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
+    alpha: Vector2f = Vector2f::new(0.1,0.1),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta_base: TextureConfig where "default_eta_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    eta_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    kappa_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
 });
 
 impl RoughIridescentConductor {

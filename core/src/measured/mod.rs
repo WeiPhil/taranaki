@@ -1,5 +1,7 @@
 use serde::{de, Deserialize, Deserializer, Serialize};
 
+use crate::base::configparsing::{Configurable, TnkiConfigId};
+
 pub mod sellmeier;
 
 /// Different material identifiers that can be used to get measured data in certain bsdfs
@@ -22,6 +24,12 @@ pub enum Material {
 impl Default for Material {
     fn default() -> Self {
         Material::Bk7
+    }
+}
+
+impl Configurable for Material {
+    fn id(&self) -> TnkiConfigId {
+        TnkiConfigId::invalid()
     }
 }
 

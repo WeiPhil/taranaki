@@ -37,13 +37,13 @@ pub struct IridescentConductor {
 }
 
 gen_struct_config!(IridescentConductorConfig for IridescentConductor, {
-    eta_ext: Float where "default_eta_ext" = 1.000277,
-    eta_film: Float where "default_eta_film" = 1.5046,
-    film_thickness: Float where "default_film_thickness" = 400.0,
+    eta_ext: Float = 1.000277,
+    eta_film: Float = 1.5046,
+    film_thickness: Float = 400.0,
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta_base: TextureConfig where "default_eta_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    eta_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa_base: TextureConfig where "default_kappa_base" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    kappa_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
 });
 
 impl IridescentConductor {

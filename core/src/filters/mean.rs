@@ -15,7 +15,7 @@ pub struct Mean {
 }
 
 gen_struct_config!(MeanConfig for Mean, {
-    radius: Float where "default_radius" = 0.5
+    radius: Float = 0.5
 });
 
 impl Mean {

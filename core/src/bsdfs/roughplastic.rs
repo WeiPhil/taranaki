@@ -43,15 +43,15 @@ pub struct RoughPlastic {
 
 gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     #[serde(deserialize_with = "array2f_or_float")]
-    alpha: Vector2f where "default_alpha" = Vector2f::new(0.1,0.1),
+    alpha: Vector2f = Vector2f::new(0.1,0.1),
     /// Interior medium index of refraction, default = air
-    ext_ior : Float where "default_ext_ior" = 1.000277 ,
+    ext_ior : Float = 1.000277 ,
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : Float where "default_int_ior" = 1.5046 ,
+    int_ior : Float = 1.5046 ,
     /// Microfacet distribution model used
-    distribution : String where "default_distribution" = String::from("ggx"),
+    distribution : String = String::from("ggx"),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    albedo: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
 });
 
 impl RoughPlastic {

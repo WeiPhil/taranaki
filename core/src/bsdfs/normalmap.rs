@@ -49,12 +49,18 @@ impl Default for NormalMapStrategy {
     }
 }
 
+impl Configurable for NormalMapStrategy {
+    fn id(&self) -> TnkiConfigId {
+        TnkiConfigId::invalid()
+    }
+}
+
 gen_struct_config!(NormalMapConfig for NormalMap, {
     #[serde(deserialize_with="from_normal_map_strategy")]
-    strategy: NormalMapStrategy where "default_strategy" = NormalMapStrategy::default(),
-    texture: TextureConfig where "default_texture" = TextureConfig::from(CheckerboardTextureConfig::default()),
-    bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
-    transform: Transform2Config where "default_transform" = Transform2Config::default(),
+    strategy: NormalMapStrategy = NormalMapStrategy::default(),
+    texture: TextureConfig = TextureConfig::from(CheckerboardTextureConfig::default()),
+    bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
+    transform: Transform2Config = Transform2Config::default(),
 });
 
 impl NormalMap {

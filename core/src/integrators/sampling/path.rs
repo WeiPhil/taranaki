@@ -24,8 +24,8 @@ pub struct PathIntegrator {
 }
 
 gen_struct_config!(PathIntegratorConfig for PathIntegrator, {
-    max_depth: Int where "default_max_depth" = -1,
-    rr_start_depth: Int where "default_rr_start_depth" = 5,
+    max_depth: Int = -1,
+    rr_start_depth: Int = 5,
 });
 
 impl PathIntegrator {

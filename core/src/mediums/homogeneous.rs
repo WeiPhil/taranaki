@@ -33,10 +33,10 @@ pub struct Homogeneous {
 
 gen_struct_config!(HomogeneousConfig for Homogeneous, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    mu_a: TextureConfig where "default_mu_a" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
+    mu_a: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    mu_s: TextureConfig where "default_mu_s" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
-    phase_function : PhaseFunctionConfig where "default_phase_function" = PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
+    mu_s: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    phase_function : PhaseFunctionConfig = PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
 });
 
 impl Homogeneous {

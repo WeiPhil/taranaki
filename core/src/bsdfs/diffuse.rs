@@ -31,7 +31,7 @@ pub struct Diffuse {
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    albedo: TextureConfig where "default_albedo" = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)})
+    albedo: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)})
 });
 
 impl Diffuse {

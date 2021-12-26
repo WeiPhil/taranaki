@@ -26,8 +26,8 @@ pub struct DoubleSided {
 }
 
 gen_struct_config!(DoubleSidedConfig for DoubleSided, {
-    bsdf: Box<BsdfConfig> where "default_bsdf" = Box::new(BsdfConfig::from(DiffuseConfig::default())),
-    bsdf_back: Option<Box<BsdfConfig>> where "default_bsdf_back" = None,
+    bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
+    bsdf_back: Option<Box<BsdfConfig>> = None,
 });
 
 impl DoubleSided {
