@@ -326,7 +326,7 @@ impl KdTree {
         // We don't support motion blur yet
         let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
         match shape {
-            Shape::Instance(instance) => instance.bbox_instance(prim_idx, 0.0, 0.0, &self.shapes),
+            Shape::Instance(instance) => instance.bbox_instance(0.0, 0.0, &self.shapes),
             _ => shape.bbox(prim_idx, 0.0, 0.0),
         }
     }
@@ -554,9 +554,7 @@ impl KdTree {
     ) -> bool {
         let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
         match shape {
-            Shape::Instance(instance) => {
-                instance.shadow_ray_intersect_instance(prim_idx, ray, &self.shapes)
-            }
+            Shape::Instance(instance) => instance.shadow_ray_intersect_instance(ray, &self.shapes),
             _ => shape.shadow_ray_intersect(prim_idx, ray),
         }
     }
@@ -570,9 +568,7 @@ impl KdTree {
     ) -> Option<ItsRecord<'a>> {
         let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
         match shape {
-            Shape::Instance(instance) => {
-                instance.ray_intersect_instance(prim_idx, ray, &self.shapes)
-            }
+            Shape::Instance(instance) => instance.ray_intersect_instance(ray, &self.shapes),
             _ => shape.ray_intersect(prim_idx, ray),
         }
     }

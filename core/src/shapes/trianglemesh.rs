@@ -100,7 +100,6 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
 
 impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
-        info!("New mesh");
         let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 

@@ -6,6 +6,7 @@ use crate::{
         records::ItsRecord,
     },
     gen_struct_config,
+    sceneparser::SceneParser,
     shapes::*,
 };
 
@@ -26,53 +27,26 @@ gen_struct_config!(PlainConfig for Plain, {
     shape_creation : Option<ShapeConfig> = None,
 });
 
-impl Default for Plain {
-    fn default() -> Self {
-        PlainConfig::default().into()
-    }
-}
-
 impl Plain {
-    /// Create a new plain shape group
-    pub fn new_from_shapes(shapes: ShapeSlab, shape_keys: Vec<ShapeKey>) -> Plain {
-        let mut bbox = Bbox3f::empty();
-        // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &shapes {
-            for i in 0..shape.stored_prim_num() {
-                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
-            }
-        }
-
-        Plain {
-            shapes,
-            shape_keys,
-            bbox,
-            config_id: TnkiConfigId::gen(),
-        }
-    }
-
     /// Create a new plain shape group from a configuration
     pub fn new(config: PlainConfig) -> Plain {
         let config_id = config.id();
         let mut shapes = ShapeSlab::new();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
-        for shape in config.shapes {
-            shape_keys.push(shapes.insert(shape.into()));
-        }
-
-        let mut bbox = Bbox3f::empty();
-        // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &shapes {
-            for i in 0..shape.stored_prim_num() {
-                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
+        for shape_config in &config.shapes {
+            let (shape_key, instance_keys) =
+                SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
+            shape_keys.push(shape_key);
+            for instance_key in instance_keys {
+                shape_keys.push(instance_key);
             }
         }
 
         Plain {
             shapes,
             shape_keys,
-            bbox,
+            bbox: Bbox3f::empty(),
             config_id,
         }
     }
@@ -130,11 +104,20 @@ impl ShapeAccelInterface for Plain {
     }
 
     fn rebuild(&mut self) {
-        ()
+        self.build();
     }
 
     fn build(&mut self) {
-        ()
+        for (_, shape) in &self.shapes {
+            if let Shape::Instance(instance) = shape {
+                self.bbox
+                    .expand_mut(&instance.bbox_instance(0.0, 0.0, &self.shapes))
+            } else {
+                for i in 0..shape.stored_prim_num() {
+                    self.bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
+                }
+            }
+        }
     }
 
     /// Bruteforce ray intersection over the stored shapes
@@ -143,10 +126,21 @@ impl ShapeAccelInterface for Plain {
             let mut intersection = None;
             let mut ray = ray.clone();
             for (_, shape) in self.shapes() {
-                for idx in 0..shape.stored_prim_num() {
-                    if let Some(temp_rec) = shape.ray_intersect(idx, &ray) {
-                        ray.max_t = temp_rec.t;
-                        intersection = Some(temp_rec);
+                match shape {
+                    Shape::Instance(instance) => {
+                        if let Some(temp_rec) = instance.ray_intersect_instance(&ray, &self.shapes)
+                        {
+                            ray.max_t = temp_rec.t;
+                            intersection = Some(temp_rec);
+                        }
+                    }
+                    _ => {
+                        for idx in 0..shape.stored_prim_num() {
+                            if let Some(temp_rec) = shape.ray_intersect(idx, &ray) {
+                                ray.max_t = temp_rec.t;
+                                intersection = Some(temp_rec);
+                            }
+                        }
                     }
                 }
             }
@@ -159,9 +153,18 @@ impl ShapeAccelInterface for Plain {
     fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
         if let Some((_min_t, _max_t)) = self.bbox.shadow_ray_intersect(ray) {
             for (_, shape) in self.shapes() {
-                for idx in 0..shape.stored_prim_num() {
-                    if shape.shadow_ray_intersect(idx, &ray) {
-                        return true;
+                match shape {
+                    Shape::Instance(instance) => {
+                        if instance.shadow_ray_intersect_instance(&ray, &self.shapes) {
+                            return true;
+                        }
+                    }
+                    _ => {
+                        for idx in 0..shape.stored_prim_num() {
+                            if shape.shadow_ray_intersect(idx, &ray) {
+                                return true;
+                            }
+                        }
                     }
                 }
             }

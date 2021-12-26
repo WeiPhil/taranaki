@@ -59,7 +59,6 @@ impl Instance {
 
     pub fn ray_intersect_instance<'a, 'b>(
         &'a self,
-        idx: PrimIdx,
         ray: &'b Ray,
         shapes: &'a ShapeSlab,
     ) -> Option<ItsRecord<'a>> {
@@ -67,7 +66,7 @@ impl Instance {
         let mut hit = unsafe {
             shapes
                 .get_unchecked(self.shape)
-                .ray_intersect(idx, &transformed_ray)
+                .ray_intersect(0, &transformed_ray)
         };
 
         if let Some(rec) = &mut hit {
@@ -90,24 +89,13 @@ impl Instance {
         hit
     }
 
-    pub fn shadow_ray_intersect_instance(
-        &self,
-        idx: PrimIdx,
-        ray: &ShadowRay,
-        shapes: &ShapeSlab,
-    ) -> bool {
+    pub fn shadow_ray_intersect_instance(&self, ray: &ShadowRay, shapes: &ShapeSlab) -> bool {
         let transformed_ray = self.object_to_world.inverse() * ray;
-        shapes[self.shape].shadow_ray_intersect(idx, &transformed_ray)
+        shapes[self.shape].shadow_ray_intersect(0, &transformed_ray)
     }
 
-    pub fn bbox_instance(
-        &self,
-        idx: PrimIdx,
-        time_start: Float,
-        time_end: Float,
-        shapes: &ShapeSlab,
-    ) -> Bbox3f {
-        let aggregate_bbox = shapes[self.shape].bbox(idx, time_start, time_end);
+    pub fn bbox_instance(&self, time_start: Float, time_end: Float, shapes: &ShapeSlab) -> Bbox3f {
+        let aggregate_bbox = shapes[self.shape].bbox(0, time_start, time_end);
         // To compute the transformed bounding box we need to transform each point of the bbox
         let mut transformed_bbox =
             Bbox3f::new_collapsed(self.object_to_world * aggregate_bbox.corner(0));

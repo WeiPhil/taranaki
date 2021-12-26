@@ -362,6 +362,46 @@ impl Scene {
         }
     }
 
+    fn replace_nested_accel(
+        accel: &mut ShapeAccel,
+        accel_config_id: TnkiConfigId,
+        mut new_config: ShapeAccelConfig,
+    ) -> Option<ShapeAccelConfig> {
+        if accel.config_id() == accel_config_id {
+            *accel = new_config.into();
+            return None;
+        } else {
+            for (_, shape) in accel.shapes_mut() {
+                match shape {
+                    Shape::Aggregate(aggregate) => {
+                        if let Some(config) = Scene::replace_nested_accel(
+                            aggregate.accel_mut(),
+                            accel_config_id,
+                            new_config,
+                        ) {
+                            new_config = config;
+                        } else {
+                            return None;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Some(new_config)
+    }
+
+    /// Replaces a bsdf with the given configuration id
+    pub fn replace_accel(&mut self, accel_config_id: TnkiConfigId, new_config: ShapeAccelConfig) {
+        if let None = Scene::replace_nested_accel(&mut self.accel, accel_config_id, new_config) {
+            self.invalid_acceleration = true;
+            self.valid = false;
+            // The configuration id has been found and the new configuration assigned
+        } else {
+            error!("Failed replacing accel, no matching configuration id found")
+        }
+    }
+
     fn replace_phase_in_accel(
         accel: &mut ShapeAccel,
         config_id: TnkiConfigId,
