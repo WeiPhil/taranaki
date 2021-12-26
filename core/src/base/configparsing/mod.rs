@@ -121,13 +121,21 @@ macro_rules! gen_struct_config {
             }
         )*
 
+        $(
+            paste!{
+                fn [<skip_serialize_ $field>](value : &$typename) -> bool{
+                    *value == $defaultvalue
+                }
+            }
+        )*
+
 
         paste!{
             #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
             pub struct $configstructname {
                 $(
                 $(#[$serdemetas])*
-                #[serde(default = "default_" $field) ]
+                #[serde(default = "default_" $field, skip_serializing_if = "skip_serialize_" $field) ]
                 pub $field: $typename ,
                 )*
                 #[serde(skip)]
@@ -178,12 +186,20 @@ macro_rules! gen_struct_config {
             }
         )*
 
+        $(
+            paste!{
+                fn [<skip_serialize_ $field>](value : &$typename) -> bool{
+                    *value == $defaultvalue
+                }
+            }
+        )*
+
         paste!{
             #[derive(serde::Deserialize, serde::Serialize, PartialEq, Debug, Clone)]
             pub struct $configstructname {
                 $(
                 $(#[$serdemetas])*
-                #[serde(default = "default_" $field) ]
+                #[serde(default = "default_" $field, skip_serializing_if = "skip_serialize_" $field) ]
                 pub $field: $typename ,
                 )*
                 #[serde(skip)]

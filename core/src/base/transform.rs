@@ -321,13 +321,9 @@ mod transform3 {
         }
     }
 
-    fn is_identity(m: &Matrix4f) -> bool {
-        m == &Matrix4f::identity()
-    }
-
     // A raw matrix
     gen_struct_config!(RawMatrixConfig, {
-        #[serde(deserialize_with = "matrix_4x4", skip_serializing_if = "is_identity")]
+        #[serde(deserialize_with = "matrix_4x4")]
         matrix: Matrix4f = Matrix4f::identity()
     });
 
