@@ -11,9 +11,9 @@ use crate::{
 
 #[derive(Clone, Debug)]
 pub struct Bvh {
-    shapes: ShapeSlab,
-    shape_keys: Vec<ShapeKey>,
-    bbox: Bbox3f,
+    _shapes: ShapeSlab,
+    _shape_keys: Vec<ShapeKey>,
+    _bbox: Bbox3f,
     /// Configuration id associated with this entity
     /// (Note that the root acceleration data-structure has one assigned even if not generated
     /// through a configuration structure)
@@ -52,9 +52,9 @@ impl Bvh {
         }
 
         Bvh {
-            shapes,
-            shape_keys,
-            bbox,
+            _shapes: shapes,
+            _shape_keys: shape_keys,
+            _bbox: bbox,
             config_id,
         }
     }
@@ -64,18 +64,6 @@ impl ShapeAccelInterface for Bvh {
     fn shape(&self, _shape_key: ShapeKey) -> &Shape {
         todo!()
     }
-
-    // fn shape_mut(&mut self, _shape_key: ShapeKey) -> &mut Shape {
-    //     todo!()
-    // }
-
-    // fn shape_mut_checked(&mut self, _shape_key: ShapeKey) -> Option<&mut Shape> {
-    //     todo!()
-    // }
-
-    // fn shape_checked(&self, _shape_key: ShapeKey) -> Option<&Shape> {
-    //     todo!()
-    // }
 
     fn shapes(&self) -> &ShapeSlab {
         todo!()

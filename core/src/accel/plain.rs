@@ -58,21 +58,6 @@ impl ShapeAccelInterface for Plain {
         unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
-    // /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    // fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
-    //     unsafe { self.shapes.get_unchecked_mut(shape_key) }
-    // }
-
-    // /// Returns a mutable reference to a shape from a key if it exists
-    // fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape> {
-    //     self.shapes.get_mut(shape_key)
-    // }
-
-    // /// Returns a reference to a shape from a key if it exists
-    // fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape> {
-    //     self.shapes.get(shape_key)
-    // }
-
     /// Returns a reference to the shapes
     fn shapes(&self) -> &ShapeSlab {
         &self.shapes
