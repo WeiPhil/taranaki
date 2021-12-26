@@ -4,7 +4,7 @@ use futures::executor::ThreadPool;
 use glium::glutin::event_loop::EventLoopProxy;
 use taranaki_core::{base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
-        logger::{self, error, warn},
+        logger::{error},
     }, film::{BLOCK_SIZE, PreviewModeConfig}, renderjob::{ActiveRenderJob, RenderJob}, scene::{SceneConfig, SceneEdit}};
 
 use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
@@ -170,8 +170,6 @@ impl SceneEditor {
                     // This part cannot be abstracted in the set_preview_mode function because
                     // the closure needs a single access on self
                     if *preview_mode {
-                        warn!("Running in preview mode : info! and warn! logging disabled");
-                        logger::set_error_level();
                         if let Some(job) = active_render_job
                             .as_mut()
                             .and_then(|active| active.try_job_mut())
@@ -180,8 +178,7 @@ impl SceneEditor {
                             // Dummy edit to trigger a redraw
                             scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
                         }
-                    } else {
-                        logger::set_initial_level();
+                    } else { 
                         if let Some(active) = active_render_job.as_mut() {
                             active.interrupt();
                             if let Some(job) = active.try_job_mut() {
@@ -263,14 +260,14 @@ impl SceneEditor {
                                 {
                                     scene_edits.insert(
                                         TnkiConfigId::invalid(),
-                                        Box::new(move |scene, _| scene.rebuild_acceleration()),
+                                        Box::new(move |scene, _| scene.rebuild_accel()),
                                     );
                                 }
                             });
                         } else {
                             scene_edits.insert(
                                 TnkiConfigId::invalid(),
-                                Box::new(move |scene, _| scene.rebuild_acceleration()),
+                                Box::new(move |scene, _| scene.rebuild_accel()),
                             );
                         }
                     }

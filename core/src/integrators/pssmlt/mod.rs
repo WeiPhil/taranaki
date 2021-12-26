@@ -266,7 +266,6 @@ impl IntegratorInterface for PssmltIntegrator {
                         progress_sender
                             .map(|sender| sender.send(ProgressReport::EndBlock((0.0, thread_id))));
 
-                        warn!("Received interrupt signal : render incomplete.");
                         return Err(RenderError::Interrupted);
                     }
                 }
@@ -294,6 +293,9 @@ impl IntegratorInterface for PssmltIntegrator {
 
         progress_sender.map(|sender| sender.send(ProgressReport::RenderEnd));
         if let Err(RenderError::Interrupted) = result {
+            if !render_job.preview_mode() {
+                warn!("Received interrupt signal : render incomplete.");
+            }
             Err(RenderError::Interrupted)
         } else {
             Ok(RenderSuccess)

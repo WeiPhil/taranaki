@@ -44,6 +44,10 @@ impl Instance {
         if let Some(bsdf) = config.bsdf {
             opt_bsdf = Some(bsdf.into())
         }
+        assert!(
+            config.shape != std::usize::MAX,
+            "Invalid shape key! Instances can only be instantiated from an Aggregate",
+        );
 
         Instance {
             shape: config.shape,

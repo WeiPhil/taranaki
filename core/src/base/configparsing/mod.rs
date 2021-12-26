@@ -123,6 +123,8 @@ macro_rules! gen_struct_config {
 
         $(
             paste!{
+                // Removes warning on fields that are skipped during serialization
+                #[allow(dead_code)]
                 fn [<skip_serialize_ $field>](value : &$typename) -> bool{
                     *value == $defaultvalue
                 }
@@ -188,6 +190,7 @@ macro_rules! gen_struct_config {
 
         $(
             paste!{
+                #[allow(dead_code)]
                 fn [<skip_serialize_ $field>](value : &$typename) -> bool{
                     *value == $defaultvalue
                 }

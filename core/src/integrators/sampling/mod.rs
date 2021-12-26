@@ -176,7 +176,9 @@ impl IntegratorInterface for SamplingIntegrator {
 
         progress_sender.map(|sender| sender.send(ProgressReport::RenderEnd));
         if let Err(RenderError::Interrupted) = result {
-            warn!("Received interrupt signal : render incomplete.");
+            if !render_job.preview_mode() {
+                warn!("Received interrupt signal : render incomplete.");
+            }
             Err(RenderError::Interrupted)
         } else {
             Ok(RenderSuccess)

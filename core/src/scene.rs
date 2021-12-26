@@ -61,16 +61,15 @@ pub struct Scene {
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct SceneConfig {
     pub name: String,
-    pub emitter: Option<Vec<EmitterConfig>>,
+    pub integrator: IntegratorConfig,
+    pub sensor: SensorConfig,
+    pub sampler: SamplerConfig,
     #[serde(
         deserialize_with = "default_accel_or_shape_vec",
         rename(deserialize = "accel", deserialize = "shape")
     )]
     pub accel: ShapeAccelConfig,
-    // pub shape: Vec<ShapeConfig>,
-    pub sampler: SamplerConfig,
-    pub integrator: IntegratorConfig,
-    pub sensor: SensorConfig,
+    pub emitter: Option<Vec<EmitterConfig>>,
     #[cfg(feature = "gui")]
     #[serde(skip)]
     pub scene_ui_state: gui::SceneConfigUiState,
@@ -125,7 +124,6 @@ impl Scene {
         for shape_config in shape_configs {
             for (shape_key, shape) in &mut *shape_slab {
                 if shape.config_id() == shape_config.id() {
-                    println!("found associated config");
                     if let Some(emitter_key) =
                         SceneParser::extract_emitter(&shape_config, shape_key, &mut emitters)
                     {
@@ -166,6 +164,7 @@ impl Scene {
         lighthierarchy: &mut LightHierarchy,
         mut shape_config: ShapeConfig,
         accel_config_id: TnkiConfigId,
+        is_root: bool,
     ) -> Option<ShapeConfig> {
         if accel.config_id() == accel_config_id {
             let (emitters, emitter_keys) = lighthierarchy.emitters_and_keys_mut();
@@ -183,8 +182,12 @@ impl Scene {
             if let Some(emitter_key) =
                 SceneParser::extract_emitter(&shape_config, shape_key, emitters)
             {
-                shapes[shape_key].set_emitter(Some(emitter_key));
-                emitter_keys.push(emitter_key);
+                if !is_root {
+                    error!("Emitters can only be added to the root acceleration data-structure!");
+                } else {
+                    shapes[shape_key].set_emitter(Some(emitter_key));
+                    emitter_keys.push(emitter_key);
+                }
             }
 
             return None;
@@ -198,6 +201,7 @@ impl Scene {
                             lighthierarchy,
                             shape_config,
                             accel_config_id,
+                            false,
                         ) {
                             shape_config = config;
                         } else {
@@ -218,6 +222,7 @@ impl Scene {
             &mut self.lighthierarchy,
             shape_config,
             accel_config_id,
+            true,
         ) {
             // The configuration id has been found and the new shape added
             self.invalid_acceleration = true;
@@ -249,16 +254,21 @@ impl Scene {
         self.valid = self.valid || (!self.invalid_acceleration && !self.accel.shapes().is_empty());
     }
 
-    pub fn rebuild_acceleration(&mut self) {
-        // Rebuild any nested acceleration data-structure
-        for (_, shape) in self.accel.shapes_mut() {
+    pub fn rebuild_in_accel(accel: &mut ShapeAccel) {
+        // Recursively build the acceleration data-structure in a bottom-up fashion
+        for (_, shape) in accel.shapes_mut() {
             match shape {
-                Shape::Aggregate(aggregate) => aggregate.accel_mut().rebuild(),
+                Shape::Aggregate(aggregate) => {
+                    Scene::rebuild_in_accel(aggregate.accel_mut());
+                }
                 _ => (),
             }
         }
-        self.accel.rebuild();
+        accel.rebuild()
+    }
 
+    pub fn rebuild_accel(&mut self) {
+        Scene::rebuild_in_accel(&mut self.accel);
         self.invalid_acceleration = false;
         self.valid = !self.accel.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
     }
@@ -452,11 +462,29 @@ impl Scene {
                     }
                 }
                 Shape::Aggregate(aggregate) => {
-                    if let Some(config) =
+                    if aggregate.config_id() == config_id {
+                        if let ShapeConfig::Aggregate(aggregate_config) = new_config {
+                            aggregate.update_from(aggregate_config);
+                            return None;
+                        } else {
+                            error!("Expecting aggregate config!");
+                        }
+                    } else if let Some(config) =
                         Scene::update_shape_in_accel(aggregate.accel_mut(), config_id, new_config)
                     {
                         new_config = config;
                     } else {
+                        return None;
+                    }
+                }
+                Shape::Instance(instance) => {
+                    if instance.config_id() == config_id {
+                        if let ShapeConfig::Instance(mut instance_config) = new_config {
+                            instance_config.shape = instance.shape();
+                            *instance = instance_config.into();
+                        } else {
+                            error!("Expecting instance config!");
+                        }
                         return None;
                     }
                 }
@@ -510,6 +538,12 @@ impl Scene {
                         shape_config_id,
                     ) {
                         return true;
+                    }
+                }
+                Shape::Instance(instance) => {
+                    if instance.config_id() == shape_config_id {
+                        shape_key = Some(key);
+                        break;
                     }
                 }
                 shape => {

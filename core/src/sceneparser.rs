@@ -159,9 +159,6 @@ impl SceneParser {
                         let mut instance_config = inst_conf.clone();
                         instance_config.shape = shape_key;
                         let instance = Shape::Instance(instance_config.into());
-                        if let Shape::Instance(o) = &instance {
-                            println!("instance shape key : {}", o.shape());
-                        }
                         let instance_key = shapes.insert(instance);
                         instance_keys.push(instance_key);
                     }

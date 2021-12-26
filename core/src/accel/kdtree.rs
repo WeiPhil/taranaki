@@ -56,7 +56,7 @@ impl Default for KdTree {
 }
 
 gen_struct_config!(KdTreeConfig for KdTree, {
-    shapes: Vec<ShapeConfig> = Vec::new(),
+    shapes: Vec<ShapeConfig> = vec![ShapeConfig::Sphere(SphereConfig::default())],
     #[serde(skip)]
     shape_creation : Option<ShapeConfig> = None,
 });
@@ -623,7 +623,7 @@ impl ShapeAccelInterface for KdTree {
                 .position(|x| *x == shape_key)
                 .unwrap(),
         );
-        // self.rebuild()
+        assert_eq!(self.shapes.len(), self.shape_keys.len());
     }
 
     fn bbox(&self) -> &Bbox3f {
@@ -923,71 +923,3 @@ impl ShapeAccelInterface for KdTree {
         self.config_id
     }
 }
-
-// #[cfg(feature = "gui")]
-// mod gui {
-
-//     use std::collections::HashMap;
-
-//     use super::*;
-//     use crate::{
-//         base::configparsing::ui::ConfigurableUi,
-//         scene::{SceneConfig, SceneEdit},
-//         shapes::SphereConfig,
-//     };
-
-//     impl ConfigurableUi for KdTreeConfig {
-//         fn configurable_ui(
-//             &mut self,
-//             ui: &mut egui::Ui,
-//             ctx: &egui::CtxRef,
-//             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
-//         ) -> bool {
-//             egui::CollapsingHeader::new(format!("KdTree"))
-//                 .id_source(self.id)
-//                 .show(ui, |ui| {
-//                     // We make the reasonable assumption than only one shape can be removed per frame
-//                     let mut shape_to_delete = None;
-//                     for (shape_idx, shape_config) in &mut self.shapes.iter_mut().enumerate() {
-//                         ui.horizontal(|ui| {
-//                             if ui
-//                                 .add(
-//                                     egui::Button::new("🗑")
-//                                         .text_color(egui::Color32::from_rgb(200, 100, 100)),
-//                                 )
-//                                 .clicked()
-//                             {
-//                                 let shape_id = shape_config.id();
-//                                 scene_edits.insert(
-//                                     shape_id,
-//                                     Box::new(|scene, config_id| scene.remove_shape(config_id)),
-//                                 );
-//                                 shape_to_delete = Some(shape_idx);
-//                             }
-//                             shape_config.configurable_ui(ui, ctx, scene_edits);
-//                         });
-//                         ui.separator();
-//                     }
-//                     if let Some(shape_idx) = shape_to_delete {
-//                         self.shapes.remove(shape_idx);
-//                     }
-
-//                     SceneConfig::shape_creation_window(
-//                         &mut self.shapes,
-//                         &mut self.shape_creation,
-//                         self.id(),
-//                         ctx,
-//                         scene_edits,
-//                     );
-
-//                     if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
-//                         && self.shape_creation.is_none()
-//                     {
-//                         self.shape_creation = Some(ShapeConfig::Sphere(SphereConfig::default()));
-//                     }
-//                 });
-
-//             false
-//         }
-//     }
-// }

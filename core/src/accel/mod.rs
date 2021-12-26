@@ -90,7 +90,7 @@ pub trait ShapeAccelInterface {
 #[cfg(feature = "gui")]
 mod gui {
 
-    use std::collections::HashMap;
+    use std::{collections::HashMap};
 
     use super::*;
     use crate::{
@@ -138,7 +138,8 @@ mod gui {
                             ShapeConfig::Sphere(_) => (ShapeType::Sphere, "Sphere"),
                             ShapeConfig::Cube(_) => (ShapeType::Cube, "Cube"),
                             ShapeConfig::Rectangle(_) => (ShapeType::Rectangle, "Rectangle"),
-                            ShapeConfig::Aggregate(_) => (ShapeType::Aggregate, "Shape Group"),
+                            ShapeConfig::Aggregate(_) => (ShapeType::Aggregate, "Aggregate"),
+                            ShapeConfig::Instance(_) => unreachable!(),
                         };
                         let current_shape_type = shape_type.clone();
                         ui.vertical_centered_justified(|ui| {

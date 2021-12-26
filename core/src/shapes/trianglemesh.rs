@@ -100,6 +100,7 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
 
 impl TriangleMesh {
     pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
+        info!("New mesh");
         let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 
@@ -225,8 +226,7 @@ impl TriangleMesh {
 
     /// Updates a loaded mesh with a new config (therefore avoiding any useless mesh reloading)
     pub fn update_from(&mut self, config: TriangleMeshConfig) {
-        // This should not have changed
-        debug_assert_eq!(self.config_id, config.id());
+        assert_eq!(self.config_id, config.id());
         let to_world = Transform3::from(config.to_world);
 
         // Compute the new transform resulting from cancelling
@@ -269,7 +269,6 @@ impl TriangleMesh {
                 vt,
             ))
         } else {
-            warn!("Couldn't compute vertex tangents: missing texture coordinates");
             None
         };
     }

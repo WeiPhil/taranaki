@@ -5,9 +5,7 @@ pub mod rectangle;
 pub mod sphere;
 pub mod trianglemesh;
 
-pub use self::{
-    aggregate::*, cube::*, instance::Instance, rectangle::*, sphere::*, trianglemesh::*,
-};
+pub use self::{aggregate::*, cube::*, instance::*, rectangle::*, sphere::*, trianglemesh::*};
 
 use crate::{
     base::bbox::Bbox3f,
@@ -46,6 +44,7 @@ gen_enum_config!(ShapeConfig for Shape, {
     Cube as "cube" : CubeConfig,
     Sphere as "sphere" : SphereConfig,
     Aggregate as "aggregate" : AggregateConfig,
+    Instance as "instance" : InstanceConfig,
 });
 
 /// A reference wrapper to a generic shape
@@ -415,6 +414,12 @@ mod gui {
                     if config.configurable_ui(ui, ctx, scene_edits) {
                         new_config_tuple =
                             Some((ShapeConfig::Aggregate(config.clone()), config.id()))
+                    }
+                }
+                ShapeConfig::Instance(config) => {
+                    if config.configurable_ui(ui, ctx, scene_edits) {
+                        new_config_tuple =
+                            Some((ShapeConfig::Instance(config.clone()), config.id()))
                     }
                 }
             };
