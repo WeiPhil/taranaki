@@ -2,10 +2,15 @@ use std::collections::HashMap;
 
 use futures::executor::ThreadPool;
 use glium::glutin::event_loop::EventLoopProxy;
-use taranaki_core::{base::{
+use taranaki_core::{
+    base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
-        logger::{error},
-    }, film::{BLOCK_SIZE, PreviewModeConfig}, renderjob::{ActiveRenderJob, RenderJob}, scene::{SceneConfig, SceneEdit}};
+        logger::error,
+    },
+    film::{PreviewModeConfig, BLOCK_SIZE},
+    renderjob::{ActiveRenderJob, RenderJob},
+    scene::{SceneConfig, SceneEdit},
+};
 
 use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
 
@@ -27,7 +32,7 @@ impl SceneEditor {
             detached: false,
             raw_scene_config_text: None,
             preview_mode: false,
-            preview_mode_config: PreviewModeConfig::new(3,1),
+            preview_mode_config: PreviewModeConfig::new(3, 1),
             auto_rebuild: false,
             scene_edits: HashMap::new(),
             event_loop_proxy,
@@ -78,7 +83,7 @@ impl SceneEditor {
                 ui.vertical(|ui| {
                     ui.label("Here you can edit the current scene manually.\nHowever, note that, when the changes are applied, the scene is entirely reloaded and will replace the active one.");
                     ui.separator();
- 
+
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         let raw_scene_editable_string = raw_scene_config_text.as_mut().unwrap();
                         let num_spaces = format!("{}",raw_scene_editable_string.lines().count()).chars().count();
@@ -178,7 +183,7 @@ impl SceneEditor {
                             // Dummy edit to trigger a redraw
                             scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
                         }
-                    } else { 
+                    } else {
                         if let Some(active) = active_render_job.as_mut() {
                             active.interrupt();
                             if let Some(job) = active.try_job_mut() {
@@ -350,11 +355,11 @@ impl SceneEditor {
                         *render_progress = 0.0;
                         active.set_running(true);
 
-                        let (render_job,sender) = active.spawn_render_job();
-              
+                        let (render_job, sender) = active.spawn_render_job();
+
                         executor.spawn_ok(async move {
-                            // Make sure we reset the stop flag 
-                            render_job.render( sender).ok();
+                            // Make sure we reset the stop flag
+                            render_job.render(sender).ok();
                         });
                     }
                 }

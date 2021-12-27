@@ -226,7 +226,10 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::{
+            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            filemanager::FileManager,
+        },
         scene::SceneEdit,
     };
 
@@ -244,23 +247,30 @@ mod gui {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label("filename");
+                            let prev_filename_str = self.filename.display().to_string();
                             let mut filename_str = self.filename.display().to_string();
                             let response = ui.text_edit_singleline(&mut filename_str);
 
                             self.filename = PathBuf::from(filename_str);
                             if response.lost_focus() {
-                                if self.filename.exists() && self.filename.is_file() {
+                                if FileManager::exists(&self.filename) {
                                     let new_config = self.clone();
 
-                                    scene_edits.insert(
+                                    if let Some(_) = scene_edits.insert(
                                         self.id(),
                                         Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
                                             scene.replace_environment(id, new_config, true)
                                         }),
-                                    );
+                                    ){
+                                        // Revert the change done to the config
+                                        self.filename = PathBuf::from(prev_filename_str);
+                                        warn!(
+                                            "A scene edit still has to be processed, ignoring change"
+                                        );
+                                    }
                                 }
                             }
-                            if !self.filename.exists() || !self.filename.is_file() {
+                            if !FileManager::exists(&self.filename) {
                                 ui.indent(format!("filename_env_{:?}", self.id), |ui| {
                                     ui.colored_label(
                                         egui::Color32::from_rgb(200, 100, 100),

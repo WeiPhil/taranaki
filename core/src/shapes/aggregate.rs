@@ -161,12 +161,16 @@ mod gui {
                             for instance_config in instances {
                                 if instance_config.configurable_ui(ui, ctx, scene_edits) {
                                     let new_config = ShapeConfig::Instance(instance_config.clone());
-                                    scene_edits.insert(
+                                    if let Some(_) = scene_edits.insert(
                                         instance_config.id(),
                                         Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
                                             scene.update_shape(id, new_config)
                                         }),
-                                    );
+                                    ){
+                                        warn!(
+                                            "[aggregate] A scene edit still has to be processed, ignoring change"
+                                        );
+                                    }
                                 }
                             }
                         });

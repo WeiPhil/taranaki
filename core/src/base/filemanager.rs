@@ -42,13 +42,13 @@ impl FileManager {
         if filename.is_relative() {
             for mut path in PATHS.read().iter().cloned() {
                 path.push(&filename);
-                if path.exists() {
+                if path.exists() && path.is_file() {
                     return true;
                 }
             }
             false
         } else {
-            filename.exists()
+            filename.exists() && filename.is_file()
         }
     }
 

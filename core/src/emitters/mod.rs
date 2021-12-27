@@ -146,12 +146,14 @@ mod gui {
                     // Environment map are treated separately to lazily load from disk
                     if config.configurable_ui(ui, ctx, scene_edits) {
                         let new_config = config.clone();
-                        scene_edits.insert(
+                        if let Some(_) = scene_edits.insert(
                             config.id(),
                             Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
                                 scene.replace_environment(id, new_config, false)
                             }),
-                        );
+                        ) {
+                            warn!("A scene edit still has to be processed, ignoring change");
+                        }
                     }
                 }
                 EmitterConfig::Point(config) => {
@@ -163,12 +165,14 @@ mod gui {
             };
 
             if let Some((new_config, config_id)) = new_config_tuple {
-                scene_edits.insert(
+                if let Some(_) = scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
                         scene.update_emitter(id, new_config)
                     }),
-                );
+                ) {
+                    warn!("[emitters] A scene edit still has to be processed, ignoring change");
+                }
             }
 
             false

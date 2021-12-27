@@ -216,15 +216,21 @@ mod gui {
                             .clicked()
                         {
                             if let Some(new_shape_config) = shape_creation.take() {
-                                shapes.push(new_shape_config.clone());
-                                scene_edits.insert(
+                                let new_shape_config_clone = new_shape_config.clone();
+                                if let None = scene_edits.insert(
                                     accel_config_id,
                                     Box::new(
                                         move |scene: &mut Scene, accel_config_id: TnkiConfigId| {
                                             scene.add_shape(new_shape_config, accel_config_id);
                                         },
                                     ),
-                                );
+                                ) {
+                                    shapes.push(new_shape_config_clone);
+                                } else {
+                                    warn!(
+                                        "A scene edit still has to be processed, ignoring change"
+                                    );
+                                }
                             }
                         }
                         if ui
@@ -291,11 +297,16 @@ mod gui {
                                     .clicked()
                                 {
                                     let shape_id = shape_config.id();
-                                    scene_edits.insert(
+                                    if let None = scene_edits.insert(
                                         shape_id,
                                         Box::new(|scene, config_id| scene.remove_shape(config_id)),
-                                    );
-                                    shape_to_delete = Some(shape_idx);
+                                    ) {
+                                        shape_to_delete = Some(shape_idx);
+                                    }else {
+                                        warn!(
+                                            "A scene edit still has to be processed, ignoring change"
+                                        );
+                                    }
                                 }
                                 shape_config.configurable_ui(ui, ctx, scene_edits);
                             });
@@ -353,13 +364,18 @@ mod gui {
                         )),
                     };
                     let new_accel_clone = new_accel.clone();
-                    *self = new_accel;
-                    scene_edits.insert(
+                    if let None = scene_edits.insert(
                         accel_config_id,
                         Box::new(move |scene, accel_config_id| {
                             scene.replace_accel(accel_config_id, new_accel_clone)
                         }),
-                    );
+                    ){
+                        *self = new_accel;
+                    }else {
+                        warn!(
+                            "A scene edit still has to be processed, ignoring change"
+                        );
+                    }
                 }
             });
 

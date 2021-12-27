@@ -136,7 +136,6 @@ mod gui {
                     }
                 };
                 let old_config_id = self.id();
-                *self = new_default_phase.clone();
                 Some((new_default_phase, old_config_id))
             } else if changed_phase {
                 Some((self.clone(), self.id()))
@@ -145,12 +144,17 @@ mod gui {
             };
 
             if let Some((new_config, config_id)) = new_config_tuple {
-                scene_edits.insert(
+                let new_config_clone = new_config.clone();
+                if let None = scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.replace_phase(id, new_config)
+                        scene.replace_phase(id, new_config_clone)
                     }),
-                );
+                ) {
+                    *self = new_config;
+                } else {
+                    warn!("[integrators] A scene edit still has to be processed, ignoring change");
+                }
             }
 
             false

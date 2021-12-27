@@ -491,13 +491,16 @@ mod gui {
                             });
                         });
                         if remove_emitter {
-                            self.emitter = None;
-                            scene_edits.insert(
+                            if let None = scene_edits.insert(
                                 self.id,
                                 Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
                                     scene.remove_emitter_from_shape(shape_id)
                                 }),
-                            );
+                            ){
+                                self.emitter = None;
+                            }else{
+                                warn!("[sphere] A scene edit still has to be processed, ignoring change");
+                            }
                         }
                     } else {
                         let mut emitter_add = AddEmitterType::None;
@@ -531,13 +534,17 @@ mod gui {
                         };
 
                         if let Some(new_emitter_config) = emitter_config_add {
-                            self.emitter = Some(new_emitter_config.clone());
-                            scene_edits.insert(
+                            let new_emitter_config_clone = new_emitter_config.clone();
+                            if let None = scene_edits.insert(
                                 self.id,
                                 Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
-                                    scene.add_emitter_to_shape(shape_id, new_emitter_config)
+                                    scene.add_emitter_to_shape(shape_id, new_emitter_config_clone)
                                 }),
-                            );
+                            ){
+                                self.emitter = Some(new_emitter_config.clone());
+                            }else{
+                                warn!("[sphere] A scene edit still has to be processed, ignoring change");
+                            }
                         }
                     }
 

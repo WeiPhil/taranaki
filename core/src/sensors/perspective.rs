@@ -190,12 +190,16 @@ mod gui {
                 ui.separator();
                 if self.film.configurable_ui(ui, ctx, scene_edits) {
                     let config = self.clone();
-                    scene_edits.insert(
+                    if let Some(_) = scene_edits.insert(
                         self.id,
                         Box::new(|scene, _id| {
                             scene.replace_sensor(SensorConfig::Perspective(config))
                         }),
-                    );
+                    ) {
+                        warn!(
+                            "[perspective] A scene edit still has to be processed, ignoring change"
+                        );
+                    }
                 }
             });
             ui.add_space(4.0);
@@ -211,11 +215,13 @@ mod gui {
             });
 
             if update_sensor_except_film {
-                let sensor_config = SensorConfig::Perspective(self.clone());
-                scene_edits.insert(
+                let sensor_config_clone = SensorConfig::Perspective(self.clone());
+                if let Some(_) = scene_edits.insert(
                     self.id,
-                    Box::new(|scene, _id| scene.update_sensor_except_film(sensor_config)),
-                );
+                    Box::new(|scene, _id| scene.update_sensor_except_film(sensor_config_clone)),
+                ) {
+                    warn!("[perspective] A scene edit still has to be processed, ignoring change");
+                }
             }
             false
         }

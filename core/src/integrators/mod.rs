@@ -235,18 +235,22 @@ mod gui {
                             IntegratorConfig::Pssmlt(PssmltIntegratorConfig::default())
                         }
                     };
-                    new_config_tuple = Some((new_default_integrator.clone(), self.id()));
-                    *self = new_default_integrator;
+                    new_config_tuple = Some((new_default_integrator, self.id()));
                 }
             });
 
             if let Some((new_config, config_id)) = new_config_tuple {
-                scene_edits.insert(
+                let new_config_clone = new_config.clone();
+                if let None = scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                        scene.replace_integrator(new_config)
+                        scene.replace_integrator(new_config_clone)
                     }),
-                );
+                ) {
+                    *self = new_config;
+                } else {
+                    warn!("[integrators] A scene edit still has to be processed, ignoring change");
+                }
             }
             false
         }

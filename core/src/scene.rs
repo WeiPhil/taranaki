@@ -69,7 +69,7 @@ pub struct SceneConfig {
         rename(deserialize = "accel", deserialize = "shape")
     )]
     pub accel: ShapeAccelConfig,
-    pub emitter: Option<Vec<EmitterConfig>>,
+    pub emitter: Vec<EmitterConfig>,
     #[cfg(feature = "gui")]
     #[serde(skip)]
     pub scene_ui_state: gui::SceneConfigUiState,
@@ -81,7 +81,7 @@ impl Default for SceneConfig {
     fn default() -> Self {
         SceneConfig {
             name: String::from("Empty Scene"),
-            emitter: Some(Vec::new()),
+            emitter: Vec::new(),
             accel: ShapeAccelConfig::default(),
             sampler: SamplerConfig::default(),
             integrator: IntegratorConfig::default(),
@@ -135,10 +135,8 @@ impl Scene {
         }
 
         // Parse and add all emitters (which are not associated with a shape)
-        if let Some(emitter_configs) = config.emitter {
-            for emitter_config in emitter_configs {
-                emitter_keys.push(emitters.insert(emitter_config.into()));
-            }
+        for emitter_config in config.emitter {
+            emitter_keys.push(emitters.insert(emitter_config.into()));
         }
 
         let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
@@ -769,7 +767,7 @@ impl Debug for Scene {
 #[cfg(feature = "gui")]
 mod gui {
     use super::*;
-    use crate::base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId};
+    use crate::base::configparsing::{ui::ConfigurableUi, TnkiConfigId};
     use crate::emitters::{ConstantEmitterConfig, EnvironmentEmitterConfig, PointEmitterConfig};
 
     use std::collections::HashMap;
@@ -819,15 +817,13 @@ mod gui {
                 .show(ctx, |ui| {
                     // Check if an environment map is already present
                     let mut environment_present = false;
-                    if let Some(emitters) = self.emitter.as_ref() {
-                        for emitter_config in emitters.iter() {
-                            match emitter_config {
-                                EmitterConfig::Environment(_) | EmitterConfig::Constant(_) => {
-                                    environment_present = true;
-                                    break;
-                                }
-                                _ => (),
+                    for emitter_config in self.emitter.iter() {
+                        match emitter_config {
+                            EmitterConfig::Environment(_) | EmitterConfig::Constant(_) => {
+                                environment_present = true;
+                                break;
                             }
+                            _ => (),
                         }
                     }
 
@@ -912,13 +908,17 @@ mod gui {
                             if let Some(new_emitter_config) =
                                 self.scene_ui_state.emitter_creation.take()
                             {
-                                if let Some(emitters) = self.emitter.as_mut() {
-                                    emitters.push(new_emitter_config.clone());
-                                    scene_edits.insert(
-                                        TnkiConfigId::invalid(),
-                                        Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                                            scene.add_emitter(new_emitter_config);
-                                        }),
+                                let new_emitter_config_clone = new_emitter_config.clone();
+                                if let None = scene_edits.insert(
+                                    TnkiConfigId::invalid(),
+                                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                                        scene.add_emitter(new_emitter_config_clone);
+                                    }),
+                                ) {
+                                    self.emitter.push(new_emitter_config);
+                                } else {
+                                    warn!(
+                                        "A scene edit still has to be processed, ignoring change"
                                     );
                                 }
                             }
@@ -1001,46 +1001,48 @@ mod gui {
                             self.accel.configurable_ui(ui, ctx, scene_edits);
                         }
                         Panel::Emitters => {
-                            if let Some(emitters) = self.emitter.as_mut() {
-                                // We make the reasonable assumption than only one emitter can be removed per frame
-                                let mut emitter_to_delete = None;
-                                for (emitter_idx, emitter_config) in
-                                    &mut emitters.iter_mut().enumerate()
-                                {
-                                    ui.horizontal(|ui| {
-                                        if ui
-                                            .add(
-                                                egui::Button::new("🗑").text_color(
-                                                    egui::Color32::from_rgb(200, 100, 100),
-                                                ),
-                                            )
-                                            .clicked()
-                                        {
-                                            let emitter_id = emitter_config.id();
-                                            scene_edits.insert(
-                                                emitter_id,
-                                                Box::new(|scene, config_id| {
-                                                    scene.remove_emitter(config_id)
-                                                }),
-                                            );
+                            // We make the reasonable assumption than only one emitter can be removed per frame
+                            let mut emitter_to_delete = None;
+                            for (emitter_idx, emitter_config) in
+                                &mut self.emitter.iter_mut().enumerate()
+                            {
+                                ui.horizontal(|ui| {
+                                    if ui
+                                        .add(
+                                            egui::Button::new("🗑")
+                                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                        )
+                                        .clicked()
+                                    {
+                                        let emitter_id = emitter_config.id();
+                                        if let None = scene_edits.insert(
+                                            emitter_id,
+                                            Box::new(|scene, config_id| {
+                                                scene.remove_emitter(config_id)
+                                            }),
+                                        ) {
                                             emitter_to_delete = Some(emitter_idx);
+                                        }else {
+                                            warn!(
+                                                "A scene edit still has to be processed, ignoring change"
+                                            );
                                         }
-                                        emitter_config.configurable_ui(ui, ctx, scene_edits);
-                                    });
-                                    ui.separator();
-                                }
-                                if let Some(emitter_idx) = emitter_to_delete {
-                                    emitters.remove(emitter_idx);
-                                }
-                                if ui
-                                    .button("➕ 💡")
-                                    .on_hover_text("Add a new Emitter")
-                                    .clicked()
-                                    && self.scene_ui_state.emitter_creation.is_none()
-                                {
-                                    self.scene_ui_state.emitter_creation =
-                                        Some(EmitterConfig::Point(PointEmitterConfig::default()));
-                                }
+                                    }
+                                    emitter_config.configurable_ui(ui, ctx, scene_edits);
+                                });
+                                ui.separator();
+                            }
+                            if let Some(emitter_idx) = emitter_to_delete {
+                                self.emitter.remove(emitter_idx);
+                            }
+                            if ui
+                                .button("➕ 💡")
+                                .on_hover_text("Add a new Emitter")
+                                .clicked()
+                                && self.scene_ui_state.emitter_creation.is_none()
+                            {
+                                self.scene_ui_state.emitter_creation =
+                                    Some(EmitterConfig::Point(PointEmitterConfig::default()));
                             }
                         }
                     });

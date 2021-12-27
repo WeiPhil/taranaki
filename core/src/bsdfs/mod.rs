@@ -12,8 +12,7 @@ pub mod roughplastic;
 pub mod sellmeier;
 
 pub use self::{
-    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*,
-    iridescent::*,
+    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
     normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
@@ -71,7 +70,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
 });
 
-impl Default for BsdfConfig{
+impl Default for BsdfConfig {
     fn default() -> Self {
         BsdfConfig::Diffuse(DiffuseConfig::default())
     }
@@ -79,7 +78,6 @@ impl Default for BsdfConfig{
 
 #[enum_dispatch]
 pub trait BsdfInterface {
-
     /**     
      *  Samples a direction from the BSDF and returns the pdf as a byproduct.
      *  This is usefull when doing multiple importance sampling
@@ -94,10 +92,10 @@ pub trait BsdfInterface {
      *  Samples a direction from a BSDF and returns fr/pdf * cos(theta).
      *  (fr : reflection function)
      */
-    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum{
+    fn sample(&self, bsdf_rec: &mut BsdfRecord, sampler: &mut Sampler) -> Spectrum {
         // For most bsdfs the overhead of computing the pdf is insignificant and avoids
-        // code duplication. However, if needed, sample can still be implemented manually. 
-        self.sample_and_pdf(bsdf_rec,sampler).0
+        // code duplication. However, if needed, sample can still be implemented manually.
+        self.sample_and_pdf(bsdf_rec, sampler).0
     }
 
     /**     
@@ -198,11 +196,10 @@ mod gui {
                                 $(BsdfType::$bsdfvariant => BsdfConfig::$bsdfvariant($bsdfvariantconfig::default())),+
                             };
                             new_config_tuple = Some((new_default_bsdf.clone(), self.id()));
-                            *self = new_default_bsdf;
                         }
                     }
                 }
-                
+
                 // This macro call handles any BSDF change in the gui
                 // Make sure your BSDF is added to this list
                 bsdf_configurable_ui!(
@@ -227,12 +224,16 @@ mod gui {
             });
 
             if let Some((new_config, config_id)) = new_config_tuple {
-                scene_edits.insert(
+                let new_config_clone = new_config.clone();
+                // Only apply changes to the config if there is no other scene edit to process
+                if let None = scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.replace_bsdf(id, new_config)
+                        scene.replace_bsdf(id, new_config_clone)
                     }),
-                );
+                ) {
+                    *self = new_config;
+                }
             }
             false
         }
@@ -300,7 +301,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
                 // println!("sampled : {:?}", sampled);
                 // println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
                 // println!("sampled : {:?}", sampled);
-        
+
 
                 #[cfg(feature="rgb")]
                 {

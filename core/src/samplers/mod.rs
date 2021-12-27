@@ -108,12 +108,14 @@ mod gui {
             });
 
             if let Some((new_config, config_id)) = new_config_tuple {
-                scene_edits.insert(
+                if let Some(_) = scene_edits.insert(
                     config_id,
                     Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
                         scene.replace_sampler(new_config)
                     }),
-                );
+                ) {
+                    warn!("[sampler] A scene edit still has to be processed, ignoring change");
+                }
             }
             false
         }

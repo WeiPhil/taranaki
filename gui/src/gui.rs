@@ -277,7 +277,7 @@ impl Gui {
                                         self.render_progress = 0.0;
                                         active.set_running(true);
                                         let (render_job,sender) = active.spawn_render_job();
-                                        let event_loop_proxy = self.event_loop_proxy.clone(); 
+                                        let event_loop_proxy = self.event_loop_proxy.clone();
                                         self.executor.spawn_ok(async move {
                                             info!("Rendering... "); 
                                             match render_job.render( sender) {
@@ -346,7 +346,7 @@ impl Gui {
                                 let elapsed_time = active.last_render_time().as_secs();
                                 let seconds = elapsed_time % 60;
                                 let minutes = (elapsed_time / 60) % 60;
-                                let hours = (elapsed_time / 60) / 60; 
+                                let hours = (elapsed_time / 60) / 60;
                                 if elapsed_time > 3600 {
                                     ui.label(format!("✅ Rendered in {}h {}m {}s",hours,minutes,seconds));
                                 } else if elapsed_time > 60{
@@ -483,8 +483,8 @@ impl Gui {
                 // Avoid any extra copy of the framebuffer if we have not received the previous udpate yet
                 if active_render_job.film().updated() {
                     self.render_frame.update_render_texture = false;
-                    // TODO : better optimised using Arc<Film> ? 
-                    let (render_job,_) = active_render_job.spawn_render_job();
+                    // TODO : better optimised using Arc<Film> ?
+                    let (render_job, _) = active_render_job.spawn_render_job();
                     let event_loop_proxy = self.event_loop_proxy.clone();
                     self.executor.spawn_ok(async move {
                         if let Some(data) = render_job.film().pixel_data_lazy() {
@@ -501,7 +501,7 @@ impl Gui {
     pub fn render_job_end(&mut self, write_bitmap: bool) {
         if let Some(active_render_job) = self.active_render_job.as_mut() {
             // let event_loop_proxy = self.event_loop_proxy.clone();
-            let (render_job,_) = active_render_job.spawn_render_job();
+            let (render_job, _) = active_render_job.spawn_render_job();
             let event_loop_proxy = self.event_loop_proxy.clone();
             // Do a last (blocking) read of the film without try_lock
             self.executor.spawn_ok(async move {

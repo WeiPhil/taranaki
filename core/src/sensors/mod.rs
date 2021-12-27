@@ -102,19 +102,23 @@ mod gui {
                     });
 
                 if sensor_replace != sensor_initial_type {
-                    let new_default_integrator = match sensor_replace {
+                    let new_default_sensor = match sensor_replace {
                         SensorType::Perspective => {
                             SensorConfig::Perspective(PerspectiveConfig::default())
                         }
                         SensorType::Thinlens => SensorConfig::Thinlens(ThinlensConfig::default()),
                     };
-                    *self = new_default_integrator.clone();
-                    scene_edits.insert(
+                    let new_default_sensor_clone = new_default_sensor.clone();
+                    if let None = scene_edits.insert(
                         self.id(),
                         Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                            scene.replace_sensor(new_default_integrator)
+                            scene.replace_sensor(new_default_sensor_clone)
                         }),
-                    );
+                    ) {
+                        *self = new_default_sensor;
+                    } else {
+                        warn!("[sensor] A scene edit still has to be processed, ignoring change");
+                    }
                 }
             });
 
