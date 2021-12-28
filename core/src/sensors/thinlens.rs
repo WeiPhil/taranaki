@@ -201,10 +201,9 @@ mod gui {
     use crate::{
         base::configparsing::{
             ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-            TnkiConfigId,
+            Configurable, TnkiConfigId,
         },
         scene::SceneEdit,
-        sensors::SensorConfig,
     };
     use std::collections::HashMap;
 
@@ -282,13 +281,11 @@ mod gui {
                 ui.add_space(-4.0);
                 ui.separator();
                 if self.film.configurable_ui(ui, ctx, scene_edits) {
-                    let config = self.clone();
-                    if let Some(_) = scene_edits.insert(
-                        self.id,
-                        Box::new(|scene, _id| scene.replace_sensor(SensorConfig::Thinlens(config))),
-                    ) {
-                        warn!("[thinlens] A scene edit still has to be processed, ignoring change");
-                    }
+                    let new_config = self.clone();
+                    scene_edits.insert(
+                        new_config.id(),
+                        Box::new(|scene| scene.replace_sensor(new_config.into())),
+                    );
                 }
             });
             ui.add_space(4.0);
@@ -304,13 +301,11 @@ mod gui {
             });
 
             if update_sensor_except_film {
-                let sensor_config = SensorConfig::Thinlens(self.clone());
-                if let Some(_) = scene_edits.insert(
-                    self.id,
-                    Box::new(|scene, _id| scene.update_sensor_except_film(sensor_config)),
-                ) {
-                    warn!("[thinlens] A scene edit still has to be processed, ignoring change");
-                }
+                let sensor_config = self.clone();
+                scene_edits.insert(
+                    sensor_config.id(),
+                    Box::new(|scene| scene.update_sensor_except_film(sensor_config.into())),
+                );
             }
             false
         }

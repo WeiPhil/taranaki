@@ -181,9 +181,9 @@ mod gui {
             &mut self,
             ui: &mut egui::Ui,
             _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
             egui::CollapsingHeader::new(format!("Area",))
                 .id_source(self.id)
                 .show(ui, |ui| {
@@ -200,7 +200,7 @@ mod gui {
                                         .speed(0.1)
                                         .prefix("r: "),
                                 ),
-                                &mut update_parent,
+                                &mut should_update,
                             );
 
                             update_on_drag_or_lost_focus(
@@ -209,7 +209,7 @@ mod gui {
                                         .speed(0.1)
                                         .prefix("g: "),
                                 ),
-                                &mut update_parent,
+                                &mut should_update,
                             );
 
                             update_on_drag_or_lost_focus(
@@ -218,7 +218,7 @@ mod gui {
                                         .speed(0.1)
                                         .prefix("b: "),
                                 ),
-                                &mut update_parent,
+                                &mut should_update,
                             );
                         }
                         _ => {
@@ -227,7 +227,17 @@ mod gui {
                     });
                 });
 
-            update_parent
+            if should_update {
+                let new_config = self.clone();
+                let new_config_id = new_config.id();
+                scene_edits.insert(
+                    new_config_id,
+                    Box::new(move |scene: &mut Scene| {
+                        scene.update_emitter(new_config_id, new_config.into())
+                    }),
+                );
+            }
+            false
         }
     }
 }

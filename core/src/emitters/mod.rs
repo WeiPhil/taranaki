@@ -8,7 +8,7 @@ use crate::{
     accel::ShapeKey,
     base::records::{DirectLightRecord, PositionRecord},
     base::{
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::TnkiConfigId,
         ray::Ray,
         spectrum::{SpectralPdf, Spectrum},
         vector::*,
@@ -123,57 +123,13 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut new_config_tuple = None;
             match self {
-                EmitterConfig::Area(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple = Some((EmitterConfig::Area(config.clone()), config.id()));
-                    }
-                }
-                EmitterConfig::Collimated(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((EmitterConfig::Collimated(config.clone()), config.id()));
-                    }
-                }
-                EmitterConfig::Constant(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((EmitterConfig::Constant(config.clone()), config.id()));
-                    }
-                }
-                EmitterConfig::Environment(config) => {
-                    // Environment map are treated separately to lazily load from disk
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        let new_config = config.clone();
-                        if let Some(_) = scene_edits.insert(
-                            config.id(),
-                            Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                                scene.replace_environment(id, new_config, false)
-                            }),
-                        ) {
-                            warn!("A scene edit still has to be processed, ignoring change");
-                        }
-                    }
-                }
-                EmitterConfig::Point(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((EmitterConfig::Point(config.clone()), config.id()));
-                    }
-                }
+                EmitterConfig::Area(config) => config.configurable_ui(ui, ctx, scene_edits),
+                EmitterConfig::Collimated(config) => config.configurable_ui(ui, ctx, scene_edits),
+                EmitterConfig::Constant(config) => config.configurable_ui(ui, ctx, scene_edits),
+                EmitterConfig::Environment(config) => config.configurable_ui(ui, ctx, scene_edits),
+                EmitterConfig::Point(config) => config.configurable_ui(ui, ctx, scene_edits),
             };
-
-            if let Some((new_config, config_id)) = new_config_tuple {
-                if let Some(_) = scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.update_emitter(id, new_config)
-                    }),
-                ) {
-                    warn!("[emitters] A scene edit still has to be processed, ignoring change");
-                }
-            }
 
             false
         }

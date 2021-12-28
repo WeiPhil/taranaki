@@ -176,7 +176,7 @@ mod gui {
                                     .show(ui, |ui| {
                                         if config.configurable_ui(ui, ctx, scene_edits) {
                                             new_config_tuple =
-                                                Some((BsdfConfig::$bsdfvariant(config.clone()), config.id()));
+                                                Some(BsdfConfig::$bsdfvariant(config.clone()));
                                         }
                                     });
                             }),+
@@ -195,7 +195,7 @@ mod gui {
                             let new_default_bsdf = match bsdf_replace {
                                 $(BsdfType::$bsdfvariant => BsdfConfig::$bsdfvariant($bsdfvariantconfig::default())),+
                             };
-                            new_config_tuple = Some((new_default_bsdf.clone(), self.id()));
+                            new_config_tuple = Some(new_default_bsdf.clone());
                         }
                     }
                 }
@@ -223,17 +223,17 @@ mod gui {
                 );
             });
 
-            if let Some((new_config, config_id)) = new_config_tuple {
+            if let Some(new_config) = new_config_tuple {
+                let prev_config_id = self.id();
                 let new_config_clone = new_config.clone();
                 // Only apply changes to the config if there is no other scene edit to process
-                if let None = scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.replace_bsdf(id, new_config_clone)
+                *self = new_config;
+                scene_edits.insert(
+                    new_config_clone.id(),
+                    Box::new(move |scene: &mut Scene| {
+                        scene.replace_bsdf(prev_config_id, new_config_clone)
                     }),
-                ) {
-                    *self = new_config;
-                }
+                );
             }
             false
         }

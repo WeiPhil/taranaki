@@ -227,9 +227,7 @@ mod gui {
                 ui.add_space(-4.0);
                 ui.separator();
 
-                if self.phase_function.configurable_ui(ui, ctx, scene_edits) {
-                    update_parent = true;
-                }
+                self.phase_function.configurable_ui(ui, ctx, scene_edits)
             });
 
             update_parent

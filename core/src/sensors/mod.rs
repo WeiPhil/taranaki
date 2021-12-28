@@ -109,16 +109,13 @@ mod gui {
                         SensorType::Thinlens => SensorConfig::Thinlens(ThinlensConfig::default()),
                     };
                     let new_default_sensor_clone = new_default_sensor.clone();
-                    if let None = scene_edits.insert(
-                        self.id(),
-                        Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                    *self = new_default_sensor;
+                    scene_edits.insert(
+                        new_default_sensor_clone.id(),
+                        Box::new(move |scene: &mut Scene| {
                             scene.replace_sensor(new_default_sensor_clone)
                         }),
-                    ) {
-                        *self = new_default_sensor;
-                    } else {
-                        warn!("[sensor] A scene edit still has to be processed, ignoring change");
-                    }
+                    );
                 }
             });
 

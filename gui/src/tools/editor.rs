@@ -181,7 +181,9 @@ impl SceneEditor {
                         {
                             job.set_preview_mode_config(Some(*preview_mode_config));
                             // Dummy edit to trigger a redraw
-                            scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
+                            if scene_edits.is_empty(){
+                                scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_| ()));
+                            }
                         }
                     } else {
                         if let Some(active) = active_render_job.as_mut() {
@@ -209,8 +211,9 @@ impl SceneEditor {
                                 .changed()
                             {
                                 // Dummy edit to trigger a redraw
-                                scene_edits
-                                    .insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
+                                if scene_edits.is_empty(){
+                                    scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_| ()));
+                                }
                             }
                         });
                         ui.horizontal(|ui| {
@@ -224,8 +227,9 @@ impl SceneEditor {
                                 .changed()
                             {
                                 // Dummy edit to trigger a redraw
-                                scene_edits
-                                    .insert(TnkiConfigId::invalid(), Box::new(move |_, _| ()));
+                                if scene_edits.is_empty(){
+                                    scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_| ()));
+                                }
                             }
                         });
                         ui.horizontal(|ui| {
@@ -265,14 +269,14 @@ impl SceneEditor {
                                 {
                                     scene_edits.insert(
                                         TnkiConfigId::invalid(),
-                                        Box::new(move |scene, _| scene.rebuild_accel()),
+                                        Box::new(move |scene| scene.rebuild_accel()),
                                     );
                                 }
                             });
                         } else {
                             scene_edits.insert(
                                 TnkiConfigId::invalid(),
-                                Box::new(move |scene, _| scene.rebuild_accel()),
+                                Box::new(move |scene| scene.rebuild_accel()),
                             );
                         }
                     }
@@ -284,7 +288,9 @@ impl SceneEditor {
                         .on_hover_text("You need at least one emitter and a shape");
                     }
 
-                    active.configurable_ui(ui, ctx, scene_edits);
+                    egui::ScrollArea::horizontal().show(ui, |ui| {
+                        active.configurable_ui(ui, ctx, scene_edits);
+                    });
                 }
             })
         };
@@ -297,6 +303,7 @@ impl SceneEditor {
                     .open(editor_visible)
                     .resizable(true)
                     .vscroll(true)
+                    .default_width(390.0)
                     .show(ctx, |ui| {
                         editor_content(ui);
                         ui.separator();
@@ -314,7 +321,8 @@ impl SceneEditor {
                 }
             } else {
                 let editor_rect = egui::SidePanel::right("Scene Editor")
-                    .default_width(300.0)
+                    .default_width(390.0)
+                    .min_width(200.0)
                     .show(ctx, |ui| {
                         ui.add_space(4.0);
                         ui.vertical_centered(|ui| {
@@ -345,8 +353,8 @@ impl SceneEditor {
                 active.interrupt();
 
                 if let Some(job) = active.try_job_mut() {
-                    for (config_id, scene_edit) in self.scene_edits.drain() {
-                        job.apply_scene_edit(scene_edit, config_id)
+                    for (_, scene_edit) in self.scene_edits.drain() {
+                        job.apply_scene_edit(scene_edit)
                     }
                     // Once the scene edits have been applied make sure the scene is still valid
                     if job.scene().valid() {
@@ -367,8 +375,8 @@ impl SceneEditor {
             if (!self.preview_mode || !active.scene().valid()) && !self.scene_edits.is_empty() {
                 // If not in preview mode or the scene is currently invalid also apply the changes to the scene if possible
                 if let Some(job) = active.try_job_mut() {
-                    for (config_id, scene_edit) in self.scene_edits.drain() {
-                        job.apply_scene_edit(scene_edit, config_id)
+                    for (_, scene_edit) in self.scene_edits.drain() {
+                        job.apply_scene_edit(scene_edit)
                     }
                 }
             }

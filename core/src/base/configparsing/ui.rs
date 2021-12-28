@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, path::PathBuf};
 
-use crate::scene::SceneEdit;
+use crate::{base::filemanager::FileManager, scene::SceneEdit};
 
 use super::TnkiConfigId;
 
@@ -17,11 +17,70 @@ pub trait ConfigurableUi {
     ) -> bool;
 }
 
+pub fn configure_filename(
+    ui: &mut egui::Ui,
+    filename: &mut PathBuf,
+    browse_file: &dyn Fn() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    let mut filename_str = filename.display().to_string();
+
+    let mut changed_filename = None;
+    ui.horizontal(|ui| {
+        if ui.button(" 🗁 Open ").clicked() {
+            if let Some(new_filename) = browse_file() {
+                if FileManager::exists(&new_filename) {
+                    changed_filename = Some(new_filename);
+                }
+            }
+        }
+
+        let response = ui.text_edit_singleline(&mut filename_str);
+
+        *filename = PathBuf::from(filename_str);
+        if response.lost_focus() {
+            if FileManager::exists(&filename) {
+                changed_filename = Some(filename.clone());
+            }
+        }
+    });
+
+    changed_filename
+}
+
+/// Opens a file dialog to choose an Wavefront .obj file and returns the complete path
+pub fn browse_obj_file() -> Option<PathBuf> {
+    let file_dialog = rfd::FileDialog::new()
+        .set_directory(&std::env::current_dir().unwrap())
+        .add_filter("Wavefront .obj file", &["obj"])
+        .pick_file();
+
+    if let Some(filename) = file_dialog {
+        Some(filename)
+    } else {
+        None
+    }
+}
+
+/// Opens a file dialog to choose a bitmap file and returns the complete path
+pub fn browse_bitmap_file() -> Option<PathBuf> {
+    let file_dialog = rfd::FileDialog::new()
+        .set_directory(&std::env::current_dir().unwrap())
+        .add_filter("hdr image", &["exr", "hdr"])
+        .add_filter("ldr image", &["png", "tiff", "jpg", "gif"])
+        .pick_file();
+
+    if let Some(filename) = file_dialog {
+        Some(filename)
+    } else {
+        None
+    }
+}
+
 /// A helper function to handle responses in the ui. It sets the update_parent to true
 /// if the widget was either dragged or we lost focus (finished typing, clicked somewhere else)
 #[inline(always)]
-pub fn update_on_drag_or_lost_focus(response: egui::Response, update_parent: &mut bool) {
+pub fn update_on_drag_or_lost_focus(response: egui::Response, should_update: &mut bool) {
     if (response.dragged() && response.changed()) || response.lost_focus() {
-        *update_parent = true;
+        *should_update = true;
     }
 }

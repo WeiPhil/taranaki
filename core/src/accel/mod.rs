@@ -217,20 +217,13 @@ mod gui {
                         {
                             if let Some(new_shape_config) = shape_creation.take() {
                                 let new_shape_config_clone = new_shape_config.clone();
-                                if let None = scene_edits.insert(
-                                    accel_config_id,
-                                    Box::new(
-                                        move |scene: &mut Scene, accel_config_id: TnkiConfigId| {
-                                            scene.add_shape(new_shape_config, accel_config_id);
-                                        },
-                                    ),
-                                ) {
-                                    shapes.push(new_shape_config_clone);
-                                } else {
-                                    warn!(
-                                        "A scene edit still has to be processed, ignoring change"
-                                    );
-                                }
+                                shapes.push(new_shape_config);
+                                scene_edits.insert(
+                                    new_shape_config_clone.id(),
+                                    Box::new(move |scene: &mut Scene| {
+                                        scene.add_shape(new_shape_config_clone, accel_config_id);
+                                    }),
+                                );
                             }
                         }
                         if ui
@@ -286,40 +279,38 @@ mod gui {
 
                 egui::CollapsingHeader::new(accel_name)
                     .id_source(accel_config_id)
+                    .default_open(true)
                     .show(ui, |ui| {
-                        for (shape_idx, shape_config) in shape_configs.iter_mut().enumerate() {
-                            ui.horizontal(|ui| {
-                                if ui
-                                    .add(
-                                        egui::Button::new("🗑")
-                                            .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                    )
-                                    .clicked()
-                                {
-                                    let shape_id = shape_config.id();
-                                    if let None = scene_edits.insert(
-                                        shape_id,
-                                        Box::new(|scene, config_id| scene.remove_shape(config_id)),
-                                    ) {
+                        egui::ScrollArea::horizontal().show(ui, |ui| {
+                            for (shape_idx, shape_config) in shape_configs.iter_mut().enumerate() {
+                                ui.horizontal(|ui| {
+                                    if ui
+                                        .add(
+                                            egui::Button::new("🗑")
+                                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                        )
+                                        .clicked()
+                                    {
+                                        let shape_id = shape_config.id();
                                         shape_to_delete = Some(shape_idx);
-                                    }else {
-                                        warn!(
-                                            "A scene edit still has to be processed, ignoring change"
+                                        scene_edits.insert(
+                                            shape_id,
+                                            Box::new(move |scene| scene.remove_shape(shape_id)),
                                         );
                                     }
-                                }
-                                shape_config.configurable_ui(ui, ctx, scene_edits);
-                            });
-                            ui.separator();
-                        }
-
-                        ui.vertical_centered_justified(|ui| {
-                            if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
-                                && shape_creation.is_none()
-                            {
-                                *shape_creation =
-                                    Some(ShapeConfig::Sphere(SphereConfig::default()));
+                                    shape_config.configurable_ui(ui, ctx, scene_edits);
+                                });
+                                ui.separator();
                             }
+
+                            ui.vertical_centered_justified(|ui| {
+                                if ui.button("➕ ⬟").on_hover_text("Add a new Shape").clicked()
+                                    && shape_creation.is_none()
+                                {
+                                    *shape_creation =
+                                        Some(ShapeConfig::Sphere(SphereConfig::default()));
+                                }
+                            });
                         });
                     });
 
@@ -364,18 +355,13 @@ mod gui {
                         )),
                     };
                     let new_accel_clone = new_accel.clone();
-                    if let None = scene_edits.insert(
-                        accel_config_id,
-                        Box::new(move |scene, accel_config_id| {
+                    *self = new_accel;
+                    scene_edits.insert(
+                        new_accel_clone.id(),
+                        Box::new(move |scene| {
                             scene.replace_accel(accel_config_id, new_accel_clone)
                         }),
-                    ){
-                        *self = new_accel;
-                    }else {
-                        warn!(
-                            "A scene edit still has to be processed, ignoring change"
-                        );
-                    }
+                    );
                 }
             });
 

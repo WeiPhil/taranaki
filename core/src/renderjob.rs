@@ -145,8 +145,8 @@ impl RenderJob {
         &self.scene
     }
 
-    pub fn apply_scene_edit(&mut self, scene_edit: SceneEdit, config_id: TnkiConfigId) {
-        scene_edit(&mut self.scene, config_id)
+    pub fn apply_scene_edit(&mut self, scene_edit: SceneEdit) {
+        scene_edit(&mut self.scene)
     }
 
     pub fn scene_config(&self) -> Option<&SceneConfig> {

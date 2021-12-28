@@ -93,11 +93,8 @@ mod gui {
                             .id_source(config.id())
                             .show(ui, |ui| {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        IntegratorConfig::Sampling(SamplingIntegratorConfig::Path(
-                                            config.clone(),
-                                        )),
-                                        config.id(),
+                                    new_config_tuple = Some(IntegratorConfig::Sampling(
+                                        SamplingIntegratorConfig::Path(config.clone()),
                                     ));
                                 }
                             });
@@ -109,11 +106,8 @@ mod gui {
                             .id_source(config.id())
                             .show(ui, |ui| {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        IntegratorConfig::Sampling(
-                                            SamplingIntegratorConfig::PathBsdf(config.clone()),
-                                        ),
-                                        config.id(),
+                                    new_config_tuple = Some(IntegratorConfig::Sampling(
+                                        SamplingIntegratorConfig::PathBsdf(config.clone()),
                                     ));
                                 }
                             });
@@ -125,11 +119,8 @@ mod gui {
                             .id_source(config.id())
                             .show(ui, |ui| {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        IntegratorConfig::Sampling(
-                                            SamplingIntegratorConfig::PathNee(config.clone()),
-                                        ),
-                                        config.id(),
+                                    new_config_tuple = Some(IntegratorConfig::Sampling(
+                                        SamplingIntegratorConfig::PathNee(config.clone()),
                                     ));
                                 }
                             });
@@ -141,11 +132,8 @@ mod gui {
                             .id_source(config.id())
                             .show(ui, |ui| {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        IntegratorConfig::Sampling(
-                                            SamplingIntegratorConfig::PathVol(config.clone()),
-                                        ),
-                                        config.id(),
+                                    new_config_tuple = Some(IntegratorConfig::Sampling(
+                                        SamplingIntegratorConfig::PathVol(config.clone()),
                                     ));
                                 }
                             });
@@ -157,10 +145,8 @@ mod gui {
                             .id_source(config.id())
                             .show(ui, |ui| {
                                 if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        IntegratorConfig::Pssmlt(config.clone()),
-                                        config.id(),
-                                    ));
+                                    new_config_tuple =
+                                        Some(IntegratorConfig::Pssmlt(config.clone()));
                                 }
                             });
                     }
@@ -235,22 +221,17 @@ mod gui {
                             IntegratorConfig::Pssmlt(PssmltIntegratorConfig::default())
                         }
                     };
-                    new_config_tuple = Some((new_default_integrator, self.id()));
+                    new_config_tuple = Some(new_default_integrator);
                 }
             });
 
-            if let Some((new_config, config_id)) = new_config_tuple {
+            if let Some(new_config) = new_config_tuple {
                 let new_config_clone = new_config.clone();
-                if let None = scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                        scene.replace_integrator(new_config_clone)
-                    }),
-                ) {
-                    *self = new_config;
-                } else {
-                    warn!("[integrators] A scene edit still has to be processed, ignoring change");
-                }
+                *self = new_config;
+                scene_edits.insert(
+                    new_config_clone.id(),
+                    Box::new(move |scene: &mut Scene| scene.replace_integrator(new_config_clone)),
+                );
             }
             false
         }

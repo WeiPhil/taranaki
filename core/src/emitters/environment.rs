@@ -5,7 +5,7 @@ use crate::{
     base::Float,
     base::{
         bbox::Bbox3f,
-        bitmap::{from_data_format, DataFormat},
+        bitmap::{from_data_format, BitmapStorage, DataFormat},
         configparsing::Configurable,
         mipmap::Mipmap,
         ray::Ray,
@@ -62,10 +62,28 @@ impl Environment {
             config.uv_transform,
         ));
 
+        let not_power_of_two = env_map.storage().width().next_power_of_two()
+            != env_map.storage().width()
+            || env_map.storage().height().next_power_of_two() != env_map.storage().height();
+
         // Create mipmap for hierarchicalwarp
         info!("Creating mipmap for hierarchical sampling..");
-        // The hierarchical warp will Convert Bitmap to luminance values and adjust luminance for spherical mapping distortion
-        let hierarchical = HierarchicalWarp::new(Mipmap::new(env_map.storage(), true));
+
+        let hierarchical = if not_power_of_two {
+            error!(
+                "Only power of two bitmaps are supported for now, falling back to constant bitmap"
+            );
+            let mut bitmap = BitmapStorage::from_float3(
+                vec![Vector3f::new(1.0, 1.0, 1.0)],
+                Vector2s::new(1, 1),
+                DataFormat::Raw3,
+            );
+            bitmap.convert_into(config.format);
+            HierarchicalWarp::new(Mipmap::new(&bitmap, true))
+        } else {
+            // The hierarchical warp will Convert Bitmap to luminance values and adjust luminance for spherical mapping distortion
+            HierarchicalWarp::new(Mipmap::new(env_map.storage(), true))
+        };
         info!("Done!");
 
         let env_to_world: Transform3 = config.to_world.into();
@@ -227,7 +245,10 @@ mod gui {
     use super::*;
     use crate::{
         base::{
-            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            configparsing::ui::{
+                browse_bitmap_file, configure_filename, update_on_drag_or_lost_focus,
+                ConfigurableUi,
+            },
             filemanager::FileManager,
         },
         scene::SceneEdit,
@@ -240,35 +261,28 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
             egui::CollapsingHeader::new(format!("Environment",))
-                .id_source(self.id)
+                .id_source(self.id())
+                .default_open(true)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label("filename");
-                            let prev_filename_str = self.filename.display().to_string();
-                            let mut filename_str = self.filename.display().to_string();
-                            let response = ui.text_edit_singleline(&mut filename_str);
 
-                            self.filename = PathBuf::from(filename_str);
-                            if response.lost_focus() {
-                                if FileManager::exists(&self.filename) {
-                                    let new_config = self.clone();
+                            if let Some(new_filename) =
+                                configure_filename(ui, &mut self.filename, &browse_bitmap_file)
+                            {
+                                self.filename = new_filename;
+                                let new_config = self.clone();
+                                let new_config_id = new_config.id();
 
-                                    if let Some(_) = scene_edits.insert(
-                                        self.id(),
-                                        Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                                            scene.replace_environment(id, new_config, true)
-                                        }),
-                                    ){
-                                        // Revert the change done to the config
-                                        self.filename = PathBuf::from(prev_filename_str);
-                                        warn!(
-                                            "A scene edit still has to be processed, ignoring change"
-                                        );
-                                    }
-                                }
+                                scene_edits.insert(
+                                    new_config.id(),
+                                    Box::new(move |scene: &mut Scene| {
+                                        scene.replace_environment(new_config_id, new_config, true)
+                                    }),
+                                );
                             }
                             if !FileManager::exists(&self.filename) {
                                 ui.indent(format!("filename_env_{:?}", self.id), |ui| {
@@ -289,7 +303,7 @@ mod gui {
                                     .clamp_range(0.0..=Float::MAX)
                                     .prefix("x: "),
                             ),
-                            &mut update_parent,
+                            &mut should_update,
                         );
                     });
                     ui.add_space(4.0);
@@ -299,7 +313,7 @@ mod gui {
                         ui.separator();
                         ui.vertical(|ui| {
                             if self.to_world.configurable_ui(ui, ctx, scene_edits) {
-                                update_parent = true;
+                                should_update = true;
                             }
                         });
                     });
@@ -310,13 +324,23 @@ mod gui {
                         ui.separator();
                         ui.vertical(|ui| {
                             if self.uv_transform.configurable_ui(ui, ctx, scene_edits) {
-                                update_parent = true;
+                                should_update = true;
                             }
                         });
                     });
                 });
 
-            update_parent
+            if should_update {
+                let prev_config_id = self.id();
+                let new_config = self.clone();
+                scene_edits.insert(
+                    new_config.id(),
+                    Box::new(move |scene: &mut Scene| {
+                        scene.replace_environment(prev_config_id, new_config, false)
+                    }),
+                );
+            }
+            false
         }
     }
 }

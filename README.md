@@ -35,7 +35,7 @@ cargo run -p taranaki-cli --release --bin taranaki-cli-spectral --features="spec
 On linux you will also need to install the following packages to compile the GUI successfully:
 
 ```bash
-sudo apt install libxkbcommon-dev libx11-xcb-dev libxcb-xfixes0-dev
+sudo apt install libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libspeechd-dev libxkbcommon-dev libssl-dev
 ```
 
 ## About

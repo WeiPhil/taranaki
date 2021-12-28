@@ -372,10 +372,8 @@ impl Gui {
                         });
 
                         ui.separator();
-
-                        // Soon with : https://github.com/emilk/egui/pull/531
+ 
                         ui.vertical(|ui|{
-
                             ui.set_enabled(!is_job_running && self.active_render_job.is_some());
                             ui.label("Scene filename").on_hover_text("Rename the scene filename (internally only)");
                             let mut scene_filename = if let Some(active) = self.active_render_job.as_mut(){
@@ -549,34 +547,7 @@ impl Gui {
             })
     }
 
-    // Both native_dialog and rdf are multi-plateform however both have some downsides.
-    // On linux system rfd uses gtk which is a huge dependency, native-dialog does not rely on gtk
-    // Unfortunately, macos file-dialogs have to be asyncronous due to an issue in winit and only
-    // rfd offers async file dialog
-    #[cfg(target_os = "linux")]
-    fn open_scene(&self) {
-        let file_dialog = native_dialog::FileDialog::new()
-            .set_location(&self.default_file_dialog_location())
-            .add_filter("taranaki scene file", &["tnki"])
-            .show_open_single_file();
-        let event_loop_proxy = self.event_loop_proxy.clone();
-        self.executor.spawn_ok(async move {
-            if let Ok(Some(filename)) = file_dialog {
-                let mut output_filename = filename.clone();
-                output_filename.set_extension("exr");
-
-                event_loop_proxy
-                    .send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
-                        filename,
-                        output_filename,
-                        false,
-                    ))))
-                    .ok();
-            }
-        });
-    }
-
-    #[cfg(not(target_os = "linux"))]
+    /// Open a scene file asynchronously from the disk
     fn open_scene(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
             .set_directory(&self.default_file_dialog_location())
@@ -599,25 +570,9 @@ impl Gui {
             }
         });
     }
+ 
 
-    #[cfg(target_os = "linux")]
-    fn save_bitmap(&self) {
-        let file_dialog = native_dialog::FileDialog::new()
-            .set_location(&self.default_file_dialog_location())
-            .add_filter("hdr image", &["exr", "hdr"])
-            .add_filter("ldr image", &["png", "tiff", "jpg", "gif"])
-            .show_save_single_file();
-        let event_loop_proxy = self.event_loop_proxy.clone();
-        self.executor.spawn_ok(async move {
-            if let Ok(Some(filename)) = file_dialog {
-                event_loop_proxy
-                    .send_event(TnkiEvent::SaveBitmapAs(filename))
-                    .ok();
-            }
-        });
-    }
-
-    #[cfg(not(target_os = "linux"))]
+    /// Saves the current film as a bitmap on disk asynchronously
     fn save_bitmap(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
             .set_directory(&self.default_file_dialog_location())
@@ -635,23 +590,7 @@ impl Gui {
         });
     }
 
-    #[cfg(target_os = "linux")]
-    fn save_scene(&self) {
-        let file_dialog = native_dialog::FileDialog::new()
-            .set_location(&self.default_file_dialog_location())
-            .add_filter("taranaki scene file", &["tnki"])
-            .show_save_single_file();
-        let event_loop_proxy = self.event_loop_proxy.clone();
-        self.executor.spawn_ok(async move {
-            if let Ok(Some(filename)) = file_dialog {
-                event_loop_proxy
-                    .send_event(TnkiEvent::SaveSceneAs(filename))
-                    .ok();
-            }
-        });
-    }
-
-    #[cfg(not(target_os = "linux"))]
+    /// Saves the current scene as a Tnki file on disk asynchronously
     fn save_scene(&self) {
         let file_dialog = rfd::AsyncFileDialog::new()
             .set_directory(&self.default_file_dialog_location())

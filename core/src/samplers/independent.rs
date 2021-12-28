@@ -100,9 +100,9 @@ mod gui {
     use crate::{
         base::configparsing::{
             ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-            TnkiConfigId,
+            Configurable, TnkiConfigId,
         },
-        scene::SceneEdit,
+        scene::{Scene, SceneEdit},
     };
     use std::collections::HashMap;
 
@@ -111,9 +111,9 @@ mod gui {
             &mut self,
             ui: &mut egui::Ui,
             _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
 
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
@@ -124,7 +124,7 @@ mod gui {
                                 .clamp_range(1..=usize::MAX)
                                 .speed(1),
                         ),
-                        &mut update_parent,
+                        &mut should_update,
                     )
                 });
 
@@ -136,7 +136,7 @@ mod gui {
                                 .clamp_range(1..=self.samples_per_pixel)
                                 .speed(1),
                         ),
-                        &mut update_parent,
+                        &mut should_update,
                     );
                 });
 
@@ -149,7 +149,7 @@ mod gui {
                                 .clamp_range(0..=u64::MAX)
                                 .speed(1),
                         ),
-                        &mut update_parent,
+                        &mut should_update,
                     );
                 });
             });
@@ -157,10 +157,18 @@ mod gui {
             // Needed as the clamping only happens if the value is changed
             if self.samples_per_progression > self.samples_per_pixel {
                 self.samples_per_progression = self.samples_per_pixel;
-                update_parent = true;
+                should_update = true;
             }
 
-            update_parent
+            if should_update {
+                let new_config = self.clone();
+                scene_edits.insert(
+                    new_config.id(),
+                    Box::new(move |scene: &mut Scene| scene.replace_sampler(new_config.into())),
+                );
+            }
+
+            false
         }
     }
 }

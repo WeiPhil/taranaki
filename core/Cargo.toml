@@ -35,13 +35,6 @@ slab = "0.4.5"
 crossbeam-channel = "0.5.1"
 # for the gui features only
 egui = { version = "0.15", optional = true }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-native-dialog = { version = "0.6.1", optional = true }
-
-# The linux dependency for native-dialog are huge so we avoid this
-# using rfd instead, this might not be ideal and rfd is not async compatible
-[target.'cfg(not(target_os = "linux"))'.dependencies]
 rfd = { version = "0.6.3", optional = true }
 
 [dev-dependencies]
@@ -52,4 +45,4 @@ default = []
 double_precision = []
 rgb = []
 spectral = []
-gui = ["egui", "native-dialog", "rfd"]
+gui = ["egui", "rfd"]

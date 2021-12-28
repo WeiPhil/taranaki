@@ -120,7 +120,7 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit, shapes::ShapeConfig};
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     impl ConfigurableUi for AggregateConfig {
         fn configurable_ui(
@@ -129,7 +129,7 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
             egui::CollapsingHeader::new(format!("Aggregate"))
                 .id_source(self.id)
                 .show(ui, |ui| {
@@ -139,7 +139,7 @@ mod gui {
                         ui.separator();
                         ui.vertical(|ui| {
                             if self.to_world.configurable_ui(ui, ctx, scene_edits) {
-                                update_parent = true;
+                                should_update = true;
                             }
                         });
                     });
@@ -160,24 +160,31 @@ mod gui {
 
                             for instance_config in instances {
                                 if instance_config.configurable_ui(ui, ctx, scene_edits) {
-                                    let new_config = ShapeConfig::Instance(instance_config.clone());
-                                    if let Some(_) = scene_edits.insert(
-                                        instance_config.id(),
-                                        Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                                            scene.update_shape(id, new_config)
+                                    let new_config = instance_config.clone();
+                                    let new_config_id = new_config.id();
+                                    scene_edits.insert(
+                                        new_config_id,
+                                        Box::new(move |scene: &mut Scene| {
+                                            scene.update_shape(new_config_id, new_config.into())
                                         }),
-                                    ){
-                                        warn!(
-                                            "[aggregate] A scene edit still has to be processed, ignoring change"
-                                        );
-                                    }
+                                    );
                                 }
                             }
                         });
                     }
                 });
 
-            update_parent
+            if should_update {
+                let new_config = self.clone();
+                let new_config_id = self.id();
+                scene_edits.insert(
+                    new_config_id,
+                    Box::new(move |scene: &mut Scene| {
+                        scene.update_shape(new_config_id, new_config.into())
+                    }),
+                );
+            }
+            false
         }
     }
 }

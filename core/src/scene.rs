@@ -22,7 +22,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{fmt::Debug, path::PathBuf};
 
-pub type SceneEdit = Box<dyn FnOnce(&mut Scene, TnkiConfigId)>;
+pub type SceneEdit = Box<dyn FnOnce(&mut Scene)>;
 
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
@@ -69,6 +69,7 @@ pub struct SceneConfig {
         rename(deserialize = "accel", deserialize = "shape")
     )]
     pub accel: ShapeAccelConfig,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub emitter: Vec<EmitterConfig>,
     #[cfg(feature = "gui")]
     #[serde(skip)]
@@ -325,15 +326,17 @@ impl Scene {
 
     fn replace_bsdf_in_accel(
         accel: &mut ShapeAccel,
-        config_id: TnkiConfigId,
+        prev_config_id: TnkiConfigId,
         mut new_config: BsdfConfig,
     ) -> Option<BsdfConfig> {
         for (_, shape) in accel.shapes_mut() {
             match shape {
                 Shape::Aggregate(aggregate) => {
-                    if let Some(config) =
-                        Scene::replace_bsdf_in_accel(aggregate.accel_mut(), config_id, new_config)
-                    {
+                    if let Some(config) = Scene::replace_bsdf_in_accel(
+                        aggregate.accel_mut(),
+                        prev_config_id,
+                        new_config,
+                    ) {
                         new_config = config;
                     } else {
                         return None;
@@ -341,7 +344,7 @@ impl Scene {
                 }
                 shape => {
                     let bsdf = shape.bsdf();
-                    if bsdf.config_id() == config_id {
+                    if bsdf.config_id() == prev_config_id {
                         *shape.bsdf_mut() = new_config.into();
                         return None;
                     }
@@ -352,8 +355,8 @@ impl Scene {
     }
 
     /// Replaces a bsdf with the given configuration id
-    pub fn replace_bsdf(&mut self, config_id: TnkiConfigId, new_config: BsdfConfig) {
-        if let None = Scene::replace_bsdf_in_accel(&mut self.accel, config_id, new_config) {
+    pub fn replace_bsdf(&mut self, prev_config_id: TnkiConfigId, new_config: BsdfConfig) {
+        if let None = Scene::replace_bsdf_in_accel(&mut self.accel, prev_config_id, new_config) {
             // The configuration id has been found and the new configuration assigned
         } else {
             error!("Failed replacing bsdf, no matching configuration id found")
@@ -402,15 +405,17 @@ impl Scene {
 
     fn replace_phase_in_accel(
         accel: &mut ShapeAccel,
-        config_id: TnkiConfigId,
+        prev_config_id: TnkiConfigId,
         mut new_config: PhaseFunctionConfig,
     ) -> Option<PhaseFunctionConfig> {
         for (_, shape) in accel.shapes_mut() {
             match shape {
                 Shape::Aggregate(aggregate) => {
-                    if let Some(config) =
-                        Scene::replace_phase_in_accel(aggregate.accel_mut(), config_id, new_config)
-                    {
+                    if let Some(config) = Scene::replace_phase_in_accel(
+                        aggregate.accel_mut(),
+                        prev_config_id,
+                        new_config,
+                    ) {
                         new_config = config;
                     } else {
                         return None;
@@ -418,7 +423,7 @@ impl Scene {
                 }
                 shape => {
                     if shape.medium().map_or(false, |medium| {
-                        medium.phase_function().config_id() == config_id
+                        medium.phase_function().config_id() == prev_config_id
                     }) {
                         *shape.medium_mut().unwrap().phase_function_mut() = new_config.into();
                         return None;
@@ -429,8 +434,8 @@ impl Scene {
         Some(new_config)
     }
 
-    pub fn replace_phase(&mut self, config_id: TnkiConfigId, new_config: PhaseFunctionConfig) {
-        if let None = Scene::replace_phase_in_accel(&mut self.accel, config_id, new_config) {
+    pub fn replace_phase(&mut self, prev_config_id: TnkiConfigId, new_config: PhaseFunctionConfig) {
+        if let None = Scene::replace_phase_in_accel(&mut self.accel, prev_config_id, new_config) {
             // The configuration id has been found and the new configuration assigned
         } else {
             error!("Failed replacing phase function, no matching configuration id found")
@@ -486,13 +491,20 @@ impl Scene {
         accel: &mut ShapeAccel,
         config_id: TnkiConfigId,
         mut new_config: ShapeConfig,
+        reload_mesh: bool,
     ) -> Option<ShapeConfig> {
         for (_, shape) in accel.shapes_mut() {
             match shape {
                 Shape::TriangleMesh(triangle_mesh) => {
                     if triangle_mesh.config_id() == config_id {
                         if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
-                            triangle_mesh.update_from(new_trimesh_config);
+                            if reload_mesh {
+                                let emitter_key = triangle_mesh.emitter_key();
+                                *triangle_mesh = new_trimesh_config.into();
+                                triangle_mesh.set_emitter(emitter_key);
+                            } else {
+                                triangle_mesh.update_from(new_trimesh_config);
+                            }
                             return None;
                         } else {
                             panic!("Configuration and Shape types don't match!");
@@ -507,9 +519,12 @@ impl Scene {
                         } else {
                             error!("Expecting aggregate config!");
                         }
-                    } else if let Some(config) =
-                        Scene::update_shape_in_accel(aggregate.accel_mut(), config_id, new_config)
-                    {
+                    } else if let Some(config) = Scene::update_shape_in_accel(
+                        aggregate.accel_mut(),
+                        config_id,
+                        new_config,
+                        reload_mesh,
+                    ) {
                         new_config = config;
                     } else {
                         return None;
@@ -543,9 +558,20 @@ impl Scene {
     /// for which `remove_emitter_from_shape` or `add_emitter_to_shape` need to be used.
     /// Triangle meshes are updated lazily and don't reload the geometry from disk.
     pub fn update_shape(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
-        if let None = Scene::update_shape_in_accel(&mut self.accel, config_id, new_config) {
+        if let None = Scene::update_shape_in_accel(&mut self.accel, config_id, new_config, false) {
             // The configuration id has been found and the new configuration assigned
             self.invalid_acceleration = true;
+        } else {
+            error!("Failed replacing shape, no matching configuration id found")
+        }
+    }
+
+    /// Replaces a triangle mesh completely with a new mesh loaded from the disk.
+    pub fn replace_triangle_mesh(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
+        if let None = Scene::update_shape_in_accel(&mut self.accel, config_id, new_config, true) {
+            // The configuration id has been found and the new configuration assigned
+            self.invalid_acceleration = true;
+            self.valid = false;
         } else {
             error!("Failed replacing shape, no matching configuration id found")
         }
@@ -683,13 +709,13 @@ impl Scene {
     /// Faster replace variant for environment maps that avoids reloading the bitmap if not changed
     pub fn replace_environment(
         &mut self,
-        config_id: TnkiConfigId,
+        prev_config_id: TnkiConfigId,
         new_config: EnvironmentConfig,
         changed_filepath: bool,
     ) {
         let mut env_key = None;
         for (emitter_key, emitter) in self.lighthierarchy.emitters() {
-            if emitter.config_id() == config_id {
+            if emitter.config_id() == prev_config_id {
                 env_key = Some(emitter_key);
             }
         }
@@ -909,18 +935,13 @@ mod gui {
                                 self.scene_ui_state.emitter_creation.take()
                             {
                                 let new_emitter_config_clone = new_emitter_config.clone();
-                                if let None = scene_edits.insert(
-                                    TnkiConfigId::invalid(),
-                                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
+                                self.emitter.push(new_emitter_config);
+                                scene_edits.insert(
+                                    new_emitter_config_clone.id(),
+                                    Box::new(move |scene: &mut Scene| {
                                         scene.add_emitter(new_emitter_config_clone);
                                     }),
-                                ) {
-                                    self.emitter.push(new_emitter_config);
-                                } else {
-                                    warn!(
-                                        "A scene edit still has to be processed, ignoring change"
-                                    );
-                                }
+                                );
                             }
                         }
                         if ui
@@ -948,15 +969,10 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            // SceneConfig::shape_creation_window(
-            //     &mut self.accel,
-            //     &mut self.scene_ui_state.shape_creation,
-            //     ctx,
-            //     scene_edits,
-            // );
             self.emitter_creation_window(ctx, scene_edits);
 
             ui.separator();
+
             ui.horizontal(|ui| {
                 ui.selectable_value(
                     &mut self.scene_ui_state.open_panel,
@@ -1015,18 +1031,11 @@ mod gui {
                                         .clicked()
                                     {
                                         let emitter_id = emitter_config.id();
-                                        if let None = scene_edits.insert(
+                                        emitter_to_delete = Some(emitter_idx);
+                                        scene_edits.insert(
                                             emitter_id,
-                                            Box::new(|scene, config_id| {
-                                                scene.remove_emitter(config_id)
-                                            }),
-                                        ) {
-                                            emitter_to_delete = Some(emitter_idx);
-                                        }else {
-                                            warn!(
-                                                "A scene edit still has to be processed, ignoring change"
-                                            );
-                                        }
+                                            Box::new(move |scene| scene.remove_emitter(emitter_id)),
+                                        );
                                     }
                                     emitter_config.configurable_ui(ui, ctx, scene_edits);
                                 });
@@ -1047,7 +1056,6 @@ mod gui {
                         }
                     });
                 });
-                ui.add_space(100.0);
             });
 
             false

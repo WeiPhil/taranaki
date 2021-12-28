@@ -227,7 +227,8 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
+            let mut medium_change = None;
             let emitter = if self.emitter.is_none() {
                 ""
             } else {
@@ -249,7 +250,7 @@ mod gui {
                         ui.separator();
                         ui.vertical(|ui| {
                             if self.to_world.configurable_ui(ui, ctx, scene_edits) {
-                                update_parent = true;
+                                should_update = true;
                             }
                         });
                     });
@@ -276,18 +277,14 @@ mod gui {
                             });
                         });
                         if remove_emitter {
-                            if let None = scene_edits.insert(
-                                self.id,
-                                Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
-                                    scene.remove_emitter_from_shape(shape_id)
+                            self.emitter = None;
+                            let config_id = self.id();
+                            scene_edits.insert(
+                                config_id,
+                                Box::new(move |scene: &mut Scene| {
+                                    scene.remove_emitter_from_shape(config_id)
                                 }),
-                            ) {
-                                self.emitter = None;
-                            } else {
-                                warn!(
-                                    "[cube] A scene edit still has to be processed, ignoring change"
-                                );
-                            }
+                            );
                         }
                     } else {
                         let mut emitter_add = AddEmitterType::None;
@@ -322,23 +319,18 @@ mod gui {
 
                         if let Some(new_emitter_config) = emitter_config_add {
                             let new_emitter_config_clone = new_emitter_config.clone();
-                            if let None = scene_edits.insert(
-                                self.id,
-                                Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
-                                    scene.add_emitter_to_shape(shape_id, new_emitter_config_clone)
+                            self.emitter = Some(new_emitter_config);
+                            let config_id = self.id();
+                            scene_edits.insert(
+                                config_id,
+                                Box::new(move |scene: &mut Scene| {
+                                    scene.add_emitter_to_shape(config_id, new_emitter_config_clone)
                                 }),
-                            ) {
-                                self.emitter = Some(new_emitter_config)
-                            } else {
-                                warn!(
-                                    "[cube] A scene edit still has to be processed, ignoring change"
-                                );
-                            }
+                            );
                         }
                     }
 
                     if let Some(medium) = &mut self.medium {
-                        let mut remove_medium = false;
                         ui.group(|ui| {
                             ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
                             ui.add_space(-4.0);
@@ -353,31 +345,42 @@ mod gui {
                                     .on_hover_text("Remove the participating medium")
                                     .clicked()
                                 {
-                                    remove_medium = true;
-                                    update_parent = true;
+                                    medium_change = Some(None);
+                                    should_update = true;
                                 }
                                 if medium.configurable_ui(ui, ctx, scene_edits) {
-                                    update_parent = true;
+                                    should_update = true;
                                 }
                             });
                         });
-                        if remove_medium {
-                            self.medium = None;
-                        }
                     } else {
                         if ui
                             .button("➕ ☁")
                             .on_hover_text("Add a participating medium")
                             .clicked()
                         {
-                            self.medium =
-                                Some(MediumConfig::Homogeneous(HomogeneousConfig::default()));
-                            update_parent = true;
+                            medium_change = Some(Some(MediumConfig::Homogeneous(
+                                HomogeneousConfig::default(),
+                            )));
+                            should_update = true;
                         }
                     }
                 });
 
-            update_parent
+            if should_update {
+                if let Some(new_medium) = medium_change {
+                    self.medium = new_medium;
+                }
+                let new_config = self.clone();
+                let new_config_id = new_config.id();
+                scene_edits.insert(
+                    new_config_id,
+                    Box::new(move |scene: &mut Scene| {
+                        scene.update_shape(new_config_id, new_config.into())
+                    }),
+                );
+            }
+            false
         }
     }
 }

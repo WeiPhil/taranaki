@@ -135,26 +135,23 @@ mod gui {
                         PhaseFunctionConfig::HenyeyGreenstein(HenyeyGreensteinConfig::default())
                     }
                 };
-                let old_config_id = self.id();
-                Some((new_default_phase, old_config_id))
+                Some(new_default_phase)
             } else if changed_phase {
-                Some((self.clone(), self.id()))
+                Some(self.clone())
             } else {
                 None
             };
 
-            if let Some((new_config, config_id)) = new_config_tuple {
+            if let Some(new_config) = new_config_tuple {
+                let prev_config_id = self.id();
                 let new_config_clone = new_config.clone();
-                if let None = scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.replace_phase(id, new_config_clone)
+                *self = new_config;
+                scene_edits.insert(
+                    new_config_clone.id(),
+                    Box::new(move |scene: &mut Scene| {
+                        scene.replace_phase(prev_config_id, new_config_clone)
                     }),
-                ) {
-                    *self = new_config;
-                } else {
-                    warn!("[integrators] A scene edit still has to be processed, ignoring change");
-                }
+                );
             }
 
             false

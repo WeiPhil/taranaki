@@ -70,10 +70,7 @@ mod gui {
 
     use super::*;
 
-    use crate::{
-        base::configparsing::ui::ConfigurableUi,
-        scene::{Scene, SceneEdit},
-    };
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     use std::collections::HashMap;
 
@@ -84,8 +81,6 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut new_config_tuple = None;
-
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
                 let _sampler_initial_type;
@@ -95,28 +90,11 @@ mod gui {
                         egui::CollapsingHeader::new("Independent Sampler")
                             .default_open(true)
                             .id_source(config.id())
-                            .show(ui, |ui| {
-                                if config.configurable_ui(ui, ctx, scene_edits) {
-                                    new_config_tuple = Some((
-                                        SamplerConfig::Independent(config.clone()),
-                                        config.id(),
-                                    ));
-                                }
-                            });
+                            .show(ui, |ui| config.configurable_ui(ui, ctx, scene_edits));
                     }
                 };
             });
 
-            if let Some((new_config, config_id)) = new_config_tuple {
-                if let Some(_) = scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, _id: TnkiConfigId| {
-                        scene.replace_sampler(new_config)
-                    }),
-                ) {
-                    warn!("[sampler] A scene edit still has to be processed, ignoring change");
-                }
-            }
             false
         }
     }

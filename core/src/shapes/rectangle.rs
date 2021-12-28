@@ -325,7 +325,7 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
             let emitter = if self.emitter.is_none() {
                 ""
             } else {
@@ -347,7 +347,7 @@ mod gui {
                         ui.separator();
                         ui.vertical(|ui| {
                             if self.to_world.configurable_ui(ui, ctx, scene_edits) {
-                                update_parent = true;
+                                should_update = true;
                             }
                         });
                     });
@@ -374,16 +374,14 @@ mod gui {
                             });
                         });
                         if remove_emitter {
-                            if let None = scene_edits.insert(
-                                self.id,
-                                Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
-                                    scene.remove_emitter_from_shape(shape_id)
+                            self.emitter = None;
+                            let config_id = self.id();
+                            scene_edits.insert(
+                                config_id,
+                                Box::new(move |scene: &mut Scene| {
+                                    scene.remove_emitter_from_shape(config_id)
                                 }),
-                            ){
-                                self.emitter = None;
-                            }else{
-                                warn!("[rectangle] A scene edit still has to be processed, ignoring change");
-                            }
+                            );
                         }
                     } else {
                         let mut emitter_add = AddEmitterType::None;
@@ -418,21 +416,29 @@ mod gui {
 
                         if let Some(new_emitter_config) = emitter_config_add {
                             let new_emitter_config_clone = new_emitter_config.clone();
-                            if let None = scene_edits.insert(
-                                self.id,
-                                Box::new(move |scene: &mut Scene, shape_id: TnkiConfigId| {
-                                    scene.add_emitter_to_shape(shape_id, new_emitter_config_clone)
+                            self.emitter = Some(new_emitter_config);
+                            let config_id = self.id();
+                            scene_edits.insert(
+                                config_id,
+                                Box::new(move |scene: &mut Scene| {
+                                    scene.add_emitter_to_shape(config_id, new_emitter_config_clone)
                                 }),
-                            ){
-                                self.emitter = Some(new_emitter_config);
-                            } else{
-                                warn!("[rectangle] A scene edit still has to be processed, ignoring change");
-                            }
+                            );
                         }
                     }
                 });
 
-            update_parent
+            if should_update {
+                let new_config = self.clone();
+                let new_config_id = new_config.id();
+                scene_edits.insert(
+                    new_config_id,
+                    Box::new(move |scene: &mut Scene| {
+                        scene.update_shape(new_config_id, new_config.into())
+                    }),
+                );
+            }
+            false
         }
     }
 }

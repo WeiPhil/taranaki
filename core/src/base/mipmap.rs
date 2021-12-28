@@ -41,7 +41,6 @@ impl Mipmap {
                     let sin_theta = (PI * (y as Float + 0.5) / height as Float).sin();
                     mipmaps[0][x][y] = lum * sin_theta;
                 } else {
-                    // TODO : Support arbitrary data in Mipmap not only Float
                     mipmaps[0][x][y] = color::rgb_to_lum(&bitmap.float3_at(x, y));
                 }
             }

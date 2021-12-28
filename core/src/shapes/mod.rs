@@ -10,10 +10,7 @@ pub use self::{aggregate::*, cube::*, instance::*, rectangle::*, sphere::*, tria
 use crate::{
     base::bbox::Bbox3f,
     base::ray::{Ray, ShadowRay},
-    base::{
-        configparsing::Configurable,
-        records::{DirectLightRecord, ItsRecord, PositionRecord},
-    },
+    base::records::{DirectLightRecord, ItsRecord, PositionRecord},
     base::{configparsing::TnkiConfigId, vector::Vector2f, Float},
     bsdfs::Bsdf,
     emitters::Emitter,
@@ -386,54 +383,14 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut new_config_tuple = None;
             match self {
-                ShapeConfig::TriangleMesh(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((ShapeConfig::TriangleMesh(config.clone()), config.id()));
-                    }
-                }
-                ShapeConfig::Cube(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple = Some((ShapeConfig::Cube(config.clone()), config.id()));
-                    }
-                }
-                ShapeConfig::Rectangle(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((ShapeConfig::Rectangle(config.clone()), config.id()));
-                    }
-                }
-                ShapeConfig::Sphere(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple = Some((ShapeConfig::Sphere(config.clone()), config.id()));
-                    }
-                }
-                ShapeConfig::Aggregate(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((ShapeConfig::Aggregate(config.clone()), config.id()))
-                    }
-                }
-                ShapeConfig::Instance(config) => {
-                    if config.configurable_ui(ui, ctx, scene_edits) {
-                        new_config_tuple =
-                            Some((ShapeConfig::Instance(config.clone()), config.id()))
-                    }
-                }
+                ShapeConfig::TriangleMesh(config) => config.configurable_ui(ui, ctx, scene_edits),
+                ShapeConfig::Cube(config) => config.configurable_ui(ui, ctx, scene_edits),
+                ShapeConfig::Rectangle(config) => config.configurable_ui(ui, ctx, scene_edits),
+                ShapeConfig::Sphere(config) => config.configurable_ui(ui, ctx, scene_edits),
+                ShapeConfig::Aggregate(config) => config.configurable_ui(ui, ctx, scene_edits),
+                ShapeConfig::Instance(config) => config.configurable_ui(ui, ctx, scene_edits),
             };
-
-            if let Some((new_config, config_id)) = new_config_tuple {
-                if let Some(_) = scene_edits.insert(
-                    config_id,
-                    Box::new(move |scene: &mut Scene, id: TnkiConfigId| {
-                        scene.update_shape(id, new_config)
-                    }),
-                ) {
-                    warn!("[shapes] A scene edit still has to be processed, ignoring change");
-                }
-            }
 
             false
         }
