@@ -1,8 +1,8 @@
-use super::{ConstantTexture, TextureInterface};
+use super::{ConstantSpectrum, ConstantSpectrumConfig, TextureInterface};
 use crate::base::{
-    configparsing::variants::reflectance_rgb_or_rgb_spectrum_config,
+    configparsing::variants::spectrum_config_or_reflectance_rgb,
     records::ItsRecord,
-    spectrum::{rgb::RgbSpectrum, Spectrum},
+    spectrum::Spectrum,
     transform::{Transform2, Transform2Config},
     vector::*,
 };
@@ -16,16 +16,16 @@ use crate::base::spectrum::SampledWavelengths;
 /// TODO: Store spectrum representation!
 #[derive(Clone, Debug)]
 pub struct Checkerboard {
-    color0: ConstantTexture,
-    color1: ConstantTexture,
+    color0: ConstantSpectrum,
+    color1: ConstantSpectrum,
     transform: Transform2,
 }
 
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
-    #[serde(deserialize_with="reflectance_rgb_or_rgb_spectrum_config")]
-    color0 : RgbSpectrum = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
-    #[serde(deserialize_with="reflectance_rgb_or_rgb_spectrum_config")]
-    color1 : RgbSpectrum = RgbSpectrum::Reflectance { rgb: Color3f::repeat(0.5) },
+    #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
+    color0 : ConstantSpectrumConfig = ConstantSpectrumConfig::default(),
+    #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
+    color1 : ConstantSpectrumConfig = ConstantSpectrumConfig::default(),
     transform: Transform2Config = Transform2Config::default()
 });
 
@@ -33,8 +33,8 @@ impl Checkerboard {
     /// Create a new diffuse BSDF with the given albedo
     pub fn new(config: CheckerboardConfig) -> Checkerboard {
         Checkerboard {
-            color0: ConstantTexture::from_rgb_spectrum(config.color0),
-            color1: ConstantTexture::from_rgb_spectrum(config.color1),
+            color0: config.color0.into(),
+            color1: config.color1.into(),
             transform: config.transform.into(),
         }
     }
@@ -83,5 +83,54 @@ impl TextureInterface for Checkerboard {
 
     fn mean_float3(&self) -> Vector3f {
         0.5 * self.color0.mean_float3() + self.color1.mean_float3()
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for CheckerboardConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("color 0");
+                    if self.color0.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("color 1");
+                    if self.color1.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
+                });
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.transform.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+                });
+            });
+            update_parent
+        }
     }
 }

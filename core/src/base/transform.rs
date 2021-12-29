@@ -389,13 +389,11 @@ mod transform2 {
             // We apply transformations in the reverse order such that the listed transforms are applied in logical order
             for transform_config in config.0.into_iter().rev() {
                 let next_transform: Transform2 = match transform_config {
-                    Transform2VariantConfig::Scaling2(config) => Transform2::scale(config.scale),
-                    Transform2VariantConfig::Translation2(config) => {
+                    Transform2VariantConfig::Scaling(config) => Transform2::scale(config.scale),
+                    Transform2VariantConfig::Translation(config) => {
                         Transform2::translation(config.translate)
                     }
-                    Transform2VariantConfig::Rotation2(config) => {
-                        Transform2::rotation(config.angle)
-                    }
+                    Transform2VariantConfig::Rotation(config) => Transform2::rotation(config.angle),
                 };
                 transform *= next_transform;
             }
@@ -562,13 +560,13 @@ mod transform2 {
     // Different abstract representation of a 3d transform
     // used for scene configuration files
     gen_enum_config!(Transform2VariantConfig, {
-        Scaling2 as "scaling" : Scaling2Config,
-        Translation2 as "translation" : Translation2Config,
-        Rotation2 as "rotation" : Rotation2Config,
+        Scaling as "scaling" : Scaling2Config,
+        Translation as "translation" : Translation2Config,
+        Rotation as "rotation" : Rotation2Config,
     });
 
     gen_anonymous_struct_config!(Transform2Config for Transform2, {
-        Vec<Transform2VariantConfig> = vec![Transform2VariantConfig::Scaling2(Scaling2Config::default())]
+        Vec<Transform2VariantConfig> = vec![Transform2VariantConfig::Scaling(Scaling2Config::default())]
     });
 
     // A translation transform from a vector
@@ -618,8 +616,7 @@ mod gui {
             let mut update_parent = false;
             let config_id = self.id();
 
-            let mut transform_initial_type = Transform3Type::Translation;
-            let mut transform_replace = Transform3Type::Translation;
+            let mut transform_replace = None;
             macro_rules! transform_configurable_ui {
                 ($(($transformvariant:ident,$transform_name:expr)),+) => {
                     match self {
@@ -628,19 +625,17 @@ mod gui {
                                 .default_open(true)
                                 .id_source(config_id)
                                 .show(ui, |ui| {
-                                    transform_initial_type = Transform3Type::$transformvariant;
-                                    transform_replace = Transform3Type::$transformvariant;
                                     update_parent = config.configurable_ui(ui, ctx, scene_edits) || update_parent;
 
                                     ui.add_space(4.0);
                                     egui::ComboBox::from_id_source(format!("combobox_transform: {:?}", config_id))
                                     .selected_text("Replace Transform")
                                     .show_ui(ui, |ui| {
-                                        ui.selectable_value( &mut transform_replace, Transform3Type::Translation,"Translation");
-                                        ui.selectable_value(&mut transform_replace, Transform3Type::Scaling, "Scaling");
-                                        ui.selectable_value(&mut transform_replace, Transform3Type::Rotation, "Rotation");
-                                        ui.selectable_value(&mut transform_replace, Transform3Type::Lookat, "Look At");
-                                        ui.selectable_value(&mut transform_replace, Transform3Type::RawMatrix, "Raw Matrix");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform3Type::Translation),"Translation");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform3Type::Scaling), "Scaling");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform3Type::Rotation), "Rotation");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform3Type::Lookat), "Look At");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform3Type::RawMatrix), "Raw Matrix");
                                     });
                                 });
                         }),+
@@ -656,23 +651,13 @@ mod gui {
                 (Lookat, "Look At")
             );
 
-            if transform_replace != transform_initial_type {
-                let new_default_transform = match transform_replace {
-                    Transform3Type::Translation => {
-                        Transform3VariantConfig::Translation(TranslationConfig::default())
-                    }
-                    Transform3Type::Scaling => {
-                        Transform3VariantConfig::Scaling(ScalingConfig::default())
-                    }
-                    Transform3Type::Rotation => {
-                        Transform3VariantConfig::Rotation(RotationConfig::default())
-                    }
-                    Transform3Type::Lookat => {
-                        Transform3VariantConfig::Lookat(LookatConfig::default())
-                    }
-                    Transform3Type::RawMatrix => {
-                        Transform3VariantConfig::RawMatrix(RawMatrixConfig::default())
-                    }
+            if let Some(transform_type) = transform_replace {
+                let new_default_transform = match transform_type {
+                    Transform3Type::Translation => TranslationConfig::default().into(),
+                    Transform3Type::Scaling => ScalingConfig::default().into(),
+                    Transform3Type::Rotation => RotationConfig::default().into(),
+                    Transform3Type::Lookat => LookatConfig::default().into(),
+                    Transform3Type::RawMatrix => RawMatrixConfig::default().into(),
                 };
                 update_parent = true;
                 *self = new_default_transform;
@@ -734,22 +719,65 @@ mod gui {
         }
     }
 
+    #[derive(PartialEq, Clone)]
+    enum Transform2Type {
+        Scaling,
+        Translation,
+        Rotation,
+    }
+
     impl ConfigurableUi for Transform2VariantConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let transform_name = match self {
-                Transform2VariantConfig::Rotation2(_) => "RawMatrix",
-                Transform2VariantConfig::Scaling2(_) => "Scaling",
-                Transform2VariantConfig::Translation2(_) => "Translation",
-            };
-            egui::CollapsingHeader::new(transform_name)
-                .id_source(self.id())
-                .show(ui, |ui| ui.label(format!("{:?}", self)));
-            false
+            let mut update_parent = false;
+            let config_id = self.id();
+
+            let mut transform_replace = None;
+            macro_rules! transform_configurable_ui {
+                ($(($transformvariant:ident,$transform_name:expr)),+) => {
+                    match self {
+                        $(Transform2VariantConfig::$transformvariant(config) => {
+                            egui::CollapsingHeader::new($transform_name)
+                                .default_open(true)
+                                .id_source(config_id)
+                                .show(ui, |ui| {
+                                    update_parent = config.configurable_ui(ui, ctx, scene_edits) || update_parent;
+
+                                    ui.add_space(4.0);
+                                    egui::ComboBox::from_id_source(format!("combobox_transform: {:?}", config_id))
+                                    .selected_text("Replace Transform")
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(&mut transform_replace, Some(Transform2Type::Translation),"Translation");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform2Type::Scaling), "Scaling");
+                                        ui.selectable_value(&mut transform_replace, Some(Transform2Type::Rotation), "Rotation");
+                                    });
+                                });
+                        }),+
+                    }
+                }
+            }
+
+            transform_configurable_ui!(
+                (Scaling, "Scaling"),
+                (Translation, "Translation"),
+                (Rotation, "Rotation")
+            );
+
+            if let Some(transform_type) = transform_replace {
+                let new_default_transform = match transform_type {
+                    Transform2Type::Translation => Translation2Config::default().into(),
+                    Transform2Type::Scaling => Scaling2Config::default().into(),
+                    Transform2Type::Rotation => Rotation2Config::default().into(),
+                };
+                update_parent = true;
+                *self = new_default_transform;
+            }
+
+            update_parent
         }
     }
 
@@ -760,15 +788,46 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
+            let mut update_parent = false;
+
             egui::CollapsingHeader::new("Transforms")
+                .default_open(true)
                 .id_source(format!("{:?}", self))
                 .show(ui, |ui| {
-                    for transform_config in &mut self.0 {
-                        transform_config.configurable_ui(ui, ctx, scene_edits);
+                    let mut to_delete = None;
+                    for (idx, transform_config) in &mut self.0.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new("🗑")
+                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                )
+                                .clicked()
+                            {
+                                to_delete = Some(idx);
+                            }
+
+                            update_parent = transform_config.configurable_ui(ui, ctx, scene_edits)
+                                || update_parent;
+                        });
+                    }
+                    if let Some(to_delete) = to_delete {
+                        self.0.remove(to_delete);
+                        update_parent = true;
+                        // Always keep at least an identity matrix
+                        if self.0.is_empty() {
+                            self.0
+                                .push(Transform2VariantConfig::Scaling(Scaling2Config::default()));
+                        }
+                    }
+
+                    if ui.button("➕").clicked() {
+                        self.0
+                            .push(Transform2VariantConfig::Scaling(Scaling2Config::default()));
                     }
                 });
 
-            false
+            update_parent
         }
     }
 
@@ -1072,6 +1131,91 @@ mod gui {
                         &mut update_parent,
                     );
                 });
+                ui.horizontal(|ui| {
+                    ui.label("angle");
+                    update_on_drag_or_lost_focus(
+                        ui.add(egui::DragValue::new(&mut self.angle).speed(1.0).suffix("°")),
+                        &mut update_parent,
+                    );
+                });
+            });
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for Translation2Config {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.horizontal(|ui| {
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.translate[0])
+                            .speed(0.01)
+                            .prefix("x: "),
+                    ),
+                    &mut update_parent,
+                );
+
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.translate[1])
+                            .speed(0.01)
+                            .prefix("y: "),
+                    ),
+                    &mut update_parent,
+                );
+            });
+
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for Scaling2Config {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.horizontal(|ui| {
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.scale[0])
+                            .speed(0.01)
+                            .prefix("x: "),
+                    ),
+                    &mut update_parent,
+                );
+
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.scale[1])
+                            .speed(0.01)
+                            .prefix("y: "),
+                    ),
+                    &mut update_parent,
+                );
+            });
+
+            update_parent
+        }
+    }
+
+    impl ConfigurableUi for Rotation2Config {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+            ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("angle");
                     update_on_drag_or_lost_focus(

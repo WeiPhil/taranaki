@@ -45,26 +45,20 @@ pub trait ShapeAccelInterface {
     /// Returns a reference to a shape from a key without any check (unsafe)
     fn shape(&self, shape_key: ShapeKey) -> &Shape;
 
-    // /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    // fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape;
-
-    // /// Returns a mutable reference to a shape from a key if it exists
-    // fn shape_mut_checked(&mut self, shape_key: ShapeKey) -> Option<&mut Shape>;
-
-    // /// Returns a reference to a shape from a key if it exists
-    // fn shape_checked(&self, shape_key: ShapeKey) -> Option<&Shape>;
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape;
 
     /// Returns a reference to the shapes
     fn shapes(&self) -> &ShapeSlab;
 
-    /// Returns a mutable reference to the shapes and associated keys
-    fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>);
-
     /// Returns a mutable reference to the shapes
     fn shapes_mut(&mut self) -> &mut ShapeSlab;
 
-    /// Removes a shape from the kdtree given its shape key
+    /// Removes a shape from the acceleration data-structure given its shape key
     fn remove_shape(&mut self, shape_key: ShapeKey);
+
+    /// Adds a shape to the acceleration data-structure
+    fn add_shape(&mut self, shape: Shape) -> ShapeKey;
 
     /// Returns the bbox of the acceleration data-structure, i.e. the bbox that includes all the shapes contained
     fn bbox(&self) -> &Bbox3f;
@@ -254,25 +248,16 @@ mod gui {
             let accel_config_id = self.id();
 
             ui.vertical_centered_justified(|ui| {
-                let (accel_initial_type, accel_name, shape_configs, shape_creation) = match self {
-                    ShapeAccelConfig::KdTree(config) => (
-                        ShapeAccelType::KdTree,
-                        "KdTree",
-                        &mut config.shapes,
-                        &mut config.shape_creation,
-                    ),
-                    ShapeAccelConfig::Bvh(config) => (
-                        ShapeAccelType::Bvh,
-                        "BVH",
-                        &mut config.shapes,
-                        &mut config.shape_creation,
-                    ),
-                    ShapeAccelConfig::Plain(config) => (
-                        ShapeAccelType::Plain,
-                        "Plain",
-                        &mut config.shapes,
-                        &mut config.shape_creation,
-                    ),
+                let (accel_name, shape_configs, shape_creation) = match self {
+                    ShapeAccelConfig::KdTree(config) => {
+                        ("KdTree", &mut config.shapes, &mut config.shape_creation)
+                    }
+                    ShapeAccelConfig::Bvh(config) => {
+                        ("BVH", &mut config.shapes, &mut config.shape_creation)
+                    }
+                    ShapeAccelConfig::Plain(config) => {
+                        ("Plain", &mut config.shapes, &mut config.shape_creation)
+                    }
                 };
 
                 let mut shape_to_delete = None;
@@ -328,31 +313,36 @@ mod gui {
 
                 ui.separator();
 
-                let mut accel_replace = accel_initial_type.clone();
+                let mut accel_replace = None;
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", accel_config_id))
                     .selected_text("Replace Acceleration")
                     .width(130.0)
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut accel_replace, ShapeAccelType::KdTree, "KdTree");
-                        ui.selectable_value(&mut accel_replace, ShapeAccelType::Bvh, "BVH");
-                        ui.selectable_value(&mut accel_replace, ShapeAccelType::Plain, "Plain");
+                        ui.selectable_value(
+                            &mut accel_replace,
+                            Some(ShapeAccelType::KdTree),
+                            "KdTree",
+                        );
+                        ui.selectable_value(&mut accel_replace, Some(ShapeAccelType::Bvh), "BVH");
+                        ui.selectable_value(
+                            &mut accel_replace,
+                            Some(ShapeAccelType::Plain),
+                            "Plain",
+                        );
                     });
 
-                if accel_replace != accel_initial_type {
-                    let new_accel = match accel_replace {
-                        ShapeAccelType::KdTree => ShapeAccelConfig::KdTree(KdTreeConfig::new(
-                            shape_configs.clone(),
-                            shape_creation.clone(),
-                        )),
-                        ShapeAccelType::Bvh => ShapeAccelConfig::Bvh(BvhConfig::new(
-                            shape_configs.clone(),
-                            shape_creation.clone(),
-                        )),
-                        ShapeAccelType::Plain => ShapeAccelConfig::Plain(PlainConfig::new(
-                            shape_configs.clone(),
-                            shape_creation.clone(),
-                        )),
+                if let Some(accel_type) = accel_replace {
+                    let new_accel: ShapeAccelConfig = match accel_type {
+                        ShapeAccelType::KdTree => {
+                            KdTreeConfig::new(shape_configs.clone(), shape_creation.clone()).into()
+                        }
+                        ShapeAccelType::Bvh => {
+                            BvhConfig::new(shape_configs.clone(), shape_creation.clone()).into()
+                        }
+                        ShapeAccelType::Plain => {
+                            PlainConfig::new(shape_configs.clone(), shape_creation.clone()).into()
+                        }
                     };
                     let new_accel_clone = new_accel.clone();
                     *self = new_accel;

@@ -1,5 +1,5 @@
 use crate::{
-    base::spectrum::{rgb::RgbSpectrumType, Spectrum, Wavelengths},
+    base::spectrum::{Spectrum, SpectrumType, Wavelengths},
     base::Float,
 };
 use num_traits::Zero;
@@ -243,12 +243,12 @@ pub fn smits_lerp(smits_data: &[f64], mut wavelength: f64) -> Float {
 pub fn smits_uplift<const N: usize>(
     rgb: &[Float],
     wavelengths: &Wavelengths<N>,
-    spectrum_type: RgbSpectrumType,
+    spectrum_type: SpectrumType,
 ) -> Spectrum {
     let mut uplifted = Spectrum::zero();
 
     for (i, &wavelength) in wavelengths.into_iter().enumerate() {
-        if let RgbSpectrumType::Reflectance = spectrum_type {
+        if let SpectrumType::Reflectance = spectrum_type {
             if rgb[0] <= rgb[1] && rgb[0] <= rgb[2] {
                 uplifted[i] += rgb[0] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
                 if rgb[1] <= rgb[2] {

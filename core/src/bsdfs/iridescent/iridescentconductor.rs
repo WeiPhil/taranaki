@@ -5,7 +5,7 @@ use crate::{
         configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         optics::{reflect, thin_film_conductor_reflectance},
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::Color3f,
         Float,
     },
@@ -13,7 +13,10 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::{Texture, TextureConfig, TextureInterface},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture, TextureConfig,
+        TextureInterface,
+    },
 };
 
 #[cfg(feature = "rgb")]
@@ -41,9 +44,9 @@ gen_struct_config!(IridescentConductorConfig for IridescentConductor, {
     eta_film: Float = 1.5046,
     film_thickness: Float = 400.0,
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    eta_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    kappa_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.5),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
 });
 
 impl IridescentConductor {
@@ -228,12 +231,9 @@ mod gui {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("eta base(constant spectrum)");
-                use crate::textures::constant::ConstantConfig;
+
                 let eta_base_const = &mut match &mut self.eta_base {
-                    TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                        RgbSpectrum::Reflectance { rgb } => rgb[0],
-                        RgbSpectrum::Illuminant { rgb } => rgb[0],
-                    },
+                    TextureConfig::ConstantSpectrum(config) => config.rgb[0],
                     TextureConfig::Checkerboard(_) => 0.0,
                     TextureConfig::Bitmap(_) => 0.0,
                 };
@@ -242,19 +242,18 @@ mod gui {
                     ui.add(egui::DragValue::new(eta_base_const).speed(0.1)),
                     &mut update_parent,
                 );
-                self.eta_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                    rgb: Color3f::repeat(*eta_base_const),
-                })
+                self.eta_base = ConstantSpectrumConfig::new(
+                    Color3f::repeat(*eta_base_const),
+                    SpectrumType::Reflectance,
+                    SpectrumDisplayMode::Raw,
+                )
+                .into()
             });
 
             ui.horizontal(|ui| {
                 ui.label("kappa base(constant spectrum)");
-                use crate::textures::constant::ConstantConfig;
                 let kappa_base_const = &mut match &mut self.kappa_base {
-                    TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                        RgbSpectrum::Reflectance { rgb } => rgb[0],
-                        RgbSpectrum::Illuminant { rgb } => rgb[0],
-                    },
+                    TextureConfig::ConstantSpectrum(config) => config.rgb[0],
                     TextureConfig::Checkerboard(_) => 0.0,
                     TextureConfig::Bitmap(_) => 0.0,
                 };
@@ -263,9 +262,12 @@ mod gui {
                     &mut update_parent,
                 );
 
-                self.kappa_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                    rgb: Color3f::repeat(*kappa_base_const),
-                })
+                self.kappa_base = ConstantSpectrumConfig::new(
+                    Color3f::repeat(*kappa_base_const),
+                    SpectrumType::Reflectance,
+                    SpectrumDisplayMode::Raw,
+                )
+                .into()
             });
             update_parent
         }

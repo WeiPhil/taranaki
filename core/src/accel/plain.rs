@@ -13,7 +13,6 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct Plain {
     shapes: ShapeSlab,
-    shape_keys: Vec<ShapeKey>,
     bbox: Bbox3f,
     /// Configuration id associated with this entity
     /// (Note that the root acceleration data-structure has one assigned even if not generated
@@ -32,20 +31,13 @@ impl Plain {
     pub fn new(config: PlainConfig) -> Plain {
         let config_id = config.id();
         let mut shapes = ShapeSlab::new();
-        let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
         for shape_config in &config.shapes {
-            let (shape_key, instance_keys) =
-                SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
-            shape_keys.push(shape_key);
-            for instance_key in instance_keys {
-                shape_keys.push(instance_key);
-            }
+            SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
         }
 
         Plain {
             shapes,
-            shape_keys,
             bbox: Bbox3f::empty(),
             config_id,
         }
@@ -58,14 +50,14 @@ impl ShapeAccelInterface for Plain {
         unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+        unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    }
+
     /// Returns a reference to the shapes
     fn shapes(&self) -> &ShapeSlab {
         &self.shapes
-    }
-
-    // /// Returns a mutable reference to the shapes and associated keys
-    fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
-        (&mut self.shapes, &mut self.shape_keys)
     }
 
     /// Returns a mutable reference to the shapes
@@ -76,12 +68,11 @@ impl ShapeAccelInterface for Plain {
     /// Removes a shape from the kdtree given its shape key
     fn remove_shape(&mut self, shape_key: ShapeKey) {
         self.shapes.remove(shape_key);
-        self.shape_keys.remove(
-            self.shape_keys
-                .iter()
-                .position(|x| *x == shape_key)
-                .unwrap(),
-        );
+    }
+
+    /// Adds a shape to the acceleration data-structure
+    fn add_shape(&mut self, shape: Shape) -> ShapeKey {
+        self.shapes.insert(shape)
     }
 
     fn bbox(&self) -> &Bbox3f {

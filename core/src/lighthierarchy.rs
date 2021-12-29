@@ -41,7 +41,13 @@ pub struct LightHierarchy {
 // Direction could also
 impl LightHierarchy {
     /// Constructs an empty light hierarchy
-    pub fn new(emitters: EmitterSlab, emitter_keys: Vec<EmitterKey>) -> LightHierarchy {
+    pub fn new(emitters: EmitterSlab) -> LightHierarchy {
+        let mut emitter_keys = Vec::new();
+
+        for (emitter_key, _) in &emitters {
+            emitter_keys.push(emitter_key);
+        }
+
         LightHierarchy {
             emitters,
             emitter_keys,
@@ -54,14 +60,14 @@ impl LightHierarchy {
         &self.emitters
     }
 
-    /// Returns a reference to the emitters and associated keys
-    pub(crate) fn emitters_and_keys_mut(&mut self) -> (&mut EmitterSlab, &mut Vec<EmitterKey>) {
-        (&mut self.emitters, &mut self.emitter_keys)
-    }
-
     /// Returns a reference to a shape from a key without any check (unsafe)
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
         unsafe { self.emitters.get_unchecked(emitter_key) }
+    }
+
+    /// Returns a reference to a shape from a key if it exists
+    pub fn emitter_checked(&self, emitter_key: EmitterKey) -> Option<&Emitter> {
+        self.emitters.get(emitter_key)
     }
 
     /// Returns a mutable reference to a shape from a key without any check (unsafe)
@@ -72,11 +78,6 @@ impl LightHierarchy {
     /// Returns a mutable reference to a shape from a key if it exists
     pub fn emitter_mut_checked(&mut self, emitter_key: EmitterKey) -> Option<&mut Emitter> {
         self.emitters.get_mut(emitter_key)
-    }
-
-    /// Returns a reference to a shape from a key if it exists
-    pub fn emitter_checked(&self, emitter_key: EmitterKey) -> Option<&Emitter> {
-        self.emitters.get(emitter_key)
     }
 
     /// Adds an emitter (and the created key) to the light hierarchy

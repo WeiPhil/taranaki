@@ -1,36 +1,31 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{
-            variants::illuminant_rgb_or_rgb_spectrum_config, Configurable, TnkiConfigId,
-        },
+        configparsing::{variants::spectrum_config_or_illuminant_rgb, Configurable, TnkiConfigId},
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
         warp, Float,
     },
     scene::Scene,
+    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrum, ConstantSpectrumConfig},
 };
-use crate::{
-    emitters::EmitterInterface,
-    gen_struct_config,
-    textures::{ConstantTexture, TextureInterface},
-};
+use crate::{emitters::EmitterInterface, gen_struct_config, textures::TextureInterface};
 use std::fmt::Debug;
 
 /// A constant emitter
 #[derive(Clone)]
 pub struct Constant {
-    intensity: ConstantTexture,
+    intensity: ConstantSpectrum,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(ConstantConfig for Constant, {
-    #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
-    intensity : RgbSpectrum = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
+    #[serde(deserialize_with="spectrum_config_or_illuminant_rgb")]
+    intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into()
 });
 
 impl Constant {
@@ -38,7 +33,7 @@ impl Constant {
     pub fn new(config: ConstantConfig) -> Constant {
         let config_id = config.id();
         Constant {
-            intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
+            intensity: config.intensity.into(),
             scene_center: None,
             scene_radius: None,
             config_id,
@@ -145,16 +140,13 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-        scene::SceneEdit,
-    };
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     impl ConfigurableUi for ConstantConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
+            ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
@@ -162,47 +154,10 @@ mod gui {
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.horizontal(|ui| {
-                            let rgb_intensity: &mut Color3f;
-                            let rgb_type;
-                            match &mut self.intensity {
-                                RgbSpectrum::Reflectance { rgb } => {
-                                    rgb_intensity = rgb;
-                                    rgb_type = "reflectance";
-                                }
-                                RgbSpectrum::Illuminant { rgb } => {
-                                    rgb_intensity = rgb;
-                                    rgb_type = "illuminant";
-                                }
-                            }
-                            ui.label(format!("intensity ({})", rgb_type));
-                            update_on_drag_or_lost_focus(
-                                ui.add(
-                                    egui::DragValue::new(&mut rgb_intensity.data.0[0][0])
-                                        .speed(0.1)
-                                        .prefix("r: "),
-                                ),
-                                &mut should_update,
-                            );
-
-                            update_on_drag_or_lost_focus(
-                                ui.add(
-                                    egui::DragValue::new(&mut rgb_intensity.data.0[0][1])
-                                        .speed(0.1)
-                                        .prefix("g: "),
-                                ),
-                                &mut should_update,
-                            );
-
-                            update_on_drag_or_lost_focus(
-                                ui.add(
-                                    egui::DragValue::new(&mut rgb_intensity.data.0[0][2])
-                                        .speed(0.1)
-                                        .prefix("b: "),
-                                ),
-                                &mut should_update,
-                            );
-                        });
+                        ui.label("intensity");
+                        if self.intensity.configurable_ui(ui, ctx, scene_edits) {
+                            should_update = true;
+                        }
                     });
                 });
 

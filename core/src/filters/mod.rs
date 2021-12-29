@@ -67,10 +67,8 @@ mod gui {
 
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
-                let filter_initial_type;
                 match self {
                     RecFilterConfig::Mean(config) => {
-                        filter_initial_type = RecFilterType::Mean;
                         egui::CollapsingHeader::new("Mean Filter")
                             .id_source(config.id())
                             .show(ui, |ui| {
@@ -79,7 +77,6 @@ mod gui {
                             });
                     }
                     RecFilterConfig::Gaussian(config) => {
-                        filter_initial_type = RecFilterType::Gaussian;
                         egui::CollapsingHeader::new("Gaussian Filter")
                             .id_source(config.id())
                             .show(ui, |ui| {
@@ -89,25 +86,23 @@ mod gui {
                     }
                 };
 
-                let mut filter_replace = filter_initial_type.clone();
+                let mut filter_replace = None;
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                     .selected_text("Replace Filter")
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut filter_replace, RecFilterType::Mean, "Mean");
+                        ui.selectable_value(&mut filter_replace, Some(RecFilterType::Mean), "Mean");
                         ui.selectable_value(
                             &mut filter_replace,
-                            RecFilterType::Gaussian,
+                            Some(RecFilterType::Gaussian),
                             "Gaussian",
                         );
                     });
 
-                if filter_replace != filter_initial_type {
-                    *self = match filter_replace {
-                        RecFilterType::Mean => RecFilterConfig::Mean(MeanConfig::default()),
-                        RecFilterType::Gaussian => {
-                            RecFilterConfig::Gaussian(GaussianConfig::default())
-                        }
+                if let Some(filter_type) = filter_replace {
+                    *self = match filter_type {
+                        RecFilterType::Mean => MeanConfig::default().into(),
+                        RecFilterType::Gaussian => GaussianConfig::default().into(),
                     };
                     update_parent = true;
                 }

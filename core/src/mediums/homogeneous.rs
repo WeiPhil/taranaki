@@ -4,14 +4,14 @@ use crate::{
         configparsing::variants::texture_or_reflectance_spectrum,
         ray::Ray,
         records::{ItsRecord, MediumRecord},
-        spectrum::{rgb::RgbSpectrum, Spectrum, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
+        spectrum::{Spectrum, SpectrumType, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
         vector::{Color3f, Point3f},
     },
     gen_struct_config,
     mediums::MediumRef,
     phases::{isotropic::IsotropicConfig, PhaseFunction, PhaseFunctionConfig},
     samplers::{Sampler, SamplerInterface},
-    textures::TextureConfig,
+    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, TextureConfig},
     textures::{Texture, TextureInterface},
 };
 use std::fmt::Debug;
@@ -33,9 +33,9 @@ pub struct Homogeneous {
 
 gen_struct_config!(HomogeneousConfig for Homogeneous, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    mu_a: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::zeros()}),
+    mu_a: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.0), SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    mu_s: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    mu_s: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
     phase_function : PhaseFunctionConfig = PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
 });
 
@@ -143,13 +143,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::{
-            configparsing::{
-                ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-                TnkiConfigId,
-            },
-            Float,
-        },
+        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -163,63 +157,24 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            let mut update_rgb = |rgb: &mut Color3f, ui: &mut egui::Ui| {
-                update_on_drag_or_lost_focus(
-                    ui.add(
-                        egui::DragValue::new(&mut rgb[0])
-                            .speed(0.01)
-                            .clamp_range(Float::EPSILON..=Float::MAX)
-                            .prefix("r: "),
-                    ),
-                    &mut update_parent,
-                );
-
-                update_on_drag_or_lost_focus(
-                    ui.add(
-                        egui::DragValue::new(&mut rgb[1])
-                            .speed(0.01)
-                            .clamp_range(Float::EPSILON..=Float::MAX)
-                            .prefix("g: "),
-                    ),
-                    &mut update_parent,
-                );
-
-                update_on_drag_or_lost_focus(
-                    ui.add(
-                        egui::DragValue::new(&mut rgb[2])
-                            .speed(0.01)
-                            .clamp_range(Float::EPSILON..=Float::MAX)
-                            .prefix("b: "),
-                    ),
-                    &mut update_parent,
-                );
-            };
-
             ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("mu_a (absorption)");
-                    match &mut self.mu_a {
-                        TextureConfig::Constant(config) => match &mut config.value {
-                            RgbSpectrum::Reflectance { rgb } => update_rgb(rgb, ui),
-                            RgbSpectrum::Illuminant { rgb } => update_rgb(rgb, ui),
-                        },
-                        _ => {
-                            ui.label("todo");
+                egui::CollapsingHeader::new("mu_a (absorption)")
+                    .id_source(self.id())
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        if self.mu_a.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
                         }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label("mu_s (scattering)");
-                    match &mut self.mu_s {
-                        TextureConfig::Constant(config) => match &mut config.value {
-                            RgbSpectrum::Reflectance { rgb } => update_rgb(rgb, ui),
-                            RgbSpectrum::Illuminant { rgb } => update_rgb(rgb, ui),
-                        },
-                        _ => {
-                            ui.label("todo");
+                    });
+
+                egui::CollapsingHeader::new("mu_s (scattering)")
+                    .id_source(self.id())
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        if self.mu_s.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
                         }
-                    }
-                });
+                    });
             });
 
             ui.group(|ui| {

@@ -74,20 +74,16 @@ mod gui {
 
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
-                let integrator_initial_type;
                 match self {
                     IntegratorConfig::Sampling(SamplingIntegratorConfig::Normals(_config)) => {
-                        integrator_initial_type = IntegratorType::Normals;
                         ui.label("no parameters");
                     }
                     IntegratorConfig::Sampling(SamplingIntegratorConfig::AmbientOcclusion(
                         _config,
                     )) => {
-                        integrator_initial_type = IntegratorType::AmbientOcclusion;
                         ui.label("no parameters");
                     }
                     IntegratorConfig::Sampling(SamplingIntegratorConfig::Path(config)) => {
-                        integrator_initial_type = IntegratorType::Path;
                         egui::CollapsingHeader::new("Path Tracer")
                             .default_open(true)
                             .id_source(config.id())
@@ -100,7 +96,6 @@ mod gui {
                             });
                     }
                     IntegratorConfig::Sampling(SamplingIntegratorConfig::PathBsdf(config)) => {
-                        integrator_initial_type = IntegratorType::PathBsdf;
                         egui::CollapsingHeader::new("Path Tracer (BSDF Sampling Only)")
                             .default_open(true)
                             .id_source(config.id())
@@ -113,7 +108,6 @@ mod gui {
                             });
                     }
                     IntegratorConfig::Sampling(SamplingIntegratorConfig::PathNee(config)) => {
-                        integrator_initial_type = IntegratorType::PathNee;
                         egui::CollapsingHeader::new("Path Tracer (NEE Sampling Only)")
                             .default_open(true)
                             .id_source(config.id())
@@ -126,7 +120,6 @@ mod gui {
                             });
                     }
                     IntegratorConfig::Sampling(SamplingIntegratorConfig::PathVol(config)) => {
-                        integrator_initial_type = IntegratorType::PathVol;
                         egui::CollapsingHeader::new("Volumetric Path Tracer")
                             .default_open(true)
                             .id_source(config.id())
@@ -139,7 +132,6 @@ mod gui {
                             });
                     }
                     IntegratorConfig::Pssmlt(config) => {
-                        integrator_initial_type = IntegratorType::Pssmlt;
                         egui::CollapsingHeader::new("Primary Sample Space Metropolis")
                             .default_open(true)
                             .id_source(config.id())
@@ -152,7 +144,7 @@ mod gui {
                     }
                 };
 
-                let mut integrator_replace = integrator_initial_type.clone();
+                let mut integrator_replace = None;
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                     .selected_text("Replace Integrator")
@@ -160,66 +152,62 @@ mod gui {
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::Path,
+                            Some(IntegratorType::Path),
                             "Path Tracer",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::PathBsdf,
+                            Some(IntegratorType::PathBsdf),
                             "Path Tracer (BSDF Only)",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::PathNee,
+                            Some(IntegratorType::PathNee),
                             "Path Tracer (NEE Only)",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::PathVol,
+                            Some(IntegratorType::PathVol),
                             "Volumetric Path Tracer",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::AmbientOcclusion,
+                            Some(IntegratorType::AmbientOcclusion),
                             "Ambient Occlusion",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::Normals,
+                            Some(IntegratorType::Normals),
                             "Normals",
                         );
                         ui.selectable_value(
                             &mut integrator_replace,
-                            IntegratorType::Pssmlt,
+                            Some(IntegratorType::Pssmlt),
                             "Primary Sample Space Metropolis",
                         );
                     });
 
-                if integrator_replace != integrator_initial_type {
-                    let new_default_integrator = match integrator_replace {
-                        IntegratorType::Path => IntegratorConfig::Sampling(
-                            SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
-                        ),
-                        IntegratorType::PathBsdf => IntegratorConfig::Sampling(
-                            SamplingIntegratorConfig::PathBsdf(PathBsdfIntegratorConfig::default()),
-                        ),
-                        IntegratorType::PathNee => IntegratorConfig::Sampling(
-                            SamplingIntegratorConfig::PathNee(PathNeeIntegratorConfig::default()),
-                        ),
-                        IntegratorType::PathVol => IntegratorConfig::Sampling(
-                            SamplingIntegratorConfig::PathVol(PathVolIntegratorConfig::default()),
-                        ),
-                        IntegratorType::AmbientOcclusion => {
-                            IntegratorConfig::Sampling(SamplingIntegratorConfig::AmbientOcclusion(
-                                AmbientOcclusionIntegratorConfig::default(),
-                            ))
+                if let Some(integrator_type) = integrator_replace {
+                    let new_default_integrator = match integrator_type {
+                        IntegratorType::Path => {
+                            IntegratorConfig::Sampling(PathIntegratorConfig::default().into())
                         }
-                        IntegratorType::Normals => IntegratorConfig::Sampling(
-                            SamplingIntegratorConfig::Normals(NormalsIntegratorConfig::default()),
-                        ),
-                        IntegratorType::Pssmlt => {
-                            IntegratorConfig::Pssmlt(PssmltIntegratorConfig::default())
+                        IntegratorType::PathBsdf => {
+                            IntegratorConfig::Sampling(PathBsdfIntegratorConfig::default().into())
                         }
+                        IntegratorType::PathNee => {
+                            IntegratorConfig::Sampling(PathNeeIntegratorConfig::default().into())
+                        }
+                        IntegratorType::PathVol => {
+                            IntegratorConfig::Sampling(PathVolIntegratorConfig::default().into())
+                        }
+                        IntegratorType::AmbientOcclusion => IntegratorConfig::Sampling(
+                            AmbientOcclusionIntegratorConfig::default().into(),
+                        ),
+                        IntegratorType::Normals => {
+                            IntegratorConfig::Sampling(NormalsIntegratorConfig::default().into())
+                        }
+                        IntegratorType::Pssmlt => PssmltIntegratorConfig::default().into(),
                     };
                     new_config_tuple = Some(new_default_integrator);
                 }

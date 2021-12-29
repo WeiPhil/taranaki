@@ -1,5 +1,5 @@
 pub mod cie;
-pub mod rgb;
+
 #[cfg(feature = "spectral")]
 pub mod smits;
 pub mod spectralpdf;
@@ -7,26 +7,30 @@ pub mod wavelengths;
 
 pub use crate::base::vector::Zero;
 
+pub use self::spectralpdf::*;
+pub use self::wavelengths::*;
+
+use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
 use crate::base::{color, vector::Color3f, Float};
 use approx::AbsDiffEq;
 use na::*;
+use serde::{Deserialize, Serialize};
 use std::ops::*;
 
-use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
-#[cfg(feature = "spectral")]
-use self::rgb::RgbSpectrumType;
 #[cfg(feature = "spectral")]
 use self::smits::smits_uplift;
-
-pub use self::spectralpdf::{SpectralPdf, SpectralPdfAccumulator};
-pub use self::wavelengths::{
-    SampledWavelengths, Wavelengths, MAX_WAVELENGTH, MIN_WAVELENGTH, WAVELENGTH_RANGE,
-};
 
 pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 4 };
 pub const INV_SPECTRUM_SAMPLES: Float = 1.0 / SPECTRUM_SAMPLES as Float;
 
 pub type Spectrum = GenericSpectrum<SPECTRUM_SAMPLES>;
+
+#[derive(Clone, Debug, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SpectrumType {
+    Reflectance,
+    Illuminant,
+}
 
 /// Implementation of different conversion to and from a spectrum
 #[cfg(feature = "rgb")]
@@ -87,7 +91,7 @@ impl Spectrum {
     pub fn from_xyz(
         xyz: &Color3f,
         wavelengths: &SampledWavelengths,
-        spectrum_type: RgbSpectrumType,
+        spectrum_type: SpectrumType,
     ) -> Self {
         Self::from_xyz_slice(xyz.as_slice(), wavelengths, spectrum_type)
     }
@@ -95,7 +99,7 @@ impl Spectrum {
     pub fn from_xyz_slice(
         xyz: &[Float],
         wavelengths: &SampledWavelengths,
-        spectrum_type: RgbSpectrumType,
+        spectrum_type: SpectrumType,
     ) -> Self {
         Self::from_rgb(&color::xyz_slice_to_rgb(xyz), wavelengths, spectrum_type)
     }
@@ -103,7 +107,7 @@ impl Spectrum {
     pub fn from_rgb(
         rgb: &Color3f,
         wavelengths: &SampledWavelengths,
-        spectrum_type: RgbSpectrumType,
+        spectrum_type: SpectrumType,
     ) -> Self {
         Self::from_rgb_slice(rgb.as_slice(), wavelengths, spectrum_type)
     }
@@ -111,7 +115,7 @@ impl Spectrum {
     pub fn from_rgb_slice(
         rgb: &[Float],
         wavelengths: &SampledWavelengths,
-        spectrum_type: RgbSpectrumType,
+        spectrum_type: SpectrumType,
     ) -> Self {
         smits_uplift(rgb, wavelengths, spectrum_type)
     }

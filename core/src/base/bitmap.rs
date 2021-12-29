@@ -27,9 +27,9 @@ use std::{
 };
 
 #[cfg(feature = "spectral")]
-use super::spectrum::rgb::RgbSpectrumType;
-#[cfg(feature = "spectral")]
 use super::spectrum::SampledWavelengths;
+#[cfg(feature = "spectral")]
+use super::spectrum::SpectrumType;
 
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -276,7 +276,9 @@ impl BitmapStorage {
         {
             BitmapStorage::load_png_gif_jpg_tiff(filename, data_format)?
         } else {
-            panic!("Unsupported image file format {:#?}!", filename.extension());
+            return Err(
+                format!("Unsupported image file format {:#?}!", filename.extension()).into(),
+            );
         };
 
         info!("Successfully loaded bitmap: {:?}", bitmap);
@@ -388,10 +390,10 @@ impl BitmapStorage {
         let rgb_slice = &self.data[offset..(offset + self.element_size)];
         match self.data_format {
             DataFormat::ReflectanceRgb => {
-                Spectrum::from_rgb_slice(rgb_slice, wavelengths, RgbSpectrumType::Reflectance)
+                Spectrum::from_rgb_slice(rgb_slice, wavelengths, SpectrumType::Reflectance)
             }
             DataFormat::IlluminantRgb => {
-                Spectrum::from_rgb_slice(rgb_slice, wavelengths, RgbSpectrumType::Illuminant)
+                Spectrum::from_rgb_slice(rgb_slice, wavelengths, SpectrumType::Illuminant)
             }
             _ => panic!("{:?} is not a spectrum!", self.data_format),
         }

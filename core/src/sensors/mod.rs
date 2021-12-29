@@ -67,10 +67,8 @@ mod gui {
         ) -> bool {
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
-                let sensor_initial_type;
                 match self {
                     SensorConfig::Perspective(config) => {
-                        sensor_initial_type = SensorType::Perspective;
                         egui::CollapsingHeader::new("Perspective Camera")
                             .default_open(true)
                             .id_source(config.id())
@@ -79,7 +77,6 @@ mod gui {
                             });
                     }
                     SensorConfig::Thinlens(config) => {
-                        sensor_initial_type = SensorType::Thinlens;
                         egui::CollapsingHeader::new("Thinlens Camera")
                             .default_open(true)
                             .id_source(config.id())
@@ -88,25 +85,27 @@ mod gui {
                             });
                     }
                 };
-                let mut sensor_replace = sensor_initial_type.clone();
+                let mut sensor_replace = None;
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                     .selected_text("Replace Sensor")
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut sensor_replace,
-                            SensorType::Perspective,
+                            Some(SensorType::Perspective),
                             "Perspective",
                         );
-                        ui.selectable_value(&mut sensor_replace, SensorType::Thinlens, "Thinlens");
+                        ui.selectable_value(
+                            &mut sensor_replace,
+                            Some(SensorType::Thinlens),
+                            "Thinlens",
+                        );
                     });
 
-                if sensor_replace != sensor_initial_type {
-                    let new_default_sensor = match sensor_replace {
-                        SensorType::Perspective => {
-                            SensorConfig::Perspective(PerspectiveConfig::default())
-                        }
-                        SensorType::Thinlens => SensorConfig::Thinlens(ThinlensConfig::default()),
+                if let Some(sensor_type) = sensor_replace {
+                    let new_default_sensor: SensorConfig = match sensor_type {
+                        SensorType::Perspective => PerspectiveConfig::default().into(),
+                        SensorType::Thinlens => ThinlensConfig::default().into(),
                     };
                     let new_default_sensor_clone = new_default_sensor.clone();
                     *self = new_default_sensor;

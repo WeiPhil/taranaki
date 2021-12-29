@@ -37,7 +37,7 @@ pub struct KdTree {
     next_free_node: usize,
     /// List of the shapes added to the BVH, every shape has an associated number of primitives
     shapes: ShapeSlab,
-    /// List of all the keys
+    /// List of the keys associated to the shapes
     shape_keys: Vec<ShapeKey>,
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
@@ -290,21 +290,17 @@ impl KdTree {
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
         for shape_config in &config.shapes {
-            let (shape_key, instance_keys) =
-                SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
-            shape_keys.push(shape_key);
-            for instance_key in instance_keys {
-                shape_keys.push(instance_key);
-            }
+            SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
         }
 
         let mut shape_offsets = vec![0];
 
         // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &shapes {
+        for (shape_key, shape) in &shapes {
             let num_prim_before = *shape_offsets.last().unwrap();
             let num_prim_after = num_prim_before + shape.stored_prim_num();
             shape_offsets.push(num_prim_after);
+            shape_keys.push(shape_key);
         }
 
         KdTree {
@@ -319,7 +315,7 @@ impl KdTree {
         }
     }
 
-    /// Returns the bbox of the queried primitive id or None if non-existent
+    /// Returns the bbox of the queried primitive id
     fn bbox_prim_id(&self, prim_id: KdTreePrimId) -> Bbox3f {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
@@ -580,14 +576,14 @@ impl ShapeAccelInterface for KdTree {
         unsafe { self.shapes.get_unchecked(shape_key) }
     }
 
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
+        unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    }
+
     /// Returns a reference to the shapes
     fn shapes(&self) -> &ShapeSlab {
         &self.shapes
-    }
-
-    /// Returns a mutable reference to the shapes and associated keys
-    fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
-        (&mut self.shapes, &mut self.shape_keys)
     }
 
     /// Returns a mutable reference to the shapes
@@ -595,16 +591,14 @@ impl ShapeAccelInterface for KdTree {
         &mut self.shapes
     }
 
-    /// Removes a shape from the kdtree given its shape key
+    /// Adds a shape to the kdtree (the KdTree needs to be rebuilt)
+    fn add_shape(&mut self, shape: Shape) -> ShapeKey {
+        self.shapes.insert(shape)
+    }
+
+    /// Removes a shape from the kdtree given its shape key (the KdTree needs to be rebuilt)
     fn remove_shape(&mut self, shape_key: ShapeKey) {
         self.shapes.remove(shape_key);
-        self.shape_keys.remove(
-            self.shape_keys
-                .iter()
-                .position(|x| *x == shape_key)
-                .unwrap(),
-        );
-        assert_eq!(self.shapes.len(), self.shape_keys.len());
     }
 
     fn bbox(&self) -> &Bbox3f {
@@ -616,17 +610,19 @@ impl ShapeAccelInterface for KdTree {
     fn rebuild(&mut self) {
         let mut shape_offsets = vec![0];
 
+        self.shape_keys.clear();
         // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &self.shapes {
+        for (shape_key, shape) in &self.shapes {
             let num_prim_before = *shape_offsets.last().unwrap();
             let num_prim_after = num_prim_before + shape.stored_prim_num();
             shape_offsets.push(num_prim_after);
+            self.shape_keys.push(shape_key);
         }
 
         self.shape_offsets = shape_offsets;
         self.nodes = vec![Default::default(); 512];
         self.next_free_node = 0;
-        self.primitive_indices = Vec::new();
+        self.primitive_indices.clear();
         self.bbox = Bbox3f::empty();
 
         self.build();

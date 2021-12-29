@@ -1,35 +1,33 @@
 use std::fmt::Debug;
 
 use crate::{
+    base::{configparsing::Configurable, ray::Ray, spectrum::Spectrum, vector::*},
     base::{
-        configparsing::TnkiConfigId,
+        configparsing::{variants::spectrum_config_or_illuminant_rgb, TnkiConfigId},
         records::{DirectLightRecord, Measure, PositionRecord},
-        spectrum::SpectralPdf,
-    },
-    base::{
-        configparsing::{variants::illuminant_rgb_or_rgb_spectrum_config, Configurable},
-        ray::Ray,
-        spectrum::{rgb::RgbSpectrum, Spectrum},
-        vector::*,
+        spectrum::{SpectralPdf, SpectrumType},
     },
     emitters::EmitterInterface,
     gen_struct_config,
     scene::Scene,
-    textures::{ConstantTexture, TextureInterface},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrum, ConstantSpectrumConfig,
+        TextureInterface,
+    },
 };
 
 #[derive(Clone, Debug)]
 pub struct Point {
     /// The intensity of the point light or equivalently its power / 4Pi
-    intensity: ConstantTexture,
+    intensity: ConstantSpectrum,
     position: Point3f,
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(PointConfig for Point, {
     position: Point3f = Point3f::new(0.0,0.0,0.0),
-    #[serde(deserialize_with="illuminant_rgb_or_rgb_spectrum_config")]
-    intensity : RgbSpectrum = RgbSpectrum::Illuminant { rgb: Color3f::repeat(1.0) },
+    #[serde(deserialize_with="spectrum_config_or_illuminant_rgb")]
+    intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
 impl Point {
@@ -37,7 +35,7 @@ impl Point {
     pub fn new(config: PointConfig) -> Point {
         let config_id = config.id();
         Point {
-            intensity: ConstantTexture::from_rgb_spectrum(config.intensity),
+            intensity: config.intensity.into(),
             position: config.position,
             config_id,
         }
@@ -137,54 +135,20 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut update_parent = false;
+            let mut should_update = false;
             egui::CollapsingHeader::new(format!("Point",))
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let rgb_intensity: &mut Color3f;
-                        let rgb_type;
-                        match &mut self.intensity {
-                            RgbSpectrum::Reflectance { rgb } => {
-                                rgb_intensity = rgb;
-                                rgb_type = "reflectance";
-                            }
-                            RgbSpectrum::Illuminant { rgb } => {
-                                rgb_intensity = rgb;
-                                rgb_type = "illuminant";
-                            }
+                        ui.label("intensity");
+                        if self.intensity.configurable_ui(ui, ctx, scene_edits) {
+                            should_update = true;
                         }
-                        ui.label(format!("intensity ({})", rgb_type));
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut rgb_intensity.data.0[0][0])
-                                    .speed(0.1)
-                                    .prefix("r: "),
-                            ),
-                            &mut update_parent,
-                        );
-
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut rgb_intensity.data.0[0][1])
-                                    .speed(0.1)
-                                    .prefix("g: "),
-                            ),
-                            &mut update_parent,
-                        );
-
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut rgb_intensity.data.0[0][2])
-                                    .speed(0.1)
-                                    .prefix("b: "),
-                            ),
-                            &mut update_parent,
-                        );
                     });
+
                     ui.horizontal(|ui| {
                         ui.label("position");
                         update_on_drag_or_lost_focus(
@@ -193,7 +157,7 @@ mod gui {
                                     .speed(0.1)
                                     .prefix("x: "),
                             ),
-                            &mut update_parent,
+                            &mut should_update,
                         );
 
                         update_on_drag_or_lost_focus(
@@ -202,7 +166,7 @@ mod gui {
                                     .speed(0.1)
                                     .prefix("y: "),
                             ),
-                            &mut update_parent,
+                            &mut should_update,
                         );
 
                         update_on_drag_or_lost_focus(
@@ -211,12 +175,22 @@ mod gui {
                                     .speed(0.1)
                                     .prefix("z: "),
                             ),
-                            &mut update_parent,
+                            &mut should_update,
                         );
                     });
                 });
 
-            update_parent
+            if should_update {
+                let new_config = self.clone();
+                let new_config_id = new_config.id();
+                scene_edits.insert(
+                    new_config_id,
+                    Box::new(move |scene: &mut Scene| {
+                        scene.update_emitter(new_config_id, new_config.into())
+                    }),
+                );
+            }
+            false
         }
     }
 }

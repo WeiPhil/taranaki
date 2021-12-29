@@ -3,6 +3,7 @@ use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
+        bitmap::DataFormat,
         color,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
@@ -46,8 +47,15 @@ gen_struct_config!(BumpMapConfig for BumpMap, {
 
 impl BumpMap {
     /// Create a new constant texture with the given color
-    pub fn new(config: BumpMapConfig) -> BumpMap {
+    pub fn new(mut config: BumpMapConfig) -> BumpMap {
         let config_id = config.id();
+
+        if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {
+            if bitmap_config.format == DataFormat::Auto {
+                bitmap_config.format = DataFormat::Raw3;
+            }
+        }
+
         BumpMap {
             texture: config.texture.into(),
             bsdf: Arc::new(Bsdf::from(*config.bsdf)),
@@ -209,19 +217,66 @@ impl Debug for BumpMap {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
 
     impl ConfigurableUi for BumpMapConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            ui.label("todo");
+            let mut update_parent = false;
 
-            false
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label("epsilon");
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.epsilon)
+                                .clamp_range(0.0..=Float::MAX)
+                                .speed(0.001),
+                        ),
+                        &mut update_parent,
+                    );
+                });
+
+                egui::CollapsingHeader::new("texture")
+                    .id_source(self.id())
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        if self.texture.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.transform.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+                });
+
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tnested bsdf");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    if self.bsdf.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
+                });
+            });
+            update_parent
         }
     }
 }

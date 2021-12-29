@@ -15,7 +15,7 @@ use crate::{
     gen_struct_config,
     samplers::Sampler,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::{CheckerboardTextureConfig, Texture, TextureConfig, TextureInterface},
+    textures::{Texture, TextureConfig, TextureInterface},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::fmt::Debug;
@@ -58,7 +58,7 @@ impl Configurable for NormalMapStrategy {
 gen_struct_config!(NormalMapConfig for NormalMap, {
     #[serde(deserialize_with="from_normal_map_strategy")]
     strategy: NormalMapStrategy = NormalMapStrategy::default(),
-    texture: TextureConfig = TextureConfig::from(CheckerboardTextureConfig::default()),
+    texture: TextureConfig = TextureConfig::from(TextureConfig::default()),
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
     transform: Transform2Config = Transform2Config::default(),
 });
@@ -295,12 +295,44 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            ui.label("todo");
+            let mut update_parent = false;
 
-            false
+            ui.vertical(|ui| {
+                egui::CollapsingHeader::new("texture")
+                    .id_source(self.id())
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        if self.texture.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.transform.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+                });
+
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tnested bsdf");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    if self.bsdf.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
+                });
+            });
+            update_parent
         }
     }
 }

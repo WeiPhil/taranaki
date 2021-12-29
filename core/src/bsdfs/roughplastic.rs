@@ -10,7 +10,7 @@ use crate::{
             MicrofacetDistributionInterface,
         },
         optics::{fresnel, reflect_around},
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
     },
@@ -21,7 +21,7 @@ use crate::{
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::{Texture, TextureConfig, TextureInterface},
+    textures::{ConstantSpectrumConfig, Texture, TextureConfig, TextureInterface},
 };
 use std::fmt::Debug;
 
@@ -51,7 +51,7 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     /// Microfacet distribution model used
     distribution : String = String::from("ggx"),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    albedo: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    albedo:TextureConfig = ConstantSpectrumConfig::default().into(),
 });
 
 impl RoughPlastic {
@@ -227,10 +227,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::{
-            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-            spectrum::rgb::RgbSpectrum,
-        },
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
@@ -239,32 +236,21 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
             ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("albedo");
-                    match &mut self.albedo {
-                        TextureConfig::Constant(config) => match &mut config.value {
-                            RgbSpectrum::Reflectance { rgb } => {
-                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
-                                    update_parent = true;
-                                }
-                            }
-                            RgbSpectrum::Illuminant { rgb } => {
-                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
-                                    update_parent = true;
-                                }
-                            }
-                        },
-                        _ => {
-                            ui.label("todo");
+                egui::CollapsingHeader::new("albedo")
+                    .id_source(self.id())
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        if self.albedo.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
                         }
-                    }
-                });
+                    });
+
                 ui.horizontal(|ui| {
                     ui.label("external IOR");
                     update_on_drag_or_lost_focus(

@@ -143,12 +143,63 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            ui.label("todo");
+            let mut update_parent = false;
 
-            false
+            ui.vertical(|ui| {
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tfront bsdf");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.bsdf.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+                });
+
+                if let Some(back_bsdf) = &mut self.bsdf_back {
+                    ui.add_space(4.0);
+
+                    let mut remove_back_bsdf = false;
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tback bsdf");
+                        ui.add_space(-4.0);
+                        ui.separator();
+                        ui.vertical(|ui| {
+                            if back_bsdf.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
+                        });
+                        if ui
+                            .add(
+                                egui::Button::new("🗑")
+                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                            )
+                            .on_hover_text("Remove the back bsdf")
+                            .clicked()
+                        {
+                            remove_back_bsdf = true;
+                        }
+                    });
+                    if remove_back_bsdf {
+                        self.bsdf_back = None;
+                        update_parent = true;
+                    }
+                } else {
+                    if ui
+                        .button("➕ 🌗")
+                        .on_hover_text("Add a back bsdf")
+                        .clicked()
+                    {
+                        self.bsdf_back = Some(Box::new(BsdfConfig::default()));
+                        update_parent = true;
+                    }
+                }
+            });
+            update_parent
         }
     }
 }

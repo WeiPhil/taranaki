@@ -163,13 +163,11 @@ mod gui {
             let mut new_config_tuple = None;
 
             ui.vertical_centered_justified(|ui| {
-                let bsdf_initial_type;
 
                 macro_rules! bsdf_configurable_ui {
                     ($(($bsdfvariant:ident,$bsdfvariantconfig:ident,$bsdfname:expr)),+) => {
                         match self {
                             $(BsdfConfig::$bsdfvariant(config) => {
-                                bsdf_initial_type = BsdfType::$bsdfvariant;
                                 egui::CollapsingHeader::new($bsdfname)
                                     .default_open(true)
                                     .id_source(config.id())
@@ -182,18 +180,18 @@ mod gui {
                             }),+
                         }
 
-                        let mut bsdf_replace = bsdf_initial_type.clone();
+                        let mut bsdf_replace = None;
 
                         egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                             .selected_text("Replace BSDF")
                             .width(130.0)
                             .show_ui(ui, |ui| {
-                                $(ui.selectable_value(&mut bsdf_replace, BsdfType::$bsdfvariant, $bsdfname);)+
+                                $(ui.selectable_value(&mut bsdf_replace, Some(BsdfType::$bsdfvariant), $bsdfname);)+
                             });
 
-                        if bsdf_replace != bsdf_initial_type {
-                            let new_default_bsdf = match bsdf_replace {
-                                $(BsdfType::$bsdfvariant => BsdfConfig::$bsdfvariant($bsdfvariantconfig::default())),+
+                        if let Some(bsdf_type) = bsdf_replace {
+                            let new_default_bsdf : BsdfConfig = match bsdf_type {
+                                $(BsdfType::$bsdfvariant => $bsdfvariantconfig::default().into()),+
                             };
                             new_config_tuple = Some(new_default_bsdf.clone());
                         }

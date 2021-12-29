@@ -5,12 +5,12 @@ use crate::{
         configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         records::{BsdfLobe, BsdfRecord, Measure},
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
-        vector::*,
+        spectrum::{SpectralPdf, Spectrum, Zero},
         warp, INV_PI,
     },
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
+    textures::ConstantSpectrumConfig,
 };
 use crate::{
     gen_struct_config,
@@ -31,7 +31,7 @@ pub struct Diffuse {
 
 gen_struct_config!(DiffuseConfig for Diffuse, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    albedo: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)})
+    albedo: TextureConfig = ConstantSpectrumConfig::default().into(),
 });
 
 impl Diffuse {
@@ -113,43 +113,27 @@ impl BsdfInterface for Diffuse {
 mod gui {
 
     use super::*;
-    use crate::{
-        base::{configparsing::ui::ConfigurableUi, spectrum::rgb::RgbSpectrum},
-        scene::SceneEdit,
-    };
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
     use std::collections::HashMap;
 
     impl ConfigurableUi for DiffuseConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
-            ui.vertical(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("albedo");
-                    match &mut self.albedo {
-                        TextureConfig::Constant(config) => match &mut config.value {
-                            RgbSpectrum::Reflectance { rgb } => {
-                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
-                                    update_parent = true;
-                                }
-                            }
-                            RgbSpectrum::Illuminant { rgb } => {
-                                if ui.color_edit_button_rgb(&mut rgb.data.0[0]).changed() {
-                                    update_parent = true;
-                                }
-                            }
-                        },
-                        _ => {
-                            ui.label("todo");
-                        }
+            egui::CollapsingHeader::new("albedo")
+                .id_source(self.id())
+                .default_open(true)
+                .show(ui, |ui| {
+                    if self.albedo.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
                     }
                 });
-            });
+
             update_parent
         }
     }

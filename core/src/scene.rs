@@ -109,7 +109,6 @@ impl Scene {
         let sampler = config.sampler.into();
 
         let mut emitters = EmitterSlab::new();
-        let mut emitter_keys = Vec::new();
 
         // TODO : can we avoid the clone here?
         let shape_configs = match &config.accel {
@@ -120,27 +119,23 @@ impl Scene {
 
         let mut accel: ShapeAccel = config.accel.into();
 
-        let (shape_slab, _) = accel.shapes_and_keys_mut();
+        // Parse and add all emitters (which are not associated with a shape)
+        for emitter_config in config.emitter {
+            emitters.insert(emitter_config.into());
+        }
+        let mut lighthierarchy = LightHierarchy::new(emitters);
 
         for shape_config in shape_configs {
-            for (shape_key, shape) in &mut *shape_slab {
+            for (shape_key, shape) in accel.shapes_mut() {
                 if shape.config_id() == shape_config.id() {
                     if let Some(emitter_key) =
-                        SceneParser::extract_emitter(&shape_config, shape_key, &mut emitters)
+                        SceneParser::extract_emitter(&shape_config, shape_key, &mut lighthierarchy)
                     {
                         shape.set_emitter(Some(emitter_key));
-                        emitter_keys.push(emitter_key);
                     }
                 }
             }
         }
-
-        // Parse and add all emitters (which are not associated with a shape)
-        for emitter_config in config.emitter {
-            emitter_keys.push(emitters.insert(emitter_config.into()));
-        }
-
-        let lighthierarchy = LightHierarchy::new(emitters, emitter_keys);
 
         let mut scene = Scene {
             name: config.name,
@@ -166,26 +161,16 @@ impl Scene {
         is_root: bool,
     ) -> Option<ShapeConfig> {
         if accel.config_id() == accel_config_id {
-            let (emitters, emitter_keys) = lighthierarchy.emitters_and_keys_mut();
-
-            let (shapes, shape_keys) = accel.shapes_and_keys_mut();
-
-            let (shape_key, instance_keys) =
-                SceneParser::extract_shape_and_instances(&shape_config, shapes);
-
-            shape_keys.push(shape_key);
-            for instance_key in instance_keys {
-                shape_keys.push(instance_key);
-            }
+            let shape_key =
+                SceneParser::extract_shape_and_instances(&shape_config, accel.shapes_mut());
 
             if let Some(emitter_key) =
-                SceneParser::extract_emitter(&shape_config, shape_key, emitters)
+                SceneParser::extract_emitter(&shape_config, shape_key, lighthierarchy)
             {
                 if !is_root {
                     error!("Emitters can only be added to the root acceleration data-structure!");
                 } else {
-                    shapes[shape_key].set_emitter(Some(emitter_key));
-                    emitter_keys.push(emitter_key);
+                    accel.shape_mut(shape_key).set_emitter(Some(emitter_key));
                 }
             }
 
@@ -623,21 +608,25 @@ impl Scene {
             }
         }
         if let Some(key) = shape_key {
+            if remove_instances {
+                let instance_keys = accel
+                    .shapes()
+                    .iter()
+                    .filter(|(_, shape)| {
+                        if let Shape::Instance(instance) = shape {
+                            instance.shape() == key
+                        } else {
+                            false
+                        }
+                    })
+                    .map(|(instance_key, _)| instance_key)
+                    .collect::<Vec<_>>();
+                for instance_key in instance_keys {
+                    accel.remove_shape(instance_key);
+                }
+            }
             accel.remove_shape(key);
 
-            if remove_instances {
-                let (shape_slab, shape_keys) = accel.shapes_and_keys_mut();
-                shape_slab.retain(|slab_key, shape| {
-                    if let Shape::Instance(instance) = shape {
-                        if instance.shape() == key {
-                            shape_keys
-                                .remove(shape_keys.iter().position(|x| *x == slab_key).unwrap());
-                            return false;
-                        }
-                    }
-                    true
-                });
-            }
             true
         } else {
             false

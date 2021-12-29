@@ -65,11 +65,12 @@ impl ShapeAccelInterface for Bvh {
         todo!()
     }
 
-    fn shapes(&self) -> &ShapeSlab {
+    /// Returns a mutable reference to a shape from a key without any check (unsafe)
+    fn shape_mut(&mut self, _shape_key: ShapeKey) -> &mut Shape {
         todo!()
     }
 
-    fn shapes_and_keys_mut(&mut self) -> (&mut ShapeSlab, &mut Vec<ShapeKey>) {
+    fn shapes(&self) -> &ShapeSlab {
         todo!()
     }
 
@@ -78,6 +79,11 @@ impl ShapeAccelInterface for Bvh {
     }
 
     fn remove_shape(&mut self, _shape_key: ShapeKey) {
+        todo!()
+    }
+
+    /// Adds a shape to the acceleration data-structure
+    fn add_shape(&mut self, _shape: Shape) -> ShapeKey {
         todo!()
     }
 

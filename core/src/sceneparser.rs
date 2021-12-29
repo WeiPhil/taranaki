@@ -4,7 +4,7 @@ use crate::{
     accel::{ShapeKey, ShapeSlab},
     base::filemanager::{FileManager, FileManagerError},
     emitters::EmitterConfig,
-    lighthierarchy::{EmitterKey, EmitterSlab},
+    lighthierarchy::{EmitterKey, LightHierarchy},
     scene::{MultiSceneConfig, Scene, SceneConfig},
     shapes::Shape,
     shapes::ShapeConfig,
@@ -115,7 +115,7 @@ impl SceneParser {
     pub fn extract_emitter(
         shape_config: &ShapeConfig,
         shape_key: ShapeKey,
-        emitters: &mut EmitterSlab,
+        lighthierarchy: &mut LightHierarchy,
     ) -> Option<EmitterKey> {
         macro_rules! parse_shapes {
             ($($shapevariant:ident),+) => {
@@ -132,7 +132,7 @@ impl SceneParser {
                                 }
                                 _ => panic!("Only area or collimated emitters can be associated to shapes"),
                             };
-                            return Some(emitters.insert(extracted_emitter_config.into()));
+                            return Some(lighthierarchy.add_emitter(extracted_emitter_config.into()));
                         };
                     }),+
                     _ => {}
@@ -148,8 +148,7 @@ impl SceneParser {
     pub fn extract_shape_and_instances(
         shape_config: &ShapeConfig,
         shapes: &mut ShapeSlab,
-    ) -> (ShapeKey, Vec<ShapeKey>) {
-        let mut instance_keys = Vec::new();
+    ) -> ShapeKey {
         let shape_key = shapes.insert(shape_config.clone().into());
 
         match shape_config {
@@ -158,15 +157,13 @@ impl SceneParser {
                     for inst_conf in configs {
                         let mut instance_config = inst_conf.clone();
                         instance_config.shape = shape_key;
-                        let instance = Shape::Instance(instance_config.into());
-                        let instance_key = shapes.insert(instance);
-                        instance_keys.push(instance_key);
+                        shapes.insert(Shape::Instance(instance_config.into()));
                     }
                 }
             }
             _ => {}
         }
 
-        (shape_key, instance_keys)
+        shape_key
     }
 }

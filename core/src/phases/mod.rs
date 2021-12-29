@@ -80,8 +80,6 @@ mod gui {
         ) -> bool {
             let mut changed_phase = false;
 
-            let mut phase_initial_type = PhaseFunctionType::Isotropic;
-
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
                 match self {
@@ -89,7 +87,6 @@ mod gui {
                         egui::CollapsingHeader::new("Isotropic Phase Function")
                             .id_source(config.id())
                             .show(ui, |ui| {
-                                phase_initial_type = PhaseFunctionType::Isotropic;
                                 if config.configurable_ui(ui, ctx, scene_edits) {
                                     changed_phase = true;
                                 }
@@ -99,7 +96,6 @@ mod gui {
                         egui::CollapsingHeader::new("Henyey Greenstein Phase Function")
                             .id_source(config.id())
                             .show(ui, |ui| {
-                                phase_initial_type = PhaseFunctionType::HenyeyGreenstein;
                                 if config.configurable_ui(ui, ctx, scene_edits) {
                                     changed_phase = true;
                                 }
@@ -108,7 +104,7 @@ mod gui {
                 };
             });
 
-            let mut phase_replace = phase_initial_type;
+            let mut phase_replace = None;
 
             ui.add_space(4.0);
             egui::ComboBox::from_id_source(format!("combobox_phase_function_{:?}", self.id()))
@@ -116,24 +112,20 @@ mod gui {
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut phase_replace,
-                        PhaseFunctionType::Isotropic,
+                        Some(PhaseFunctionType::Isotropic),
                         "Isotropic",
                     );
                     ui.selectable_value(
                         &mut phase_replace,
-                        PhaseFunctionType::HenyeyGreenstein,
+                        Some(PhaseFunctionType::HenyeyGreenstein),
                         "Henyey Greenstein",
                     );
                 });
 
-            let new_config_tuple = if phase_replace != phase_initial_type {
-                let new_default_phase = match phase_replace {
-                    PhaseFunctionType::Isotropic => {
-                        PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
-                    }
-                    PhaseFunctionType::HenyeyGreenstein => {
-                        PhaseFunctionConfig::HenyeyGreenstein(HenyeyGreensteinConfig::default())
-                    }
+            let new_config_tuple = if let Some(phase_type) = phase_replace {
+                let new_default_phase = match phase_type {
+                    PhaseFunctionType::Isotropic => IsotropicConfig::default().into(),
+                    PhaseFunctionType::HenyeyGreenstein => HenyeyGreensteinConfig::default().into(),
                 };
                 Some(new_default_phase)
             } else if changed_phase {

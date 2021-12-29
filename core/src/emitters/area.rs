@@ -7,7 +7,7 @@ use crate::{
         bitmap::DataFormat,
         configparsing::TnkiConfigId,
         ray::Ray,
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
     },
     base::{
@@ -18,9 +18,9 @@ use crate::{
     gen_struct_config,
     scene::Scene,
     shapes::{Shape, ShapeInterface},
-    textures::Texture,
     textures::TextureConfig,
     textures::TextureInterface,
+    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture},
 };
 
 #[derive(Clone)]
@@ -34,7 +34,7 @@ gen_struct_config!(AreaConfig for Area, {
     #[serde(skip)]
     shape: ShapeKey = std::usize::MAX,
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
-    radiance: TextureConfig = TextureConfig::from(RgbSpectrum::Illuminant{ rgb : Color3f::repeat(1.0)}),
+    radiance: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
 impl Area {
@@ -171,60 +171,27 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-        scene::SceneEdit,
-    };
+    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
 
     impl ConfigurableUi for AreaConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
+            ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
             egui::CollapsingHeader::new(format!("Area",))
                 .id_source(self.id)
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| match &mut self.radiance {
-                        TextureConfig::Constant(config) => {
-                            let (rgb_radiance, rgb_type) = match &mut config.value {
-                                RgbSpectrum::Reflectance { rgb } => (rgb, "reflectance"),
-                                RgbSpectrum::Illuminant { rgb } => (rgb, "illuminant"),
-                            };
-                            ui.label(format!("radiance ({})", rgb_type));
-                            update_on_drag_or_lost_focus(
-                                ui.add(
-                                    egui::DragValue::new(&mut rgb_radiance.data.0[0][0])
-                                        .speed(0.1)
-                                        .prefix("r: "),
-                                ),
-                                &mut should_update,
-                            );
-
-                            update_on_drag_or_lost_focus(
-                                ui.add(
-                                    egui::DragValue::new(&mut rgb_radiance.data.0[0][1])
-                                        .speed(0.1)
-                                        .prefix("g: "),
-                                ),
-                                &mut should_update,
-                            );
-
-                            update_on_drag_or_lost_focus(
-                                ui.add(
-                                    egui::DragValue::new(&mut rgb_radiance.data.0[0][2])
-                                        .speed(0.1)
-                                        .prefix("b: "),
-                                ),
-                                &mut should_update,
-                            );
-                        }
-                        _ => {
-                            ui.label("todo");
-                        }
-                    });
+                    egui::CollapsingHeader::new("radiance")
+                        .id_source(self.id())
+                        .default_open(true)
+                        .show(ui, |ui| {
+                            if self.radiance.configurable_ui(ui, ctx, scene_edits) {
+                                should_update = true;
+                            }
+                        });
                 });
 
             if should_update {

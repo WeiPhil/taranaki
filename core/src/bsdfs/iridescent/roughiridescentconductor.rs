@@ -10,7 +10,7 @@ use crate::{
         microfacet::MicrofacetDistributionInterface,
         microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
         optics::{reflect_around, thin_film_conductor_reflectance},
-        spectrum::{rgb::RgbSpectrum, SpectralPdf, Spectrum, Zero},
+        spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
         Float,
     },
@@ -18,7 +18,10 @@ use crate::{
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::{Texture, TextureConfig, TextureInterface},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture, TextureConfig,
+        TextureInterface,
+    },
 };
 
 #[cfg(feature = "rgb")]
@@ -51,9 +54,9 @@ gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, 
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    eta_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(1.0)}),
+    eta_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
-    kappa_base: TextureConfig = TextureConfig::from(RgbSpectrum::Reflectance{ rgb : Color3f::repeat(0.5)}),
+    kappa_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.5),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
 });
 
 impl RoughIridescentConductor {
@@ -255,8 +258,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::{
+            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            spectrum::SpectrumType,
+        },
         scene::SceneEdit,
+        textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig},
     };
     use std::collections::HashMap;
 
@@ -319,32 +326,27 @@ mod gui {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("eta base(constant spectrum)");
-                use crate::textures::constant::ConstantConfig;
                 let eta_base_const = &mut match &mut self.eta_base {
-                    TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                        RgbSpectrum::Reflectance { rgb } => rgb[0],
-                        RgbSpectrum::Illuminant { rgb } => rgb[0],
-                    },
+                    TextureConfig::ConstantSpectrum(config) => config.rgb[0],
                     TextureConfig::Checkerboard(_) => 0.0,
                     TextureConfig::Bitmap(_) => 0.0,
                 };
-
                 update_on_drag_or_lost_focus(
                     ui.add(egui::DragValue::new(eta_base_const).speed(0.1)),
                     &mut update_parent,
                 );
-                self.eta_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                    rgb: Color3f::repeat(*eta_base_const),
-                })
+
+                self.eta_base = ConstantSpectrumConfig::new(
+                    Color3f::repeat(*eta_base_const),
+                    SpectrumType::Reflectance,
+                    SpectrumDisplayMode::Raw,
+                )
+                .into()
             });
             ui.horizontal(|ui| {
                 ui.label("kappa base(constant spectrum)");
-                use crate::textures::constant::ConstantConfig;
                 let kappa_base_const = &mut match &mut self.kappa_base {
-                    TextureConfig::Constant(ConstantConfig { value, .. }) => match value {
-                        RgbSpectrum::Reflectance { rgb } => rgb[0],
-                        RgbSpectrum::Illuminant { rgb } => rgb[0],
-                    },
+                    TextureConfig::ConstantSpectrum(config) => config.rgb[0],
                     TextureConfig::Checkerboard(_) => 0.0,
                     TextureConfig::Bitmap(_) => 0.0,
                 };
@@ -353,9 +355,12 @@ mod gui {
                     &mut update_parent,
                 );
 
-                self.kappa_base = TextureConfig::from(RgbSpectrum::Reflectance {
-                    rgb: Color3f::repeat(*kappa_base_const),
-                })
+                self.kappa_base = ConstantSpectrumConfig::new(
+                    Color3f::repeat(*kappa_base_const),
+                    SpectrumType::Reflectance,
+                    SpectrumDisplayMode::Raw,
+                )
+                .into()
             });
             update_parent
         }

@@ -40,7 +40,11 @@ impl Bitmap {
         let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
             Ok(bitmap) => bitmap,
             Err(error) => {
-                error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
+                if config.filename == PathBuf::new() {
+                    warn!("No filename specified, using a constant unit bitmap instead");
+                } else {
+                    error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
+                }
                 let mut bitmap = BitmapStorage::from_float3(
                     vec![Vector3f::zeros()],
                     Vector2s::new(1, 1),
@@ -175,5 +179,81 @@ impl Debug for Bitmap {
             .field("mean", &self.mean)
             .field("rescale", &self.rescale)
             .finish()
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::{
+            configparsing::{
+                ui::{
+                    browse_bitmap_file, configure_filename, update_on_drag_or_lost_focus,
+                    ConfigurableUi,
+                },
+                TnkiConfigId,
+            },
+            filemanager::FileManager,
+        },
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for BitmapConfig {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            ui.vertical(|ui| {
+                ui.label("filename");
+
+                if let Some(new_filename) =
+                    configure_filename(ui, &mut self.filename, &browse_bitmap_file)
+                {
+                    self.filename = new_filename;
+                    update_parent = true;
+                }
+                if !FileManager::exists(&self.filename) {
+                    ui.indent(format!("filename_env_{:?}", self.id), |ui| {
+                        ui.colored_label(
+                            egui::Color32::from_rgb(200, 100, 100),
+                            "File does not exist",
+                        );
+                    });
+                }
+
+                ui.horizontal(|ui| {
+                    ui.label("rescale");
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.rescale)
+                                .speed(0.01)
+                                .clamp_range(0.0..=Float::MAX)
+                                .prefix("x: "),
+                        ),
+                        &mut update_parent,
+                    );
+                });
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.transform.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+                });
+            });
+
+            update_parent
+        }
     }
 }
