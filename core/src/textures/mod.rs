@@ -47,9 +47,10 @@ pub trait TextureInterface {
     #[cfg(feature = "spectral")]
     fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum;
 
-    /// Evaluates the raw underlying data as a vector of three floats at a the given texture coordinate
+    /// Evaluates the raw underlying data as a vector of three floats at the given texture coordinate
     /// ( This is usefull when using normal maps or bump maps for example)
     fn eval_float3(&self, uv: &Point2f) -> Vector3f;
+
     /// Returns the mean value of the texture assuming elements of the texture to be vector of three floats
     /// TODO: Remove when the roughplastic doesn't need this anymore
     fn mean_float3(&self) -> Vector3f;

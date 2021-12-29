@@ -9,13 +9,12 @@ use crate::{
         optics::reflect_around,
         records::ItsRecord,
         spectrum::{SpectralPdf, Spectrum, Zero},
-        transform::{Transform2, Transform2Config},
         vector::*,
     },
     gen_struct_config,
     samplers::Sampler,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::{Texture, TextureConfig, TextureInterface},
+    textures::{BitmapTexture, BitmapTextureConfig, TextureInterface},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::fmt::Debug;
@@ -24,10 +23,8 @@ use std::fmt::Debug;
 /// the use of more complex geometry.
 #[derive(Clone)]
 pub struct NormalMap {
-    /// The underlying texture used for displacement
-    texture: Texture,
-    /// An optional transform to apply to the uv coordinates
-    transform: Transform2,
+    /// The bitmap texture used for displacement
+    bitmap: BitmapTexture,
     /// The nested bsdf that will be evaluated
     bsdf: Box<Bsdf>,
     /// Strategy used when handling the normal mapping
@@ -58,9 +55,8 @@ impl Configurable for NormalMapStrategy {
 gen_struct_config!(NormalMapConfig for NormalMap, {
     #[serde(deserialize_with="from_normal_map_strategy")]
     strategy: NormalMapStrategy = NormalMapStrategy::default(),
-    texture: TextureConfig = TextureConfig::from(TextureConfig::default()),
+    bitmap: BitmapTextureConfig = BitmapTextureConfig::default(),
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
-    transform: Transform2Config = Transform2Config::default(),
 });
 
 impl NormalMap {
@@ -68,12 +64,10 @@ impl NormalMap {
     pub fn new(mut config: NormalMapConfig) -> NormalMap {
         let config_id = config.id();
         let bsdf = Box::new(Bsdf::from(*config.bsdf));
-        // Normal maps are usually authored in linear space, change the source to be
-        // assumed linear if the user didn't specified a specific source
-        if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {
-            if bitmap_config.format == DataFormat::Auto {
-                bitmap_config.format = DataFormat::Raw3;
-            }
+        // Normal maps are usually authored in linear space, we assume the source
+        // is linear if the user didn't specified a specific format
+        if config.bitmap.format == DataFormat::Auto {
+            config.bitmap.format = DataFormat::Raw3;
         }
         let mut strategy = config.strategy;
         // If the user hasn't requested a specific strategy choose
@@ -87,9 +81,8 @@ impl NormalMap {
         }
 
         NormalMap {
-            texture: config.texture.into(),
+            bitmap: config.bitmap.into(),
             bsdf,
-            transform: config.transform.into(),
             strategy,
             config_id,
         }
@@ -99,7 +92,7 @@ impl NormalMap {
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {
         // Evaluate the texture to get the normal (assuming local coordinates) and rescale it to be between -1 and 1
-        let mut n = 2.0 * self.texture.eval_float3(&its.uv) - Vector3f::repeat(1.0);
+        let mut n = 2.0 * self.bitmap.eval_float3(&its.uv) - Vector3f::repeat(1.0);
 
         if let NormalMapStrategy::Flip = self.strategy {
             if its.wi.dot(&n) <= 0.0 {
@@ -116,6 +109,11 @@ impl NormalMap {
         }
 
         Frame::from_n_dpdu(its.to_world(&n).normalize(), its.dpdu)
+    }
+
+    /// Returns a reference to the nested bsdf
+    pub fn bsdf_nested(&self) -> &Bsdf {
+        &self.bsdf
     }
 }
 
@@ -256,11 +254,10 @@ impl Debug for NormalMap {
         write!(
             fmt,
             "NormalMap [
-            bsdf : {:?},
-            transform : {:?}
-            texture : {:?}
+            bsdf : {:?}, 
+            bitmap : {:?}
         ]",
-            self.bsdf, self.transform, self.texture
+            self.bsdf, self.bitmap
         )
     }
 }
@@ -301,26 +298,14 @@ mod gui {
             let mut update_parent = false;
 
             ui.vertical(|ui| {
-                egui::CollapsingHeader::new("texture")
+                egui::CollapsingHeader::new("bitmap")
                     .id_source(self.id())
                     .default_open(true)
                     .show(ui, |ui| {
-                        if self.texture.configurable_ui(ui, ctx, scene_edits) {
+                        if self.bitmap.configurable_ui(ui, ctx, scene_edits) {
                             update_parent = true;
                         }
                     });
-
-                ui.add_space(4.0);
-                ui.group(|ui| {
-                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
-                    ui.add_space(-4.0);
-                    ui.separator();
-                    ui.vertical(|ui| {
-                        if self.transform.configurable_ui(ui, ctx, scene_edits) {
-                            update_parent = true;
-                        }
-                    });
-                });
 
                 ui.add_space(4.0);
                 ui.group(|ui| {

@@ -46,11 +46,13 @@ impl Bitmap {
                     error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
                 }
                 let mut bitmap = BitmapStorage::from_float3(
-                    vec![Vector3f::zeros()],
+                    vec![Vector3f::repeat(1.0)],
                     Vector2s::new(1, 1),
-                    DataFormat::Raw3,
+                    DataFormat::Rgb,
                 );
-                bitmap.convert_into(config.format);
+                if config.format != DataFormat::Auto {
+                    bitmap.convert_into(config.format);
+                }
                 return Bitmap {
                     bitmap,
                     transform: config.transform.into(),

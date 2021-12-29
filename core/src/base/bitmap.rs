@@ -188,7 +188,7 @@ impl BitmapStorage {
         if data_format == DataFormat::Auto {
             panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
         }
-        debug_assert!([
+        assert!([
             DataFormat::SRgb,
             DataFormat::Rgb,
             DataFormat::Xyz,
@@ -199,8 +199,8 @@ impl BitmapStorage {
         BitmapStorage {
             data: data.iter().flatten().cloned().collect(),
             resolution,
-            data_format: DataFormat::Rgb,
-            element_size: DataFormat::Rgb.element_size(),
+            data_format,
+            element_size: data_format.element_size(),
         }
     }
 
@@ -214,7 +214,7 @@ impl BitmapStorage {
         if data_format == DataFormat::Auto {
             panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
         }
-        debug_assert!([
+        assert!([
             DataFormat::SRgba,
             DataFormat::Rgba,
             DataFormat::Xyza,
@@ -225,8 +225,8 @@ impl BitmapStorage {
         BitmapStorage {
             data: data.iter().flatten().cloned().collect(),
             resolution,
-            data_format: DataFormat::Rgba,
-            element_size: DataFormat::Rgba.element_size(),
+            data_format,
+            element_size: data_format.element_size(),
         }
     }
 
@@ -409,7 +409,7 @@ impl BitmapStorage {
         .contains(&self.data_format));
 
         match data_format {
-            DataFormat::ReflectanceRgb | DataFormat::IlluminantRgb => (),
+            DataFormat::ReflectanceRgb | DataFormat::IlluminantRgb | DataFormat::Raw3 => (),
             DataFormat::SRgba => {
                 self.data = self
                     .data
@@ -451,7 +451,7 @@ impl BitmapStorage {
 
     fn convert_into_rgb(&mut self) {
         match self.data_format {
-            DataFormat::ReflectanceRgb | DataFormat::IlluminantRgb => {
+            DataFormat::ReflectanceRgb | DataFormat::IlluminantRgb | DataFormat::Raw3 => {
                 self.data_format = DataFormat::Rgb;
             }
             DataFormat::SRgba => {
@@ -501,7 +501,7 @@ impl BitmapStorage {
 
     /// Converts the current data to the specified format if the source and target format
     /// have the same element size. For Spectrum data, the conversion will first convert to rgb
-    //  values and then in the desired format if possible it has 3 channels as well.
+    //  values and then in the desired format if possible.
     /// The conversion into Spectrum data is only possible in RGB mode, in spectral mode,
     /// an adequate spectral uplifting method needs to be used in place.   
     pub fn convert_into(&mut self, data_format: DataFormat) {

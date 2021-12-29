@@ -8,7 +8,7 @@ use crate::{
         configparsing::{variants::default_accel_or_shape_vec, Configurable},
         ray::Ray,
     },
-    bsdfs::{BsdfConfig, BsdfInterface},
+    bsdfs::{Bsdf, BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
     integrators::{Integrator, IntegratorConfig},
     lighthierarchy::{EmitterKey, EmitterSlab, LightHierarchy},
@@ -309,6 +309,26 @@ impl Scene {
         }
     }
 
+    fn nested_bsdf_needs_replace(bsdf: &Bsdf, config_id: TnkiConfigId) -> bool {
+        if bsdf.config_id() == config_id {
+            return true;
+        } else {
+            match bsdf {
+                Bsdf::BumpMap(bsdf) => {
+                    Scene::nested_bsdf_needs_replace(bsdf.bsdf_nested(), config_id)
+                }
+                Bsdf::NormalMap(bsdf) => {
+                    Scene::nested_bsdf_needs_replace(bsdf.bsdf_nested(), config_id)
+                }
+                Bsdf::DoubleSided(bsdf) => {
+                    Scene::nested_bsdf_needs_replace(bsdf.bsdf_front(), config_id)
+                        || Scene::nested_bsdf_needs_replace(bsdf.bsdf_back(), config_id)
+                }
+                _ => false,
+            }
+        }
+    }
+
     fn replace_bsdf_in_accel(
         accel: &mut ShapeAccel,
         prev_config_id: TnkiConfigId,
@@ -328,8 +348,10 @@ impl Scene {
                     }
                 }
                 shape => {
-                    let bsdf = shape.bsdf();
-                    if bsdf.config_id() == prev_config_id {
+                    // Check nested bsdfs for double sided, normal map and bumpmap
+                    let replace_bsdf =
+                        Scene::nested_bsdf_needs_replace(shape.bsdf(), prev_config_id);
+                    if replace_bsdf {
                         *shape.bsdf_mut() = new_config.into();
                         return None;
                     }

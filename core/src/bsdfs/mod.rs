@@ -162,6 +162,8 @@ mod gui {
         ) -> bool {
             let mut new_config_tuple = None;
 
+            let mut bsdf_updated = false;
+
             ui.vertical_centered_justified(|ui| {
 
                 macro_rules! bsdf_configurable_ui {
@@ -173,8 +175,7 @@ mod gui {
                                     .id_source(config.id())
                                     .show(ui, |ui| {
                                         if config.configurable_ui(ui, ctx, scene_edits) {
-                                            new_config_tuple =
-                                                Some(BsdfConfig::$bsdfvariant(config.clone()));
+                                            bsdf_updated = true;
                                         }
                                     });
                             }),+
@@ -193,7 +194,7 @@ mod gui {
                             let new_default_bsdf : BsdfConfig = match bsdf_type {
                                 $(BsdfType::$bsdfvariant => $bsdfvariantconfig::default().into()),+
                             };
-                            new_config_tuple = Some(new_default_bsdf.clone());
+                            new_config_tuple = Some(new_default_bsdf);
                         }
                     }
                 }
@@ -224,12 +225,22 @@ mod gui {
             if let Some(new_config) = new_config_tuple {
                 let prev_config_id = self.id();
                 let new_config_clone = new_config.clone();
-                // Only apply changes to the config if there is no other scene edit to process
                 *self = new_config;
+
                 scene_edits.insert(
                     new_config_clone.id(),
                     Box::new(move |scene: &mut Scene| {
                         scene.replace_bsdf(prev_config_id, new_config_clone)
+                    }),
+                );
+            } else if bsdf_updated {
+                let bsdf_config_id = self.id();
+                let updated_config_clone = self.clone();
+
+                scene_edits.insert(
+                    bsdf_config_id,
+                    Box::new(move |scene: &mut Scene| {
+                        scene.replace_bsdf(bsdf_config_id, updated_config_clone)
                     }),
                 );
             }

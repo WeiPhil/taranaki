@@ -54,6 +54,16 @@ impl DoubleSided {
             config_id,
         }
     }
+
+    /// Returns a reference to the nested front bsdf
+    pub fn bsdf_front(&self) -> &Bsdf {
+        &self.bsdf
+    }
+
+    /// Returns a reference to the nested back bsdf
+    pub fn bsdf_back(&self) -> &Bsdf {
+        &self.bsdf_back
+    }
 }
 
 impl BsdfInterface for DoubleSided {

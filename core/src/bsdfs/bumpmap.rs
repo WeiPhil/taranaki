@@ -3,20 +3,18 @@ use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        bitmap::DataFormat,
         color,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         records::ItsRecord,
         spectrum::{SpectralPdf, Spectrum, Zero},
-        transform::{Transform2, Transform2Config},
         vector::*,
         Float,
     },
     gen_struct_config,
     samplers::Sampler,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::{CheckerboardTextureConfig, Texture, TextureConfig, TextureInterface},
+    textures::{BitmapTexture, BitmapTextureConfig, TextureInterface},
 };
 use std::{fmt::Debug, sync::Arc};
 
@@ -25,9 +23,7 @@ use std::{fmt::Debug, sync::Arc};
 #[derive(Clone)]
 pub struct BumpMap {
     /// The underlying texture used for displacement
-    texture: Texture,
-    /// An optional transform to apply to the uv coordinates
-    transform: Transform2,
+    bitmap: BitmapTexture,
     /// The nested bsdf that will be evaluated
     bsdf: Arc<Bsdf>,
     /// The displacement delta used TODO: use screen-space displacement and filtering
@@ -40,26 +36,18 @@ pub struct BumpMap {
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
     epsilon : Float = 0.001,
-    texture: TextureConfig = TextureConfig::from(CheckerboardTextureConfig::default()),
+    bitmap: BitmapTextureConfig = BitmapTextureConfig::default(),
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
-    transform: Transform2Config = Transform2Config::default(),
 });
 
 impl BumpMap {
-    /// Create a new constant texture with the given color
-    pub fn new(mut config: BumpMapConfig) -> BumpMap {
+    /// Create a new bumpmap from the given configuration
+    pub fn new(config: BumpMapConfig) -> BumpMap {
         let config_id = config.id();
 
-        if let TextureConfig::Bitmap(bitmap_config) = &mut config.texture {
-            if bitmap_config.format == DataFormat::Auto {
-                bitmap_config.format = DataFormat::Raw3;
-            }
-        }
-
         BumpMap {
-            texture: config.texture.into(),
+            bitmap: config.bitmap.into(),
             bsdf: Arc::new(Bsdf::from(*config.bsdf)),
-            transform: config.transform.into(),
             epsilon: config.epsilon,
             inv_epsilon: 1.0 / config.epsilon,
             config_id,
@@ -69,13 +57,13 @@ impl BumpMap {
     /// Computes the new displaced frame that will be used for the underlying bsdf
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {
-        // Evaluate the texture at the required deltas
-        let eval = self.texture.eval_float3(&its.uv);
+        // Evaluate the bitmap at the required deltas
+        let eval = self.bitmap.eval_float3(&its.uv);
         let eval_du = self
-            .texture
+            .bitmap
             .eval_float3(&Point2f::new(its.uv.x + self.epsilon, its.uv.y));
         let eval_dv = self
-            .texture
+            .bitmap
             .eval_float3(&Point2f::new(its.uv.x, its.uv.y + self.epsilon));
 
         // Using an epsilon to compute the derivative is very inacurate and we thus add
@@ -95,6 +83,11 @@ impl BumpMap {
             displaced_frame.n = -displaced_frame.n;
         }
         displaced_frame
+    }
+
+    /// Returns a reference to the nested bsdf
+    pub fn bsdf_nested(&self) -> &Bsdf {
+        &self.bsdf
     }
 }
 
@@ -204,11 +197,10 @@ impl Debug for BumpMap {
         write!(
             fmt,
             "BumpMap [
-            bsdf : {:?},
-            transform : {:?}
-            texture : {:?}
+            bsdf : {:?}, 
+            bitmap : {:?}
         ]",
-            self.bsdf, self.transform, self.texture
+            self.bsdf, self.bitmap
         )
     }
 }
@@ -238,33 +230,21 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.epsilon)
-                                .clamp_range(0.0..=Float::MAX)
+                                .clamp_range(1e-6..=Float::MAX)
                                 .speed(0.001),
                         ),
                         &mut update_parent,
                     );
                 });
 
-                egui::CollapsingHeader::new("texture")
+                egui::CollapsingHeader::new("bitmap")
                     .id_source(self.id())
                     .default_open(true)
                     .show(ui, |ui| {
-                        if self.texture.configurable_ui(ui, ctx, scene_edits) {
+                        if self.bitmap.configurable_ui(ui, ctx, scene_edits) {
                             update_parent = true;
                         }
                     });
-
-                ui.add_space(4.0);
-                ui.group(|ui| {
-                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tuv_transform");
-                    ui.add_space(-4.0);
-                    ui.separator();
-                    ui.vertical(|ui| {
-                        if self.transform.configurable_ui(ui, ctx, scene_edits) {
-                            update_parent = true;
-                        }
-                    });
-                });
 
                 ui.add_space(4.0);
                 ui.group(|ui| {
