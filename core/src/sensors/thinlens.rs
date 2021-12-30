@@ -80,7 +80,7 @@ impl Thinlens {
         }
     }
 
-    pub fn update_except_film_from(&mut self, config: ThinlensConfig) {
+    pub fn update_with(&mut self, config: ThinlensConfig) {
         let z_near = 0.0001;
         let z_far = 10000.0;
 
@@ -304,7 +304,7 @@ mod gui {
                 let sensor_config = self.clone();
                 scene_edits.insert(
                     sensor_config.id(),
-                    Box::new(|scene| scene.update_sensor_except_film(sensor_config.into())),
+                    Box::new(|scene| scene.update_sensor(sensor_config.into())),
                 );
             }
             false

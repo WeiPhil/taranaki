@@ -218,7 +218,7 @@ mod gui {
 
             ui.vertical(|ui| {
                 egui::CollapsingHeader::new("eta")
-                    .id_source(self.id())
+                    .id_source(format!("{:?}_eta", self.id()))
                     .default_open(true)
                     .show(ui, |ui| {
                         if self.eta.configurable_ui(ui, ctx, scene_edits) {
@@ -227,7 +227,7 @@ mod gui {
                     });
 
                 egui::CollapsingHeader::new("kappa")
-                    .id_source(self.id())
+                    .id_source(format!("{:?}_kappa", self.id()))
                     .default_open(true)
                     .show(ui, |ui| {
                         if self.kappa.configurable_ui(ui, ctx, scene_edits) {

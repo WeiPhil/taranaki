@@ -1,8 +1,11 @@
+use slotmap::Key;
+
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
 use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::mediums::{Medium, MediumConfig};
+use crate::scene::BsdfKey;
 use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
 use crate::{
     base::{
@@ -14,13 +17,14 @@ use crate::{
         vector::*,
         Float, *,
     },
-    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, DiffuseConfig},
     emitters::Emitter,
     lighthierarchy::EmitterKey,
     scene::Scene,
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
+
 #[derive(Clone)]
 pub struct Sphere {
     /// Center of the sphere after applying transformations
@@ -28,7 +32,7 @@ pub struct Sphere {
     /// Radius of the sphere after applying transformations
     radius: Float,
     /// Bsdf used by the shape
-    bsdf: Bsdf,
+    bsdf: BsdfKey,
     /// Optional associated emitter
     emitter: Option<EmitterKey>,
     /// Non-uniform scales not allowed TODO: check for nonuniform scales
@@ -73,7 +77,7 @@ impl Sphere {
         Sphere {
             center: object_to_world * Point3f::new(0.0, 0.0, 0.0),
             radius,
-            bsdf: config.bsdf.into(),
+            bsdf: BsdfKey::null(),
             emitter: None,
             world_to_object,
             object_to_world,
@@ -95,7 +99,12 @@ impl ShapeInterface for Sphere {
     }
 
     #[allow(clippy::many_single_char_names)]
-    fn ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
+    fn ray_intersect<'a, 'b>(
+        &'a self,
+        _idx: PrimIdx,
+        ray: &'b Ray,
+        scene: &'a Scene,
+    ) -> Option<ItsRecord> {
         let oc = ray.origin - self.center;
         let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization
@@ -181,7 +190,7 @@ impl ShapeInterface for Sphere {
                         uv,
                         dpdu,
                         dpdv,
-                        &self.bsdf,
+                        scene.bsdf(self.bsdf),
                         ShapeRef::Sphere(self),
                     ))
                 }
@@ -196,7 +205,7 @@ impl ShapeInterface for Sphere {
                         uv,
                         dpdu,
                         dpdv,
-                        &self.bsdf,
+                        scene.bsdf(self.bsdf),
                         ShapeRef::Sphere(&self),
                         ray.wavelengths.clone(),
                     ))
@@ -209,7 +218,7 @@ impl ShapeInterface for Sphere {
         }
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay, _scene: &Scene) -> bool {
         let oc = ray.origin - self.center;
         let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization
@@ -258,20 +267,20 @@ impl ShapeInterface for Sphere {
         self.emitter = emitter
     }
 
+    fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        self.bsdf = bsdf
+    }
+
+    fn bsdf_key(&self) -> BsdfKey {
+        self.bsdf
+    }
+
     fn inverse_area(&self) -> Float {
         self.inv_area
     }
 
     fn area(&self) -> Float {
         self.area
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        &self.bsdf
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        &mut self.bsdf
     }
 
     fn medium(&self) -> Option<&Medium> {
@@ -539,7 +548,7 @@ mod gui {
                             scene_edits.insert(
                                 config_id,
                                 Box::new(move |scene: &mut Scene| {
-                                    scene.add_emitter_to_shape(config_id, new_emitter_config_clone)
+                                    scene.add_emitter(new_emitter_config_clone, Some(config_id))
                                 }),
                             );
                         }
@@ -591,7 +600,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into())
+                        scene.update_shape(new_config_id, new_config.into(), false)
                     }),
                 );
             }

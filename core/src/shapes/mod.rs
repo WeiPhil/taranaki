@@ -12,12 +12,11 @@ use crate::{
     base::ray::{Ray, ShadowRay},
     base::records::{DirectLightRecord, ItsRecord, PositionRecord},
     base::{configparsing::TnkiConfigId, vector::Vector2f, Float},
-    bsdfs::Bsdf,
     emitters::Emitter,
     gen_enum_config,
     lighthierarchy::EmitterKey,
     mediums::Medium,
-    scene::Scene,
+    scene::{BsdfKey, Scene},
 };
 
 /// Primitive index inside a shape (non-unique)
@@ -67,17 +66,18 @@ pub trait ShapeInterface {
     fn effective_prim_num(&self, _scene: &Scene) -> usize;
 
     /// A ray intersection with the hittable returning a complete record
-    fn ray_intersect(
-        &self,
+    fn ray_intersect<'a, 'b>(
+        &'a self,
         _idx: PrimIdx, //> non-unique index inside the shape (triangle index for example)
-        _ray: &Ray,
+        _ray: &'b Ray,
+        _scene: &'a Scene,
     ) -> Option<ItsRecord> {
         unimplemented!()
     }
 
     /// A shadow ray intersection returning just if there was any intersection
     /// without further information about where and on what
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &ShadowRay, _scene: &Scene) -> bool {
         unimplemented!()
     }
 
@@ -106,6 +106,16 @@ pub trait ShapeInterface {
         unimplemented!()
     }
 
+    /// Sets the bsdf associated with that shape
+    fn set_bsdf(&mut self, _bsdf: BsdfKey) {
+        unimplemented!()
+    }
+
+    /// The associated bsdf's key
+    fn bsdf_key(&self) -> BsdfKey {
+        unimplemented!()
+    }
+
     /// Returns the inverse of the total surface area of the shape
     fn inverse_area(&self) -> Float {
         unimplemented!()
@@ -113,16 +123,6 @@ pub trait ShapeInterface {
 
     /// Returns the total surface area of the shape
     fn area(&self) -> Float {
-        unimplemented!()
-    }
-
-    /// Returns a reference to the bsdf
-    fn bsdf(&self) -> &Bsdf {
-        unimplemented!()
-    }
-
-    /// Returns a mutable reference to the bsdf
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
         unimplemented!()
     }
 
@@ -190,24 +190,29 @@ impl ShapeInterface for ShapeRef<'_> {
         }
     }
 
-    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
+    fn ray_intersect<'a, 'b>(
+        &'a self,
+        idx: PrimIdx,
+        ray: &'b Ray,
+        scene: &'a Scene,
+    ) -> Option<ItsRecord> {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray),
-            ShapeRef::Aggregate(shape) => shape.ray_intersect(idx, ray),
+            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray, scene),
+            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray, scene),
+            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray, scene),
+            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray, scene),
+            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray, scene),
+            ShapeRef::Aggregate(shape) => shape.ray_intersect(idx, ray, scene),
         }
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
         match self {
-            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray),
-            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray),
+            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, scene),
+            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray, scene),
+            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray, scene),
+            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray, scene),
+            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray, scene),
             ShapeRef::Aggregate(_) => todo!(),
         }
     }
@@ -258,6 +263,21 @@ impl ShapeInterface for ShapeRef<'_> {
 
     fn set_emitter(&mut self, _emitter: Option<EmitterKey>) {
         panic!("Emitters can't be associated through a ShapeRef")
+    }
+
+    fn bsdf_key(&self) -> BsdfKey {
+        match self {
+            ShapeRef::TriangleMesh(shape) => shape.bsdf_key(),
+            ShapeRef::Sphere(shape) => shape.bsdf_key(),
+            ShapeRef::Rectangle(shape) => shape.bsdf_key(),
+            ShapeRef::Cube(shape) => shape.bsdf_key(),
+            ShapeRef::Instance(shape) => shape.bsdf_key(),
+            ShapeRef::Aggregate(_) => unimplemented!(),
+        }
+    }
+
+    fn set_bsdf(&mut self, _bsdf: BsdfKey) {
+        panic!("Bsdfs can't be associated through a ShapeRef")
     }
 
     fn inverse_area(&self) -> Float {
@@ -339,21 +359,6 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Instance(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Aggregate(_) => todo!(),
         }
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.bsdf(),
-            ShapeRef::Sphere(shape) => shape.bsdf(),
-            ShapeRef::Rectangle(shape) => shape.bsdf(),
-            ShapeRef::Cube(shape) => shape.bsdf(),
-            ShapeRef::Instance(shape) => shape.bsdf(),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        panic!("No mutable access from a ShapeRef");
     }
 
     /// Returns the unique id of the configuration used to create the bsdf

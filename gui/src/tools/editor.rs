@@ -257,7 +257,7 @@ impl SceneEditor {
                             Some(toml::to_string_pretty(active.scene_config()).unwrap());
                     }
 
-                    if active.scene().invalid_acceleration() {
+                    if active.scene().needs_rebuild() {
                         if !*auto_rebuild {
                             ui.vertical_centered_justified(|ui| {
                                 if ui
@@ -269,18 +269,18 @@ impl SceneEditor {
                                 {
                                     scene_edits.insert(
                                         TnkiConfigId::invalid(),
-                                        Box::new(move |scene| scene.rebuild_accel()),
+                                        Box::new(move |scene| scene.rebuild_scene()),
                                     );
                                 }
                             });
                         } else {
                             scene_edits.insert(
                                 TnkiConfigId::invalid(),
-                                Box::new(move |scene| scene.rebuild_accel()),
+                                Box::new(move |scene| scene.rebuild_scene()),
                             );
                         }
                     }
-                    if !active.scene().invalid_acceleration() && !active.scene().valid() {
+                    if !active.scene().needs_rebuild() && !active.scene().valid() {
                         ui.colored_label(
                             egui::Color32::from_rgb(200, 100, 100),
                             "🔨 Incomplete Scene 🔨",

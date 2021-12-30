@@ -6,8 +6,14 @@ use serde::{Deserialize, Serialize};
 use std::cmp::PartialEq;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialOrd, Ord, PartialEq, Eq, Hash)]
 pub struct TnkiConfigId(usize);
+
+impl From<usize> for TnkiConfigId {
+    fn from(v: usize) -> Self {
+        TnkiConfigId(v)
+    }
+}
 
 /// A trait that can be implemented to provide a unique id to Configuration structures.
 /// This can also be used for enums that only contain Configurable(s)

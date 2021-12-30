@@ -10,14 +10,18 @@ use crate::{
         records::ItsRecord,
     },
     gen_enum_config,
+    scene::Scene,
     shapes::*,
 };
-use slab::Slab;
+use slotmap::{new_key_type, HopSlotMap};
 
 pub use self::{bvh::*, kdtree::*, plain::*};
 
-pub type ShapeSlab = Slab<Shape>;
-pub type ShapeKey = usize;
+new_key_type! {
+    pub struct ShapeKey;
+}
+
+pub type ShapeMap = HopSlotMap<ShapeKey, Shape>;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
 #[enum_dispatch(ShapeAccelInterface)]
@@ -42,42 +46,42 @@ impl Default for ShapeAccelConfig {
 
 #[enum_dispatch]
 pub trait ShapeAccelInterface {
-    /// Returns a reference to a shape from a key without any check (unsafe)
-    fn shape(&self, shape_key: ShapeKey) -> &Shape;
+    /// Sets the shape references used by the acceleration
+    fn set_shapes(&mut self, shapes: Vec<ShapeKey>);
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape;
+    /// Remove a shape used by the acceleration (invalidates the acceleration)
+    fn remove_shape(&mut self, shape: ShapeKey);
 
-    /// Returns a reference to the shapes
-    fn shapes(&self) -> &ShapeSlab;
+    /// Removes all the shapes in the acceleration data-structure and returns them
+    fn remove_shapes(&mut self) -> Vec<ShapeKey>;
 
-    /// Returns a mutable reference to the shapes
-    fn shapes_mut(&mut self) -> &mut ShapeSlab;
+    /// Adds a shape reference to the acceleration (invalidates the acceleration)
+    fn add_shape(&mut self, shape: ShapeKey);
 
-    /// Removes a shape from the acceleration data-structure given its shape key
-    fn remove_shape(&mut self, shape_key: ShapeKey);
-
-    /// Adds a shape to the acceleration data-structure
-    fn add_shape(&mut self, shape: Shape) -> ShapeKey;
+    /// Returns the shape references used by the acceleration
+    fn shapes(&self) -> &Vec<ShapeKey>;
 
     /// Returns the bbox of the acceleration data-structure, i.e. the bbox that includes all the shapes contained
     fn bbox(&self) -> &Bbox3f;
 
-    /// Rebuilds the acceleration data-structure
-    fn rebuild(&mut self);
-
-    /// Builds the shape group
-    fn build(&mut self);
+    /// Builds the acceleration data-structure
+    fn build(&mut self, shapes: &ShapeMap);
 
     /* Intersection Methods */
 
     /// Intersect a ray with the shape group and returns a possible intersection with a primitive
-    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>>;
+    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray, scene: &'a Scene) -> Option<ItsRecord<'a>>;
 
     /// Intersect a shadow ray with the shape group and returns wether any primitive was intersected
-    fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool;
+    fn shadow_ray_intersect(&self, ray: &ShadowRay, scene: &Scene) -> bool;
 
-    // Returns the unique id of the configuration used to create this shape group
+    /// Wether the acceleration data-structure can be used or wether it needs to be rebuilt.
+    fn valid(&self) -> bool;
+
+    /// Forces an invalidation of the acceleration. In which case it needs to be rebuilt.
+    fn invalidate(&mut self);
+
+    /// Returns the unique id of the configuration used to create this shape group
     fn config_id(&self) -> TnkiConfigId;
 }
 

@@ -12,8 +12,10 @@ aperture = 0.005
 focus_dist = 20.4372
 
 [sensor.film]
-width = 1920
-height = 1080
+width = 960
+height = 540
+#width = 1920
+#height = 1080
 
 [[sensor.to_world]]
 type = 'lookat'
@@ -23,8 +25,8 @@ up = [0.596265, 0.801439, 0.0465163]
 
 [sampler]
 type = 'independent'
-samples_per_pixel = 1024
-samples_per_progression = 4
+samples_per_pixel = 256
+samples_per_progression = 256
 
 [[shape]]
 type = 'obj'

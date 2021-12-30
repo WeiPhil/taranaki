@@ -2,6 +2,7 @@ use crate::base::configparsing::{Configurable, TnkiConfigId};
 use crate::base::spectrum::SpectralPdf;
 use crate::emitters::EmitterConfig;
 use crate::mediums::Medium;
+use crate::scene::BsdfKey;
 use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
     base::{
@@ -13,19 +14,21 @@ use crate::{
         vector::*,
         Float,
     },
-    bsdfs::{Bsdf, BsdfConfig},
+    bsdfs::BsdfConfig,
     emitters::Emitter,
     gen_struct_config,
     lighthierarchy::EmitterKey,
     scene::Scene,
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
+use slotmap::Key;
+
 use std::fmt::Debug;
 
 /// A [-1,1] x [-1,1] rectangle on the xz plane  
 #[derive(Clone)]
 pub struct Rectangle {
-    bsdf: Bsdf,
+    bsdf: BsdfKey,
     emitter: Option<EmitterKey>,
     /// Shears not allowed TODO: check for shears
     object_to_world: Transform3,
@@ -70,7 +73,7 @@ impl Rectangle {
         };
 
         Rectangle {
-            bsdf: config.bsdf.into(),
+            bsdf: BsdfKey::null(),
             emitter: None,
             object_to_world,
             world_to_object,
@@ -93,7 +96,12 @@ impl ShapeInterface for Rectangle {
         1
     }
 
-    fn ray_intersect(&self, _idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
+    fn ray_intersect<'a, 'b>(
+        &'a self,
+        _idx: PrimIdx,
+        ray: &'b Ray,
+        scene: &'a Scene,
+    ) -> Option<ItsRecord> {
         // Transform ray from world to object coordinates
         let local_ray = self.world_to_object * ray;
 
@@ -126,7 +134,7 @@ impl ShapeInterface for Rectangle {
                 uv,
                 self.dpdu,
                 self.dpdv,
-                &self.bsdf,
+                scene.bsdf(self.bsdf),
                 ShapeRef::Rectangle(self),
             ))
         }
@@ -141,14 +149,14 @@ impl ShapeInterface for Rectangle {
                 uv,
                 self.dpdu,
                 self.dpdv,
-                &self.bsdf,
+                scene.bsdf(self.bsdf),
                 ShapeRef::Rectangle(&self),
                 ray.wavelengths.clone(),
             ))
         }
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, ray: &ShadowRay, _scene: &Scene) -> bool {
         // Transform ray from world to object coordinates
         let local_ray = self.world_to_object * ray;
 
@@ -190,20 +198,20 @@ impl ShapeInterface for Rectangle {
         self.emitter = emitter
     }
 
+    fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        self.bsdf = bsdf;
+    }
+
+    fn bsdf_key(&self) -> BsdfKey {
+        self.bsdf
+    }
+
     fn inverse_area(&self) -> Float {
         self.inv_area
     }
 
     fn area(&self) -> Float {
         self.area
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        &self.bsdf
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        &mut self.bsdf
     }
 
     fn medium(&self) -> Option<&Medium> {
@@ -421,7 +429,7 @@ mod gui {
                             scene_edits.insert(
                                 config_id,
                                 Box::new(move |scene: &mut Scene| {
-                                    scene.add_emitter_to_shape(config_id, new_emitter_config_clone)
+                                    scene.add_emitter(new_emitter_config_clone, Some(config_id))
                                 }),
                             );
                         }
@@ -434,7 +442,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into())
+                        scene.update_shape(new_config_id, new_config.into(), false)
                     }),
                 );
             }

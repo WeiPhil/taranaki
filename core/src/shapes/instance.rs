@@ -1,5 +1,5 @@
 use crate::{
-    accel::{ShapeKey, ShapeSlab},
+    accel::{ShapeKey, ShapeMap},
     base::{
         bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
@@ -9,9 +9,9 @@ use crate::{
         transform::{Transform3, Transform3Config},
         Float,
     },
-    bsdfs::{Bsdf, BsdfConfig},
+    bsdfs::BsdfConfig,
     gen_struct_config,
-    scene::Scene,
+    scene::{BsdfKey, Scene},
 };
 use core::panic;
 use std::fmt::Debug;
@@ -20,13 +20,15 @@ use crate::shapes::{PrimIdx, ShapeInterface};
 
 use super::Shape;
 
+use slotmap::Key;
+
 /// An instance of a shape
 #[derive(Clone)]
 pub struct Instance {
     shape: ShapeKey,
     object_to_world: Transform3,
     /// An optional bsdf that replaces the underlying shape's bsdf
-    opt_bsdf: Option<Bsdf>,
+    opt_bsdf: Option<BsdfKey>,
     config_id: TnkiConfigId,
 }
 
@@ -34,25 +36,22 @@ gen_struct_config!(InstanceConfig for Instance, {
     to_world: Transform3Config = Transform3Config::default(),
     bsdf: Option<BsdfConfig> = None,
     #[serde(skip)]
-    shape : ShapeKey = std::usize::MAX,
+    shape : ShapeKey = ShapeKey::null(),
 });
 
 impl Instance {
     pub fn new(config: InstanceConfig) -> Instance {
         let config_id = config.id();
-        let mut opt_bsdf = None;
-        if let Some(bsdf) = config.bsdf {
-            opt_bsdf = Some(bsdf.into())
-        }
+
         assert!(
-            config.shape != std::usize::MAX,
+            config.shape != ShapeKey::null(),
             "Invalid shape key! Instances can only be instantiated from an Aggregate",
         );
 
         Instance {
             shape: config.shape,
             object_to_world: config.to_world.into(),
-            opt_bsdf,
+            opt_bsdf: None,
             config_id,
         }
     }
@@ -60,14 +59,12 @@ impl Instance {
     pub fn ray_intersect_instance<'a, 'b>(
         &'a self,
         ray: &'b Ray,
-        shapes: &'a ShapeSlab,
+        scene: &'a Scene,
     ) -> Option<ItsRecord<'a>> {
         let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = unsafe {
-            shapes
-                .get_unchecked(self.shape)
-                .ray_intersect(0, &transformed_ray)
-        };
+        let mut hit = scene
+            .shape(self.shape)
+            .ray_intersect(0, &transformed_ray, scene);
 
         if let Some(rec) = &mut hit {
             rec.pos = self.object_to_world * rec.pos;
@@ -82,20 +79,27 @@ impl Instance {
             let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
             rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
 
-            if let Some(bsdf) = self.opt_bsdf.as_ref() {
-                rec.bsdf = bsdf;
+            if let Some(bsdf) = self.opt_bsdf {
+                rec.bsdf = scene.bsdf(bsdf);
             }
         }
         hit
     }
 
-    pub fn shadow_ray_intersect_instance(&self, ray: &ShadowRay, shapes: &ShapeSlab) -> bool {
+    pub fn shadow_ray_intersect_instance(&self, ray: &ShadowRay, scene: &Scene) -> bool {
         let transformed_ray = self.object_to_world.inverse() * ray;
-        shapes[self.shape].shadow_ray_intersect(0, &transformed_ray)
+        scene
+            .shape(self.shape)
+            .shadow_ray_intersect(0, &transformed_ray, scene)
     }
 
-    pub fn bbox_instance(&self, time_start: Float, time_end: Float, shapes: &ShapeSlab) -> Bbox3f {
-        let aggregate_bbox = shapes[self.shape].bbox(0, time_start, time_end);
+    pub fn bbox_instance(
+        &self,
+        time_start: Float,
+        time_end: Float,
+        shape_map: &ShapeMap,
+    ) -> Bbox3f {
+        let aggregate_bbox = shape_map[self.shape].bbox(0, time_start, time_end);
         // To compute the transformed bounding box we need to transform each point of the bbox
         let mut transformed_bbox =
             Bbox3f::new_collapsed(self.object_to_world * aggregate_bbox.corner(0));
@@ -124,27 +128,27 @@ impl ShapeInterface for Instance {
         }
     }
 
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        if let Some(bsdf) = self.opt_bsdf.as_mut() {
-            bsdf
+    fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        if bsdf != BsdfKey::null() {
+            self.opt_bsdf = Some(bsdf)
         } else {
-            unimplemented!()
+            self.opt_bsdf = None
         }
     }
 
-    fn bsdf(&self) -> &Bsdf {
-        if let Some(bsdf) = self.opt_bsdf.as_ref() {
-            bsdf
+    fn bsdf_key(&self) -> BsdfKey {
+        if let Some(bsdf_key) = self.opt_bsdf {
+            bsdf_key
         } else {
-            unimplemented!()
+            BsdfKey::null()
         }
     }
 
-    fn ray_intersect(&self, _idx: PrimIdx, _ray: &Ray) -> Option<ItsRecord> {
+    fn ray_intersect(&self, _idx: PrimIdx, _ray: &Ray, _scene: &Scene) -> Option<ItsRecord> {
         panic!("ray_intersect not available for instances use ray_intersect_instance instead");
     }
 
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &ShadowRay, _scene: &Scene) -> bool {
         panic!("shadow_ray_intersect not available for instances use shadow_ray_intersect_instance instead");
     }
 

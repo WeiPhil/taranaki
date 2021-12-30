@@ -14,10 +14,13 @@ use crate::{
     scene::Scene,
 };
 
-use slab::Slab;
+use slotmap::{new_key_type, HopSlotMap};
 
-pub type EmitterSlab = Slab<Emitter>;
-pub type EmitterKey = usize;
+new_key_type! {
+    pub struct EmitterKey;
+}
+
+pub type EmitterMap = HopSlotMap<EmitterKey, Emitter>;
 
 /**
  *  A simplistic light hierarchy to sample lights efficiently.
@@ -29,7 +32,7 @@ pub type EmitterKey = usize;
 #[derive(Debug)]
 pub struct LightHierarchy {
     /// The map containing all emitters
-    emitters: EmitterSlab,
+    emitters: EmitterMap,
     /// The list of keys to the emitters (environment included if any)
     emitter_keys: Vec<EmitterKey>,
     /// An optional environment emitter
@@ -41,23 +44,22 @@ pub struct LightHierarchy {
 // Direction could also
 impl LightHierarchy {
     /// Constructs an empty light hierarchy
-    pub fn new(emitters: EmitterSlab) -> LightHierarchy {
-        let mut emitter_keys = Vec::new();
-
-        for (emitter_key, _) in &emitters {
-            emitter_keys.push(emitter_key);
-        }
-
+    pub fn new() -> LightHierarchy {
         LightHierarchy {
-            emitters,
-            emitter_keys,
+            emitters: EmitterMap::with_key(),
+            emitter_keys: Vec::new(),
             env_emitter: None,
         }
     }
 
     /// Returns a reference to the emitters
-    pub fn emitters(&self) -> &EmitterSlab {
+    pub fn emitters(&self) -> &EmitterMap {
         &self.emitters
+    }
+
+    /// Returns a reference to the emitters
+    pub fn emitters_mut(&mut self) -> &mut EmitterMap {
+        &mut self.emitters
     }
 
     /// Returns a reference to a shape from a key without any check (unsafe)
@@ -116,25 +118,11 @@ impl LightHierarchy {
 
     /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
     pub fn build(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
-        self.set_environment_emitter();
         if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
             match env_emitter {
                 Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
                 Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
                 _ => (),
-            }
-        }
-    }
-
-    fn set_environment_emitter(&mut self) {
-        for (emitter_key, emitter) in &self.emitters {
-            // If no shapes are associated the emitter is considered an environment emitter
-            if emitter.is_environment() {
-                if self.env_emitter.is_some() {
-                    panic!("Only one environemnt emitter per scene can be specified!")
-                } else {
-                    self.env_emitter = Some(emitter_key);
-                }
             }
         }
     }

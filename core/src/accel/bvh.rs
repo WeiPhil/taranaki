@@ -11,9 +11,11 @@ use crate::{
 
 #[derive(Clone, Debug)]
 pub struct Bvh {
-    _shapes: ShapeSlab,
+    _shapes: ShapeMap,
     _shape_keys: Vec<ShapeKey>,
     _bbox: Bbox3f,
+    /// Whether the acceleration data-structure is built and valid
+    _valid: bool,
     /// Configuration id associated with this entity
     /// (Note that the root acceleration data-structure has one assigned even if not generated
     /// through a configuration structure)
@@ -36,7 +38,7 @@ impl Bvh {
     /// Create a new BVH from a configuration
     pub fn new(config: BvhConfig) -> Bvh {
         let config_id = config.id();
-        let mut shapes = ShapeSlab::new();
+        let mut shapes = ShapeMap::with_key();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
 
         for shape in config.shapes {
@@ -55,56 +57,55 @@ impl Bvh {
             _shapes: shapes,
             _shape_keys: shape_keys,
             _bbox: bbox,
+            _valid: false,
             config_id,
         }
     }
 }
 
 impl ShapeAccelInterface for Bvh {
-    fn shape(&self, _shape_key: ShapeKey) -> &Shape {
+    fn shapes(&self) -> &Vec<ShapeKey> {
+        todo!()
+    }
+    fn set_shapes(&mut self, _shapes: Vec<ShapeKey>) {
         todo!()
     }
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    fn shape_mut(&mut self, _shape_key: ShapeKey) -> &mut Shape {
+    fn remove_shape(&mut self, _shape: ShapeKey) {
+        // self.shapes.retain(|&key| key != shape);
+    }
+
+    fn remove_shapes(&mut self) -> Vec<ShapeKey> {
+        // self.shapes.drain(..).collect()
         todo!()
     }
 
-    fn shapes(&self) -> &ShapeSlab {
-        todo!()
-    }
-
-    fn shapes_mut(&mut self) -> &mut ShapeSlab {
-        todo!()
-    }
-
-    fn remove_shape(&mut self, _shape_key: ShapeKey) {
-        todo!()
-    }
-
-    /// Adds a shape to the acceleration data-structure
-    fn add_shape(&mut self, _shape: Shape) -> ShapeKey {
-        todo!()
+    fn add_shape(&mut self, _shape: ShapeKey) {
+        // self.shapes.push(shape);
     }
 
     fn bbox(&self) -> &Bbox3f {
         todo!()
     }
 
-    fn rebuild(&mut self) {
+    fn build(&mut self, _shape_map: &ShapeMap) {
         todo!()
     }
 
-    fn build(&mut self) {
+    fn ray_intersect<'a, 'b>(&'a self, _ray: &'b Ray, _scene: &'a Scene) -> Option<ItsRecord<'a>> {
         todo!()
     }
 
-    fn ray_intersect<'a, 'b>(&'a self, _ray: &'b Ray) -> Option<ItsRecord<'a>> {
+    fn shadow_ray_intersect<'a, 'b>(&'a self, _ray: &'b ShadowRay, _scene: &'a Scene) -> bool {
         todo!()
     }
 
-    fn shadow_ray_intersect(&self, _ray: &ShadowRay) -> bool {
-        todo!()
+    fn valid(&self) -> bool {
+        self._valid
+    }
+
+    fn invalidate(&mut self) {
+        self._valid = false;
     }
 
     fn config_id(&self) -> TnkiConfigId {

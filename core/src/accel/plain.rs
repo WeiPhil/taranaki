@@ -6,14 +6,16 @@ use crate::{
         records::ItsRecord,
     },
     gen_struct_config,
-    sceneparser::SceneParser,
     shapes::*,
 };
 
 #[derive(Clone, Debug)]
 pub struct Plain {
-    shapes: ShapeSlab,
+    shapes: Vec<ShapeKey>,
     bbox: Bbox3f,
+
+    /// Whether the acceleration data-structure is built and valid
+    valid: bool,
     /// Configuration id associated with this entity
     /// (Note that the root acceleration data-structure has one assigned even if not generated
     /// through a configuration structure)
@@ -30,89 +32,75 @@ impl Plain {
     /// Create a new plain shape group from a configuration
     pub fn new(config: PlainConfig) -> Plain {
         let config_id = config.id();
-        let mut shapes = ShapeSlab::new();
-
-        for shape_config in &config.shapes {
-            SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
-        }
 
         Plain {
-            shapes,
+            shapes: Vec::new(),
             bbox: Bbox3f::empty(),
+            valid: false,
             config_id,
         }
     }
 }
 
 impl ShapeAccelInterface for Plain {
-    /// Returns a reference to a shape from a key without any check (unsafe)
-    fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        unsafe { self.shapes.get_unchecked(shape_key) }
+    fn set_shapes(&mut self, shapes: Vec<ShapeKey>) {
+        self.shapes = shapes;
+        self.valid = false;
     }
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
-        unsafe { self.shapes.get_unchecked_mut(shape_key) }
+    fn remove_shape(&mut self, shape: ShapeKey) {
+        self.shapes.retain(|&key| key != shape);
+        self.valid = false;
     }
 
-    /// Returns a reference to the shapes
-    fn shapes(&self) -> &ShapeSlab {
+    fn remove_shapes(&mut self) -> Vec<ShapeKey> {
+        self.shapes.drain(..).collect()
+    }
+
+    fn add_shape(&mut self, shape: ShapeKey) {
+        self.shapes.push(shape);
+        self.valid = false;
+    }
+
+    fn shapes(&self) -> &Vec<ShapeKey> {
         &self.shapes
-    }
-
-    /// Returns a mutable reference to the shapes
-    fn shapes_mut(&mut self) -> &mut ShapeSlab {
-        &mut self.shapes
-    }
-
-    /// Removes a shape from the kdtree given its shape key
-    fn remove_shape(&mut self, shape_key: ShapeKey) {
-        self.shapes.remove(shape_key);
-    }
-
-    /// Adds a shape to the acceleration data-structure
-    fn add_shape(&mut self, shape: Shape) -> ShapeKey {
-        self.shapes.insert(shape)
     }
 
     fn bbox(&self) -> &Bbox3f {
         &self.bbox
     }
 
-    fn rebuild(&mut self) {
-        self.build();
-    }
-
-    fn build(&mut self) {
-        for (_, shape) in &self.shapes {
+    fn build(&mut self, shape_map: &ShapeMap) {
+        for &shape_key in &self.shapes {
+            let shape = &shape_map[shape_key];
             if let Shape::Instance(instance) = shape {
                 self.bbox
-                    .expand_mut(&instance.bbox_instance(0.0, 0.0, &self.shapes))
+                    .expand_mut(&instance.bbox_instance(0.0, 0.0, shape_map))
             } else {
                 for i in 0..shape.stored_prim_num() {
                     self.bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
                 }
             }
         }
+        self.valid = true;
     }
 
     /// Bruteforce ray intersection over the stored shapes
-    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
+    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray, scene: &'a Scene) -> Option<ItsRecord<'a>> {
         if let Some((_min_t, _max_t)) = self.bbox.ray_intersect(ray) {
             let mut intersection = None;
             let mut ray = ray.clone();
-            for (_, shape) in self.shapes() {
+            for shape in self.shapes.iter().map(|&key| scene.shape(key)) {
                 match shape {
                     Shape::Instance(instance) => {
-                        if let Some(temp_rec) = instance.ray_intersect_instance(&ray, &self.shapes)
-                        {
+                        if let Some(temp_rec) = instance.ray_intersect_instance(&ray, scene) {
                             ray.max_t = temp_rec.t;
                             intersection = Some(temp_rec);
                         }
                     }
                     _ => {
                         for idx in 0..shape.stored_prim_num() {
-                            if let Some(temp_rec) = shape.ray_intersect(idx, &ray) {
+                            if let Some(temp_rec) = shape.ray_intersect(idx, &ray, scene) {
                                 ray.max_t = temp_rec.t;
                                 intersection = Some(temp_rec);
                             }
@@ -126,18 +114,18 @@ impl ShapeAccelInterface for Plain {
         }
     }
 
-    fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, ray: &ShadowRay, scene: &Scene) -> bool {
         if let Some((_min_t, _max_t)) = self.bbox.shadow_ray_intersect(ray) {
-            for (_, shape) in self.shapes() {
+            for shape in self.shapes.iter().map(|&key| scene.shape(key)) {
                 match shape {
                     Shape::Instance(instance) => {
-                        if instance.shadow_ray_intersect_instance(&ray, &self.shapes) {
+                        if instance.shadow_ray_intersect_instance(&ray, &scene) {
                             return true;
                         }
                     }
                     _ => {
                         for idx in 0..shape.stored_prim_num() {
-                            if shape.shadow_ray_intersect(idx, &ray) {
+                            if shape.shadow_ray_intersect(idx, &ray, scene) {
                                 return true;
                             }
                         }
@@ -148,6 +136,14 @@ impl ShapeAccelInterface for Plain {
         } else {
             false
         }
+    }
+
+    fn valid(&self) -> bool {
+        self.valid
+    }
+
+    fn invalidate(&mut self) {
+        self.valid = false;
     }
 
     fn config_id(&self) -> TnkiConfigId {

@@ -11,7 +11,7 @@ use crate::{
     bsdfs::{Bsdf, BsdfConfig, BsdfInterface},
     emitters::{environment::EnvironmentConfig, Emitter, EmitterConfig, EmitterInterface},
     integrators::{Integrator, IntegratorConfig},
-    lighthierarchy::{EmitterKey, EmitterSlab, LightHierarchy},
+    lighthierarchy::{EmitterKey, LightHierarchy},
     mediums::MediumInterface,
     phases::{PhaseFunctionConfig, PhaseFunctionInterface},
     samplers::{Sampler, SamplerConfig},
@@ -24,6 +24,14 @@ use std::{fmt::Debug, path::PathBuf};
 
 pub type SceneEdit = Box<dyn FnOnce(&mut Scene)>;
 
+use slotmap::{new_key_type, HopSlotMap};
+
+new_key_type! {
+    pub struct BsdfKey;
+}
+
+pub type BsdfMap = HopSlotMap<BsdfKey, Bsdf>;
+
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
     and a sensor type independent of the geometry involved in the scene.
@@ -34,6 +42,12 @@ pub struct Scene {
 
     /// The acceleration data-structure used
     accel: ShapeAccel,
+
+    /// All the shapes present in the scene ()
+    shapes: ShapeMap,
+
+    /// All the bsdfs used in the scene
+    bsdfs: BsdfMap,
 
     /// The sensor used in the rendering process and used to generate rays
     pub sensor: Sensor,
@@ -47,14 +61,16 @@ pub struct Scene {
     /// A lighthierarchy
     pub lighthierarchy: LightHierarchy,
 
-    /// Indicates wether the scene was invalidated through a scene edit and needs reconstruction
-    invalid_acceleration: bool,
-
     /// Indicates wether the scene can be rendered or not (at least one shape and emitter
-    /// with a built acceleration data-structure for all shapes). Note that the acceleration
-    /// data-structure is not necesarly valid but should not crash as it was built at least
-    /// once for all the present shapes. Additionally check `invalid_acceleration` if this is not desired.
+    /// with an acceleration data-structure for all the shapes in the scene). Note that the acceleration
+    /// data-structure might need to be rebuilt because of an updated transform for example, but can still
+    /// be used without getting a crash.
+    /// This is usefull as one can transform shapes without necessarly having to rebuild everything for every single
+    /// change. Additionally check `needs_rebuild` if this is not desired.
     valid: bool,
+
+    /// Indicates wether the scene needs to be rebuilt because a shape or an emitter was added, updated or removed.
+    needs_rebuild: bool,
 }
 
 /// Scene Configuration structure reprensenting a deserialised tnki file
@@ -108,44 +124,37 @@ impl Scene {
         let integrator = config.integrator.into();
         let sampler = config.sampler.into();
 
-        let mut emitters = EmitterSlab::new();
+        let mut bsdfs = BsdfMap::with_key();
+        let mut shapes = ShapeMap::with_key();
 
-        // TODO : can we avoid the clone here?
-        let shape_configs = match &config.accel {
-            ShapeAccelConfig::KdTree(config) => config.shapes.clone(),
-            ShapeAccelConfig::Bvh(config) => config.shapes.clone(),
-            ShapeAccelConfig::Plain(config) => config.shapes.clone(),
-        };
+        let mut lighthierarchy = LightHierarchy::new();
+
+        let shape_keys = SceneParser::extract_accel(
+            config.accel.clone(),
+            &mut shapes,
+            &mut bsdfs,
+            &mut lighthierarchy,
+        );
 
         let mut accel: ShapeAccel = config.accel.into();
+        accel.set_shapes(shape_keys);
 
-        // Parse and add all emitters (which are not associated with a shape)
+        // Parse and add all emitters (which are not associated with an acceleration data-structure
         for emitter_config in config.emitter {
-            emitters.insert(emitter_config.into());
-        }
-        let mut lighthierarchy = LightHierarchy::new(emitters);
-
-        for shape_config in shape_configs {
-            for (shape_key, shape) in accel.shapes_mut() {
-                if shape.config_id() == shape_config.id() {
-                    if let Some(emitter_key) =
-                        SceneParser::extract_emitter(&shape_config, shape_key, &mut lighthierarchy)
-                    {
-                        shape.set_emitter(Some(emitter_key));
-                    }
-                }
-            }
+            lighthierarchy.add_emitter(emitter_config.into());
         }
 
         let mut scene = Scene {
             name: config.name,
+            accel,
+            shapes,
+            bsdfs,
             sensor,
             integrator,
             sampler,
-            accel,
             lighthierarchy,
-            invalid_acceleration: false,
             valid: false,
+            needs_rebuild: true,
         };
 
         scene.init();
@@ -153,129 +162,118 @@ impl Scene {
         scene
     }
 
-    fn add_shape_to_accel(
-        accel: &mut ShapeAccel,
-        lighthierarchy: &mut LightHierarchy,
-        mut shape_config: ShapeConfig,
-        accel_config_id: TnkiConfigId,
-        is_root: bool,
-    ) -> Option<ShapeConfig> {
-        if accel.config_id() == accel_config_id {
-            let shape_key =
-                SceneParser::extract_shape_and_instances(&shape_config, accel.shapes_mut());
+    /// Indicates wether the scene has at least one shape and emitter and can be rendered and can be rendered
+    pub fn valid(&self) -> bool {
+        self.valid
+    }
 
-            if let Some(emitter_key) =
-                SceneParser::extract_emitter(&shape_config, shape_key, lighthierarchy)
-            {
-                if !is_root {
-                    error!("Emitters can only be added to the root acceleration data-structure!");
-                } else {
-                    accel.shape_mut(shape_key).set_emitter(Some(emitter_key));
+    /// Indicates wether the scene was invalidated through a scene edit and needs reconstruction
+    pub fn needs_rebuild(&self) -> bool {
+        self.needs_rebuild
+    }
+
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
+        self.accel.ray_intersect(ray, &self)
+    }
+
+    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
+        self.accel.shadow_ray_intersect(ray, &self)
+    }
+
+    pub fn bbox(&self) -> &Bbox3f {
+        self.accel.bbox()
+    }
+
+    pub fn bsdf(&self, bsdf_key: BsdfKey) -> &Bsdf {
+        unsafe { self.bsdfs.get_unchecked(bsdf_key) }
+    }
+
+    pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
+        unsafe { self.shapes.get_unchecked(shape_key) }
+    }
+
+    pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
+        self.lighthierarchy.emitter(emitter_key)
+    }
+
+    pub fn add_emitter(
+        &mut self,
+        emitter_config: EmitterConfig,
+        shape_config_id: Option<TnkiConfigId>,
+    ) {
+        if let EmitterConfig::Area(_) | EmitterConfig::Collimated(_) = emitter_config {
+            let shape_config_id =
+                shape_config_id.expect("A shape emitter needs a corresponding shape config id!");
+            for (shape_key, shape) in &mut self.shapes {
+                if shape.config_id() == shape_config_id {
+                    let emitter_key = SceneParser::extract_shape_emitter(
+                        emitter_config,
+                        shape_key,
+                        &mut self.lighthierarchy,
+                    );
+                    shape.set_emitter(Some(emitter_key));
+                    self.valid = self.valid || self.accel.valid();
+                    return;
                 }
             }
-
-            return None;
+            error!("Failed adding a new emitter, no matching configuration id found!")
         } else {
-            // else look further down in the aggregate shapes for acceleration datastructures
-            for (_, shape) in accel.shapes_mut() {
-                match shape {
-                    Shape::Aggregate(aggregate) => {
-                        if let Some(config) = Scene::add_shape_to_accel(
-                            aggregate.accel_mut(),
-                            lighthierarchy,
-                            shape_config,
-                            accel_config_id,
-                            false,
-                        ) {
-                            shape_config = config;
-                        } else {
-                            return None;
-                        }
-                    }
-                    _ => (),
-                }
-            }
-        }
-        Some(shape_config)
-    }
+            let emitter_key = self.lighthierarchy.add_emitter(emitter_config.into());
 
-    /// Adds a new shape to the scene
-    pub fn add_shape(&mut self, shape_config: ShapeConfig, accel_config_id: TnkiConfigId) {
-        if let None = Scene::add_shape_to_accel(
-            &mut self.accel,
-            &mut self.lighthierarchy,
-            shape_config,
-            accel_config_id,
-            true,
-        ) {
-            // The configuration id has been found and the new shape added
-            self.invalid_acceleration = true;
-            self.valid = false;
-        } else {
-            error!("Failed adding new shape, no matching configuration id found")
-        }
-    }
-
-    pub fn add_emitter(&mut self, emitter_config: EmitterConfig) {
-        match emitter_config {
-            EmitterConfig::Area(_) | EmitterConfig::Collimated(_) => {
-                error!("Shape associated emitters need to be added through `add_emitter_to_shape_instead`");
-                return;
-            }
-            _ => (),
-        }
-        let emitter_key = self.lighthierarchy.add_emitter(emitter_config.into());
-
-        // Configure if the emitter is an environment map
-        let scene_bbox = self.accel.bbox();
-        let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
-        match self.lighthierarchy.emitter_mut(emitter_key) {
-            Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
-            Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
-            _ => (),
-        }
-
-        self.valid = self.valid || (!self.invalid_acceleration && !self.accel.shapes().is_empty());
-    }
-
-    pub fn rebuild_in_accel(accel: &mut ShapeAccel) {
-        // Recursively build the acceleration data-structure in a bottom-up fashion
-        for (_, shape) in accel.shapes_mut() {
-            match shape {
-                Shape::Aggregate(aggregate) => {
-                    Scene::rebuild_in_accel(aggregate.accel_mut());
-                }
+            // Configure if the emitter is an environment map
+            let scene_bbox = self.accel.bbox();
+            let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
+            match self.lighthierarchy.emitter_mut(emitter_key) {
+                Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
+                Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
                 _ => (),
             }
+
+            self.valid = self.valid || (!self.needs_rebuild && !self.shapes.is_empty());
         }
-        accel.rebuild()
     }
 
-    pub fn rebuild_accel(&mut self) {
-        Scene::rebuild_in_accel(&mut self.accel);
-        self.invalid_acceleration = false;
-        self.valid = !self.accel.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
-    }
-
-    /// Initializes the scene components, builds the acceleration datastructure
-    /// and makes sure all the cyclic dependencies are set up.
-    pub fn init(&mut self) {
-        // Rebuild any nested acceleration data-structure
-        for (_, shape) in self.accel.shapes_mut() {
-            match shape {
-                Shape::Aggregate(aggregate) => aggregate.accel_mut().build(),
-                _ => (),
-            }
+    pub fn rebuild_scene(&mut self) {
+        self.build_nested_aggregates();
+        if !self.accel.valid() {
+            self.accel.build(&self.shapes);
         }
-        self.accel.build();
 
-        // We provide a default bbox in case the scene is empty
         let scene_bbox = self.accel.bbox();
         let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
         self.lighthierarchy.build(scene_bbox, scene_center);
-        self.invalid_acceleration = false;
-        self.valid = !self.accel.shapes().is_empty() && !self.lighthierarchy.emitters().is_empty();
+
+        self.needs_rebuild = false;
+        self.valid = !self.shapes.is_empty() && !self.lighthierarchy.emitters().is_empty();
+    }
+
+    /// Creates the vector of shape accelerations we need to rebuild
+    pub fn build_nested_aggregates(&mut self) {
+        // TODO : For now this requires unsafe as the compiler doesn't know
+        // that the shapes associated with acceleration data-structure are
+        // mutually exclusive. There might be a better solution.
+        let mut accel_aliases = Vec::new();
+        for (_, shape) in &mut self.shapes {
+            match shape {
+                Shape::Aggregate(aggregate) => {
+                    let accel_alias = aggregate.accel_mut() as *mut ShapeAccel;
+                    accel_aliases.push(unsafe { &mut *accel_alias });
+                }
+                _ => (),
+            }
+        }
+        // Reverse the order of build to build last added accelerations first
+        for accel_alias in accel_aliases.into_iter().rev() {
+            if !accel_alias.valid() {
+                accel_alias.build(&self.shapes);
+            }
+        }
+    }
+
+    /// Initializes the scene components and builds the acceleration datastructure
+    pub fn init(&mut self) {
+        self.rebuild_scene();
     }
 
     pub fn replace_integrator(&mut self, new_config: IntegratorConfig) {
@@ -290,18 +288,19 @@ impl Scene {
         self.sensor = new_config.into();
     }
 
-    pub fn update_sensor_except_film(&mut self, new_config: SensorConfig) {
+    /// Updates the sensor
+    pub fn update_sensor(&mut self, new_config: SensorConfig) {
         match &mut self.sensor {
             Sensor::Perspective(perspective) => {
                 if let SensorConfig::Perspective(config) = new_config {
-                    perspective.update_except_film_from(config);
+                    perspective.update_with(config);
                 } else {
                     error!("Incompatible sensor type");
                 }
             }
             Sensor::Thinlens(thinlens) => {
                 if let SensorConfig::Thinlens(config) = new_config {
-                    thinlens.update_except_film_from(config);
+                    thinlens.update_with(config);
                 } else {
                     error!("Incompatible sensor type");
                 }
@@ -309,176 +308,51 @@ impl Scene {
         }
     }
 
-    fn nested_bsdf_needs_replace(bsdf: &Bsdf, config_id: TnkiConfigId) -> bool {
-        if bsdf.config_id() == config_id {
-            return true;
-        } else {
-            match bsdf {
-                Bsdf::BumpMap(bsdf) => {
-                    Scene::nested_bsdf_needs_replace(bsdf.bsdf_nested(), config_id)
-                }
-                Bsdf::NormalMap(bsdf) => {
-                    Scene::nested_bsdf_needs_replace(bsdf.bsdf_nested(), config_id)
-                }
-                Bsdf::DoubleSided(bsdf) => {
-                    Scene::nested_bsdf_needs_replace(bsdf.bsdf_front(), config_id)
-                        || Scene::nested_bsdf_needs_replace(bsdf.bsdf_back(), config_id)
-                }
-                _ => false,
-            }
-        }
-    }
-
-    fn replace_bsdf_in_accel(
-        accel: &mut ShapeAccel,
-        prev_config_id: TnkiConfigId,
-        mut new_config: BsdfConfig,
-    ) -> Option<BsdfConfig> {
-        for (_, shape) in accel.shapes_mut() {
-            match shape {
-                Shape::Aggregate(aggregate) => {
-                    if let Some(config) = Scene::replace_bsdf_in_accel(
-                        aggregate.accel_mut(),
-                        prev_config_id,
-                        new_config,
-                    ) {
-                        new_config = config;
-                    } else {
-                        return None;
-                    }
-                }
-                shape => {
-                    // Check nested bsdfs for double sided, normal map and bumpmap
-                    let replace_bsdf =
-                        Scene::nested_bsdf_needs_replace(shape.bsdf(), prev_config_id);
-                    if replace_bsdf {
-                        *shape.bsdf_mut() = new_config.into();
-                        return None;
-                    }
-                }
-            }
-        }
-        Some(new_config)
-    }
-
     /// Replaces a bsdf with the given configuration id
     pub fn replace_bsdf(&mut self, prev_config_id: TnkiConfigId, new_config: BsdfConfig) {
-        if let None = Scene::replace_bsdf_in_accel(&mut self.accel, prev_config_id, new_config) {
-            // The configuration id has been found and the new configuration assigned
-        } else {
-            error!("Failed replacing bsdf, no matching configuration id found")
-        }
-    }
-
-    fn replace_nested_accel(
-        accel: &mut ShapeAccel,
-        accel_config_id: TnkiConfigId,
-        mut new_config: ShapeAccelConfig,
-    ) -> Option<ShapeAccelConfig> {
-        if accel.config_id() == accel_config_id {
-            *accel = new_config.into();
-            return None;
-        } else {
-            for (_, shape) in accel.shapes_mut() {
-                match shape {
-                    Shape::Aggregate(aggregate) => {
-                        if let Some(config) = Scene::replace_nested_accel(
-                            aggregate.accel_mut(),
-                            accel_config_id,
-                            new_config,
-                        ) {
-                            new_config = config;
-                        } else {
-                            return None;
-                        }
-                    }
-                    _ => {}
-                }
+        for (_, bsdf) in &mut self.bsdfs {
+            if prev_config_id == bsdf.config_id() {
+                // TODO only update bsdf that contain bitmaps
+                *bsdf = new_config.into();
+                return;
             }
         }
-        Some(new_config)
+        error!("Failed replacing bsdf, no matching configuration id found")
     }
 
-    /// Replaces a bsdf with the given configuration id
+    /// Replaces an acceleration with the given configuration id
     pub fn replace_accel(&mut self, accel_config_id: TnkiConfigId, new_config: ShapeAccelConfig) {
-        if let None = Scene::replace_nested_accel(&mut self.accel, accel_config_id, new_config) {
-            self.invalid_acceleration = true;
-            self.valid = false;
-            // The configuration id has been found and the new configuration assigned
-        } else {
-            error!("Failed replacing accel, no matching configuration id found")
-        }
-    }
-
-    fn replace_phase_in_accel(
-        accel: &mut ShapeAccel,
-        prev_config_id: TnkiConfigId,
-        mut new_config: PhaseFunctionConfig,
-    ) -> Option<PhaseFunctionConfig> {
-        for (_, shape) in accel.shapes_mut() {
-            match shape {
-                Shape::Aggregate(aggregate) => {
-                    if let Some(config) = Scene::replace_phase_in_accel(
-                        aggregate.accel_mut(),
-                        prev_config_id,
-                        new_config,
-                    ) {
-                        new_config = config;
-                    } else {
-                        return None;
-                    }
+        for (_, shape) in &mut self.shapes {
+            if let Shape::Aggregate(aggregate) = shape {
+                if accel_config_id == aggregate.accel().config_id() {
+                    aggregate.replace_accel(new_config.into())
                 }
-                shape => {
-                    if shape.medium().map_or(false, |medium| {
-                        medium.phase_function().config_id() == prev_config_id
-                    }) {
-                        *shape.medium_mut().unwrap().phase_function_mut() = new_config.into();
-                        return None;
-                    }
-                }
-            }
-        }
-        Some(new_config)
-    }
 
-    pub fn replace_phase(&mut self, prev_config_id: TnkiConfigId, new_config: PhaseFunctionConfig) {
-        if let None = Scene::replace_phase_in_accel(&mut self.accel, prev_config_id, new_config) {
-            // The configuration id has been found and the new configuration assigned
-        } else {
-            error!("Failed replacing phase function, no matching configuration id found")
-        }
-    }
-
-    pub fn add_emitter_to_shape(
-        &mut self,
-        shape_config_id: TnkiConfigId,
-        mut emitter_config: EmitterConfig,
-    ) {
-        for (shape_key, shape) in self.accel.shapes_mut() {
-            if shape.config_id() == shape_config_id {
-                match &mut emitter_config {
-                    EmitterConfig::Area(area_config) => {
-                        area_config.shape = shape_key;
-                    }
-                    EmitterConfig::Collimated(collimated_config) => {
-                        collimated_config.shape = shape_key;
-                    }
-                    other => panic!("Can't add emitter of type {:?} to a shape!", other),
-                }
-                let new_emitter = emitter_config.into();
-                let new_emitter_key = self.lighthierarchy.add_emitter(new_emitter);
-                shape.set_emitter(Some(new_emitter_key));
-
-                self.valid = self.valid || !self.invalid_acceleration;
+                self.valid = false;
+                self.needs_rebuild = true;
                 return;
             }
         }
 
-        error!("Failed adding emitter to shape, no matching configuration id found")
+        error!("Failed replacing accel, no matching configuration id found")
+    }
+
+    pub fn replace_phase(&mut self, prev_config_id: TnkiConfigId, new_config: PhaseFunctionConfig) {
+        for (_, shape) in &mut self.shapes {
+            if shape.medium().map_or(false, |medium| {
+                medium.phase_function().config_id() == prev_config_id
+            }) {
+                *shape.medium_mut().unwrap().phase_function_mut() = new_config.into();
+                return;
+            }
+        }
+
+        // The configuration id has been found and the new configuration assigned
+        error!("Failed replacing phase function, no matching configuration id found")
     }
 
     pub fn remove_emitter_from_shape(&mut self, shape_config_id: TnkiConfigId) {
-        for (_, shape) in self.accel.shapes_mut() {
+        for (_, shape) in &mut self.shapes {
             if shape.config_id() == shape_config_id {
                 if let Some(emitter_key) = shape.emitter_key() {
                     self.lighthierarchy.remove_emitter(emitter_key);
@@ -494,173 +368,187 @@ impl Scene {
         error!("Failed removing emitter from shape, no matching configuration id found or the shape has no associated emitter")
     }
 
-    fn update_shape_in_accel(
-        accel: &mut ShapeAccel,
+    /// Updates a shape given a new configuration. This does not handle any associated emitter
+    /// for which `remove_emitter_from_shape` or `add_emitter_to_shape` has to be used.
+    /// Triangle meshes are updated lazily and don't reload the geometry from disk.
+    pub fn update_shape(
+        &mut self,
         config_id: TnkiConfigId,
-        mut new_config: ShapeConfig,
+        new_config: ShapeConfig,
         reload_mesh: bool,
-    ) -> Option<ShapeConfig> {
-        for (_, shape) in accel.shapes_mut() {
+    ) {
+        let mut shape_ref = None;
+
+        let mut emitter_key_backup = None;
+        let mut bsdf_key_backup = None;
+
+        for (shape_key, shape) in self.shapes.iter_mut() {
             match shape {
                 Shape::TriangleMesh(triangle_mesh) => {
                     if triangle_mesh.config_id() == config_id {
                         if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
                             if reload_mesh {
-                                let emitter_key = triangle_mesh.emitter_key();
+                                emitter_key_backup = Some(triangle_mesh.emitter_key());
+                                bsdf_key_backup = Some(triangle_mesh.bsdf_key());
                                 *triangle_mesh = new_trimesh_config.into();
-                                triangle_mesh.set_emitter(emitter_key);
                             } else {
-                                triangle_mesh.update_from(new_trimesh_config);
+                                triangle_mesh.update_with(new_trimesh_config);
                             }
-                            return None;
-                        } else {
-                            panic!("Configuration and Shape types don't match!");
+                            shape_ref = Some((shape_key, shape));
+                            break;
                         }
                     }
                 }
                 Shape::Aggregate(aggregate) => {
-                    if aggregate.config_id() == config_id {
-                        if let ShapeConfig::Aggregate(aggregate_config) = new_config {
-                            aggregate.update_from(aggregate_config);
-                            return None;
-                        } else {
-                            error!("Expecting aggregate config!");
-                        }
-                    } else if let Some(config) = Scene::update_shape_in_accel(
-                        aggregate.accel_mut(),
-                        config_id,
-                        new_config,
-                        reload_mesh,
-                    ) {
-                        new_config = config;
-                    } else {
-                        return None;
+                    if let ShapeConfig::Aggregate(aggregate_config) = new_config {
+                        aggregate.update_with(aggregate_config);
+                        shape_ref = Some((shape_key, shape));
+
+                        break;
                     }
                 }
                 Shape::Instance(instance) => {
                     if instance.config_id() == config_id {
                         if let ShapeConfig::Instance(mut instance_config) = new_config {
                             instance_config.shape = instance.shape();
+                            bsdf_key_backup = Some(instance.bsdf_key());
                             *instance = instance_config.into();
-                        } else {
-                            error!("Expecting instance config!");
                         }
-                        return None;
+                        shape_ref = Some((shape_key, shape));
+                        break;
                     }
                 }
                 shape => {
                     if shape.config_id() == config_id {
-                        let emitter_key = shape.emitter_key();
-                        *shape = Shape::from(new_config);
-                        shape.set_emitter(emitter_key);
-                        return None;
+                        emitter_key_backup = Some(shape.emitter_key());
+                        bsdf_key_backup = Some(shape.bsdf_key());
+                        *shape = new_config.into();
+                        shape_ref = Some((shape_key, shape));
+                        break;
                     }
                 }
             }
         }
-        Some(new_config)
-    }
 
-    /// Updates a shape given a new configuration. This does not handle any associated emitter
-    /// for which `remove_emitter_from_shape` or `add_emitter_to_shape` need to be used.
-    /// Triangle meshes are updated lazily and don't reload the geometry from disk.
-    pub fn update_shape(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
-        if let None = Scene::update_shape_in_accel(&mut self.accel, config_id, new_config, false) {
-            // The configuration id has been found and the new configuration assigned
-            self.invalid_acceleration = true;
+        if let Some((shape_key, shape)) = shape_ref {
+            // Reset bsdf and emitters to the shape if needed
+            if let Some(emitter_key) = emitter_key_backup {
+                shape.set_emitter(emitter_key);
+            }
+            if let Some(bsdf_key) = bsdf_key_backup {
+                shape.set_bsdf(bsdf_key);
+            }
+
+            // Invalidate the parent acceleration
+            if self.accel.shapes().contains(&shape_key) {
+                self.accel.invalidate();
+            } else {
+                for shape in &mut self.shapes.values_mut() {
+                    if let Shape::Aggregate(aggregate) = shape {
+                        if aggregate.accel().shapes().contains(&shape_key) {
+                            aggregate.accel_mut().invalidate();
+                        }
+                    }
+                }
+            }
+
+            self.needs_rebuild = true;
         } else {
             error!("Failed replacing shape, no matching configuration id found")
         }
     }
 
-    /// Replaces a triangle mesh completely with a new mesh loaded from the disk.
-    pub fn replace_triangle_mesh(&mut self, config_id: TnkiConfigId, new_config: ShapeConfig) {
-        if let None = Scene::update_shape_in_accel(&mut self.accel, config_id, new_config, true) {
-            // The configuration id has been found and the new configuration assigned
-            self.invalid_acceleration = true;
+    /// Adds a new shape to the scene
+    pub fn add_shape(&mut self, shape_config: ShapeConfig, accel_config_id: TnkiConfigId) {
+        // Extract the new shape
+        let (shape_key, instance_keys) = SceneParser::extract_shape_emitter_bsdf_and_instances(
+            shape_config,
+            &mut self.shapes,
+            &mut self.bsdfs,
+            &mut self.lighthierarchy,
+        );
+
+        // Add the shape to the right acceleration data-structure
+        if self.accel.config_id() == accel_config_id {
+            self.accel.add_shape(shape_key);
+            for instance_key in instance_keys {
+                self.accel.add_shape(instance_key);
+            }
             self.valid = false;
+            self.needs_rebuild = true;
+            return;
         } else {
-            error!("Failed replacing shape, no matching configuration id found")
-        }
-    }
-
-    fn remove_shape_in_accel(
-        accel: &mut ShapeAccel,
-        lighthierarchy: &mut LightHierarchy,
-        shape_config_id: TnkiConfigId,
-    ) -> bool {
-        let mut shape_key = None;
-        let mut remove_instances = false;
-        for (key, shape) in accel.shapes_mut() {
-            match shape {
-                Shape::Aggregate(aggregate) => {
-                    if aggregate.config_id() == shape_config_id {
-                        shape_key = Some(key);
-                        remove_instances = true;
-
-                        // TODO : Remove the corresponding emitter if any
-                        // if let Some(emitter_key) = shape.emitter_key() {
-                        //     lighthierarchy.remove_emitter(emitter_key);
-                        // }
-                        break;
-                    } else if Scene::remove_shape_in_accel(
-                        aggregate.accel_mut(),
-                        lighthierarchy,
-                        shape_config_id,
-                    ) {
-                        return true;
-                    }
-                }
-                Shape::Instance(instance) => {
-                    if instance.config_id() == shape_config_id {
-                        shape_key = Some(key);
-                        break;
-                    }
-                }
-                shape => {
-                    if shape.config_id() == shape_config_id {
-                        shape_key = Some(key);
-                        // Remove the corresponding emitter if any
-                        if let Some(emitter_key) = shape.emitter_key() {
-                            lighthierarchy.remove_emitter(emitter_key);
+            // If not in the root accel look further in the aggregate shapes
+            for (shape_key, shape) in &mut self.shapes {
+                if let Shape::Aggregate(aggregate) = shape {
+                    if accel_config_id == aggregate.accel().config_id() {
+                        aggregate.accel_mut().add_shape(shape_key);
+                        for instance_key in instance_keys {
+                            aggregate.accel_mut().add_shape(instance_key);
                         }
-                        break;
+                        self.valid = false;
+                        self.needs_rebuild = true;
+                        return;
                     }
                 }
             }
         }
-        if let Some(key) = shape_key {
-            if remove_instances {
-                let instance_keys = accel
-                    .shapes()
-                    .iter()
-                    .filter(|(_, shape)| {
-                        if let Shape::Instance(instance) = shape {
-                            instance.shape() == key
-                        } else {
-                            false
-                        }
-                    })
-                    .map(|(instance_key, _)| instance_key)
-                    .collect::<Vec<_>>();
-                for instance_key in instance_keys {
-                    accel.remove_shape(instance_key);
-                }
-            }
-            accel.remove_shape(key);
 
-            true
-        } else {
-            false
-        }
+        error!("Failed adding new shape, no matching configuration id found")
     }
 
     pub fn remove_shape(&mut self, shape_config_id: TnkiConfigId) {
-        if Scene::remove_shape_in_accel(&mut self.accel, &mut self.lighthierarchy, shape_config_id)
-        {
-            // The configuration id has been found and the new configuration assigned
-            self.invalid_acceleration = true;
+        // Deleting a shape takes a few step:
+        // 1. We need to find the shape_key associated with the given shape_config_id.
+        //    This is simple since we store shapes in a continous memory block
+        // 2. The shape also belongs to a specific acceleration data-structure from which
+        //    we need to remove it as well (i.e. from an aggregates's accel or the root accel)
+        // 3. Finally if the shape is an aggregate we also need to make sure that all the
+        //    nested shapes as well as the instances are deleted accordingly.
+
+        let mut shape_to_remove_opt = None;
+
+        for (shape_key, shape) in &mut self.shapes {
+            if shape.config_id() == shape_config_id {
+                shape_to_remove_opt = Some(shape_key);
+                break;
+            }
+        }
+
+        if let Some(shape_to_remove) = shape_to_remove_opt {
+            let mut shapes_to_remove = vec![shape_to_remove];
+
+            while let Some(shape_to_remove_key) = shapes_to_remove.pop() {
+                // If the shape to remove is an aggregate add it's nested shapes to remove as well
+                let shape_to_remove = &mut self.shapes[shape_to_remove_key];
+
+                if let Shape::Aggregate(aggregate) = shape_to_remove {
+                    shapes_to_remove.append(&mut aggregate.accel_mut().remove_shapes());
+                }
+
+                // Delete the shape from it's parent acceleration data-structure
+                for (shape_key, shape) in self.shapes.iter_mut() {
+                    // TODO : avoid going through all the shapes if the shape was deleted
+                    if let Shape::Aggregate(aggregate) = shape {
+                        aggregate.accel_mut().remove_shape(shape_to_remove_key)
+                    }
+                    if let Shape::Instance(instance) = shape {
+                        if instance.shape() == shape_to_remove_key {
+                            shapes_to_remove.push(shape_key)
+                        }
+                    }
+                }
+                self.accel.remove_shape(shape_to_remove_key);
+
+                // We made sure the shape_key we delete has been removed from the acceleration
+                // data-structure. We can now remove it from the memory aswell.
+                self.shapes
+                    .remove(shape_to_remove_key)
+                    .expect("The associated shape doesn't exist!");
+            }
+
             self.valid = false;
+            self.needs_rebuild = true;
         } else {
             error!("Failed removing shape, no matching configuration id found")
         }
@@ -671,13 +559,13 @@ impl Scene {
             if emitter.config_id() == config_id {
                 // The emitter configuration does not necesarly have the associated shape key
                 // Retrive it from the emitter's shape
-                if let Some(shape) = emitter.shape(&self) {
+                if let Some(shape_key) = emitter.shape_key() {
                     match &mut new_config {
                         EmitterConfig::Area(area_config) => {
-                            area_config.shape = self.accel.shapes().key_of(shape);
+                            area_config.shape = shape_key;
                         }
                         EmitterConfig::Collimated(collimated_config) => {
-                            collimated_config.shape = self.accel.shapes().key_of(shape);
+                            collimated_config.shape = shape_key;
                         }
                         _ => panic!("This type of emitter is not handled for shapes"),
                     }
@@ -750,38 +638,6 @@ impl Scene {
             }
         }
         error!("Failed replacing environment emitter, no matching configuration id found");
-    }
-
-    pub fn valid(&self) -> bool {
-        self.valid
-    }
-
-    pub fn invalid_acceleration(&self) -> bool {
-        self.invalid_acceleration
-    }
-
-    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.accel.ray_intersect(ray)
-    }
-
-    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
-        self.accel.shadow_ray_intersect(ray)
-    }
-
-    pub fn bbox(&self) -> &Bbox3f {
-        self.accel.bbox()
-    }
-
-    pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        self.accel.shape(shape_key)
-    }
-
-    pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
-        self.lighthierarchy.emitter(emitter_key)
-    }
-
-    pub fn shapes(&self) -> &ShapeSlab {
-        self.accel.shapes()
     }
 }
 
@@ -950,7 +806,7 @@ mod gui {
                                 scene_edits.insert(
                                     new_emitter_config_clone.id(),
                                     Box::new(move |scene: &mut Scene| {
-                                        scene.add_emitter(new_emitter_config_clone);
+                                        scene.add_emitter(new_emitter_config_clone, None);
                                     }),
                                 );
                             }

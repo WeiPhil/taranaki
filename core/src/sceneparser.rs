@@ -1,13 +1,13 @@
 use std::{fs, path::PathBuf};
 
 use crate::{
-    accel::{ShapeKey, ShapeSlab},
+    accel::{ShapeAccelConfig, ShapeAccelInterface, ShapeKey, ShapeMap},
     base::filemanager::{FileManager, FileManagerError},
     emitters::EmitterConfig,
     lighthierarchy::{EmitterKey, LightHierarchy},
-    scene::{MultiSceneConfig, Scene, SceneConfig},
-    shapes::Shape,
+    scene::{BsdfMap, MultiSceneConfig, Scene, SceneConfig},
     shapes::ShapeConfig,
+    shapes::{Instance, Shape, ShapeInterface},
 };
 
 pub struct SceneParser;
@@ -109,61 +109,120 @@ impl SceneParser {
         scenes
     }
 
-    /// Parses any nested emitter in the shape (if any) and adds it to the emitter slab./
-    /// If an emitter was found, also return the associated key that can be used to set the
-    /// emitter of the shape.
-    pub fn extract_emitter(
-        shape_config: &ShapeConfig,
+    /// Parses am emitter config given its associated shape key
+    /// and returns the emitter key assigned
+    pub fn extract_shape_emitter(
+        mut emitter_config: EmitterConfig,
         shape_key: ShapeKey,
         lighthierarchy: &mut LightHierarchy,
-    ) -> Option<EmitterKey> {
+    ) -> EmitterKey {
+        match &mut emitter_config {
+            EmitterConfig::Area(area_config) => {
+                area_config.shape = shape_key;
+            }
+            EmitterConfig::Collimated(collimated_config) => {
+                collimated_config.shape = shape_key;
+            }
+            _ => panic!("Only area or collimated emitters can be associated to shapes"),
+        };
+        lighthierarchy.add_emitter(emitter_config.into())
+    }
+
+    /// Parses and creates a shape from a configuration.
+    /// This also creates and add any instances and bsdfs to the shapes (if any).
+    /// Returns the associated shape key aswell as the keys of any linked instances.
+    pub fn extract_shape_emitter_bsdf_and_instances(
+        shape_config: ShapeConfig,
+        shapes: &mut ShapeMap,
+        bsdfs: &mut BsdfMap,
+        lighthierarchy: &mut LightHierarchy,
+    ) -> (ShapeKey, Vec<ShapeKey>) {
+        let shape = shape_config.clone().into();
+        let shape_key = shapes.insert(shape);
+        let mut instance_keys = Vec::new();
+
         macro_rules! parse_shapes {
             ($($shapevariant:ident),+) => {
                 match shape_config {
+                    ShapeConfig::Aggregate(config) => {
+                        // Special case of the aggregate config
+                        if let Some(configs) = config.instances {
+                            for inst_conf in configs {
+                                // Set Shape
+                                let mut instance_config = inst_conf.clone();
+                                instance_config.shape = shape_key;
+                                let mut instance : Instance = instance_config.into();
+                                // Set Bsdf
+                                if let Some(bsdf_config) = inst_conf.bsdf {
+                                    let bsdf_key = bsdfs.insert(bsdf_config.into());
+                                    instance.set_bsdf(bsdf_key);
+                                }
+                                let instance_key = shapes.insert(Shape::Instance(instance));
+                                instance_keys.push(instance_key);
+                            }
+                        }
+                        let nested_shape_keys =
+                            SceneParser::extract_accel(*config.accel, shapes, bsdfs, lighthierarchy);
+
+                        match &mut shapes[shape_key] {
+                            Shape::Aggregate(aggregate) => {
+                                aggregate.accel_mut().set_shapes(nested_shape_keys)
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
                     $(ShapeConfig::$shapevariant(config) => {
-                        if let Some(emitter_config) = &config.emitter{
-                            let mut extracted_emitter_config = emitter_config.clone();
-                            match &mut extracted_emitter_config {
-                                EmitterConfig::Area(area_config) => {
-                                    area_config.shape = shape_key;
-                                }
-                                EmitterConfig::Collimated(collimated_config) => {
-                                    collimated_config.shape = shape_key;
-                                }
-                                _ => panic!("Only area or collimated emitters can be associated to shapes"),
-                            };
-                            return Some(lighthierarchy.add_emitter(extracted_emitter_config.into()));
+                         // Set potential emitter
+                        if let Some(emitter_config) = config.emitter {
+                            let emitter_key =
+                                SceneParser::extract_shape_emitter(emitter_config, shape_key, lighthierarchy);
+                                shapes[shape_key].set_emitter(Some(emitter_key));
                         };
+                        // Set Bsdf
+                        let bsdf_key = bsdfs.insert(config.bsdf.into());
+                        shapes[shape_key].set_bsdf(bsdf_key);
                     }),+
-                    _ => {}
+                    ShapeConfig::Instance(_) => {
+                        panic!("Can't parse instance that are not in an aggregate shape")
+                    }
                 }
             }
         }
         parse_shapes!(TriangleMesh, Rectangle, Cube, Sphere);
-        None
+
+        (shape_key, instance_keys)
     }
 
-    /// Parses and creates the shape from a configuration. It also creates and add any nested instances to the shape slab (if any).
+    /// Parses and creates shapes from a nested acceleration configuration.
+    /// It also creates and add any instances to the shapes (if any).
     /// Returns the associated shape key aswell as the keys of any linked instances.
-    pub fn extract_shape_and_instances(
-        shape_config: &ShapeConfig,
-        shapes: &mut ShapeSlab,
-    ) -> ShapeKey {
-        let shape_key = shapes.insert(shape_config.clone().into());
+    pub fn extract_accel(
+        accel_config: ShapeAccelConfig,
+        shapes: &mut ShapeMap,
+        bsdfs: &mut BsdfMap,
+        lighthierarchy: &mut LightHierarchy,
+    ) -> Vec<ShapeKey> {
+        let shape_configs = match accel_config {
+            ShapeAccelConfig::KdTree(config) => config.shapes,
+            ShapeAccelConfig::Bvh(config) => config.shapes,
+            ShapeAccelConfig::Plain(config) => config.shapes,
+        };
 
-        match shape_config {
-            ShapeConfig::Aggregate(config) => {
-                if let Some(configs) = &config.instances {
-                    for inst_conf in configs {
-                        let mut instance_config = inst_conf.clone();
-                        instance_config.shape = shape_key;
-                        shapes.insert(Shape::Instance(instance_config.into()));
-                    }
-                }
+        let mut shape_keys = Vec::new();
+
+        for shape_config in shape_configs {
+            let (shape_key, instance_keys) = SceneParser::extract_shape_emitter_bsdf_and_instances(
+                shape_config,
+                shapes,
+                bsdfs,
+                lighthierarchy,
+            );
+            shape_keys.push(shape_key);
+            for instance_key in instance_keys {
+                shape_keys.push(instance_key);
             }
-            _ => {}
         }
 
-        shape_key
+        shape_keys
     }
 }

@@ -6,7 +6,6 @@ use crate::{
     base::bbox::Bbox3f,
     base::{ray::ShadowRay, Float, Int},
     gen_struct_config,
-    sceneparser::SceneParser,
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapeConfig, ShapeInterface},
 };
@@ -35,14 +34,14 @@ pub struct KdTree {
     nodes: Vec<KdNode>,
     /// Index of the next free node
     next_free_node: usize,
-    /// List of the shapes added to the BVH, every shape has an associated number of primitives
-    shapes: ShapeSlab,
-    /// List of the keys associated to the shapes
-    shape_keys: Vec<ShapeKey>,
+    /// List of the shape referenced by the kdtree
+    shapes: Vec<ShapeKey>,
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
     /// The bounding box of the entire kdtree
     bbox: Bbox3f,
+    /// Whether the acceleration data-structure is built and valid
+    valid: bool,
     /// Configuration id associated with this entity
     /// (Note that the root acceleration data-structure has one assigned even if not generated
     /// through a configuration structure)
@@ -286,43 +285,27 @@ impl KdTree {
     /// Creates a new KdTree from a configuration
     pub fn new(config: KdTreeConfig) -> KdTree {
         let config_id = config.id();
-        let mut shapes = ShapeSlab::new();
-        let mut shape_keys = Vec::with_capacity(config.shapes.len());
-
-        for shape_config in &config.shapes {
-            SceneParser::extract_shape_and_instances(shape_config, &mut shapes);
-        }
-
-        let mut shape_offsets = vec![0];
-
-        // Create adequate shape offsets for the registered shapes
-        for (shape_key, shape) in &shapes {
-            let num_prim_before = *shape_offsets.last().unwrap();
-            let num_prim_after = num_prim_before + shape.stored_prim_num();
-            shape_offsets.push(num_prim_after);
-            shape_keys.push(shape_key);
-        }
 
         KdTree {
             nodes: vec![Default::default(); 512],
             next_free_node: 0,
             primitive_indices: Vec::new(),
-            shapes,
-            shape_keys,
-            shape_offsets,
+            shapes: Vec::new(),
+            shape_offsets: vec![0],
             bbox: Bbox3f::empty(),
+            valid: false,
             config_id,
         }
     }
 
     /// Returns the bbox of the queried primitive id
-    fn bbox_prim_id(&self, prim_id: KdTreePrimId) -> Bbox3f {
+    fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3f {
         let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
         let prim_idx = prim_id - self.shape_offsets[shape_idx];
         // We don't support motion blur yet
-        let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
+        let shape = &shape_map[self.shapes[shape_idx]];
         match shape {
-            Shape::Instance(instance) => instance.bbox_instance(0.0, 0.0, &self.shapes),
+            Shape::Instance(instance) => instance.bbox_instance(0.0, 0.0, &shape_map),
             _ => shape.bbox(prim_idx, 0.0, 0.0),
         }
     }
@@ -542,16 +525,17 @@ impl KdTree {
     }
 
     /// Helper function to intersect instances transparently
-    fn shape_shadow_ray_intersect(
-        &self,
+    fn shape_shadow_ray_intersect<'a, 'b>(
+        &'a self,
         shape_idx: usize,
         prim_idx: usize,
-        ray: &ShadowRay,
+        ray: &'b ShadowRay,
+        scene: &'a Scene,
     ) -> bool {
-        let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
+        let shape = scene.shape(self.shapes[shape_idx]);
         match shape {
-            Shape::Instance(instance) => instance.shadow_ray_intersect_instance(ray, &self.shapes),
-            _ => shape.shadow_ray_intersect(prim_idx, ray),
+            Shape::Instance(instance) => instance.shadow_ray_intersect_instance(ray, scene),
+            _ => shape.shadow_ray_intersect(prim_idx, ray, scene),
         }
     }
 
@@ -561,76 +545,64 @@ impl KdTree {
         shape_idx: usize,
         prim_idx: usize,
         ray: &'b Ray,
+        scene: &'a Scene,
     ) -> Option<ItsRecord<'a>> {
-        let shape = unsafe { self.shapes.get_unchecked(self.shape_keys[shape_idx]) };
+        let shape = scene.shape(self.shapes[shape_idx]);
         match shape {
-            Shape::Instance(instance) => instance.ray_intersect_instance(ray, &self.shapes),
-            _ => shape.ray_intersect(prim_idx, ray),
+            Shape::Instance(instance) => instance.ray_intersect_instance(ray, scene),
+            _ => shape.ray_intersect(prim_idx, ray, scene),
         }
     }
 }
 
 impl ShapeAccelInterface for KdTree {
-    /// Returns a reference to a shape from a key without any check (unsafe)
-    fn shape(&self, shape_key: ShapeKey) -> &Shape {
-        unsafe { self.shapes.get_unchecked(shape_key) }
+    fn set_shapes(&mut self, shapes: Vec<ShapeKey>) {
+        self.shapes = shapes;
+        self.valid = false;
     }
 
-    /// Returns a mutable reference to a shape from a key without any check (unsafe)
-    fn shape_mut(&mut self, shape_key: ShapeKey) -> &mut Shape {
-        unsafe { self.shapes.get_unchecked_mut(shape_key) }
-    }
-
-    /// Returns a reference to the shapes
-    fn shapes(&self) -> &ShapeSlab {
+    fn shapes(&self) -> &Vec<ShapeKey> {
         &self.shapes
     }
 
-    /// Returns a mutable reference to the shapes
-    fn shapes_mut(&mut self) -> &mut ShapeSlab {
-        &mut self.shapes
+    fn remove_shape(&mut self, shape: ShapeKey) {
+        println!("shape removed {:?}", shape);
+        self.shapes.retain(|&key| key != shape);
+        self.valid = false;
     }
 
-    /// Adds a shape to the kdtree (the KdTree needs to be rebuilt)
-    fn add_shape(&mut self, shape: Shape) -> ShapeKey {
-        self.shapes.insert(shape)
+    fn remove_shapes(&mut self) -> Vec<ShapeKey> {
+        self.valid = false;
+        self.shapes.drain(..).collect()
     }
 
-    /// Removes a shape from the kdtree given its shape key (the KdTree needs to be rebuilt)
-    fn remove_shape(&mut self, shape_key: ShapeKey) {
-        self.shapes.remove(shape_key);
+    fn add_shape(&mut self, shape: ShapeKey) {
+        println!("shape added {:?}", shape);
+        self.shapes.push(shape);
+        self.valid = false;
     }
 
     fn bbox(&self) -> &Bbox3f {
         &self.bbox
     }
 
-    /// Rebuilds the KdTree assuming all the shapes have been added and a list of
-    /// primitive ids has been generated and no new shapes has been added
-    fn rebuild(&mut self) {
-        let mut shape_offsets = vec![0];
-
-        self.shape_keys.clear();
-        // Create adequate shape offsets for the registered shapes
-        for (shape_key, shape) in &self.shapes {
-            let num_prim_before = *shape_offsets.last().unwrap();
-            let num_prim_after = num_prim_before + shape.stored_prim_num();
-            shape_offsets.push(num_prim_after);
-            self.shape_keys.push(shape_key);
-        }
-
-        self.shape_offsets = shape_offsets;
+    /// Builds the KdTree
+    fn build(&mut self, shape_map: &ShapeMap) {
         self.nodes = vec![Default::default(); 512];
         self.next_free_node = 0;
         self.primitive_indices.clear();
         self.bbox = Bbox3f::empty();
+        self.shape_offsets.clear();
 
-        self.build();
-    }
+        self.shape_offsets.push(0);
+        // Create adequate shape offsets for the registered shapes
+        for &shape_key in &self.shapes {
+            let shape = &shape_map[shape_key];
+            let num_prim_before = *self.shape_offsets.last().unwrap();
+            let num_prim_after = num_prim_before + shape.stored_prim_num();
+            self.shape_offsets.push(num_prim_after);
+        }
 
-    /// Builds the KdTree assuming all the shapes have been added and a list of
-    /// primitive ids has been generated
-    fn build(&mut self) {
         info!(
             "Building a KdTree containing {} primitives from {} shapes...",
             self.shape_offsets.last().unwrap(),
@@ -663,7 +635,7 @@ impl ShapeAccelInterface for KdTree {
 
         // Compute bbox for kd-tree construction
         for &prim_id in prim_nums.iter() {
-            let bbox = self.bbox_prim_id(prim_id);
+            let bbox = self.bbox_prim_id(prim_id, shape_map);
             self.bbox.expand_mut(&bbox);
             prim_bboxes.push(bbox);
         }
@@ -699,11 +671,12 @@ impl ShapeAccelInterface for KdTree {
         } else {
             info!("Done in {}s", elapsed_time);
         }
+        self.valid = true;
     }
 
     /* Intersection Methods */
 
-    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray) -> Option<ItsRecord<'a>> {
+    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray, scene: &'a Scene) -> Option<ItsRecord<'a>> {
         if let Some((mut min_t, mut max_t)) = self.bbox.ray_intersect(ray) {
             let mut ray = ray.clone();
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough
@@ -770,7 +743,9 @@ impl ShapeAccelInterface for KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if let Some(its) = self.shape_ray_intersect(shape_idx, prim_idx, &ray) {
+                        if let Some(its) =
+                            self.shape_ray_intersect(shape_idx, prim_idx, &ray, scene)
+                        {
                             ray.max_t = its.t;
                             some_its = Some(its);
                         }
@@ -780,7 +755,9 @@ impl ShapeAccelInterface for KdTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if let Some(its) = self.shape_ray_intersect(shape_idx, prim_idx, &ray) {
+                            if let Some(its) =
+                                self.shape_ray_intersect(shape_idx, prim_idx, &ray, scene)
+                            {
                                 ray.max_t = its.t;
                                 some_its = Some(its);
                             }
@@ -803,7 +780,7 @@ impl ShapeAccelInterface for KdTree {
         }
     }
 
-    fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, ray: &ShadowRay, scene: &Scene) -> bool {
         if let Some((mut min_t, mut max_t)) = self.bbox.shadow_ray_intersect(ray) {
             // This should maximum contain the maximum depth of the tree, 64 should be largely enough
             let mut queued_nodes = Vec::with_capacity(64);
@@ -865,7 +842,7 @@ impl ShapeAccelInterface for KdTree {
                         let prim_id = node.one_prim();
                         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
                         // Get the potential intersection
-                        if self.shape_shadow_ray_intersect(shape_idx, prim_idx, ray) {
+                        if self.shape_shadow_ray_intersect(shape_idx, prim_idx, ray, scene) {
                             return true;
                         }
                     } else {
@@ -874,7 +851,7 @@ impl ShapeAccelInterface for KdTree {
                             let prim_id = self.primitive_indices[node.prim_indices_offset() + i];
                             let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
 
-                            if self.shape_shadow_ray_intersect(shape_idx, prim_idx, ray) {
+                            if self.shape_shadow_ray_intersect(shape_idx, prim_idx, ray, scene) {
                                 return true;
                             }
                         }
@@ -894,6 +871,14 @@ impl ShapeAccelInterface for KdTree {
         } else {
             false
         }
+    }
+
+    fn valid(&self) -> bool {
+        self.valid
+    }
+
+    fn invalidate(&mut self) {
+        self.valid = false;
     }
 
     fn config_id(&self) -> TnkiConfigId {

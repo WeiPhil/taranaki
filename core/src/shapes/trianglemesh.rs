@@ -1,3 +1,5 @@
+use slotmap::Key;
+
 use crate::{
     base::{
         bbox::Bbox3f,
@@ -13,12 +15,12 @@ use crate::{
         vector::*,
         Float, EPSILON,
     },
-    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::Scene,
+    scene::{BsdfKey, Scene},
 };
 use core::panic;
 use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
@@ -62,7 +64,7 @@ pub struct TriangleMesh {
     emitter: Option<EmitterKey>,
 
     /// The bsdf of the mesh
-    bsdf: Bsdf,
+    bsdf: BsdfKey,
 
     /// The bounding box of the entire mesh
     bbox: Bbox3f,
@@ -215,7 +217,6 @@ impl TriangleMesh {
                 Some(vertex_text_coords)
             },
             None,
-            config.bsdf.into(),
             config.geometric_normals,
             config_id,
             to_world,
@@ -224,7 +225,7 @@ impl TriangleMesh {
     }
 
     /// Updates a loaded mesh with a new config (therefore avoiding any useless mesh reloading)
-    pub fn update_from(&mut self, config: TriangleMeshConfig) {
+    pub fn update_with(&mut self, config: TriangleMeshConfig) {
         assert_eq!(self.config_id, config.id());
         let to_world = Transform3::from(config.to_world);
 
@@ -278,7 +279,6 @@ impl TriangleMesh {
         vertex_normals: Option<Vec<Normal3f>>,
         vertex_text_coords: Option<Vec<Point2f>>,
         emitter: Option<EmitterKey>,
-        bsdf: Bsdf,
         geometric_normals: bool,
         config_id: TnkiConfigId,
         to_world: Transform3,
@@ -318,7 +318,7 @@ impl TriangleMesh {
             vertex_text_coords,
             vertex_tangents,
             emitter,
-            bsdf,
+            bsdf: BsdfKey::null(),
             bbox,
             area,
             inv_area,
@@ -444,11 +444,16 @@ impl ShapeInterface for TriangleMesh {
         self.face_count
     }
 
-    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        self.triangles[idx].ray_intersect(self, ray, idx)
+    fn ray_intersect<'a, 'b>(
+        &'a self,
+        idx: PrimIdx,
+        ray: &'b Ray,
+        scene: &'a Scene,
+    ) -> Option<ItsRecord> {
+        self.triangles[idx].ray_intersect(self, ray, idx, scene)
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, _scene: &Scene) -> bool {
         self.triangles[idx].shadow_ray_intersect(self, ray)
     }
 
@@ -489,20 +494,20 @@ impl ShapeInterface for TriangleMesh {
         self.emitter = emitter
     }
 
+    fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        self.bsdf = bsdf;
+    }
+
+    fn bsdf_key(&self) -> BsdfKey {
+        self.bsdf
+    }
+
     fn inverse_area(&self) -> Float {
         self.inv_area
     }
 
     fn area(&self) -> Float {
         self.area
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        &self.bsdf
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        &mut self.bsdf
     }
 
     fn medium(&self) -> Option<&Medium> {
@@ -682,6 +687,7 @@ impl Triangle {
         trimesh: &'its TriangleMesh,
         ray: &Ray,
         prim_idx: PrimIdx,
+        scene: &'its Scene,
     ) -> Option<ItsRecord<'its>> {
         let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
         let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
@@ -782,7 +788,7 @@ impl Triangle {
                         uv,
                         dpdu,
                         dpdv,
-                        trimesh.bsdf(),
+                        scene.bsdf(trimesh.bsdf_key()),
                         ShapeRef::TriangleMesh(trimesh),
                     ))
                 }
@@ -797,7 +803,7 @@ impl Triangle {
                         uv,
                         dpdu,
                         dpdv,
-                        trimesh.bsdf(),
+                        scene.bsdf(trimesh.bsdf_key()),
                         ShapeRef::TriangleMesh(trimesh),
                         ray.wavelengths.clone(),
                     ))
@@ -913,7 +919,7 @@ mod gui {
                         scene_edits.insert(
                             new_config_id,
                             Box::new(move |scene: &mut Scene| {
-                                scene.replace_triangle_mesh(new_config_id, new_config.into())
+                                scene.update_shape(new_config_id, new_config.into(), true)
                             }),
                         );
                     }
@@ -1014,7 +1020,7 @@ mod gui {
                         scene_edits.insert(
                             config_id,
                             Box::new(move |scene: &mut Scene| {
-                                scene.add_emitter_to_shape(config_id, new_emitter_config_clone)
+                                scene.add_emitter(new_emitter_config_clone, Some(config_id))
                             }),
                         );
                     }
@@ -1066,7 +1072,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into())
+                        scene.update_shape(new_config_id, new_config.into(), false)
                     }),
                 );
             }

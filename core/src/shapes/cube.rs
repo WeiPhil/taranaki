@@ -8,12 +8,12 @@ use crate::{
         vector::*,
         Float,
     },
-    bsdfs::{Bsdf, BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::Scene,
+    scene::{BsdfKey, Scene},
 };
 use std::{
     fmt::Debug,
@@ -96,7 +96,6 @@ impl Cube {
             Some(vertex_normals),
             Some(vertex_text_coords),
             None,
-            config.bsdf.into(),
             false,
             config_id,
             to_world,
@@ -121,12 +120,17 @@ impl ShapeInterface for Cube {
         self.0.effective_prim_num(scene)
     }
 
-    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
-        self.0.ray_intersect(idx, ray)
+    fn ray_intersect<'a, 'b>(
+        &'a self,
+        idx: PrimIdx,
+        ray: &'b Ray,
+        scene: &'a Scene,
+    ) -> Option<ItsRecord> {
+        self.0.ray_intersect(idx, ray, scene)
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
-        self.0.shadow_ray_intersect(idx, ray)
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
+        self.0.shadow_ray_intersect(idx, ray, scene)
     }
 
     fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Bbox3f {
@@ -149,20 +153,20 @@ impl ShapeInterface for Cube {
         self.0.set_emitter(emitter)
     }
 
+    fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        self.0.set_bsdf(bsdf)
+    }
+
+    fn bsdf_key(&self) -> BsdfKey {
+        self.0.bsdf_key()
+    }
+
     fn inverse_area(&self) -> Float {
         self.0.inverse_area()
     }
 
     fn area(&self) -> Float {
         self.0.area()
-    }
-
-    fn bsdf(&self) -> &Bsdf {
-        self.0.bsdf()
-    }
-
-    fn bsdf_mut(&mut self) -> &mut Bsdf {
-        self.0.bsdf_mut()
     }
 
     fn medium(&self) -> Option<&Medium> {
@@ -324,7 +328,7 @@ mod gui {
                             scene_edits.insert(
                                 config_id,
                                 Box::new(move |scene: &mut Scene| {
-                                    scene.add_emitter_to_shape(config_id, new_emitter_config_clone)
+                                    scene.add_emitter(new_emitter_config_clone, Some(config_id))
                                 }),
                             );
                         }
@@ -376,7 +380,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into())
+                        scene.update_shape(new_config_id, new_config.into(), false)
                     }),
                 );
             }

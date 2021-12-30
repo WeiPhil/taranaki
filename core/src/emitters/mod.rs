@@ -95,6 +95,11 @@ pub trait EmitterInterface {
         None
     }
 
+    /// Returns the key of the associated shape
+    fn shape_key(&self) -> Option<ShapeKey> {
+        None
+    }
+
     /// Sets the associated shape for this emitter
     fn set_shape(&mut self, _shape: Option<ShapeKey>) {
         unimplemented!()

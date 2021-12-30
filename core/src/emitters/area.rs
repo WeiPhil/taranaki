@@ -23,6 +23,8 @@ use crate::{
     textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture},
 };
 
+use slotmap::Key;
+
 #[derive(Clone)]
 pub struct Area {
     radiance: Texture,
@@ -32,7 +34,7 @@ pub struct Area {
 
 gen_struct_config!(AreaConfig for Area, {
     #[serde(skip)]
-    shape: ShapeKey = std::usize::MAX,
+    shape: ShapeKey = ShapeKey::null(),
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
@@ -41,7 +43,7 @@ impl Area {
     /// Create a new area emitter with the given intensity and associated mesh
     pub fn new(mut config: AreaConfig) -> Area {
         assert!(
-            config.shape != std::usize::MAX,
+            config.shape != ShapeKey::null(),
             "No shape was associated with this configuration!"
         );
         let config_id = config.id();
@@ -147,6 +149,10 @@ impl EmitterInterface for Area {
 
     fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {
         Some(scene.shape(self.shape))
+    }
+
+    fn shape_key(&self) -> Option<ShapeKey> {
+        Some(self.shape)
     }
 
     fn config_id(&self) -> TnkiConfigId {

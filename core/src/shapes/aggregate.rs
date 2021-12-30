@@ -46,7 +46,7 @@ impl Aggregate {
         }
     }
 
-    pub fn update_from(&mut self, config: AggregateConfig) {
+    pub fn update_with(&mut self, config: AggregateConfig) {
         assert_eq!(self.config_id(), config.id());
         self.object_to_world = config.to_world.into();
     }
@@ -57,6 +57,12 @@ impl Aggregate {
 
     pub fn accel_mut(&mut self) -> &mut ShapeAccel {
         &mut self.accel
+    }
+
+    pub fn replace_accel(&mut self, new_accel: ShapeAccel) {
+        let shapes = self.accel.remove_shapes();
+        self.accel = new_accel;
+        self.accel.set_shapes(shapes);
     }
 }
 
@@ -69,11 +75,16 @@ impl ShapeInterface for Aggregate {
         todo!()
     }
 
-    fn ray_intersect(&self, idx: PrimIdx, ray: &Ray) -> Option<ItsRecord> {
+    fn ray_intersect<'a, 'b>(
+        &'a self,
+        idx: PrimIdx,
+        ray: &'b Ray,
+        scene: &'a Scene,
+    ) -> Option<ItsRecord> {
         assert_eq!(idx, 0);
 
         let transformed_ray = self.object_to_world.inverse() * ray;
-        let mut hit = self.accel.ray_intersect(&transformed_ray);
+        let mut hit = self.accel.ray_intersect(&transformed_ray, scene);
 
         if let Some(rec) = &mut hit {
             rec.pos = self.object_to_world * rec.pos;
@@ -91,10 +102,10 @@ impl ShapeInterface for Aggregate {
         hit
     }
 
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
         assert_eq!(idx, 0);
         let transformed_ray = self.object_to_world.inverse() * ray;
-        self.accel.shadow_ray_intersect(&transformed_ray)
+        self.accel.shadow_ray_intersect(&transformed_ray, scene)
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
@@ -165,7 +176,11 @@ mod gui {
                                     scene_edits.insert(
                                         new_config_id,
                                         Box::new(move |scene: &mut Scene| {
-                                            scene.update_shape(new_config_id, new_config.into())
+                                            scene.update_shape(
+                                                new_config_id,
+                                                new_config.into(),
+                                                false,
+                                            )
                                         }),
                                     );
                                 }
@@ -180,7 +195,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into())
+                        scene.update_shape(new_config_id, new_config.into(), false)
                     }),
                 );
             }

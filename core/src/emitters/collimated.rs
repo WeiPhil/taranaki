@@ -24,6 +24,8 @@ use crate::{
     textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture},
 };
 
+use slotmap::Key;
+
 #[derive(Clone)]
 pub struct Collimated {
     radiance: Texture,
@@ -35,7 +37,7 @@ pub struct Collimated {
 gen_struct_config!(CollimatedConfig for Collimated, {
     exponent: Float = 2.0,
     #[serde(skip)]
-    shape: ShapeKey = std::usize::MAX,
+    shape: ShapeKey = ShapeKey::null(),
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig =  ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
@@ -155,6 +157,10 @@ impl EmitterInterface for Collimated {
 
     fn shape<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Shape> {
         Some(scene.shape(self.shape))
+    }
+
+    fn shape_key(&self) -> Option<ShapeKey> {
+        Some(self.shape)
     }
 
     fn config_id(&self) -> TnkiConfigId {
