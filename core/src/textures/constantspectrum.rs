@@ -15,6 +15,7 @@ pub struct ConstantSpectrum {
     /// The rgb triplet representing the non-uplifted stored spectrum data
     rgb: Color3f,
     /// The spectrum type, either reflectance or illuminant
+    #[cfg(feature = "spectral")]
     spectrum_type: SpectrumType,
 }
 
@@ -36,13 +37,14 @@ impl ConstantSpectrum {
     pub fn new(config: ConstantSpectrumConfig) -> ConstantSpectrum {
         ConstantSpectrum {
             rgb: config.rgb,
+            #[cfg(feature = "spectral")]
             spectrum_type: config.spectrum_type,
         }
     }
 }
 
 impl TextureInterface for ConstantSpectrum {
-    // #[allow(dead_code)]
+    #[allow(unused_variables)]
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {

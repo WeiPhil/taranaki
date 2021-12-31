@@ -11,6 +11,7 @@ use crate::{
     },
     bsdfs::BsdfConfig,
     gen_struct_config,
+    lighthierarchy::EmitterKey,
     scene::{BsdfKey, Scene},
 };
 use core::panic;
@@ -150,6 +151,14 @@ impl ShapeInterface for Instance {
 
     fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &ShadowRay, _scene: &Scene) -> bool {
         panic!("shadow_ray_intersect not available for instances use shadow_ray_intersect_instance instead");
+    }
+
+    fn is_emitter(&self) -> bool {
+        false
+    }
+
+    fn emitter_key(&self) -> Option<EmitterKey> {
+        None
     }
 
     fn config_id(&self) -> TnkiConfigId {

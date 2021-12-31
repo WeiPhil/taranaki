@@ -92,7 +92,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::{configparsing::ui::ConfigurableUi, filemanager::FileManager},
         scene::{Scene, SceneEdit},
         shapes::SphereConfig,
     };
@@ -206,12 +206,23 @@ mod gui {
                     ui.separator();
 
                     ui.vertical_centered_justified(|ui| {
+                        // Only triangle meshes are effectively an issue if not configured correctly
+                        let valid_config =
+                            if let Some(ShapeConfig::TriangleMesh(config)) = &shape_creation {
+                                FileManager::exists(&config.filename)
+                            } else {
+                                true
+                            };
                         if ui
-                            .add(egui::Button::new(
-                                egui::RichText::new("✔ Ok")
-                                    .color(egui::Color32::from_rgb(65, 150, 60)),
-                            ))
+                            .add_enabled(
+                                valid_config,
+                                egui::Button::new(
+                                    egui::RichText::new("✔ Ok")
+                                        .color(egui::Color32::from_rgb(65, 150, 60)),
+                                ),
+                            )
                             .clicked()
+                            && valid_config
                         {
                             if let Some(new_shape_config) = shape_creation.take() {
                                 let new_shape_config_clone = new_shape_config.clone();

@@ -87,14 +87,10 @@ pub trait ShapeInterface {
     }
 
     /// Is this an emitter ?
-    fn is_emitter(&self) -> bool {
-        unimplemented!()
-    }
+    fn is_emitter(&self) -> bool;
 
     /// The emitter reference key if any
-    fn emitter_key(&self) -> Option<EmitterKey> {
-        unimplemented!()
-    }
+    fn emitter_key(&self) -> Option<EmitterKey>;
 
     /// Returns a reference to the associated emitter or None if none are associated
     fn emitter<'a, 'b>(&'a self, _scene: &'b Scene) -> Option<&'b Emitter> {

@@ -10,6 +10,7 @@ use crate::{
         Float,
     },
     gen_struct_config,
+    lighthierarchy::EmitterKey,
     scene::Scene,
     shapes::{PrimIdx, ShapeInterface},
 };
@@ -118,6 +119,14 @@ impl ShapeInterface for Aggregate {
         }
 
         return transformed_bbox;
+    }
+
+    fn is_emitter(&self) -> bool {
+        false
+    }
+
+    fn emitter_key(&self) -> Option<EmitterKey> {
+        None
     }
 
     fn config_id(&self) -> TnkiConfigId {

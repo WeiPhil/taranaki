@@ -234,8 +234,8 @@ impl Scene {
     }
 
     pub fn rebuild_scene(&mut self) {
-        self.build_nested_aggregates();
-        if !self.accel.valid() {
+        let nested_rebuilt = self.build_nested_aggregates();
+        if !self.accel.valid() || nested_rebuilt {
             self.accel.build(&self.shapes);
         }
 
@@ -249,7 +249,8 @@ impl Scene {
     }
 
     /// Creates the vector of shape accelerations we need to rebuild
-    pub fn build_nested_aggregates(&mut self) {
+    pub fn build_nested_aggregates(&mut self) -> bool {
+        let mut nested_rebuilt = false;
         // TODO : For now this requires unsafe as the compiler doesn't know
         // that the shapes associated with acceleration data-structure are
         // mutually exclusive. There might be a better solution.
@@ -266,9 +267,11 @@ impl Scene {
         // Reverse the order of build to build last added accelerations first
         for accel_alias in accel_aliases.into_iter().rev() {
             if !accel_alias.valid() {
+                nested_rebuilt = true;
                 accel_alias.build(&self.shapes);
             }
         }
+        nested_rebuilt
     }
 
     /// Initializes the scene components and builds the acceleration datastructure
@@ -391,6 +394,7 @@ impl Scene {
                                 emitter_key_backup = Some(triangle_mesh.emitter_key());
                                 bsdf_key_backup = Some(triangle_mesh.bsdf_key());
                                 *triangle_mesh = new_trimesh_config.into();
+                                self.valid = false;
                             } else {
                                 triangle_mesh.update_with(new_trimesh_config);
                             }
@@ -400,11 +404,12 @@ impl Scene {
                     }
                 }
                 Shape::Aggregate(aggregate) => {
-                    if let ShapeConfig::Aggregate(aggregate_config) = new_config {
-                        aggregate.update_with(aggregate_config);
-                        shape_ref = Some((shape_key, shape));
-
-                        break;
+                    if aggregate.config_id() == config_id {
+                        if let ShapeConfig::Aggregate(aggregate_config) = new_config {
+                            aggregate.update_with(aggregate_config);
+                            shape_ref = Some((shape_key, shape));
+                            break;
+                        }
                     }
                 }
                 Shape::Instance(instance) => {
@@ -461,30 +466,31 @@ impl Scene {
     /// Adds a new shape to the scene
     pub fn add_shape(&mut self, shape_config: ShapeConfig, accel_config_id: TnkiConfigId) {
         // Extract the new shape
-        let (shape_key, instance_keys) = SceneParser::extract_shape_emitter_bsdf_and_instances(
-            shape_config,
-            &mut self.shapes,
-            &mut self.bsdfs,
-            &mut self.lighthierarchy,
-        );
+        let (shape_to_add_key, instance_to_add_keys) =
+            SceneParser::extract_shape_emitter_bsdf_and_instances(
+                shape_config,
+                &mut self.shapes,
+                &mut self.bsdfs,
+                &mut self.lighthierarchy,
+            );
 
         // Add the shape to the right acceleration data-structure
         if self.accel.config_id() == accel_config_id {
-            self.accel.add_shape(shape_key);
-            for instance_key in instance_keys {
-                self.accel.add_shape(instance_key);
+            self.accel.add_shape(shape_to_add_key);
+            for instance_to_add_key in instance_to_add_keys {
+                self.accel.add_shape(instance_to_add_key);
             }
             self.valid = false;
             self.needs_rebuild = true;
             return;
         } else {
             // If not in the root accel look further in the aggregate shapes
-            for (shape_key, shape) in &mut self.shapes {
+            for shape in self.shapes.values_mut() {
                 if let Shape::Aggregate(aggregate) = shape {
                     if accel_config_id == aggregate.accel().config_id() {
-                        aggregate.accel_mut().add_shape(shape_key);
-                        for instance_key in instance_keys {
-                            aggregate.accel_mut().add_shape(instance_key);
+                        aggregate.accel_mut().add_shape(shape_to_add_key);
+                        for instance_to_add_key in instance_to_add_keys {
+                            aggregate.accel_mut().add_shape(instance_to_add_key);
                         }
                         self.valid = false;
                         self.needs_rebuild = true;
@@ -503,8 +509,9 @@ impl Scene {
         //    This is simple since we store shapes in a continous memory block
         // 2. The shape also belongs to a specific acceleration data-structure from which
         //    we need to remove it as well (i.e. from an aggregates's accel or the root accel)
-        // 3. Finally if the shape is an aggregate we also need to make sure that all the
+        // 3. If the shape is an aggregate we also need to make sure that all the
         //    nested shapes as well as the instances are deleted accordingly.
+        // 4. Finally, if any of the shapes has an associated emitter we also need to remove it
 
         let mut shape_to_remove_opt = None;
 
@@ -522,23 +529,33 @@ impl Scene {
                 // If the shape to remove is an aggregate add it's nested shapes to remove as well
                 let shape_to_remove = &mut self.shapes[shape_to_remove_key];
 
+                // Remove any possible emitter
+                if let Some(emitter_key) = shape_to_remove.emitter_key() {
+                    self.lighthierarchy.remove_emitter(emitter_key);
+                }
+
+                // If the shape is an aggregate remove its children and the instances
                 if let Shape::Aggregate(aggregate) = shape_to_remove {
                     shapes_to_remove.append(&mut aggregate.accel_mut().remove_shapes());
                 }
 
                 // Delete the shape from it's parent acceleration data-structure
+                // aswell as any instance of it
+                if self.accel.shapes().contains(&shape_to_remove_key) {
+                    self.accel.remove_shape(shape_to_remove_key);
+                }
                 for (shape_key, shape) in self.shapes.iter_mut() {
-                    // TODO : avoid going through all the shapes if the shape was deleted
                     if let Shape::Aggregate(aggregate) = shape {
-                        aggregate.accel_mut().remove_shape(shape_to_remove_key)
-                    }
-                    if let Shape::Instance(instance) = shape {
+                        if aggregate.accel().shapes().contains(&shape_to_remove_key) {
+                            aggregate.accel_mut().remove_shape(shape_to_remove_key);
+                            break;
+                        }
+                    } else if let Shape::Instance(instance) = shape {
                         if instance.shape() == shape_to_remove_key {
                             shapes_to_remove.push(shape_key)
                         }
                     }
                 }
-                self.accel.remove_shape(shape_to_remove_key);
 
                 // We made sure the shape_key we delete has been removed from the acceleration
                 // data-structure. We can now remove it from the memory aswell.
