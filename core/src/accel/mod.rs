@@ -207,10 +207,10 @@ mod gui {
 
                     ui.vertical_centered_justified(|ui| {
                         if ui
-                            .add(
-                                egui::Button::new("✔ Ok")
-                                    .text_color(egui::Color32::from_rgb(65, 150, 60)),
-                            )
+                            .add(egui::Button::new(
+                                egui::RichText::new("✔ Ok")
+                                    .color(egui::Color32::from_rgb(65, 150, 60)),
+                            ))
                             .clicked()
                         {
                             if let Some(new_shape_config) = shape_creation.take() {
@@ -225,10 +225,10 @@ mod gui {
                             }
                         }
                         if ui
-                            .add(
-                                egui::Button::new("✖ Cancel")
-                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                            )
+                            .add(egui::Button::new(
+                                egui::RichText::new("✖ Cancel")
+                                    .color(egui::Color32::from_rgb(200, 100, 100)),
+                            ))
                             .clicked()
                         {
                             *shape_creation = None;
@@ -274,10 +274,10 @@ mod gui {
                             for (shape_idx, shape_config) in shape_configs.iter_mut().enumerate() {
                                 ui.horizontal(|ui| {
                                     if ui
-                                        .add(
-                                            egui::Button::new("🗑")
-                                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                        )
+                                        .add(egui::Button::new(
+                                            egui::RichText::new("🗑")
+                                                .color(egui::Color32::from_rgb(200, 100, 100)),
+                                        ))
                                         .clicked()
                                     {
                                         let shape_id = shape_config.id();

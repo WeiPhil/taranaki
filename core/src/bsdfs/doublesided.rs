@@ -184,10 +184,10 @@ mod gui {
                             }
                         });
                         if ui
-                            .add(
-                                egui::Button::new("🗑")
-                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                            )
+                            .add(egui::Button::new(
+                                egui::RichText::new("🗑")
+                                    .color(egui::Color32::from_rgb(200, 100, 100)),
+                            ))
                             .on_hover_text("Remove the back bsdf")
                             .clicked()
                         {

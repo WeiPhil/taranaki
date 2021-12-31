@@ -110,7 +110,7 @@ impl SceneEditor {
                         ui.scope(|ui| {
                             ui.set_enabled(valid_config);
                             if ui
-                                .add(egui::Button::new("✔ Ok").text_color(egui::Color32::from_rgb(65, 150, 60)))
+                                .add(egui::Button::new(egui::RichText::new("✔ Ok").color(egui::Color32::from_rgb(65, 150, 60))))
                                 .on_disabled_hover_text("Invalid Configuration")
                                 .clicked()
                             {
@@ -136,8 +136,8 @@ impl SceneEditor {
                         });
                         if ui
                             .add(
-                                egui::Button::new("✖ Cancel")
-                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
+                                egui::Button::new(egui::RichText::new("✖ Cancel")
+                                    .color(egui::Color32::from_rgb(200, 100, 100))),
                             )
                             .clicked()
                         {
@@ -261,10 +261,12 @@ impl SceneEditor {
                         if !*auto_rebuild {
                             ui.vertical_centered_justified(|ui| {
                                 if ui
-                                    .add(
-                                        egui::Button::new("🔨 Invalid Scene : Click to rebuild 🔨")
-                                            .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                    )
+                                    .add(egui::Button::new(
+                                        egui::RichText::new(
+                                            "🔨 Invalid Scene : Click to rebuild 🔨",
+                                        )
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                    ))
                                     .clicked()
                                 {
                                     scene_edits.insert(

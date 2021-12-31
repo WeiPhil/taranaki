@@ -684,10 +684,10 @@ mod gui {
                     for (idx, transform_config) in &mut self.0.iter_mut().enumerate() {
                         ui.horizontal(|ui| {
                             if ui
-                                .add(
-                                    egui::Button::new("🗑")
-                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                )
+                                .add(egui::Button::new(
+                                    egui::RichText::new("🗑")
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                ))
                                 .clicked()
                             {
                                 to_delete = Some(idx);
@@ -798,10 +798,10 @@ mod gui {
                     for (idx, transform_config) in &mut self.0.iter_mut().enumerate() {
                         ui.horizontal(|ui| {
                             if ui
-                                .add(
-                                    egui::Button::new("🗑")
-                                        .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                )
+                                .add(egui::Button::new(
+                                    egui::RichText::new("🗑")
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                ))
                                 .clicked()
                             {
                                 to_delete = Some(idx);

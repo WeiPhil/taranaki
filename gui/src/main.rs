@@ -5,8 +5,8 @@ use taranaki_core::base::logger::{self, info};
 use crossbeam_channel::tick;
 
 use taranaki_gui::{
-    gui::Gui,
     tnkieventhandler::{TnkiEvent, TnkiEventHandler},
+    tnkigui::TnkiGui,
 };
 
 use glium::{
@@ -53,9 +53,15 @@ fn main() {
     let executor = ThreadPool::new().unwrap();
     let event_loop_proxy = event_loop.create_proxy();
 
-    let mut gui = Gui::new(
+    // Setting up egui
+    let mut egui = egui_glium::EguiGlium::new(&display);
+    let mut new_style = (*egui.egui_ctx.style()).clone();
+    new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+    egui.egui_ctx.set_style(new_style);
+
+    let mut gui = TnkiGui::new(
         initial_render_jobs,
-        display,
+        &display,
         event_loop_proxy.clone(),
         executor.clone(),
     );
@@ -75,8 +81,8 @@ fn main() {
 
     event_loop.run(move |event, _, control_flow| {
         let mut update_and_draw_gui = || {
-            *control_flow = if gui.update() {
-                gui.display().gl_window().window().request_redraw();
+            *control_flow = if gui.update(&mut egui, &display) {
+                display.gl_window().window().request_redraw();
                 glutin::event_loop::ControlFlow::Poll
             } else {
                 glutin::event_loop::ControlFlow::Wait
@@ -91,14 +97,19 @@ fn main() {
             Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
 
             Event::WindowEvent { event, .. } => {
-                gui.egui_mut().on_event(&event);
-                gui.display().gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
+                egui.on_event(&event);
+                display.gl_window().window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
                 if let glutin::event::WindowEvent::CloseRequested = event {
-                    TnkiEventHandler::handle_gui_event(TnkiEvent::Exit, &mut gui, control_flow)
+                    TnkiEventHandler::handle_gui_event(
+                        TnkiEvent::Exit,
+                        &display,
+                        &mut gui,
+                        control_flow,
+                    )
                 }
             }
             Event::UserEvent(tnki_event) => {
-                TnkiEventHandler::handle_gui_event(tnki_event, &mut gui, control_flow);
+                TnkiEventHandler::handle_gui_event(tnki_event, &display, &mut gui, control_flow);
             }
 
             _ => (),

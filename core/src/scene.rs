@@ -792,10 +792,10 @@ mod gui {
                             );
                         }
                         if ui
-                            .add(
-                                egui::Button::new("✔ Ok")
-                                    .text_color(egui::Color32::from_rgb(65, 150, 60)),
-                            )
+                            .add(egui::Button::new(
+                                egui::RichText::new("✔ Ok")
+                                    .color(egui::Color32::from_rgb(65, 150, 60)),
+                            ))
                             .clicked()
                         {
                             if let Some(new_emitter_config) =
@@ -812,10 +812,10 @@ mod gui {
                             }
                         }
                         if ui
-                            .add(
-                                egui::Button::new("✖ Cancel")
-                                    .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                            )
+                            .add(egui::Button::new(
+                                egui::RichText::new("✖ Cancel")
+                                    .color(egui::Color32::from_rgb(200, 100, 100)),
+                            ))
                             .clicked()
                         {
                             self.scene_ui_state.emitter_creation = None;
@@ -891,10 +891,10 @@ mod gui {
                             {
                                 ui.horizontal(|ui| {
                                     if ui
-                                        .add(
-                                            egui::Button::new("🗑")
-                                                .text_color(egui::Color32::from_rgb(200, 100, 100)),
-                                        )
+                                        .add(egui::Button::new(
+                                            egui::RichText::new("🗑")
+                                                .color(egui::Color32::from_rgb(200, 100, 100)),
+                                        ))
                                         .clicked()
                                     {
                                         let emitter_id = emitter_config.id();
