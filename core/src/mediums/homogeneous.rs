@@ -1,6 +1,7 @@
 use super::{MediumInterface, SampledDistance};
 use crate::{
     base::{
+        bitmap::DataFormat,
         configparsing::variants::texture_or_reflectance_spectrum,
         ray::Ray,
         records::{ItsRecord, MediumRecord},
@@ -41,7 +42,18 @@ gen_struct_config!(HomogeneousConfig for Homogeneous, {
 
 impl Homogeneous {
     /// Constructs a homogeneous medium from a given configuration
-    pub fn new(config: HomogeneousConfig) -> Self {
+    pub fn new(mut config: HomogeneousConfig) -> Self {
+        if let TextureConfig::Bitmap(config) = &mut config.mu_a {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
+
+        if let TextureConfig::Bitmap(config) = &mut config.mu_s {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
         Homogeneous {
             mu_a: config.mu_a.into(),
             mu_s: config.mu_s.into(),
@@ -159,7 +171,7 @@ mod gui {
 
             ui.vertical(|ui| {
                 egui::CollapsingHeader::new("mu_a (absorption)")
-                    .id_source(self.id())
+                    .id_source(format!("mu_a_{:?}", self.id()))
                     .default_open(true)
                     .show(ui, |ui| {
                         if self.mu_a.configurable_ui(ui, ctx, scene_edits) {
@@ -168,7 +180,7 @@ mod gui {
                     });
 
                 egui::CollapsingHeader::new("mu_s (scattering)")
-                    .id_source(self.id())
+                    .id_source(format!("mu_s_{:?}", self.id()))
                     .default_open(true)
                     .show(ui, |ui| {
                         if self.mu_s.configurable_ui(ui, ctx, scene_edits) {

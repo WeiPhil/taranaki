@@ -135,7 +135,7 @@ mod gui {
             let mut update_parent = false;
 
             egui::CollapsingHeader::new("eta")
-                .id_source(self.id())
+                .id_source(format!("eta_{:?}", self.id()))
                 .default_open(true)
                 .show(ui, |ui| {
                     if self.eta.configurable_ui(ui, ctx, scene_edits) {
@@ -144,7 +144,7 @@ mod gui {
                 });
 
             egui::CollapsingHeader::new("kappa")
-                .id_source(self.id())
+                .id_source(format!("kappa_{:?}", self.id()))
                 .default_open(true)
                 .show(ui, |ui| {
                     if self.kappa.configurable_ui(ui, ctx, scene_edits) {

@@ -243,7 +243,7 @@ mod gui {
 
             ui.vertical(|ui| {
                 egui::CollapsingHeader::new("albedo")
-                    .id_source(self.id())
+                    .id_source(format!("albedo_{:?}", self.id()))
                     .default_open(true)
                     .show(ui, |ui| {
                         if self.albedo.configurable_ui(ui, ctx, scene_edits) {
