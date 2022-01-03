@@ -195,6 +195,8 @@ impl HierarchicalWarp {
     /// Samples the uv coordinate in the hierarchical structure and the associated probability
     pub fn sample(&self, sample: Vector2f) -> (Vector2f, Float) {
         let mut sample = sample;
+        assert!(sample.x >= 0.0);
+        assert!(sample.y >= 0.0);
         let (sampled_pos, pdf) = self.sample_discrete_reuse(&mut sample);
 
         // Transform the sampled position to the continous coordinates in [0,1]x[0,1] and adjusts the pdf

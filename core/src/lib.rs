@@ -17,7 +17,6 @@ extern crate rayon;
 extern crate serde;
 extern crate spin;
 extern crate statrs;
-extern crate superslice;
 extern crate tobj;
 extern crate toml;
 

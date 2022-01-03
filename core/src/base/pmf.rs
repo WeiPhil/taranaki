@@ -1,6 +1,6 @@
-use crate::superslice::Ext;
+use crate::base::Int;
 
-use super::{Float, Int};
+use super::Float;
 /**
  *  A probabilty mass function (pmf) defining a discrete probability distribution.
  *  Given a uniform 1D sample the Pmf can be sampled and give back a corresponding index and probability.
@@ -77,9 +77,10 @@ impl Pmf {
         debug_assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
         // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
-        (self.cdf.lower_bound_by(|x| x.partial_cmp(&sample).unwrap()) as Int - 1)
+
+        (self.cdf.partition_point(|&x| x < sample) as Int - 1)
             .max(0)
-            .min(self.cdf.len() as Int - 2) as usize
+            .min((self.cdf.len() - 2) as Int) as usize
     }
 
     /**

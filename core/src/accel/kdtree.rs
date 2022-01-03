@@ -9,7 +9,7 @@ use crate::{
     shapes::PrimIdx as InternalPrimIdx,
     shapes::{Shape, ShapeConfig, ShapeInterface},
 };
-use crate::{base::ray::Ray, base::records::ItsRecord, superslice::Ext};
+use crate::{base::ray::Ray, base::records::ItsRecord};
 
 use std::{fmt::Debug, time::Instant};
 
@@ -300,9 +300,7 @@ impl KdTree {
 
     /// Returns the bbox of the queried primitive id
     fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3f {
-        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
-        let prim_idx = prim_id - self.shape_offsets[shape_idx];
-        // We don't support motion blur yet
+        let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
         let shape = &shape_map[self.shapes[shape_idx]];
         match shape {
             Shape::Instance(instance) => instance.bbox_instance(0.0, 0.0, &shape_map),
@@ -312,9 +310,9 @@ impl KdTree {
 
     /// Given a primitive id, finds the shape index and (as a byproduct) the associated non-unique primitive index.
     fn get_shape_idx(&self, prim_id: KdTreePrimId) -> (KdTreeShapeIdx, InternalPrimIdx) {
-        let shape_idx = self.shape_offsets.lower_bound(&(prim_id + 1)) - 1;
-        let prim_idx = prim_id - self.shape_offsets[shape_idx];
-        (shape_idx, prim_idx)
+        let shape_idx_a = self.shape_offsets.partition_point(|&x| x < (prim_id + 1)) - 1;
+        let prim_idx = prim_id - self.shape_offsets[shape_idx_a];
+        (shape_idx_a, prim_idx)
     }
 
     /// A recursive KdTree construction algorithm
@@ -566,7 +564,6 @@ impl ShapeAccelInterface for KdTree {
     }
 
     fn remove_shape(&mut self, shape: ShapeKey) {
-        println!("shape removed {:?}", shape);
         self.shapes.retain(|&key| key != shape);
         self.valid = false;
     }
@@ -577,7 +574,6 @@ impl ShapeAccelInterface for KdTree {
     }
 
     fn add_shape(&mut self, shape: ShapeKey) {
-        println!("shape added {:?}", shape);
         self.shapes.push(shape);
         self.valid = false;
     }
