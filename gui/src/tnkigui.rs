@@ -20,9 +20,9 @@ use crate::tnkieventhandler::TnkiEvent;
 use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
-const LEFT_PANEL_DEFAULT_WIDTH: f32 = 260.0; 
+const LEFT_PANEL_DEFAULT_WIDTH: f32 = 260.0;
 
-pub struct TnkiGui  { 
+pub struct TnkiGui {
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
     executor: ThreadPool,
     queued_render_jobs: Vec<RenderJob>,
@@ -48,7 +48,7 @@ impl TnkiGui {
         // Creates the frame that will display our render
         let render_frame = RenderFrame::new(&display);
 
-        TnkiGui { 
+        TnkiGui {
             event_loop_proxy,
             executor,
             queued_render_jobs,
@@ -75,11 +75,10 @@ impl TnkiGui {
     pub fn update(&mut self, egui: &mut EguiGlium, display: &glium::Display) -> bool {
         let mut frame = display.draw();
 
-        let (needs_redraw, shapes) = egui.run(display,|ctx|{
-     
+        let (needs_redraw, shapes) = egui.run(display, |ctx| {
             self.update_menu(ctx);
 
-            self.update_render_panel(ctx,display);
+            self.update_render_panel(ctx, display);
 
             self.lazy_render_frame_update();
 
@@ -92,16 +91,12 @@ impl TnkiGui {
                 &self.executor,
                 &mut self.render_progress,
             );
-           
         });
 
         let film_aspect_ratio = self.active_film().and_then(|film| Some(film.aspect_ratio));
         // Draw the render frame first
-        self.render_frame.draw(
-            display.gl_window().window(),
-            &mut frame,
-            film_aspect_ratio,
-        );
+        self.render_frame
+            .draw(display.gl_window().window(), &mut frame, film_aspect_ratio);
 
         // Then the gui on top of it
         egui.paint(&display, &mut frame, shapes);
@@ -112,7 +107,7 @@ impl TnkiGui {
         needs_redraw
     }
 
-    fn update_menu(&mut self,ctx : &egui::CtxRef) {
+    fn update_menu(&mut self, ctx: &egui::CtxRef) {
         egui::TopBottomPanel::top("Menu and info").show(ctx, |ui| {
             ui.add_space(1.0);
             egui::menu::bar(ui, |ui| {
@@ -130,8 +125,8 @@ impl TnkiGui {
                     }
                     if ui.button(" 🗁 Open Scene ").clicked() {
                         self.open_scene();
-                    } 
-                    ui.separator(); 
+                    }
+                    ui.separator();
                     ui.scope(|ui| {
                         ui.set_enabled(self.active_render_job.is_some());
                         if ui.button(" 🖹 Save Scene As.. ").clicked() {
@@ -164,7 +159,7 @@ impl TnkiGui {
         });
     }
 
-    fn update_render_panel(&mut self,ctx : &egui::CtxRef,display: &glium::Display) {
+    fn update_render_panel(&mut self, ctx: &egui::CtxRef, display: &glium::Display) {
         let mut is_job_running = self.active_render_job_running();
 
         let left_pannel_rect = egui::SidePanel::left("Render Panel")
@@ -358,7 +353,7 @@ impl TnkiGui {
                         });
 
                         ui.separator();
- 
+
                         ui.vertical(|ui|{
                             ui.set_enabled(!is_job_running && self.active_render_job.is_some());
                             ui.label("Scene filename").on_hover_text("Rename the scene filename (internally only)");
@@ -501,7 +496,11 @@ impl TnkiGui {
         }
     }
 
-    pub fn update_render_frame_texture(&mut self, texture_data: Vec<f32>,display: &glium::Display) {
+    pub fn update_render_frame_texture(
+        &mut self,
+        texture_data: Vec<f32>,
+        display: &glium::Display,
+    ) {
         if let Some(film) = self.active_film() {
             if texture_data.len() == (film.resolution.x * film.resolution.y * 4) as usize {
                 self.render_frame.render_texture = glium::texture::Texture2d::with_format(
@@ -556,7 +555,6 @@ impl TnkiGui {
             }
         });
     }
- 
 
     /// Saves the current film as a bitmap on disk asynchronously
     fn save_bitmap(&self) {
@@ -619,7 +617,11 @@ impl TnkiGui {
             .map_or(false, |active| active.is_running())
     }
 
-    pub fn set_active_render_job(&mut self, queued_render_job_idx: usize, display: &glium::Display) {
+    pub fn set_active_render_job(
+        &mut self,
+        queued_render_job_idx: usize,
+        display: &glium::Display,
+    ) {
         let new_active_render_job =
             ActiveRenderJob::new(self.queued_render_jobs.remove(queued_render_job_idx));
 

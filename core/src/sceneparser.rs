@@ -145,22 +145,21 @@ impl SceneParser {
             ($($shapevariant:ident),+) => {
                 match shape_config {
                     ShapeConfig::Aggregate(config) => {
-                        // Special case of the aggregate config
-                        if let Some(configs) = config.instances {
-                            for inst_conf in configs {
-                                // Set Shape
-                                let mut instance_config = inst_conf.clone();
-                                instance_config.shape = shape_key;
-                                let mut instance : Instance = instance_config.into();
-                                // Set Bsdf
-                                if let Some(bsdf_config) = inst_conf.bsdf {
-                                    let bsdf_key = bsdfs.insert(bsdf_config.into());
-                                    instance.set_bsdf(bsdf_key);
-                                }
-                                let instance_key = shapes.insert(Shape::Instance(instance));
-                                instance_keys.push(instance_key);
+                        // Special case of the aggregate config 
+                        for inst_conf in config.instances {
+                            // Set Shape
+                            let mut instance_config = inst_conf.clone();
+                            instance_config.shape = shape_key;
+                            let mut instance : Instance = instance_config.into();
+                            // Set Bsdf
+                            if let Some(bsdf_config) = inst_conf.bsdf {
+                                let bsdf_key = bsdfs.insert(bsdf_config.into());
+                                instance.set_bsdf(bsdf_key);
                             }
+                            let instance_key = shapes.insert(Shape::Instance(instance));
+                            instance_keys.push(instance_key);
                         }
+                        
                         let nested_shape_keys =
                             SceneParser::extract_accel(*config.accel, shapes, bsdfs, lighthierarchy);
 

@@ -9,7 +9,7 @@ TODO
 ## Packages Overview
 
 Taranaki is composed of three packages, a core library `taranaki-core` that provides all the rendering functionalities as a library, and two packages providing either a command-line interface `taranaki-cli` or a graphical user interface with added functionalities `taranaki-gui`. 
-The renderer also offers different operating modes, a *spectral* mode that can render wavelength-dependent effects such as light dispersion as well as a classical tri-stimulus *rgb* renderer. If desired the renderer can also be set to use *double-precision* instead of the default single-precision floating point operations for precision-sensitive applications. The modes can be set as features in the core library `taranaki-core`.
+The renderer also offers different operating modes, a *spectral* mode that can render wavelength-dependent effects such as light dispersion as well as a classical tri-stimulus *rgb* renderer. If desired, the renderer can also be set to use *double-precision* for precision-sensitive applications instead of the default single-precision floating point operations. The modes can be set as features in the core library `taranaki-core`.
 
 ## Compilation
 

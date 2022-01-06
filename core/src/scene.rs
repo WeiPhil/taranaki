@@ -17,7 +17,7 @@ use crate::{
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
-    shapes::{Shape, ShapeConfig, ShapeInterface},
+    shapes::{Shape, ShapeConfig, ShapeInterface, InstanceConfig, Instance},
 };
 use serde::{Deserialize, Serialize};
 use std::{fmt::Debug, path::PathBuf};
@@ -463,7 +463,52 @@ impl Scene {
         }
     }
 
-    /// Adds a new shape to the scene
+    pub fn add_instance(&mut self, inst_conf: InstanceConfig, aggregate_config_id: TnkiConfigId) {
+        // Gete the aggregate shape
+        let mut aggregate_key= None;
+        for (shape_key,shape) in self.shapes.iter() {
+            if let Shape::Aggregate(aggregate) = shape {
+                if aggregate_config_id == aggregate.config_id() {
+                    aggregate_key = Some(shape_key);
+                    break;
+                }
+            }
+        }
+        let aggregate_key = aggregate_key.expect("No matching aggregate config!");
+        
+         
+        // Set Shape
+        let mut instance_config = inst_conf.clone();
+        instance_config.shape = aggregate_key;
+        let mut instance : Instance = instance_config.into();
+        // Set Bsdf if any
+        if let Some(bsdf_config) = inst_conf.bsdf {
+             let bsdf_key = self.bsdfs.insert(bsdf_config.into());
+             instance.set_bsdf(bsdf_key);
+        }
+        let instance_key = self.shapes.insert(Shape::Instance(instance));
+
+
+        // Update the aggregate's parent acceleration
+        if self.accel.shapes().contains(&aggregate_key) {
+            self.accel.add_shape(instance_key); 
+            return;
+        } else {
+            for shape in &mut self.shapes.values_mut() {
+                if let Shape::Aggregate(aggregate) = shape {
+                    if aggregate.accel().shapes().contains(&aggregate_key) {
+                        aggregate.accel_mut().add_shape(instance_key); 
+                        return;
+                    }
+                }
+            }
+        }
+       
+        error!("Failed adding new instance, no matching configuration id found")
+    }
+
+
+    /// Adds a new shape to the scene, except instances
     pub fn add_shape(&mut self, shape_config: ShapeConfig, accel_config_id: TnkiConfigId) {
         // Extract the new shape
         let (shape_to_add_key, instance_to_add_keys) =

@@ -23,7 +23,7 @@ new_key_type! {
 
 pub type ShapeMap = HopSlotMap<ShapeKey, Shape>;
 
-/// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
+/// A generic shape acceleration enum to store concrete types that implement the ShapeAccelInterface trait
 #[enum_dispatch(ShapeAccelInterface)]
 #[derive(Debug, Clone)]
 pub enum ShapeAccel {

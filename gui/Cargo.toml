@@ -20,14 +20,14 @@ taranaki-core = { path = "../core", default-features = false, features = [
 ] }
 taranaki-cli = { path = "../cli", default-features = false } # While we still process parameters in the command-line
 glium = "0.31"
-ctrlc = "3.1.7"
+ctrlc = "3.2"
 egui = "0.16"
 egui_glium = "0.16"
-toml = "0.5.8"
-crossbeam-channel = "0.5.1"
+toml = "0.5"
+crossbeam-channel = "0.5"
 image = "0.23"
-futures = { version = "0.3.17", features = ["thread-pool"] }
-rfd = "0.6.3"
+futures = { version = "0.3", features = ["thread-pool"] }
+rfd = "0.6"
 
 # We use this trick to allow the compilation of two separate binaries
 [features]
