@@ -17,7 +17,7 @@ mod transform3 {
         base::configparsing::variants::{array3f_or_float, matrix_4x4},
         base::ray::Ray,
         base::Float,
-        base::{ray::ShadowRay, vector::*},
+        base::{configparsing::UpdateWith, ray::ShadowRay, vector::*},
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
@@ -42,8 +42,8 @@ mod transform3 {
         }
     }
 
-    impl Transform3 {
-        pub fn new(config: Transform3Config) -> Transform3 {
+    impl From<Transform3Config> for Transform3 {
+        fn from(config: Transform3Config) -> Transform3 {
             let mut transform = Transform3::identity();
 
             // We apply transformations in the reverse order such that the listed transforms are applied in logical order
@@ -66,7 +66,10 @@ mod transform3 {
 
             transform
         }
+    }
+    impl UpdateWith<Transform3Config> for Transform3 {}
 
+    impl Transform3 {
         // we apply a simple trick to make non-invertible matrices invertible
         // by adding some epsilon*I. This works i -epsilon is not an eigenvalue
         // of the original matrix. We can just apply the logic until finding a
@@ -363,7 +366,7 @@ mod transform2 {
         ops::{Mul, MulAssign},
     };
 
-    use crate::base::Float;
+    use crate::base::{configparsing::UpdateWith, Float};
     use crate::{base::vector::*, gen_anonymous_struct_config, gen_enum_config, gen_struct_config};
 
     use na::{Matrix3, Projective2, Rotation2};
@@ -382,8 +385,8 @@ mod transform2 {
         }
     }
 
-    impl Transform2 {
-        pub fn new(config: Transform2Config) -> Transform2 {
+    impl From<Transform2Config> for Transform2 {
+        fn from(config: Transform2Config) -> Transform2 {
             let mut transform = Transform2::identity();
 
             // We apply transformations in the reverse order such that the listed transforms are applied in logical order
@@ -400,7 +403,10 @@ mod transform2 {
 
             transform
         }
+    }
+    impl UpdateWith<Transform2Config> for Transform2 {}
 
+    impl Transform2 {
         // we apply a simple trick to make non-invertible matrices invertible
         // by adding some epsilon*I. This works i -epsilon is not an eigenvalue
         // of the original matrix. We can just apply the logic until finding a
@@ -660,7 +666,7 @@ mod gui {
                     Transform3Type::RawMatrix => RawMatrixConfig::default().into(),
                 };
                 update_parent = true;
-                *self = new_default_transform;
+                self.replace_with(new_default_transform);
             }
 
             update_parent
@@ -774,7 +780,7 @@ mod gui {
                     Transform2Type::Rotation => Rotation2Config::default().into(),
                 };
                 update_parent = true;
-                *self = new_default_transform;
+                self.replace_with(new_default_transform);
             }
 
             update_parent

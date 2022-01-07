@@ -3,7 +3,7 @@ use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         spectrum::{SpectralPdf, Spectrum},
     },
@@ -30,9 +30,9 @@ gen_struct_config!(DoubleSidedConfig for DoubleSided, {
     bsdf_back: Option<Box<BsdfConfig>> = None,
 });
 
-impl DoubleSided {
-    /// Create a new constant texture with the given color
-    pub fn new(config: DoubleSidedConfig) -> DoubleSided {
+impl From<DoubleSidedConfig> for DoubleSided {
+    /// Create a new double-sided texture from the given config
+    fn from(config: DoubleSidedConfig) -> DoubleSided {
         // TODO : check no transmission in materials
         let config_id = config.id();
         let bsdf = Box::new(Bsdf::from(*config.bsdf));
@@ -54,7 +54,10 @@ impl DoubleSided {
             config_id,
         }
     }
+}
+impl UpdateWith<DoubleSidedConfig> for DoubleSided {}
 
+impl DoubleSided {
     /// Returns a reference to the nested front bsdf
     pub fn bsdf_front(&self) -> &Bsdf {
         &self.bsdf

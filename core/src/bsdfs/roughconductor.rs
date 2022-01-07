@@ -6,7 +6,7 @@ use crate::{
         bitmap::DataFormat,
         configparsing::{
             variants::{array2f_or_float, texture_or_reflectance_spectrum},
-            Configurable, TnkiConfigId,
+            Configurable, TnkiConfigId, UpdateWith,
         },
         frame::Frame,
         microfacet::MicrofacetDistributionInterface,
@@ -47,8 +47,8 @@ gen_struct_config!(RoughConductorConfig for RoughConductor, {
     kappa: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
 });
 
-impl RoughConductor {
-    pub fn new(mut config: RoughConductorConfig) -> RoughConductor {
+impl From<RoughConductorConfig> for RoughConductor {
+    fn from(mut config: RoughConductorConfig) -> RoughConductor {
         let config_id = config.id();
         // We clamp the roughness to 1e-4 to avoid any issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
@@ -80,6 +80,7 @@ impl RoughConductor {
         }
     }
 }
+impl UpdateWith<RoughConductorConfig> for RoughConductor {}
 
 impl BsdfInterface for RoughConductor {
     fn sample_and_pdf(

@@ -4,7 +4,7 @@ use crate::{
         bitmap::DataFormat,
         configparsing::{
             variants::{array2f_or_float, texture_or_reflectance_spectrum},
-            Configurable, TnkiConfigId,
+            Configurable, TnkiConfigId, UpdateWith,
         },
         frame::Frame,
         microfacet::MicrofacetDistributionInterface,
@@ -59,8 +59,8 @@ gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, 
     kappa_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.5),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
 });
 
-impl RoughIridescentConductor {
-    pub fn new(mut config: RoughIridescentConductorConfig) -> RoughIridescentConductor {
+impl From<RoughIridescentConductorConfig> for RoughIridescentConductor {
+    fn from(mut config: RoughIridescentConductorConfig) -> RoughIridescentConductor {
         let config_id = config.id();
 
         if cfg!(not(feature = "spectral")) {
@@ -100,6 +100,7 @@ impl RoughIridescentConductor {
         }
     }
 }
+impl UpdateWith<RoughIridescentConductorConfig> for RoughIridescentConductor {}
 
 impl BsdfInterface for RoughIridescentConductor {
     fn sample_and_pdf(

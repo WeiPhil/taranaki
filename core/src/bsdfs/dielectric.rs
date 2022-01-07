@@ -1,6 +1,7 @@
 use super::BsdfInterface;
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
+use crate::base::configparsing::UpdateWith;
 use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::samplers::SamplerInterface;
@@ -35,8 +36,8 @@ gen_struct_config!(DielectricConfig for Dielectric, {
     int_ior : Float = 1.5046 ,
 });
 
-impl Dielectric {
-    pub fn new(config: DielectricConfig) -> Dielectric {
+impl From<DielectricConfig> for Dielectric {
+    fn from(config: DielectricConfig) -> Dielectric {
         let eta = config.int_ior / config.ext_ior;
 
         Dielectric {
@@ -46,6 +47,7 @@ impl Dielectric {
         }
     }
 }
+impl UpdateWith<DielectricConfig> for Dielectric {}
 
 impl BsdfInterface for Dielectric {
     fn sample_and_pdf(

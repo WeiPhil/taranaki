@@ -1,6 +1,6 @@
 use super::BsdfInterface;
 
-use crate::base::configparsing::{Configurable, TnkiConfigId};
+use crate::base::configparsing::{Configurable, TnkiConfigId, UpdateWith};
 use crate::base::spectrum::SpectralPdf;
 use crate::samplers::{Sampler, SamplerInterface};
 use crate::{
@@ -41,8 +41,8 @@ gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
     distribution : String = String::from("ggx")
 });
 
-impl RoughDielectric {
-    pub fn new(config: RoughDielectricConfig) -> RoughDielectric {
+impl From<RoughDielectricConfig> for RoughDielectric {
+    fn from(config: RoughDielectricConfig) -> RoughDielectric {
         // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
         let micro_dist = match config.distribution.as_ref() {
@@ -62,6 +62,7 @@ impl RoughDielectric {
         }
     }
 }
+impl UpdateWith<RoughDielectricConfig> for RoughDielectric {}
 
 impl BsdfInterface for RoughDielectric {
     fn sample_and_pdf(

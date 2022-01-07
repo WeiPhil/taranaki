@@ -2,7 +2,7 @@ use crate::{
     accel::{ShapeAccelInterface, *},
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -34,8 +34,8 @@ gen_struct_config!(AggregateConfig for Aggregate, {
     instances : Vec<InstanceConfig> = Vec::new(),
 });
 
-impl Aggregate {
-    pub fn new(config: AggregateConfig) -> Self {
+impl From<AggregateConfig> for Aggregate {
+    fn from(config: AggregateConfig) -> Self {
         let config_id = config.id();
         let accel = (*config.accel).into();
 
@@ -46,12 +46,16 @@ impl Aggregate {
             config_id,
         }
     }
+}
 
-    pub fn update_with(&mut self, config: AggregateConfig) {
+impl UpdateWith<AggregateConfig> for Aggregate {
+    fn update_with(&mut self, config: AggregateConfig) {
         assert_eq!(self.config_id(), config.id());
         self.object_to_world = config.to_world.into();
     }
+}
 
+impl Aggregate {
     pub fn accel(&self) -> &ShapeAccel {
         &self.accel
     }
@@ -197,11 +201,7 @@ mod gui {
                                     scene_edits.insert(
                                         new_config_id,
                                         Box::new(move |scene: &mut Scene| {
-                                            scene.update_shape(
-                                                new_config_id,
-                                                new_config.into(),
-                                                false,
-                                            )
+                                            scene.update_shape(new_config_id, new_config.into())
                                         }),
                                     );
                                 }
@@ -209,8 +209,7 @@ mod gui {
                             ui.separator();
                         }
 
-                        if ui.button("➕ ⬟").on_hover_text("Add an instance").clicked() 
-                        {
+                        if ui.button("➕ ⬟").on_hover_text("Add an instance").clicked() {
                             let new_instance = InstanceConfig::default();
                             let aggregate_config_id = self.id();
                             let new_instance_clone = new_instance.clone();
@@ -218,13 +217,10 @@ mod gui {
                             scene_edits.insert(
                                 new_instance_clone.id(),
                                 Box::new(move |scene: &mut Scene| {
-                                    scene.add_instance(
-                                         new_instance_clone,
-                                        aggregate_config_id, 
-                                    )
+                                    scene.add_instance(new_instance_clone, aggregate_config_id)
                                 }),
                             );
-                        } 
+                        }
                     });
 
                     if let Some(idx) = instance_to_delete {
@@ -234,8 +230,6 @@ mod gui {
                             Box::new(move |scene: &mut Scene| scene.remove_shape(instance_id)),
                         );
                     }
- 
-                   
                 });
 
             if should_update {
@@ -244,7 +238,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into(), false)
+                        scene.update_shape(new_config_id, new_config.into())
                     }),
                 );
             }

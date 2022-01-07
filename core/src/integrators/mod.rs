@@ -215,7 +215,7 @@ mod gui {
 
             if let Some(new_config) = new_config_tuple {
                 let new_config_clone = new_config.clone();
-                *self = new_config;
+                self.replace_with(new_config);
                 scene_edits.insert(
                     new_config_clone.id(),
                     Box::new(move |scene: &mut Scene| scene.replace_integrator(new_config_clone)),

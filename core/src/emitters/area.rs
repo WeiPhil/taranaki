@@ -5,7 +5,7 @@ use crate::{
     base::configparsing::variants::texture_or_illuminant_spectrum,
     base::{
         bitmap::DataFormat,
-        configparsing::TnkiConfigId,
+        configparsing::{TnkiConfigId, UpdateWith},
         ray::Ray,
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
@@ -39,9 +39,9 @@ gen_struct_config!(AreaConfig for Area, {
     radiance: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
-impl Area {
+impl From<AreaConfig> for Area {
     /// Create a new area emitter with the given intensity and associated mesh
-    pub fn new(mut config: AreaConfig) -> Area {
+    fn from(mut config: AreaConfig) -> Area {
         assert!(
             config.shape != ShapeKey::null(),
             "No shape was associated with this configuration!"
@@ -60,6 +60,7 @@ impl Area {
         }
     }
 }
+impl UpdateWith<AreaConfig> for Area {}
 
 impl EmitterInterface for Area {
     #[allow(unused_variables)]

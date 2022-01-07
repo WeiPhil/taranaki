@@ -5,7 +5,10 @@ pub mod roughiridescentconductor;
 pub mod roughiridescentdielectric;
 pub mod roughmultiiridescentdielectric;
 
-use crate::{base::Float, gen_struct_config};
+use crate::{
+    base::{configparsing::UpdateWith, Float},
+    gen_struct_config,
+};
 
 pub use self::{
     iridescentconductor::*, iridescentdielectric::*, multiiridescentdielectric::*,
@@ -27,14 +30,15 @@ gen_struct_config!(ThinFilmLayerConfig for ThinFilmLayer, {
     thickness: Float = 0.0,
 });
 
-impl ThinFilmLayer {
-    pub fn new(config: ThinFilmLayerConfig) -> Self {
+impl From<ThinFilmLayerConfig> for ThinFilmLayer {
+    fn from(config: ThinFilmLayerConfig) -> ThinFilmLayer {
         ThinFilmLayer {
             eta: config.eta,
             thickness: config.thickness,
         }
     }
 }
+impl UpdateWith<ThinFilmLayerConfig> for ThinFilmLayer {}
 
 #[cfg(feature = "gui")]
 mod gui {

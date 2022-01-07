@@ -3,7 +3,9 @@ use super::BsdfInterface;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
+        configparsing::{
+            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId, UpdateWith,
+        },
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
@@ -35,8 +37,8 @@ gen_struct_config!(ConductorConfig for Conductor, {
     kappa: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
 });
 
-impl Conductor {
-    pub fn new(config: ConductorConfig) -> Conductor {
+impl From<ConductorConfig> for Conductor {
+    fn from(config: ConductorConfig) -> Conductor {
         let config_id = config.id();
         Conductor {
             eta: config.eta.into(),
@@ -45,6 +47,7 @@ impl Conductor {
         }
     }
 }
+impl UpdateWith<ConductorConfig> for Conductor {}
 
 impl BsdfInterface for Conductor {
     fn sample_and_pdf(

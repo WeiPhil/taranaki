@@ -1,5 +1,8 @@
 use super::RecFilterInterface;
-use crate::{base::Float, gen_struct_config};
+use crate::{
+    base::{configparsing::UpdateWith, Float},
+    gen_struct_config,
+};
 use std::fmt::Debug;
 
 /**
@@ -19,15 +22,18 @@ gen_struct_config!(GaussianConfig for Gaussian, {
     std_dev: Float = 0.5
 });
 
-impl Gaussian {
+impl From<GaussianConfig> for Gaussian {
     /// Constructs a gaussian filter with custom radius standard deviation 0.5
-    pub fn new(config: GaussianConfig) -> Self {
+    fn from(config: GaussianConfig) -> Gaussian {
         Gaussian {
             radius: config.radius,
             std_dev: config.std_dev,
         }
     }
+}
+impl UpdateWith<GaussianConfig> for Gaussian {}
 
+impl Gaussian {
     /// Returns the standard deviation of the filter
     pub fn std_dev(&self) -> Float {
         self.std_dev

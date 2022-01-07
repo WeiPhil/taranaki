@@ -1,5 +1,8 @@
 use super::{from_material, Material};
-use crate::{base::vector::Vector3f, gen_struct_config};
+use crate::{
+    base::{configparsing::UpdateWith, vector::Vector3f},
+    gen_struct_config,
+};
 use serde::{Deserialize, Serialize};
 /// Represents a material with Sellmeier coefficients for dispersion
 #[derive(Debug, Clone)]
@@ -40,14 +43,15 @@ impl From<Material> for SellmeierCoeffs {
 }
 
 /// This should only be used privately
-impl SellmeierCoeffs {
-    fn new(config: SellmeierCoeffsConfig) -> SellmeierCoeffs {
+impl From<SellmeierCoeffsConfig> for SellmeierCoeffs {
+    fn from(config: SellmeierCoeffsConfig) -> SellmeierCoeffs {
         SellmeierCoeffs {
             b: config.b,
             c: config.c,
         }
     }
 }
+impl UpdateWith<SellmeierCoeffsConfig> for SellmeierCoeffs {}
 
 #[test]
 fn sellmeier_bk7() {

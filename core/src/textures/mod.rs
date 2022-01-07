@@ -129,7 +129,7 @@ mod gui {
                         TextureType::Checkerboard => CheckerboardTextureConfig::default().into(),
                         TextureType::Bitmap => BitmapTextureConfig::default().into(),
                     };
-                    *self = new_default_texture;
+                    self.replace_with(new_default_texture);
                     update_parent = true;
                 }
             });

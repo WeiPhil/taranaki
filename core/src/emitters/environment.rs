@@ -6,7 +6,7 @@ use crate::{
     base::{
         bbox::Bbox3f,
         bitmap::{from_data_format, BitmapStorage, DataFormat},
-        configparsing::Configurable,
+        configparsing::{Configurable, UpdateWith},
         mipmap::Mipmap,
         ray::Ray,
         records::Measure,
@@ -49,17 +49,20 @@ gen_struct_config!(EnvironmentConfig for Environment, {
     format : DataFormat = DataFormat::IlluminantRgb,
     to_world: Transform3Config = Transform3Config::default(),
     uv_transform: Transform2Config = Transform2Config::default(),
+    #[serde(skip)]
+    changed_filename : bool = false,
 });
 
-impl Environment {
+impl From<EnvironmentConfig> for Environment {
     /// Create a new area emitter with the given intensity and associated mesh
-    pub fn new(config: EnvironmentConfig) -> Environment {
+    fn from(config: EnvironmentConfig) -> Environment {
         let config_id = config.id();
-        let env_map = BitmapTexture::new(BitmapTextureConfig::new(
+        let env_map = BitmapTexture::from(BitmapTextureConfig::new(
             config.filename,
             config.rescale,
             config.format,
             config.uv_transform,
+            config.changed_filename,
         ));
 
         let not_power_of_two = env_map.storage().width().next_power_of_two()
@@ -99,14 +102,26 @@ impl Environment {
             config_id,
         }
     }
+}
 
+impl UpdateWith<EnvironmentConfig> for Environment {
     /// Updates a loaded environment map with a new config (and avoiding any bitmap reloading)
-    pub fn update_from(&mut self, config: EnvironmentConfig) {
-        self.env_to_world = config.to_world.into();
-        self.world_to_env = self.env_to_world.inverse();
-        self.env_map.set_rescale(config.rescale);
+    fn update_with(&mut self, config: EnvironmentConfig) {
+        if config.id() != self.config_id() {
+            warn!("Updating from a configurable with distinct id!");
+        }
+        if !config.changed_filename {
+            self.env_to_world = config.to_world.into();
+            self.world_to_env = self.env_to_world.inverse();
+            self.env_map.set_rescale(config.rescale);
+        } else {
+            *self = config.into();
+        }
     }
+}
 
+impl Environment {
+    /// Configures an environment emitter for the given scene bbox and center
     pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
         self.scene_radius = Some((scene_bbox.max - scene_center).norm());
@@ -274,15 +289,10 @@ mod gui {
                                 configure_filename(ui, &mut self.filename, &browse_bitmap_file)
                             {
                                 self.filename = new_filename;
-                                let new_config = self.clone();
-                                let new_config_id = new_config.id();
-
-                                scene_edits.insert(
-                                    new_config.id(),
-                                    Box::new(move |scene: &mut Scene| {
-                                        scene.replace_environment(new_config_id, new_config, true)
-                                    }),
-                                );
+                                self.changed_filename = true;
+                                should_update = true;
+                            } else {
+                                self.changed_filename = false;
                             }
                             if !FileManager::exists(&self.filename) {
                                 ui.indent(format!("filename_env_{:?}", self.id), |ui| {
@@ -336,7 +346,7 @@ mod gui {
                 scene_edits.insert(
                     new_config.id(),
                     Box::new(move |scene: &mut Scene| {
-                        scene.replace_environment(prev_config_id, new_config, false)
+                        scene.update_environment(prev_config_id, new_config)
                     }),
                 );
             }

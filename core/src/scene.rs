@@ -1,9 +1,6 @@
 use crate::{
     accel::*,
-    base::{
-        bbox::Bbox3f, configparsing::TnkiConfigId, ray::ShadowRay, records::ItsRecord,
-        vector::Point3f,
-    },
+    base::{bbox::Bbox3f, configparsing::*, ray::ShadowRay, records::ItsRecord, vector::Point3f},
     base::{
         configparsing::{variants::default_accel_or_shape_vec, Configurable},
         ray::Ray,
@@ -17,7 +14,7 @@ use crate::{
     samplers::{Sampler, SamplerConfig},
     sceneparser::SceneParser,
     sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
-    shapes::{Shape, ShapeConfig, ShapeInterface, InstanceConfig, Instance},
+    shapes::{Instance, InstanceConfig, Shape, ShapeConfig, ShapeInterface},
 };
 use serde::{Deserialize, Serialize};
 use std::{fmt::Debug, path::PathBuf};
@@ -116,10 +113,10 @@ pub struct MultiSceneConfig {
     pub scene: Vec<SceneConfig>,
 }
 
-impl Scene {
+impl From<SceneConfig> for Scene {
     /// Creates a new scene from a scene configuration and updates the scene configuration with
     /// the created references between shapes and emitters
-    pub fn new(config: SceneConfig) -> Scene {
+    fn from(config: SceneConfig) -> Scene {
         let sensor = config.sensor.into();
         let integrator = config.integrator.into();
         let sampler = config.sampler.into();
@@ -161,7 +158,9 @@ impl Scene {
 
         scene
     }
+}
 
+impl Scene {
     /// Indicates wether the scene has at least one shape and emitter and can be rendered and can be rendered
     pub fn valid(&self) -> bool {
         self.valid
@@ -311,9 +310,9 @@ impl Scene {
         }
     }
 
-    /// Replaces a bsdf with the given configuration id
-    pub fn replace_bsdf(&mut self, prev_config_id: TnkiConfigId, new_config: BsdfConfig) {
-        for (_, bsdf) in &mut self.bsdfs {
+    /// Updates a bsdf with the new configuration given
+    pub fn update_bsdf(&mut self, new_config: BsdfConfig, prev_config_id: TnkiConfigId) {
+        for bsdf in self.bsdfs.values_mut() {
             if prev_config_id == bsdf.config_id() {
                 // TODO only update bsdf that contain bitmaps
                 *bsdf = new_config.into();
@@ -321,6 +320,16 @@ impl Scene {
             }
         }
         error!("Failed replacing bsdf, no matching configuration id found")
+    }
+
+    /// Adds a new bsdf to an instance
+    pub fn add_instance_bsdf(&mut self, _shape_config_id: TnkiConfigId, _new_config: BsdfConfig) {
+        todo!()
+    }
+
+    /// Removes the bsdf with the given id
+    pub fn remove_bsdf(&mut self, _bsdf_config_id: TnkiConfigId) {
+        todo!()
     }
 
     /// Replaces an acceleration with the given configuration id
@@ -374,12 +383,7 @@ impl Scene {
     /// Updates a shape given a new configuration. This does not handle any associated emitter
     /// for which `remove_emitter_from_shape` or `add_emitter_to_shape` has to be used.
     /// Triangle meshes are updated lazily and don't reload the geometry from disk.
-    pub fn update_shape(
-        &mut self,
-        config_id: TnkiConfigId,
-        new_config: ShapeConfig,
-        reload_mesh: bool,
-    ) {
+    pub fn update_shape(&mut self, prev_config_id: TnkiConfigId, new_config: ShapeConfig) {
         let mut shape_ref = None;
 
         let mut emitter_key_backup = None;
@@ -387,24 +391,8 @@ impl Scene {
 
         for (shape_key, shape) in self.shapes.iter_mut() {
             match shape {
-                Shape::TriangleMesh(triangle_mesh) => {
-                    if triangle_mesh.config_id() == config_id {
-                        if let ShapeConfig::TriangleMesh(new_trimesh_config) = new_config {
-                            if reload_mesh {
-                                emitter_key_backup = Some(triangle_mesh.emitter_key());
-                                bsdf_key_backup = Some(triangle_mesh.bsdf_key());
-                                *triangle_mesh = new_trimesh_config.into();
-                                self.valid = false;
-                            } else {
-                                triangle_mesh.update_with(new_trimesh_config);
-                            }
-                            shape_ref = Some((shape_key, shape));
-                            break;
-                        }
-                    }
-                }
                 Shape::Aggregate(aggregate) => {
-                    if aggregate.config_id() == config_id {
+                    if aggregate.config_id() == prev_config_id {
                         if let ShapeConfig::Aggregate(aggregate_config) = new_config {
                             aggregate.update_with(aggregate_config);
                             shape_ref = Some((shape_key, shape));
@@ -413,21 +401,21 @@ impl Scene {
                     }
                 }
                 Shape::Instance(instance) => {
-                    if instance.config_id() == config_id {
+                    if instance.config_id() == prev_config_id {
                         if let ShapeConfig::Instance(mut instance_config) = new_config {
                             instance_config.shape = instance.shape();
                             bsdf_key_backup = Some(instance.bsdf_key());
-                            *instance = instance_config.into();
+                            instance.update_with(instance_config.into());
                         }
                         shape_ref = Some((shape_key, shape));
                         break;
                     }
                 }
                 shape => {
-                    if shape.config_id() == config_id {
+                    if shape.config_id() == prev_config_id {
                         emitter_key_backup = Some(shape.emitter_key());
                         bsdf_key_backup = Some(shape.bsdf_key());
-                        *shape = new_config.into();
+                        shape.update_with(new_config.into());
                         shape_ref = Some((shape_key, shape));
                         break;
                     }
@@ -465,8 +453,8 @@ impl Scene {
 
     pub fn add_instance(&mut self, inst_conf: InstanceConfig, aggregate_config_id: TnkiConfigId) {
         // Gete the aggregate shape
-        let mut aggregate_key= None;
-        for (shape_key,shape) in self.shapes.iter() {
+        let mut aggregate_key = None;
+        for (shape_key, shape) in self.shapes.iter() {
             if let Shape::Aggregate(aggregate) = shape {
                 if aggregate_config_id == aggregate.config_id() {
                     aggregate_key = Some(shape_key);
@@ -475,38 +463,35 @@ impl Scene {
             }
         }
         let aggregate_key = aggregate_key.expect("No matching aggregate config!");
-        
-         
+
         // Set Shape
         let mut instance_config = inst_conf.clone();
         instance_config.shape = aggregate_key;
-        let mut instance : Instance = instance_config.into();
+        let mut instance: Instance = instance_config.into();
         // Set Bsdf if any
         if let Some(bsdf_config) = inst_conf.bsdf {
-             let bsdf_key = self.bsdfs.insert(bsdf_config.into());
-             instance.set_bsdf(bsdf_key);
+            let bsdf_key = self.bsdfs.insert(bsdf_config.into());
+            instance.set_bsdf(bsdf_key);
         }
         let instance_key = self.shapes.insert(Shape::Instance(instance));
 
-
         // Update the aggregate's parent acceleration
         if self.accel.shapes().contains(&aggregate_key) {
-            self.accel.add_shape(instance_key); 
+            self.accel.add_shape(instance_key);
             return;
         } else {
             for shape in &mut self.shapes.values_mut() {
                 if let Shape::Aggregate(aggregate) = shape {
                     if aggregate.accel().shapes().contains(&aggregate_key) {
-                        aggregate.accel_mut().add_shape(instance_key); 
+                        aggregate.accel_mut().add_shape(instance_key);
                         return;
                     }
                 }
             }
         }
-       
+
         error!("Failed adding new instance, no matching configuration id found")
     }
-
 
     /// Adds a new shape to the scene, except instances
     pub fn add_shape(&mut self, shape_config: ShapeConfig, accel_config_id: TnkiConfigId) {
@@ -668,11 +653,10 @@ impl Scene {
     }
 
     /// Faster replace variant for environment maps that avoids reloading the bitmap if not changed
-    pub fn replace_environment(
+    pub fn update_environment(
         &mut self,
         prev_config_id: TnkiConfigId,
         new_config: EnvironmentConfig,
-        changed_filepath: bool,
     ) {
         let mut env_key = None;
         for (emitter_key, emitter) in self.lighthierarchy.emitters() {
@@ -686,11 +670,7 @@ impl Scene {
             let scene_center = Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
             if let Emitter::Environment(environment) = self.lighthierarchy.emitter_mut(env_key) {
-                if changed_filepath {
-                    *environment = new_config.into();
-                } else {
-                    environment.update_from(new_config);
-                }
+                environment.update_with(new_config);
                 environment.configure(&scene_bbox, scene_center);
                 return;
             } else if let Emitter::Constant(environment) = self.lighthierarchy.emitter_mut(env_key)

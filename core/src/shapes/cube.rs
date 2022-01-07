@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
@@ -58,8 +58,8 @@ static CUBE_TEXT_COORDS: [[Float; 2]; 24] = [[0.0, 1.0],[1.0, 0.0],[1.0, 1.0],[1
 #[rustfmt::skip]
 static CUBE_FACES: [[usize; 3]; 12] = [[0, 1, 2],[3, 4, 5],[6, 7, 8],[9, 10, 11],[12, 13, 14],[15, 16, 17],[0, 18, 1],[3, 19, 4],[6, 20, 7],[9, 21, 10],[12, 22, 13],[15, 23, 16]];
 
-impl Cube {
-    pub fn new(config: CubeConfig) -> Cube {
+impl From<CubeConfig> for Cube {
+    fn from(config: CubeConfig) -> Cube {
         let mut vertex_positions = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
         let mut triangles = Vec::with_capacity(CUBE_FACES.len());
         let mut vertex_normals = Vec::with_capacity(CUBE_VERTEX_POSITIONS.len());
@@ -104,7 +104,10 @@ impl Cube {
 
         Cube(mesh)
     }
+}
+impl UpdateWith<CubeConfig> for Cube {}
 
+impl Cube {
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
     pub fn mesh_bbox(&self) -> Bbox3f {
         self.0.mesh_bbox()
@@ -380,7 +383,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into(), false)
+                        scene.update_shape(new_config_id, new_config.into())
                     }),
                 );
             }

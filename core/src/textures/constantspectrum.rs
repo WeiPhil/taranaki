@@ -1,5 +1,6 @@
 use super::TextureInterface;
 use crate::base::{
+    configparsing::UpdateWith,
     records::ItsRecord,
     spectrum::{Spectrum, SpectrumType},
     vector::*,
@@ -32,9 +33,9 @@ gen_struct_config!(ConstantSpectrumConfig for ConstantSpectrum, {
     display_mode : SpectrumDisplayMode = SpectrumDisplayMode::Wheel,
 });
 
-impl ConstantSpectrum {
+impl From<ConstantSpectrumConfig> for ConstantSpectrum {
     /// Create a new constant spectrum
-    pub fn new(config: ConstantSpectrumConfig) -> ConstantSpectrum {
+    fn from(config: ConstantSpectrumConfig) -> ConstantSpectrum {
         ConstantSpectrum {
             rgb: config.rgb,
             #[cfg(feature = "spectral")]
@@ -42,6 +43,7 @@ impl ConstantSpectrum {
         }
     }
 }
+impl UpdateWith<ConstantSpectrumConfig> for ConstantSpectrum {}
 
 impl TextureInterface for ConstantSpectrum {
     #[allow(unused_variables)]

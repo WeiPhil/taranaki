@@ -1,6 +1,7 @@
 use crate::{
     base::ray::Ray,
     base::{
+        configparsing::UpdateWith,
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PhaseRecord, PositionRecord},
         spectrum::{SpectralPdf, SpectralPdfAccumulator},
         Float,
@@ -37,8 +38,8 @@ gen_struct_config!(PathVolIntegratorConfig for PathVolIntegrator, {
     scene_medium : Option<MediumConfig> = None,
 });
 
-impl PathVolIntegrator {
-    pub fn new(config: PathVolIntegratorConfig) -> PathVolIntegrator {
+impl From<PathVolIntegratorConfig> for PathVolIntegrator {
+    fn from(config: PathVolIntegratorConfig) -> PathVolIntegrator {
         PathVolIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
@@ -46,6 +47,7 @@ impl PathVolIntegrator {
         }
     }
 }
+impl UpdateWith<PathVolIntegratorConfig> for PathVolIntegrator {}
 
 #[allow(dead_code)]
 enum MisWeighting {

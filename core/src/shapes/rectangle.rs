@@ -1,4 +1,4 @@
-use crate::base::configparsing::{Configurable, TnkiConfigId};
+use crate::base::configparsing::{Configurable, TnkiConfigId, UpdateWith};
 use crate::base::spectrum::SpectralPdf;
 use crate::emitters::EmitterConfig;
 use crate::mediums::Medium;
@@ -52,8 +52,8 @@ gen_struct_config!(RectangleConfig for Rectangle, {
     to_world: Transform3Config = Transform3Config::default(),
 });
 
-impl Rectangle {
-    pub fn new(config: RectangleConfig) -> Rectangle {
+impl From<RectangleConfig> for Rectangle {
+    fn from(config: RectangleConfig) -> Rectangle {
         let config_id = config.id();
         let object_to_world: Transform3 = config.to_world.into();
         let world_to_object: Transform3 = object_to_world.inverse();
@@ -86,6 +86,7 @@ impl Rectangle {
         }
     }
 }
+impl UpdateWith<RectangleConfig> for Rectangle {}
 
 impl ShapeInterface for Rectangle {
     fn stored_prim_num(&self) -> usize {
@@ -442,7 +443,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into(), false)
+                        scene.update_shape(new_config_id, new_config.into())
                     }),
                 );
             }

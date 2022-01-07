@@ -1,7 +1,7 @@
 use super::BsdfInterface;
 use crate::{
     base::{
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
@@ -39,8 +39,8 @@ gen_struct_config!(SellmeierConfig for Sellmeier, {
     ext_ior : Float = 1.000277 ,
 });
 
-impl Sellmeier {
-    pub fn new(config: SellmeierConfig) -> Sellmeier {
+impl From<SellmeierConfig> for Sellmeier {
+    fn from(config: SellmeierConfig) -> Sellmeier {
         if cfg!(not(feature = "spectral")) {
             warn!("The Sellmeier's bsdf is wavelength dependent and not suited for non-spectral rendering, a fixed wavelength of 587.6nm will be used (equivalent Bk7 dielectric material)");
         }
@@ -66,7 +66,10 @@ impl Sellmeier {
             panic!("No material was parsed, coefficients b and c have to be specified instead!");
         }
     }
+}
+impl UpdateWith<SellmeierConfig> for Sellmeier {}
 
+impl Sellmeier {
     #[allow(unused_variables)]
     fn sellmeier_ior(&self, its: &ItsRecord) -> Float {
         let lambda;

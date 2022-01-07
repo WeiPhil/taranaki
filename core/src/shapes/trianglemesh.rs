@@ -3,7 +3,7 @@ use slotmap::Key;
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         filemanager::FileManager,
         frame::Frame,
         pmf::Pmf,
@@ -98,10 +98,12 @@ gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
     emitter : Option<EmitterConfig> = None,
     to_world: Transform3Config = Transform3Config::default(),
     medium : Option<MediumConfig> = None,
+    #[serde(skip)]
+    changed_filename : bool = false,
 });
 
-impl TriangleMesh {
-    pub fn new(config: TriangleMeshConfig) -> TriangleMesh {
+impl From<TriangleMeshConfig> for TriangleMesh {
+    fn from(config: TriangleMeshConfig) -> TriangleMesh {
         let config_id = config.id();
         let to_world = Transform3::from(config.to_world);
 
@@ -223,56 +225,66 @@ impl TriangleMesh {
             config.medium.map(|config| config.into()),
         )
     }
+}
 
+impl UpdateWith<TriangleMeshConfig> for TriangleMesh {
     /// Updates a loaded mesh with a new config (therefore avoiding any useless mesh reloading)
-    pub fn update_with(&mut self, config: TriangleMeshConfig) {
-        assert_eq!(self.config_id, config.id());
-        let to_world = Transform3::from(config.to_world);
+    fn update_with(&mut self, config: TriangleMeshConfig) {
+        if config.id() != self.config_id() {
+            warn!("Updating from a configurable with distinct id!");
+        }
+        if !config.changed_filename {
+            let new_to_world = config.to_world.into();
 
-        // Compute the new transform resulting from cancelling
-        // the previous one and applying the new one
-        let prev_to_world_inv = self.to_world.inverse();
-        let prev_to_world_transpose = self.to_world.transpose();
-        let to_world_vertex = to_world * prev_to_world_inv;
+            // Compute the new transform resulting from cancelling
+            // the previous one and applying the new one
+            let prev_to_world_inv = self.to_world.inverse();
+            let prev_to_world_transpose = self.to_world.transpose();
+            let to_world_vertex = new_to_world * prev_to_world_inv;
 
-        self.to_world = to_world;
-        // Apply the new transform to the mesh
-        self.vertex_positions
-            .iter_mut()
-            .for_each(|pos| *pos = to_world_vertex * *pos);
-
-        if let Some(normals) = self.vertex_normals.as_mut() {
-            // We need to multiply the old normals by the transpose of the old transform
-            // and finally apply the inverse transpose of the new transform
-            let to_world_normal = to_world.inverse().transpose() * prev_to_world_transpose;
-            normals
+            self.to_world = new_to_world;
+            // Apply the new transform to the mesh
+            self.vertex_positions
                 .iter_mut()
-                .for_each(|normal| *normal = to_world_normal * *normal);
-        }
-        self.bbox = TriangleMesh::compute_bbox(&self.vertex_positions);
+                .for_each(|pos| *pos = to_world_vertex * *pos);
 
-        // Rebuild the pmf to sample a triangle proportional to its area
-        let mut area_dist = Pmf::new(self.face_count);
-        for triangle in self.triangles.iter().take(self.face_count) {
-            area_dist.add_value(triangle.area(&self.vertex_positions));
-        }
-        area_dist.normalize();
-        self.area = area_dist.sum();
-        self.inv_area = 1.0 / self.area;
-        self.geometric_normals = config.geometric_normals;
-        self.medium = config.medium.map(|config| config.into());
+            if let Some(normals) = self.vertex_normals.as_mut() {
+                // We need to multiply the old normals by the transpose of the old transform
+                // and finally apply the inverse transpose of the new transform
+                let to_world_normal = self.to_world.inverse().transpose() * prev_to_world_transpose;
+                normals
+                    .iter_mut()
+                    .for_each(|normal| *normal = to_world_normal * *normal);
+            }
+            self.bbox = TriangleMesh::compute_bbox(&self.vertex_positions);
 
-        self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
-            Some(TriangleMesh::compute_tangents(
-                &self.triangles,
-                &self.vertex_positions,
-                vt,
-            ))
+            // Rebuild the pmf to sample a triangle proportional to its area
+            let mut area_dist = Pmf::new(self.face_count);
+            for triangle in self.triangles.iter().take(self.face_count) {
+                area_dist.add_value(triangle.area(&self.vertex_positions));
+            }
+            area_dist.normalize();
+            self.area = area_dist.sum();
+            self.inv_area = 1.0 / self.area;
+            self.geometric_normals = config.geometric_normals;
+            self.medium = config.medium.map(|config| config.into());
+
+            self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
+                Some(TriangleMesh::compute_tangents(
+                    &self.triangles,
+                    &self.vertex_positions,
+                    vt,
+                ))
+            } else {
+                None
+            };
         } else {
-            None
-        };
+            *self = config.into()
+        }
     }
+}
 
+impl TriangleMesh {
     pub fn construct(
         vertex_positions: Vec<Point3f>,
         triangles: Vec<Triangle>,
@@ -914,14 +926,10 @@ mod gui {
                         configure_filename(ui, &mut self.filename, &browse_obj_file)
                     {
                         self.filename = new_filename;
-                        let new_config = self.clone();
-                        let new_config_id = new_config.id();
-                        scene_edits.insert(
-                            new_config_id,
-                            Box::new(move |scene: &mut Scene| {
-                                scene.update_shape(new_config_id, new_config.into(), true)
-                            }),
-                        );
+                        self.changed_filename = true;
+                        should_update = true;
+                    } else {
+                        self.changed_filename = false;
                     }
                     if !FileManager::exists(&self.filename) {
                         ui.indent(format!("filename_env_{:?}", self.id), |ui| {
@@ -1072,7 +1080,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into(), false)
+                        scene.update_shape(new_config_id, new_config.into())
                     }),
                 );
             }

@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use crate::{
     base::{configparsing::Configurable, ray::Ray, spectrum::Spectrum, vector::*},
     base::{
-        configparsing::{variants::spectrum_config_or_illuminant_rgb, TnkiConfigId},
+        configparsing::{variants::spectrum_config_or_illuminant_rgb, TnkiConfigId, UpdateWith},
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, SpectrumType},
     },
@@ -30,9 +30,9 @@ gen_struct_config!(PointConfig for Point, {
     intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
-impl Point {
+impl From<PointConfig> for Point {
     /// Create a new point light
-    pub fn new(config: PointConfig) -> Point {
+    fn from(config: PointConfig) -> Point {
         let config_id = config.id();
         Point {
             intensity: config.intensity.into(),
@@ -41,6 +41,7 @@ impl Point {
         }
     }
 }
+impl UpdateWith<PointConfig> for Point {}
 
 impl EmitterInterface for Point {
     #[allow(unused_variables)]

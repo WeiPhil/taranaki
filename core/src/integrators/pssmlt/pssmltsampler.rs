@@ -2,7 +2,7 @@ use statrs::function::erf::erf_inv;
 
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{random::Pcg32, vector::*, Float, Int, SQRT_2},
+    base::{configparsing::UpdateWith, random::Pcg32, vector::*, Float, Int, SQRT_2},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -60,9 +60,9 @@ gen_struct_config!(PssmltSamplerConfig for PssmltSampler, {
     large_step_prob : Float = 0.1,
 });
 
-impl PssmltSampler {
+impl From<PssmltSamplerConfig> for PssmltSampler {
     /// Creates a new independent sampler from a seed value
-    pub fn new(config: PssmltSamplerConfig) -> Self {
+    fn from(config: PssmltSamplerConfig) -> PssmltSampler {
         PssmltSampler {
             rng: Pcg32::from(config.seed),
             seed: config.seed,
@@ -75,7 +75,10 @@ impl PssmltSampler {
             sample_idx: 0,
         }
     }
+}
+impl UpdateWith<PssmltSamplerConfig> for PssmltSampler {}
 
+impl PssmltSampler {
     /// Resets the sampler for the next iteration
     pub fn next_iteration(&mut self) {
         self.sample_idx = 0;

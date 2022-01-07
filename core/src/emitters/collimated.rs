@@ -6,7 +6,7 @@ use crate::{
     base::Float,
     base::{
         bitmap::DataFormat,
-        configparsing::TnkiConfigId,
+        configparsing::{TnkiConfigId, UpdateWith},
         ray::Ray,
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
@@ -42,9 +42,9 @@ gen_struct_config!(CollimatedConfig for Collimated, {
     radiance: TextureConfig =  ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
-impl Collimated {
+impl From<CollimatedConfig> for Collimated {
     /// Create a new area emitter with the given intensity and associated mesh
-    pub fn new(mut config: CollimatedConfig) -> Collimated {
+    fn from(mut config: CollimatedConfig) -> Collimated {
         let config_id = config.id();
         if let TextureConfig::Bitmap(config) = &mut config.radiance {
             if let DataFormat::Auto = config.format {
@@ -60,6 +60,7 @@ impl Collimated {
         }
     }
 }
+impl UpdateWith<CollimatedConfig> for Collimated {}
 
 impl EmitterInterface for Collimated {
     #[allow(unused_variables)]

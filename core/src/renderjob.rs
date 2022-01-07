@@ -86,7 +86,7 @@ impl RenderJob {
         // This is the only time we need to clone the scene config
         // The clone is consumed to generate the scene while the main configuration is kept
         // to further modify the scene through scene_edits.
-        let scene = Scene::new(scene_config.clone());
+        let scene = Scene::from(scene_config.clone());
 
         std::env::set_current_dir(current_working_dir)
             .expect("Could not set saved working directory");

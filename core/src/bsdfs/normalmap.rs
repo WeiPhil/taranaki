@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         bitmap::DataFormat,
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         optics::reflect_around,
         records::ItsRecord,
@@ -59,9 +59,9 @@ gen_struct_config!(NormalMapConfig for NormalMap, {
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
 });
 
-impl NormalMap {
+impl From<NormalMapConfig> for NormalMap {
     /// Create a new constant texture with the given color
-    pub fn new(mut config: NormalMapConfig) -> NormalMap {
+    fn from(mut config: NormalMapConfig) -> NormalMap {
         let config_id = config.id();
         let bsdf = Box::new(Bsdf::from(*config.bsdf));
         // Normal maps are usually authored in linear space, we assume the source
@@ -87,7 +87,10 @@ impl NormalMap {
             config_id,
         }
     }
+}
+impl UpdateWith<NormalMapConfig> for NormalMap {}
 
+impl NormalMap {
     /// Computes the new displaced frame that will be used for the underlying bsdf
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {

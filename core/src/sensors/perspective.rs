@@ -1,6 +1,7 @@
 use super::SensorInterface;
 use crate::{
     base::{
+        configparsing::UpdateWith,
         ray::Ray,
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
@@ -34,8 +35,8 @@ gen_struct_config!(PerspectiveConfig for Perspective, {
     to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
 
-impl Perspective {
-    pub fn new(config: PerspectiveConfig) -> Perspective {
+impl From<PerspectiveConfig> for Perspective {
+    fn from(config: PerspectiveConfig) -> Perspective {
         let film: Film = config.film.into();
 
         let z_near = 0.0001;
@@ -62,8 +63,10 @@ impl Perspective {
             camera_to_sample,
         }
     }
+}
 
-    pub fn update_with(&mut self, config: PerspectiveConfig) {
+impl UpdateWith<PerspectiveConfig> for Perspective {
+    fn update_with(&mut self, config: PerspectiveConfig) {
         let z_near = 0.0001;
         let z_far = 10000.0;
 

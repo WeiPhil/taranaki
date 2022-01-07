@@ -12,6 +12,7 @@ use crate::{
     base::pmf::Pmf,
     base::Float,
     base::{
+        configparsing::UpdateWith,
         pathsampling::{pathsplat::PathSplat, PathSplatVec},
         random::Pcg32,
         spectrum::Spectrum,
@@ -48,8 +49,8 @@ gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
     nested_integrator: SamplingIntegratorConfig = SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
 });
 
-impl PssmltIntegrator {
-    pub fn new(config: PssmltIntegratorConfig) -> PssmltIntegrator {
+impl From<PssmltIntegratorConfig> for PssmltIntegrator {
+    fn from(config: PssmltIntegratorConfig) -> PssmltIntegrator {
         PssmltIntegrator {
             nested_integrator: config.nested_integrator.into(),
             luminance_samples: config.luminance_samples,
@@ -58,7 +59,10 @@ impl PssmltIntegrator {
             sigma: config.sigma,
         }
     }
+}
+impl UpdateWith<PssmltIntegratorConfig> for PssmltIntegrator {}
 
+impl PssmltIntegrator {
     fn sample_path_splat(&self, scene: &Scene, sampler: &mut Sampler, film: &Film) -> PathSplat {
         let min_xy = film.sampling_bounds().min.cast::<Float>();
         let max_xy = film.sampling_bounds().max.cast::<Float>();

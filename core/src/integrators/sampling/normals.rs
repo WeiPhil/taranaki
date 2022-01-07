@@ -1,4 +1,5 @@
 use super::SamplingIntegratorInterface;
+use crate::base::configparsing::UpdateWith;
 use crate::{base::ray::Ray, gen_struct_config, scene::Scene};
 use crate::{
     base::spectrum::{Spectrum, Zero},
@@ -10,11 +11,12 @@ pub struct NormalsIntegrator;
 
 gen_struct_config!(NormalsIntegratorConfig for NormalsIntegrator);
 
-impl NormalsIntegrator {
-    pub fn new(_config: NormalsIntegratorConfig) -> NormalsIntegrator {
+impl From<NormalsIntegratorConfig> for NormalsIntegrator {
+    fn from(_config: NormalsIntegratorConfig) -> NormalsIntegrator {
         NormalsIntegrator
     }
 }
+impl UpdateWith<NormalsIntegratorConfig> for NormalsIntegrator {}
 
 impl SamplingIntegratorInterface for NormalsIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {

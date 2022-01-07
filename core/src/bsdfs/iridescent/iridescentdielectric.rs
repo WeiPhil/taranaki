@@ -1,7 +1,7 @@
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         optics::{reflect, refract, thin_film_dielectric_reflectance},
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -38,8 +38,8 @@ gen_struct_config!(IridescentDielectricConfig for IridescentDielectric, {
     eta_base: Float = 1.000277,
 });
 
-impl IridescentDielectric {
-    pub fn new(config: IridescentDielectricConfig) -> IridescentDielectric {
+impl From<IridescentDielectricConfig> for IridescentDielectric {
+    fn from(config: IridescentDielectricConfig) -> IridescentDielectric {
         let config_id = config.id();
 
         if cfg!(not(feature = "spectral")) {
@@ -55,6 +55,7 @@ impl IridescentDielectric {
         }
     }
 }
+impl UpdateWith<IridescentDielectricConfig> for IridescentDielectric {}
 
 impl BsdfInterface for IridescentDielectric {
     fn sample_and_pdf(

@@ -2,6 +2,7 @@ use slotmap::Key;
 
 use crate::base::configparsing::Configurable;
 use crate::base::configparsing::TnkiConfigId;
+use crate::base::configparsing::UpdateWith;
 use crate::base::spectrum::SpectralPdf;
 use crate::gen_struct_config;
 use crate::mediums::{Medium, MediumConfig};
@@ -57,8 +58,8 @@ gen_struct_config!(SphereConfig for Sphere, {
     medium : Option<MediumConfig> = None,
 });
 
-impl Sphere {
-    pub fn new(config: SphereConfig) -> Sphere {
+impl From<SphereConfig> for Sphere {
+    fn from(config: SphereConfig) -> Sphere {
         let config_id = config.id();
         let translation = Transform3::translation(config.center.coords);
 
@@ -88,6 +89,7 @@ impl Sphere {
         }
     }
 }
+impl UpdateWith<SphereConfig> for Sphere {}
 
 impl ShapeInterface for Sphere {
     fn stored_prim_num(&self) -> usize {
@@ -600,7 +602,7 @@ mod gui {
                 scene_edits.insert(
                     new_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_shape(new_config_id, new_config.into(), false)
+                        scene.update_shape(new_config_id, new_config.into())
                     }),
                 );
             }

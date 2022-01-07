@@ -1,7 +1,7 @@
 use super::PhaseFunctionInterface;
 use crate::{
     base::{
-        configparsing::TnkiConfigId,
+        configparsing::{TnkiConfigId, UpdateWith},
         frame::Frame,
         records::{Measure, PhaseRecord},
         vector::Vector3f,
@@ -28,15 +28,16 @@ gen_struct_config!(HenyeyGreensteinConfig for HenyeyGreenstein, {
     g:Float = 0.0,
 });
 
-impl HenyeyGreenstein {
+impl From<HenyeyGreensteinConfig> for HenyeyGreenstein {
     /// Constructs an isotropic phase function
-    pub fn new(config: HenyeyGreensteinConfig) -> Self {
+    fn from(config: HenyeyGreensteinConfig) -> HenyeyGreenstein {
         HenyeyGreenstein {
             g: config.g,
             config_id: config.id,
         }
     }
 }
+impl UpdateWith<HenyeyGreensteinConfig> for HenyeyGreenstein {}
 
 impl PhaseFunctionInterface for HenyeyGreenstein {
     fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {

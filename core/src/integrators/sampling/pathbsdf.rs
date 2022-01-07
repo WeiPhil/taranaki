@@ -1,7 +1,10 @@
 use crate::{
     base::ray::Ray,
-    base::spectrum::{Spectrum, Zero},
     base::Int,
+    base::{
+        configparsing::UpdateWith,
+        spectrum::{Spectrum, Zero},
+    },
     base::{
         records::{BsdfRecord, PositionRecord},
         spectrum::SpectralPdfAccumulator,
@@ -28,14 +31,15 @@ gen_struct_config!(PathBsdfIntegratorConfig for PathBsdfIntegrator, {
     rr_start_depth: Int = 5,
 });
 
-impl PathBsdfIntegrator {
-    pub fn new(config: PathBsdfIntegratorConfig) -> PathBsdfIntegrator {
+impl From<PathBsdfIntegratorConfig> for PathBsdfIntegrator {
+    fn from(config: PathBsdfIntegratorConfig) -> PathBsdfIntegrator {
         PathBsdfIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
         }
     }
 }
+impl UpdateWith<PathBsdfIntegratorConfig> for PathBsdfIntegrator {}
 
 impl SamplingIntegratorInterface for PathBsdfIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {

@@ -100,10 +100,10 @@ mod gui {
                     });
 
                 if let Some(filter_type) = filter_replace {
-                    *self = match filter_type {
+                    self.replace_with(match filter_type {
                         RecFilterType::Mean => MeanConfig::default().into(),
                         RecFilterType::Gaussian => GaussianConfig::default().into(),
-                    };
+                    });
                     update_parent = true;
                 }
             });

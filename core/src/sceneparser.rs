@@ -45,7 +45,7 @@ impl SceneParser {
         // This is the only time we need to clone the scene config
         // The clone is consumed to generate the scene while the main configuration is kept
         // to further modify the scene through scene_edits.
-        let scene = Scene::new(scene_config.clone());
+        let scene = Scene::from(scene_config.clone());
 
         // TODO: check that the film has a format that corresponds to the output filename to avoid
         // rendering when an incorrect combination is specified in advance.
@@ -96,7 +96,7 @@ impl SceneParser {
             // This is the only time we need to clone the scene config
             // The clone is consumed to generate the scene while the main configuration is kept
             // to further modify the scene through scene_edits.
-            let scene = Scene::new(scene_config.clone());
+            let scene = Scene::from(scene_config.clone());
 
             match scene_config.name.as_ref() {
                 "" => info!("Scene loaded!"),
@@ -145,7 +145,7 @@ impl SceneParser {
             ($($shapevariant:ident),+) => {
                 match shape_config {
                     ShapeConfig::Aggregate(config) => {
-                        // Special case of the aggregate config 
+                        // Special case of the aggregate config
                         for inst_conf in config.instances {
                             // Set Shape
                             let mut instance_config = inst_conf.clone();
@@ -159,7 +159,7 @@ impl SceneParser {
                             let instance_key = shapes.insert(Shape::Instance(instance));
                             instance_keys.push(instance_key);
                         }
-                        
+
                         let nested_shape_keys =
                             SceneParser::extract_accel(*config.accel, shapes, bsdfs, lighthierarchy);
 

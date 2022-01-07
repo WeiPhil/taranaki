@@ -4,7 +4,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord},
     base::{
         color,
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         records::ItsRecord,
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -40,9 +40,9 @@ gen_struct_config!(BumpMapConfig for BumpMap, {
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
 });
 
-impl BumpMap {
+impl From<BumpMapConfig> for BumpMap {
     /// Create a new bumpmap from the given configuration
-    pub fn new(config: BumpMapConfig) -> BumpMap {
+    fn from(config: BumpMapConfig) -> BumpMap {
         let config_id = config.id();
 
         BumpMap {
@@ -53,7 +53,10 @@ impl BumpMap {
             config_id,
         }
     }
+}
+impl UpdateWith<BumpMapConfig> for BumpMap {}
 
+impl BumpMap {
     /// Computes the new displaced frame that will be used for the underlying bsdf
     /// evaluation.
     pub fn displaced_frame(&self, its: &ItsRecord) -> Frame {

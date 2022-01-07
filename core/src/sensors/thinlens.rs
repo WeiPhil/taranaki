@@ -2,6 +2,7 @@ use super::SensorInterface;
 use crate::{
     base::ray::Ray,
     base::{
+        configparsing::UpdateWith,
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
     },
@@ -46,8 +47,8 @@ gen_struct_config!(ThinlensConfig for Thinlens, {
     to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
 
-impl Thinlens {
-    pub fn new(config: ThinlensConfig) -> Thinlens {
+impl From<ThinlensConfig> for Thinlens {
+    fn from(config: ThinlensConfig) -> Thinlens {
         // TODO: check that aperture is positive non zero when creating a thinlens
         let film: Film = config.film.into();
 
@@ -79,8 +80,10 @@ impl Thinlens {
             shutter_end: config.shutter_end,
         }
     }
+}
 
-    pub fn update_with(&mut self, config: ThinlensConfig) {
+impl UpdateWith<ThinlensConfig> for Thinlens {
+    fn update_with(&mut self, config: ThinlensConfig) {
         let z_near = 0.0001;
         let z_far = 10000.0;
 

@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::UpdateWith,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
     },
@@ -28,9 +29,9 @@ gen_struct_config!(PlainConfig for Plain, {
     shape_creation : Option<ShapeConfig> = None,
 });
 
-impl Plain {
+impl From<PlainConfig> for Plain {
     /// Create a new plain shape group from a configuration
-    pub fn new(config: PlainConfig) -> Plain {
+    fn from(config: PlainConfig) -> Plain {
         let config_id = config.id();
 
         Plain {
@@ -41,6 +42,7 @@ impl Plain {
         }
     }
 }
+impl UpdateWith<PlainConfig> for Plain {}
 
 impl ShapeAccelInterface for Plain {
     fn set_shapes(&mut self, shapes: Vec<ShapeKey>) {

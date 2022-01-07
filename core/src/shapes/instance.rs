@@ -2,7 +2,7 @@ use crate::{
     accel::{ShapeKey, ShapeMap},
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -40,8 +40,8 @@ gen_struct_config!(InstanceConfig for Instance, {
     shape : ShapeKey = ShapeKey::null(),
 });
 
-impl Instance {
-    pub fn new(config: InstanceConfig) -> Instance {
+impl From<InstanceConfig> for Instance {
+    fn from(config: InstanceConfig) -> Instance {
         let config_id = config.id();
 
         assert!(
@@ -56,7 +56,10 @@ impl Instance {
             config_id,
         }
     }
+}
+impl UpdateWith<InstanceConfig> for Instance {}
 
+impl Instance {
     pub fn ray_intersect_instance<'a, 'b>(
         &'a self,
         ray: &'b Ray,

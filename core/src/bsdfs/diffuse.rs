@@ -2,7 +2,9 @@ use super::BsdfInterface;
 use crate::{
     base::{
         bitmap::DataFormat,
-        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
+        configparsing::{
+            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId, UpdateWith,
+        },
         frame::Frame,
         records::{BsdfLobe, BsdfRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -34,9 +36,9 @@ gen_struct_config!(DiffuseConfig for Diffuse, {
     albedo: TextureConfig = ConstantSpectrumConfig::default().into(),
 });
 
-impl Diffuse {
+impl From<DiffuseConfig> for Diffuse {
     /// Create a new diffuse BSDF with the given albedo
-    pub fn new(mut config: DiffuseConfig) -> Diffuse {
+    fn from(mut config: DiffuseConfig) -> Diffuse {
         let config_id = config.id();
         if let TextureConfig::Bitmap(config) = &mut config.albedo {
             if let DataFormat::Auto = config.format {
@@ -50,6 +52,7 @@ impl Diffuse {
         }
     }
 }
+impl UpdateWith<DiffuseConfig> for Diffuse {}
 
 impl BsdfInterface for Diffuse {
     fn sample_and_pdf(

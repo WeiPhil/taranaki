@@ -1,6 +1,7 @@
 use super::TextureInterface;
 use crate::base::{
     bitmap::{from_data_format, BitmapStorage, DataFormat},
+    configparsing::UpdateWith,
     records::ItsRecord,
     spectrum::{Spectrum, Zero},
     transform::{Transform2, Transform2Config},
@@ -32,11 +33,13 @@ gen_struct_config!(BitmapConfig for Bitmap, {
     #[serde(deserialize_with="from_data_format")]
     format : DataFormat = DataFormat::Auto,
     transform: Transform2Config = Transform2Config::default(),
+    #[serde(skip)]
+    changed_filename: bool = false,
 });
 
-impl Bitmap {
+impl From<BitmapConfig> for Bitmap {
     /// Create a new bitmap texture from the given configuration file
-    pub fn new(config: BitmapConfig) -> Bitmap {
+    fn from(config: BitmapConfig) -> Bitmap {
         let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
             Ok(bitmap) => bitmap,
             Err(error) => {
@@ -53,12 +56,7 @@ impl Bitmap {
                 if config.format != DataFormat::Auto {
                     bitmap.convert_into(config.format);
                 }
-                return Bitmap {
-                    bitmap,
-                    transform: config.transform.into(),
-                    mean: Vector3f::new(1.0, 1.0, 1.0),
-                    rescale: config.rescale,
-                };
+                bitmap
             }
         };
         let mean = bitmap
@@ -76,7 +74,46 @@ impl Bitmap {
             rescale: config.rescale,
         }
     }
+}
 
+impl UpdateWith<BitmapConfig> for Bitmap {
+    fn update_with(&mut self, config: BitmapConfig) {
+        if config.changed_filename {
+            let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
+                Ok(bitmap) => bitmap,
+                Err(error) => {
+                    if config.filename == PathBuf::new() {
+                        warn!("No filename specified, using a constant unit bitmap instead");
+                    } else {
+                        error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
+                    }
+                    let mut bitmap = BitmapStorage::from_float3(
+                        vec![Vector3f::repeat(1.0)],
+                        Vector2s::new(1, 1),
+                        DataFormat::Rgb,
+                    );
+                    if config.format != DataFormat::Auto {
+                        bitmap.convert_into(config.format);
+                    }
+                    bitmap
+                }
+            };
+            let mean = bitmap
+                .data()
+                .chunks_exact(3)
+                .fold(Vector3f::zero(), |res, vec| {
+                    res + Vector3f::from_fn(|i, _| vec[i])
+                })
+                / (bitmap.data().len() / 3) as Float;
+            self.bitmap = bitmap;
+            self.mean = mean;
+        }
+        self.transform = config.transform.into();
+        self.rescale = config.rescale;
+    }
+}
+
+impl Bitmap {
     pub fn storage(&self) -> &BitmapStorage {
         &self.bitmap
     }

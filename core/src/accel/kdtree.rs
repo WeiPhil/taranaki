@@ -3,7 +3,7 @@ use rayon::slice::ParallelSliceMut;
 use super::*;
 use crate::{
     accel::ShapeAccelInterface,
-    base::bbox::Bbox3f,
+    base::{bbox::Bbox3f, configparsing::UpdateWith},
     base::{ray::ShadowRay, Float, Int},
     gen_struct_config,
     shapes::PrimIdx as InternalPrimIdx,
@@ -281,9 +281,9 @@ struct QueuedNode<'kdtree> {
     max_t: Float,
 }
 
-impl KdTree {
+impl From<KdTreeConfig> for KdTree {
     /// Creates a new KdTree from a configuration
-    pub fn new(config: KdTreeConfig) -> KdTree {
+    fn from(config: KdTreeConfig) -> KdTree {
         let config_id = config.id();
 
         KdTree {
@@ -297,7 +297,10 @@ impl KdTree {
             config_id,
         }
     }
+}
+impl UpdateWith<KdTreeConfig> for KdTree {}
 
+impl KdTree {
     /// Returns the bbox of the queried primitive id
     fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3f {
         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);

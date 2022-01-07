@@ -1,7 +1,7 @@
 use super::PhaseFunctionInterface;
 use crate::{
     base::{
-        configparsing::TnkiConfigId,
+        configparsing::{TnkiConfigId, UpdateWith},
         records::{Measure, PhaseRecord},
         warp, Float,
     },
@@ -21,14 +21,15 @@ pub struct Isotropic {
 
 gen_struct_config!(IsotropicConfig for Isotropic);
 
-impl Isotropic {
+impl From<IsotropicConfig> for Isotropic {
     /// Constructs an isotropic phase function
-    pub fn new(config: IsotropicConfig) -> Self {
+    fn from(config: IsotropicConfig) -> Isotropic {
         Isotropic {
             config_id: config.id,
         }
     }
 }
+impl UpdateWith<IsotropicConfig> for Isotropic {}
 
 impl PhaseFunctionInterface for Isotropic {
     fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {

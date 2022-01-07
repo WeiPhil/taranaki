@@ -108,7 +108,7 @@ mod gui {
                         SensorType::Thinlens => ThinlensConfig::default().into(),
                     };
                     let new_default_sensor_clone = new_default_sensor.clone();
-                    *self = new_default_sensor;
+                    self.replace_with(new_default_sensor);
                     scene_edits.insert(
                         new_default_sensor_clone.id(),
                         Box::new(move |scene: &mut Scene| {

@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::UpdateWith,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
     },
@@ -34,9 +35,9 @@ gen_struct_config!(BvhConfig for Bvh, {
     shape_creation : Option<ShapeConfig> = None,
 });
 
-impl Bvh {
+impl From<BvhConfig> for Bvh {
     /// Create a new BVH from a configuration
-    pub fn new(config: BvhConfig) -> Bvh {
+    fn from(config: BvhConfig) -> Bvh {
         let config_id = config.id();
         let mut shapes = ShapeMap::with_key();
         let mut shape_keys = Vec::with_capacity(config.shapes.len());
@@ -62,6 +63,7 @@ impl Bvh {
         }
     }
 }
+impl UpdateWith<BvhConfig> for Bvh {}
 
 impl ShapeAccelInterface for Bvh {
     fn shapes(&self) -> &Vec<ShapeKey> {

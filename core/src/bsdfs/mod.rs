@@ -223,24 +223,25 @@ mod gui {
             });
 
             if let Some(new_config) = new_config_tuple {
-                let prev_config_id = self.id();
                 let new_config_clone = new_config.clone();
-                *self = new_config;
+                let new_config_clone_id = new_config_clone.id();
+                let prev_config = self.replace_with(new_config);
+                let prev_config_id = prev_config.id();
 
                 scene_edits.insert(
-                    new_config_clone.id(),
+                    new_config_clone_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.replace_bsdf(prev_config_id, new_config_clone)
+                        scene.update_bsdf(new_config_clone, prev_config_id)
                     }),
                 );
             } else if bsdf_updated {
-                let bsdf_config_id = self.id();
-                let updated_config_clone = self.clone();
+                let new_config_clone = self.clone();
+                let prev_config_id = self.id();
 
                 scene_edits.insert(
-                    bsdf_config_id,
+                    prev_config_id,
                     Box::new(move |scene: &mut Scene| {
-                        scene.replace_bsdf(bsdf_config_id, updated_config_clone)
+                        scene.update_bsdf(new_config_clone, prev_config_id)
                     }),
                 );
             }

@@ -2,7 +2,9 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
-        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
+        configparsing::{
+            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId, UpdateWith,
+        },
         frame::Frame,
         optics::{reflect, thin_film_conductor_reflectance},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
@@ -49,8 +51,8 @@ gen_struct_config!(IridescentConductorConfig for IridescentConductor, {
     kappa_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.5),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
 });
 
-impl IridescentConductor {
-    pub fn new(mut config: IridescentConductorConfig) -> IridescentConductor {
+impl From<IridescentConductorConfig> for IridescentConductor {
+    fn from(mut config: IridescentConductorConfig) -> IridescentConductor {
         let config_id = config.id();
 
         if cfg!(not(feature = "spectral")) {
@@ -79,6 +81,7 @@ impl IridescentConductor {
         }
     }
 }
+impl UpdateWith<IridescentConductorConfig> for IridescentConductor {}
 
 impl BsdfInterface for IridescentConductor {
     fn sample_and_pdf(

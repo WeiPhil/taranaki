@@ -1,10 +1,13 @@
 use crate::{
-    base::bitmap::{from_data_format, DataFormat},
-    filters::gaussian::GaussianConfig,
-};
-use crate::{
     base::{bitmap::BitmapStorage, vector::Vector2s},
     filters::RecFilterConfig,
+};
+use crate::{
+    base::{
+        bitmap::{from_data_format, DataFormat},
+        configparsing::UpdateWith,
+    },
+    filters::gaussian::GaussianConfig,
 };
 use spin::Mutex;
 use spin::RwLock;
@@ -116,8 +119,8 @@ impl Clone for Film {
     }
 }
 
-impl Film {
-    pub fn new(config: FilmConfig) -> Film {
+impl From<FilmConfig> for Film {
+    fn from(config: FilmConfig) -> Film {
         let resolution = Vector2u::new(config.width, config.height);
 
         let crop_region: Option<Bbox2u> = config
@@ -177,7 +180,10 @@ impl Film {
             merged_new_block: AtomicBool::new(false),
         }
     }
+}
+impl UpdateWith<FilmConfig> for Film {}
 
+impl Film {
     /// This function allows to clone a film with its current pixel data, however, it is the user's
     /// task to make sure the obtained data is consistent since it could be read and written by other threads
     /// at the same time.

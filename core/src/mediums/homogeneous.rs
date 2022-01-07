@@ -2,7 +2,7 @@ use super::{MediumInterface, SampledDistance};
 use crate::{
     base::{
         bitmap::DataFormat,
-        configparsing::variants::texture_or_reflectance_spectrum,
+        configparsing::{variants::texture_or_reflectance_spectrum, UpdateWith},
         ray::Ray,
         records::{ItsRecord, MediumRecord},
         spectrum::{Spectrum, SpectrumType, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
@@ -40,9 +40,9 @@ gen_struct_config!(HomogeneousConfig for Homogeneous, {
     phase_function : PhaseFunctionConfig = PhaseFunctionConfig::Isotropic(IsotropicConfig::default())
 });
 
-impl Homogeneous {
+impl From<HomogeneousConfig> for Homogeneous {
     /// Constructs a homogeneous medium from a given configuration
-    pub fn new(mut config: HomogeneousConfig) -> Self {
+    fn from(mut config: HomogeneousConfig) -> Self {
         if let TextureConfig::Bitmap(config) = &mut config.mu_a {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
@@ -61,6 +61,7 @@ impl Homogeneous {
         }
     }
 }
+impl UpdateWith<HomogeneousConfig> for Homogeneous {}
 
 impl MediumInterface for Homogeneous {
     fn phase_function(&self) -> &PhaseFunction {

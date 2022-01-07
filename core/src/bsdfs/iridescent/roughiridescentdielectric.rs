@@ -1,7 +1,7 @@
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
+        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId, UpdateWith},
         frame::Frame,
         microfacet::*,
         optics::{reflect_around, refract_around, thin_film_dielectric_reflectance},
@@ -45,8 +45,8 @@ gen_struct_config!(RoughIridescentDielectricConfig for RoughIridescentDielectric
     alpha: Vector2f = Vector2f::new(0.1,0.1),
 });
 
-impl RoughIridescentDielectric {
-    pub fn new(config: RoughIridescentDielectricConfig) -> RoughIridescentDielectric {
+impl From<RoughIridescentDielectricConfig> for RoughIridescentDielectric {
+    fn from(config: RoughIridescentDielectricConfig) -> RoughIridescentDielectric {
         let config_id = config.id();
 
         if cfg!(not(feature = "spectral")) {
@@ -73,6 +73,7 @@ impl RoughIridescentDielectric {
         }
     }
 }
+impl UpdateWith<RoughIridescentDielectricConfig> for RoughIridescentDielectric {}
 
 impl BsdfInterface for RoughIridescentDielectric {
     fn sample_and_pdf(

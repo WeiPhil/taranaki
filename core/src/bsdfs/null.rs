@@ -3,7 +3,7 @@ use super::BsdfInterface;
 use crate::{
     base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId, UpdateWith},
         spectrum::{SpectralPdf, Spectrum, Zero},
     },
     gen_struct_config,
@@ -22,13 +22,14 @@ pub struct Null {
 
 gen_struct_config!(NullConfig for Null);
 
-impl Null {
-    fn new(config: NullConfig) -> Null {
+impl From<NullConfig> for Null {
+    fn from(config: NullConfig) -> Null {
         Null {
             config_id: config.id(),
         }
     }
 }
+impl UpdateWith<NullConfig> for Null {}
 
 impl BsdfInterface for Null {
     fn sample_and_pdf(

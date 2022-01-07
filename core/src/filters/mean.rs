@@ -1,5 +1,8 @@
 use super::RecFilterInterface;
-use crate::{base::Float, gen_struct_config};
+use crate::{
+    base::{configparsing::UpdateWith, Float},
+    gen_struct_config,
+};
 use std::fmt::Debug;
 
 /**
@@ -18,14 +21,15 @@ gen_struct_config!(MeanConfig for Mean, {
     radius: Float = 0.5
 });
 
-impl Mean {
+impl From<MeanConfig> for Mean {
     /// Constructs a box filter with the given radius (in pixels)
-    pub fn new(config: MeanConfig) -> Self {
+    fn from(config: MeanConfig) -> Self {
         Mean {
             radius: config.radius,
         }
     }
 }
+impl UpdateWith<MeanConfig> for Mean {}
 
 impl RecFilterInterface for Mean {
     /// Evaluate the mean filter (box filter). Every sample is equally weighted.

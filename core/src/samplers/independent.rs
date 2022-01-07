@@ -1,6 +1,6 @@
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{random::Pcg32, vector::*, Float},
+    base::{configparsing::UpdateWith, random::Pcg32, vector::*, Float},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -24,9 +24,9 @@ gen_struct_config!(IndependentSamplerConfig for IndependentSampler, {
     samples_per_progression: usize = 32,
 });
 
-impl IndependentSampler {
+impl From<IndependentSamplerConfig> for IndependentSampler {
     /// Creates a new independent sampler from a seed value
-    pub fn new(mut config: IndependentSamplerConfig) -> Self {
+    fn from(mut config: IndependentSamplerConfig) -> Self {
         // The special value of 0 indicates the max sample count
         if config.samples_per_progression > config.samples_per_pixel {
             warn!("samples_per_progression can't be larger than samples_per_pixel : clamping to the samples_per_pixel");
@@ -41,6 +41,7 @@ impl IndependentSampler {
         }
     }
 }
+impl UpdateWith<IndependentSamplerConfig> for IndependentSampler {}
 
 impl SamplerInterface for IndependentSampler {
     fn next(&mut self) -> Float {

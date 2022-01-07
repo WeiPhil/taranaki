@@ -3,6 +3,7 @@ use crate::{
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord},
     base::Int,
     base::{
+        configparsing::UpdateWith,
         records::Measure,
         spectrum::{SpectralPdfAccumulator, Spectrum, Zero},
     },
@@ -29,14 +30,15 @@ gen_struct_config!(PathNeeIntegratorConfig for PathNeeIntegrator, {
     rr_start_depth: Int = 5,
 });
 
-impl PathNeeIntegrator {
-    pub fn new(config: PathNeeIntegratorConfig) -> PathNeeIntegrator {
+impl From<PathNeeIntegratorConfig> for PathNeeIntegrator {
+    fn from(config: PathNeeIntegratorConfig) -> PathNeeIntegrator {
         PathNeeIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
         }
     }
 }
+impl UpdateWith<PathNeeIntegratorConfig> for PathNeeIntegrator {}
 
 impl SamplingIntegratorInterface for PathNeeIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {

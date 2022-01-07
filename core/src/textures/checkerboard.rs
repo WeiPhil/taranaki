@@ -1,6 +1,6 @@
 use super::{ConstantSpectrum, ConstantSpectrumConfig, TextureInterface};
 use crate::base::{
-    configparsing::variants::spectrum_config_or_reflectance_rgb,
+    configparsing::{variants::spectrum_config_or_reflectance_rgb, UpdateWith},
     records::ItsRecord,
     spectrum::Spectrum,
     transform::{Transform2, Transform2Config},
@@ -29,9 +29,9 @@ gen_struct_config!(CheckerboardConfig for Checkerboard, {
     transform: Transform2Config = Transform2Config::default()
 });
 
-impl Checkerboard {
-    /// Create a new diffuse BSDF with the given albedo
-    pub fn new(config: CheckerboardConfig) -> Checkerboard {
+impl From<CheckerboardConfig> for Checkerboard {
+    /// Create a new checkerboard texture from the given configuration
+    fn from(config: CheckerboardConfig) -> Checkerboard {
         Checkerboard {
             color0: config.color0.into(),
             color1: config.color1.into(),
@@ -39,6 +39,7 @@ impl Checkerboard {
         }
     }
 }
+impl UpdateWith<CheckerboardConfig> for Checkerboard {}
 
 impl TextureInterface for Checkerboard {
     fn eval(&self, its: &ItsRecord) -> Spectrum {

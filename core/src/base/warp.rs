@@ -234,7 +234,7 @@ fn hierachical_sampling() {
 
     let bitmap = BitmapStorage::load_from_file(&filename, DataFormat::Rgb).unwrap();
 
-    let mut sampler = Sampler::from(IndependentSampler::new(IndependentSamplerConfig::default()));
+    let mut sampler = Sampler::from(IndependentSampler::from(IndependentSamplerConfig::default()));
 
     let hierarchical = HierarchicalWarp::new(Mipmap::new(&bitmap, true));
 

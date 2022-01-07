@@ -1,7 +1,9 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{variants::spectrum_config_or_illuminant_rgb, Configurable, TnkiConfigId},
+        configparsing::{
+            variants::spectrum_config_or_illuminant_rgb, Configurable, TnkiConfigId, UpdateWith,
+        },
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
@@ -28,9 +30,9 @@ gen_struct_config!(ConstantConfig for Constant, {
     intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into()
 });
 
-impl Constant {
+impl From<ConstantConfig> for Constant {
     /// Create a new constant emitter with the given color
-    pub fn new(config: ConstantConfig) -> Constant {
+    fn from(config: ConstantConfig) -> Constant {
         let config_id = config.id();
         Constant {
             intensity: config.intensity.into(),
@@ -39,7 +41,11 @@ impl Constant {
             config_id,
         }
     }
+}
+impl UpdateWith<ConstantConfig> for Constant {}
 
+impl Constant {
+    /// Configures a constant emitter for the given scene bbox and center
     pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
         self.scene_radius = Some((scene_bbox.max - scene_center).norm());

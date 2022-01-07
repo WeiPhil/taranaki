@@ -15,7 +15,7 @@ use crate::{
         warp, Float, INV_PI,
     },
     base::{
-        configparsing::TnkiConfigId,
+        configparsing::{TnkiConfigId, UpdateWith},
         records::{BsdfLobe, BsdfRecord, Measure},
     },
     gen_struct_config,
@@ -54,8 +54,8 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     albedo:TextureConfig = ConstantSpectrumConfig::default().into(),
 });
 
-impl RoughPlastic {
-    pub fn new(mut config: RoughPlasticConfig) -> RoughPlastic {
+impl From<RoughPlasticConfig> for RoughPlastic {
+    fn from(mut config: RoughPlasticConfig) -> RoughPlastic {
         let config_id = config.id();
         let eta = config.int_ior / config.ext_ior;
         let alpha = config.alpha;
@@ -88,6 +88,7 @@ impl RoughPlastic {
         }
     }
 }
+impl UpdateWith<RoughPlasticConfig> for RoughPlastic {}
 
 impl BsdfInterface for RoughPlastic {
     fn sample_and_pdf(

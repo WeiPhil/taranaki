@@ -9,18 +9,37 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialOrd, Ord, PartialEq, Eq, Hash)]
 pub struct TnkiConfigId(usize);
 
-impl From<usize> for TnkiConfigId {
-    fn from(v: usize) -> Self {
-        TnkiConfigId(v)
-    }
-}
-
 /// A trait that can be implemented to provide a unique id to Configuration structures.
 /// This can also be used for enums that only contain Configurable(s)
 /// Note that all structures generated through the generation macros automatically implement this trait
 pub trait Configurable {
-    fn id(&self) -> TnkiConfigId;
+    fn id(&self) -> crate::base::configparsing::TnkiConfigId;
+
+    fn replace_with(&mut self, config: Self) -> Self
+    where
+        Self: Sized,
+    {
+        std::mem::replace(self, config)
+    }
 }
+
+pub trait UpdateWith<T: Into<Self> + Configurable>
+where
+    Self: Sized,
+{
+    fn update_with(&mut self, config: T) {
+        *self = config.into()
+    }
+}
+
+// pub trait FromConfigurable<T>: UpdateWith<T> + From<T> where T : Configurable {
+//     fn from(&mut self, config: T);
+
+//     fn update_with(&mut self, config: T) {
+//         *self = config.into()
+//     }
+// }
+// impl<T:  UpdateWith<T> + From<T>> FromConfigurable<T> for T where T : Configurable {}
 
 impl TnkiConfigId {
     pub fn gen() -> TnkiConfigId {
@@ -45,7 +64,7 @@ impl Default for TnkiConfigId {
     }
 }
 
-/// Generates a configuration structure for anonymous struct. This variant can't produce automatic TnkiConfigIds
+/// Generates a configuration structure for anonymous struct. This variant can't produce automatic crate::base::configparsing::TnkiConfigIds
 #[macro_export]
 macro_rules! gen_anonymous_struct_config {
     ( $configstructname:ident for $structname:ident,  { $(#[$serdemetas:meta])* $typename:ty = $defaultvalue:expr }  ) => {
@@ -64,10 +83,22 @@ macro_rules! gen_anonymous_struct_config {
             }
         }
 
-        impl From<$configstructname> for $structname {
-            /// Create a new struct from a given configuration
-            fn from(config: $configstructname) -> $structname {
-                $structname::new(config)
+        impl crate::base::configparsing::Configurable for $configstructname{
+            /// Anonymous structs always return an invalid config id
+            fn id(&self) -> crate::base::configparsing::TnkiConfigId {
+                crate::base::configparsing::TnkiConfigId::invalid()
+            }
+        }
+
+        paste!{
+            /// Ensures the user implements both UpdateWith and From traits
+            #[allow(dead_code)]
+            fn [<$structname:snake _ is_from_configurable_and_update_with>](){
+                fn is_from_configurable<T: From<$configstructname>>(){}
+                fn is_update_with<T: From<$configstructname> + crate::base::configparsing::UpdateWith<$configstructname>>(){}
+
+                is_from_configurable::<$structname>();
+                is_update_with::<$structname>();
             }
         }
     };
@@ -101,16 +132,21 @@ macro_rules! gen_struct_config {
             }
         }
 
-        impl From<$configstructname> for $structname {
-            /// Create a new struct from a given configuration
-            fn from(config: $configstructname) -> $structname {
-                $structname::new(config)
-            }
-        }
-
         impl crate::base::configparsing::Configurable for $configstructname{
             fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 self.id
+            }
+        }
+
+        paste!{
+            /// Ensures the user implements both UpdateWith and From traits
+            #[allow(dead_code)]
+            fn [<$structname:snake _ is_from_configurable_and_update_with>](){
+                fn is_from_configurable<T: From<$configstructname>>(){}
+                fn is_update_with<T: From<$configstructname> + crate::base::configparsing::UpdateWith<$configstructname>>(){}
+
+                is_from_configurable::<$structname>();
+                is_update_with::<$structname>();
             }
         }
 
@@ -169,16 +205,21 @@ macro_rules! gen_struct_config {
             }
         }
 
-        impl From<$configstructname> for $structname {
-            /// Create a new struct from a given configuration
-            fn from(config: $configstructname) -> $structname {
-                $structname::new(config)
-            }
-        }
-
         impl crate::base::configparsing::Configurable for $configstructname{
             fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 self.id
+            }
+        }
+
+        paste!{
+            /// Ensures the user implements both UpdateWith and From traits
+            #[allow(dead_code)]
+            fn [<$structname:snake _ is_from_configurable_and_update_with>](){
+                fn is_from_configurable<T: From<$configstructname>>(){}
+                fn is_update_with<T: From<$configstructname> + crate::base::configparsing::UpdateWith<$configstructname>>(){}
+
+                is_from_configurable::<$structname>();
+                is_update_with::<$structname>();
             }
         }
     };
@@ -265,7 +306,7 @@ macro_rules! gen_struct_config_with_attributes {
                 $configstructname {
                     $($field),*
                 }
-             }
+            }
         }
 
         impl Default for $configstructname {
@@ -334,6 +375,17 @@ macro_rules! gen_enum_config {
                 }
             }
         }
+
+        impl crate::base::configparsing::UpdateWith<$enumnameconfig> for $enumname {
+            /// Create a new enum from a given configuration
+            #[allow(unreachable_patterns)]
+            fn update_with(&mut self, config: $enumnameconfig){
+                match (self,config){
+                    $(($enumname::$enumattribute(inner),$enumnameconfig::$enumattribute(enum_config)) => inner.update_with(enum_config) ,)*
+                    _ => panic!("Can't update with an incorrect configuration")
+                }
+            }
+        }
     };
     // Variants without an associated enum
     ( $enumnameconfig:ident, { $( $(#[$serdemetas:meta])* $enumattribute:ident as $strname:tt : $configtypename:ty ),* $(,)? }  ) => {
@@ -390,7 +442,6 @@ macro_rules! gen_nested_enum_config {
             }
         )*
 
-
         impl crate::base::configparsing::Configurable for $enumnameconfig{
             fn id(&self) -> crate::base::configparsing::TnkiConfigId {
                 match &self {
@@ -406,6 +457,16 @@ macro_rules! gen_nested_enum_config {
             fn from(config: $enumnameconfig) -> $enumname {
                 match config{
                     $($enumnameconfig::$enumattribute(enum_config) => $enumname::$enumattribute(<$configtypename>::from(enum_config).into()) ,)*
+                }
+            }
+        }
+
+        impl crate::base::configparsing::UpdateWith<$enumnameconfig> for $enumname {
+            /// Create a new enum from a given configuration
+            fn update_with(&mut self, config: $enumnameconfig){
+                match (self,config){
+                    $(($enumname::$enumattribute(inner),$enumnameconfig::$enumattribute(enum_config)) => inner.update_with(enum_config) ,)*
+                    _ => panic!("Can't update with an incorrect configuration")
                 }
             }
         }

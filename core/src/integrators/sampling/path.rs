@@ -2,6 +2,7 @@ use crate::{
     base::ray::Ray,
     base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
     base::{
+        configparsing::UpdateWith,
         spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
         Float, Int,
     },
@@ -28,14 +29,15 @@ gen_struct_config!(PathIntegratorConfig for PathIntegrator, {
     rr_start_depth: Int = 5,
 });
 
-impl PathIntegrator {
-    pub fn new(config: PathIntegratorConfig) -> PathIntegrator {
+impl From<PathIntegratorConfig> for PathIntegrator {
+    fn from(config: PathIntegratorConfig) -> PathIntegrator {
         PathIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
         }
     }
 }
+impl UpdateWith<PathIntegratorConfig> for PathIntegrator {}
 
 #[allow(dead_code)]
 enum MisWeighting {

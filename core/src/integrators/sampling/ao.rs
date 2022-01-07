@@ -1,4 +1,5 @@
 use super::SamplingIntegratorInterface;
+use crate::base::configparsing::UpdateWith;
 use crate::samplers::Sampler;
 use crate::{
     base::ray::{Ray, ShadowRay},
@@ -16,11 +17,12 @@ pub struct AmbientOcclusionIntegrator;
 
 gen_struct_config!(AmbientOcclusionIntegratorConfig for AmbientOcclusionIntegrator);
 
-impl AmbientOcclusionIntegrator {
-    pub fn new(_config: AmbientOcclusionIntegratorConfig) -> AmbientOcclusionIntegrator {
+impl From<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {
+    fn from(_config: AmbientOcclusionIntegratorConfig) -> AmbientOcclusionIntegrator {
         AmbientOcclusionIntegrator
     }
 }
+impl UpdateWith<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {}
 
 impl SamplingIntegratorInterface for AmbientOcclusionIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {

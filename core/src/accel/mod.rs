@@ -360,7 +360,7 @@ mod gui {
                         }
                     };
                     let new_accel_clone = new_accel.clone();
-                    *self = new_accel;
+                    self.replace_with(new_accel);
                     scene_edits.insert(
                         new_accel_clone.id(),
                         Box::new(move |scene| {
