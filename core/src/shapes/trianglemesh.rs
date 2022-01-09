@@ -3,12 +3,11 @@ use slotmap::Key;
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         filemanager::FileManager,
         frame::Frame,
         pmf::Pmf,
-        ray::RAY_EPSILON,
-        ray::{Ray, ShadowRay},
+        ray::{Ray, ShadowRay, RAY_EPSILON},
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
@@ -81,7 +80,8 @@ pub struct TriangleMesh {
     /// Should we use geometric normals instead of shading normals
     geometric_normals: bool,
 
-    /// The transform applied to the loaded mesh
+    /// The transform applied to the loaded mesh (only needed for the gui when applying changes)
+    #[allow(dead_code)]
     to_world: Transform3,
 
     /// An interior medium associated with the sphere
@@ -224,63 +224,6 @@ impl From<TriangleMeshConfig> for TriangleMesh {
             to_world,
             config.medium.map(|config| config.into()),
         )
-    }
-}
-
-impl UpdateWith<TriangleMeshConfig> for TriangleMesh {
-    /// Updates a loaded mesh with a new config (therefore avoiding any useless mesh reloading)
-    fn update_with(&mut self, config: TriangleMeshConfig) {
-        if config.id() != self.config_id() {
-            warn!("Updating from a configurable with distinct id!");
-        }
-        if !config.changed_filename {
-            let new_to_world = config.to_world.into();
-
-            // Compute the new transform resulting from cancelling
-            // the previous one and applying the new one
-            let prev_to_world_inv = self.to_world.inverse();
-            let prev_to_world_transpose = self.to_world.transpose();
-            let to_world_vertex = new_to_world * prev_to_world_inv;
-
-            self.to_world = new_to_world;
-            // Apply the new transform to the mesh
-            self.vertex_positions
-                .iter_mut()
-                .for_each(|pos| *pos = to_world_vertex * *pos);
-
-            if let Some(normals) = self.vertex_normals.as_mut() {
-                // We need to multiply the old normals by the transpose of the old transform
-                // and finally apply the inverse transpose of the new transform
-                let to_world_normal = self.to_world.inverse().transpose() * prev_to_world_transpose;
-                normals
-                    .iter_mut()
-                    .for_each(|normal| *normal = to_world_normal * *normal);
-            }
-            self.bbox = TriangleMesh::compute_bbox(&self.vertex_positions);
-
-            // Rebuild the pmf to sample a triangle proportional to its area
-            let mut area_dist = Pmf::new(self.face_count);
-            for triangle in self.triangles.iter().take(self.face_count) {
-                area_dist.add_value(triangle.area(&self.vertex_positions));
-            }
-            area_dist.normalize();
-            self.area = area_dist.sum();
-            self.inv_area = 1.0 / self.area;
-            self.geometric_normals = config.geometric_normals;
-            self.medium = config.medium.map(|config| config.into());
-
-            self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
-                Some(TriangleMesh::compute_tangents(
-                    &self.triangles,
-                    &self.vertex_positions,
-                    vt,
-                ))
-            } else {
-                None
-            };
-        } else {
-            *self = config.into()
-        }
     }
 }
 
@@ -800,6 +743,7 @@ impl Triangle {
                         uv,
                         dpdu,
                         dpdv,
+                        scene,
                         scene.bsdf(trimesh.bsdf_key()),
                         ShapeRef::TriangleMesh(trimesh),
                     ))
@@ -815,6 +759,7 @@ impl Triangle {
                         uv,
                         dpdu,
                         dpdv,
+                        scene,
                         scene.bsdf(trimesh.bsdf_key()),
                         ShapeRef::TriangleMesh(trimesh),
                         ray.wavelengths.clone(),
@@ -880,7 +825,9 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{browse_obj_file, configure_filename, ConfigurableUi},
+        base::configparsing::ui::{
+            browse_obj_file, configure_filename, ConfigurableUi, UpdateWith,
+        },
         emitters::{area::AreaConfig, collimated::CollimatedConfig},
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
@@ -892,6 +839,64 @@ mod gui {
         None,
         Area,
         Collimated,
+    }
+
+    impl UpdateWith<TriangleMeshConfig> for TriangleMesh {
+        /// Updates a loaded mesh with a new config (therefore avoiding any useless mesh reloading)
+        fn update_with(&mut self, config: TriangleMeshConfig) {
+            if config.id() != self.config_id() {
+                debug!("Updating from a configurable with distinct id!");
+            }
+            if !config.changed_filename {
+                let new_to_world = config.to_world.into();
+
+                // Compute the new transform resulting from cancelling
+                // the previous one and applying the new one
+                let prev_to_world_inv = self.to_world.inverse();
+                let prev_to_world_transpose = self.to_world.transpose();
+                let to_world_vertex = new_to_world * prev_to_world_inv;
+
+                self.to_world = new_to_world;
+                // Apply the new transform to the mesh
+                self.vertex_positions
+                    .iter_mut()
+                    .for_each(|pos| *pos = to_world_vertex * *pos);
+
+                if let Some(normals) = self.vertex_normals.as_mut() {
+                    // We need to multiply the old normals by the transpose of the old transform
+                    // and finally apply the inverse transpose of the new transform
+                    let to_world_normal =
+                        self.to_world.inverse().transpose() * prev_to_world_transpose;
+                    normals
+                        .iter_mut()
+                        .for_each(|normal| *normal = to_world_normal * *normal);
+                }
+                self.bbox = TriangleMesh::compute_bbox(&self.vertex_positions);
+
+                // Rebuild the pmf to sample a triangle proportional to its area
+                let mut area_dist = Pmf::new(self.face_count);
+                for triangle in self.triangles.iter().take(self.face_count) {
+                    area_dist.add_value(triangle.area(&self.vertex_positions));
+                }
+                area_dist.normalize();
+                self.area = area_dist.sum();
+                self.inv_area = 1.0 / self.area;
+                self.geometric_normals = config.geometric_normals;
+                self.medium = config.medium.map(|config| config.into());
+
+                self.vertex_tangents = if let Some(vt) = self.vertex_text_coords.as_ref() {
+                    Some(TriangleMesh::compute_tangents(
+                        &self.triangles,
+                        &self.vertex_positions,
+                        vt,
+                    ))
+                } else {
+                    None
+                };
+            } else {
+                *self = config.into()
+            }
+        }
     }
 
     impl ConfigurableUi for TriangleMeshConfig {

@@ -1,15 +1,17 @@
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
         configparsing::{
             variants::{array2f_or_float, texture_or_reflectance_spectrum},
-            Configurable, TnkiConfigId, UpdateWith,
+            Configurable, TnkiConfigId,
         },
         frame::Frame,
-        microfacet::MicrofacetDistributionInterface,
-        microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
+        microfacet::{
+            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
+            MicrofacetDistributionInterface,
+        },
         optics::{reflect_around, thin_film_conductor_reflectance},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
         Float,
@@ -100,7 +102,6 @@ impl From<RoughIridescentConductorConfig> for RoughIridescentConductor {
         }
     }
 }
-impl UpdateWith<RoughIridescentConductorConfig> for RoughIridescentConductor {}
 
 impl BsdfInterface for RoughIridescentConductor {
     fn sample_and_pdf(
@@ -244,7 +245,7 @@ impl BsdfInterface for RoughIridescentConductor {
         SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
@@ -260,13 +261,15 @@ mod gui {
     use super::*;
     use crate::{
         base::{
-            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             spectrum::SpectrumType,
         },
         scene::SceneEdit,
         textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig},
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<RoughIridescentConductorConfig> for RoughIridescentConductor {}
 
     impl ConfigurableUi for RoughIridescentConductorConfig {
         fn configurable_ui(

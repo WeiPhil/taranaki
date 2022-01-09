@@ -5,12 +5,12 @@ extern crate hypothesis;
 mod furnace {
     use hypothesis::TTest;
     use std::path::PathBuf;
-    use taranaki_core::base::filemanager::FileManager;
-    use taranaki_core::samplers::SamplerInterface;
-    use taranaki_core::{base::vector::Point2f, sensors::SensorInterface};
     use taranaki_core::{
+        base::{filemanager::FileManager, vector::Point2f},
         integrators::{Integrator, SamplingIntegratorInterface},
         renderjob::RenderJob,
+        samplers::SamplerInterface,
+        sensors::SensorInterface,
     };
 
     /// This test performs a statistical furnace test. The camera is enclosed in a box where

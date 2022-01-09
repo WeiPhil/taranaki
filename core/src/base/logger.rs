@@ -2,14 +2,12 @@ use env_logger::{fmt::Color, Builder, WriteStyle};
 
 use std::io::Write;
 
-pub use log::error;
-pub use log::info;
-pub use log::warn;
+pub use log::{error, info, warn};
 
 static mut INITIAL_MAX_LOG_LEVEL: log::LevelFilter = log::LevelFilter::Info;
 
 pub fn init() {
-    let env = env_logger::Env::default().filter_or("TARANAKI_LOG_LEVEL", "info");
+    let env = env_logger::Env::default().filter_or("TNKI_LOG", "info");
     let mut builder = Builder::from_env(env);
     builder
         .write_style(WriteStyle::Auto)

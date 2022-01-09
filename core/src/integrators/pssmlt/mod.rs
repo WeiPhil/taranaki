@@ -9,16 +9,15 @@ use crossbeam_channel::Sender;
 use rayon::prelude::*;
 
 use crate::{
-    base::pmf::Pmf,
-    base::Float,
     base::{
-        configparsing::UpdateWith,
         pathsampling::{pathsplat::PathSplat, PathSplatVec},
+        pmf::Pmf,
         random::Pcg32,
+        ray::Ray,
         spectrum::Spectrum,
-        vector::Point2f,
+        vector::{Point2f, Vector2f},
+        Float, Int, UInt, UInt64,
     },
-    base::{ray::Ray, vector::Vector2f, Int, UInt, UInt64},
     film::{Film, FilmBlock},
     gen_struct_config,
     integrators::{
@@ -60,7 +59,6 @@ impl From<PssmltIntegratorConfig> for PssmltIntegrator {
         }
     }
 }
-impl UpdateWith<PssmltIntegratorConfig> for PssmltIntegrator {}
 
 impl PssmltIntegrator {
     fn sample_path_splat(&self, scene: &Scene, sampler: &mut Sampler, film: &Film) -> PathSplat {
@@ -313,12 +311,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PssmltIntegratorConfig> for PssmltIntegrator {}
 
     impl ConfigurableUi for PssmltIntegratorConfig {
         fn configurable_ui(

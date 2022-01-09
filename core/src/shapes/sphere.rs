@@ -1,27 +1,23 @@
 use slotmap::Key;
 
-use crate::base::configparsing::Configurable;
-use crate::base::configparsing::TnkiConfigId;
-use crate::base::configparsing::UpdateWith;
-use crate::base::spectrum::SpectralPdf;
-use crate::gen_struct_config;
-use crate::mediums::{Medium, MediumConfig};
-use crate::scene::BsdfKey;
-use crate::{base::ray::ShadowRay, emitters::EmitterConfig};
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
-        ray::Ray,
+        ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, Measure, PositionRecord},
+        spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
         Float, *,
     },
     bsdfs::{BsdfConfig, DiffuseConfig},
-    emitters::Emitter,
+    emitters::{Emitter, EmitterConfig},
+    gen_struct_config,
     lighthierarchy::EmitterKey,
-    scene::Scene,
+    mediums::{Medium, MediumConfig},
+    scene::{BsdfKey, Scene},
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
@@ -89,7 +85,6 @@ impl From<SphereConfig> for Sphere {
         }
     }
 }
-impl UpdateWith<SphereConfig> for Sphere {}
 
 impl ShapeInterface for Sphere {
     fn stored_prim_num(&self) -> usize {
@@ -192,6 +187,7 @@ impl ShapeInterface for Sphere {
                         uv,
                         dpdu,
                         dpdv,
+                        scene,
                         scene.bsdf(self.bsdf),
                         ShapeRef::Sphere(self),
                     ))
@@ -207,6 +203,7 @@ impl ShapeInterface for Sphere {
                         uv,
                         dpdu,
                         dpdv,
+                        scene,
                         scene.bsdf(self.bsdf),
                         ShapeRef::Sphere(&self),
                         ray.wavelengths.clone(),
@@ -394,7 +391,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::update_on_drag_or_lost_focus, ui::ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         emitters::{area::AreaConfig, collimated::CollimatedConfig},
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
@@ -406,6 +403,8 @@ mod gui {
         Area,
         Collimated,
     }
+
+    impl UpdateWith<SphereConfig> for Sphere {}
 
     impl ConfigurableUi for SphereConfig {
         fn configurable_ui(

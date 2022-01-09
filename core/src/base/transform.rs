@@ -14,10 +14,12 @@ mod transform3 {
     };
 
     use crate::{
-        base::configparsing::variants::{array3f_or_float, matrix_4x4},
-        base::ray::Ray,
-        base::Float,
-        base::{configparsing::UpdateWith, ray::ShadowRay, vector::*},
+        base::{
+            configparsing::variants::{array3f_or_float, matrix_4x4},
+            ray::{Ray, ShadowRay},
+            vector::*,
+            Float,
+        },
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
@@ -67,7 +69,6 @@ mod transform3 {
             transform
         }
     }
-    impl UpdateWith<Transform3Config> for Transform3 {}
 
     impl Transform3 {
         // we apply a simple trick to make non-invertible matrices invertible
@@ -76,7 +77,7 @@ mod transform3 {
         // valid inverse.
         fn regularise(matrix: &mut Matrix4f, keep_homogenous: bool) {
             if matrix.try_inverse().is_none() {
-                warn!("Regularised non-invertible transform");
+                debug!("Regularised non-invertible transform");
                 while let None = matrix.try_inverse() {
                     matrix[(0, 0)] += REGUL_EPSILON;
                     matrix[(1, 1)] += REGUL_EPSILON;
@@ -164,7 +165,7 @@ mod transform3 {
 
         pub fn uniform_scale(mut scale: Float) -> Transform3 {
             if scale == 0.0 {
-                warn!("Regularised non-invertible transform");
+                debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;
             }
             Transform3::scale(Vector3f::new(scale, scale, scale))
@@ -366,8 +367,10 @@ mod transform2 {
         ops::{Mul, MulAssign},
     };
 
-    use crate::base::{configparsing::UpdateWith, Float};
-    use crate::{base::vector::*, gen_anonymous_struct_config, gen_enum_config, gen_struct_config};
+    use crate::{
+        base::{vector::*, Float},
+        gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
+    };
 
     use na::{Matrix3, Projective2, Rotation2};
 
@@ -404,7 +407,6 @@ mod transform2 {
             transform
         }
     }
-    impl UpdateWith<Transform2Config> for Transform2 {}
 
     impl Transform2 {
         // we apply a simple trick to make non-invertible matrices invertible
@@ -413,7 +415,7 @@ mod transform2 {
         // valid inverse.
         fn regularise(matrix: &mut Matrix3f, keep_homogenous: bool) {
             if matrix.try_inverse().is_none() {
-                warn!("Regularised non-invertible transform");
+                debug!("Regularised non-invertible transform");
                 while let None = matrix.try_inverse() {
                     matrix[(0, 0)] += REGUL_EPSILON;
                     matrix[(1, 1)] += REGUL_EPSILON;
@@ -486,7 +488,7 @@ mod transform2 {
 
         pub fn uniform_scale(mut scale: Float) -> Transform2 {
             if scale == 0.0 {
-                warn!("Regularised non-invertible transform");
+                debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;
             }
             Transform2::scale(Vector2f::new(scale, scale))
@@ -589,14 +591,12 @@ mod transform2 {
 
 #[cfg(feature = "gui")]
 mod gui {
-    use super::transform2::*;
-    use super::transform3::*;
+    use super::{transform2::*, transform3::*};
 
-    use crate::base::configparsing::TnkiConfigId;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
-            Configurable,
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
+            Configurable, TnkiConfigId,
         },
         scene::SceneEdit,
     };
@@ -611,6 +611,9 @@ mod gui {
         Rotation,
         Lookat,
     }
+
+    impl UpdateWith<Transform3Config> for Transform3 {}
+    impl UpdateWith<Transform2Config> for Transform2 {}
 
     impl ConfigurableUi for Transform3VariantConfig {
         fn configurable_ui(
@@ -666,7 +669,7 @@ mod gui {
                     Transform3Type::RawMatrix => RawMatrixConfig::default().into(),
                 };
                 update_parent = true;
-                self.replace_with(new_default_transform);
+                *self = new_default_transform;
             }
 
             update_parent
@@ -780,7 +783,7 @@ mod gui {
                     Transform2Type::Rotation => Rotation2Config::default().into(),
                 };
                 update_parent = true;
-                self.replace_with(new_default_transform);
+                *self = new_default_transform;
             }
 
             update_parent

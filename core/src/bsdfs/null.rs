@@ -1,9 +1,9 @@
 use super::BsdfInterface;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
     },
     gen_struct_config,
@@ -29,7 +29,6 @@ impl From<NullConfig> for Null {
         }
     }
 }
-impl UpdateWith<NullConfig> for Null {}
 
 impl BsdfInterface for Null {
     fn sample_and_pdf(
@@ -60,7 +59,7 @@ impl BsdfInterface for Null {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::NULL
     }
 
@@ -79,8 +78,13 @@ impl Debug for Null {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
+
+    impl UpdateWith<NullConfig> for Null {}
 
     impl ConfigurableUi for NullConfig {
         fn configurable_ui(

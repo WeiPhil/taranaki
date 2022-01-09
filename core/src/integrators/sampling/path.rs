@@ -1,8 +1,7 @@
 use crate::{
-    base::ray::Ray,
-    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
     base::{
-        configparsing::UpdateWith,
+        ray::Ray,
+        records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
         Float, Int,
     },
@@ -10,8 +9,7 @@ use crate::{
     emitters::EmitterInterface,
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
-    samplers::Sampler,
-    samplers::SamplerInterface,
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
     shapes::ShapeInterface,
 };
@@ -37,7 +35,6 @@ impl From<PathIntegratorConfig> for PathIntegrator {
         }
     }
 }
-impl UpdateWith<PathIntegratorConfig> for PathIntegrator {}
 
 #[allow(dead_code)]
 enum MisWeighting {
@@ -130,7 +127,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
             /**** Emitter Sampling ****/
 
             // Ignore emitter sampling for BSDFs that have no smooth lobes (e.g. dirac bsdfs)
-            if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
+            if !(its.bsdf.lobes(&its) & BsdfLobe::SMOOTH).is_empty() {
                 // Sample a light
                 let emitted_rad =
                     scene
@@ -270,12 +267,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PathIntegratorConfig> for PathIntegrator {}
 
     impl ConfigurableUi for PathIntegratorConfig {
         fn configurable_ui(

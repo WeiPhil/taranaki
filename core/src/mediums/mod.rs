@@ -2,7 +2,6 @@ pub mod homogeneous;
 
 use crate::{
     base::{
-        configparsing::{Configurable, TnkiConfigId},
         ray::Ray,
         records::{ItsRecord, MediumRecord},
         spectrum::Spectrum,
@@ -115,7 +114,10 @@ mod gui {
 
     use super::*;
 
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
+        scene::SceneEdit,
+    };
 
     use std::collections::HashMap;
 

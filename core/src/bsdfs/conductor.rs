@@ -1,13 +1,11 @@
 use super::BsdfInterface;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{
-            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId, UpdateWith,
-        },
+        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         optics::{fresnel_complex_exact, reflect},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
     },
@@ -47,7 +45,6 @@ impl From<ConductorConfig> for Conductor {
         }
     }
 }
-impl UpdateWith<ConductorConfig> for Conductor {}
 
 impl BsdfInterface for Conductor {
     fn sample_and_pdf(
@@ -112,7 +109,7 @@ impl BsdfInterface for Conductor {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIRAC_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
@@ -125,8 +122,36 @@ impl BsdfInterface for Conductor {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::{
+            bitmap::DataFormat,
+            configparsing::ui::{ConfigurableUi, UpdateWith},
+        },
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
+
+    impl UpdateWith<ConductorConfig> for Conductor {
+        fn update_with(&mut self, mut config: ConductorConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+            // Set the data format to reflectance data for both kappa and eta if not specified
+            if let TextureConfig::Bitmap(config) = &mut config.eta {
+                if let DataFormat::Auto = config.format {
+                    config.format = DataFormat::ReflectanceRgb;
+                }
+            }
+            if let TextureConfig::Bitmap(config) = &mut config.kappa {
+                if let DataFormat::Auto = config.format {
+                    config.format = DataFormat::ReflectanceRgb;
+                }
+            }
+
+            self.eta.update_with(config.eta);
+            self.kappa.update_with(config.kappa);
+        }
+    }
 
     impl ConfigurableUi for ConductorConfig {
         fn configurable_ui(

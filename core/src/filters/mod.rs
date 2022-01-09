@@ -1,13 +1,7 @@
 pub mod gaussian;
 pub mod mean;
 
-use crate::{
-    base::{
-        configparsing::{Configurable, TnkiConfigId},
-        Float,
-    },
-    gen_enum_config,
-};
+use crate::{base::Float, gen_enum_config};
 
 use self::{gaussian::*, mean::*};
 
@@ -52,7 +46,10 @@ mod gui {
 
     use super::*;
 
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
+        scene::SceneEdit,
+    };
 
     use std::collections::HashMap;
 
@@ -100,10 +97,10 @@ mod gui {
                     });
 
                 if let Some(filter_type) = filter_replace {
-                    self.replace_with(match filter_type {
+                    *self = match filter_type {
                         RecFilterType::Mean => MeanConfig::default().into(),
                         RecFilterType::Gaussian => GaussianConfig::default().into(),
-                    });
+                    };
                     update_parent = true;
                 }
             });

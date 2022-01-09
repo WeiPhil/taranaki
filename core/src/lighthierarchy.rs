@@ -1,16 +1,14 @@
 use crate::{
-    base::ray::Ray,
-    base::ray::ShadowRay,
-    base::records::{DirectLightRecord, Measure},
-    base::Float,
     base::{
         bbox::Bbox3f,
+        ray::{Ray, ShadowRay},
+        records::{DirectLightRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Point3f,
+        Float,
     },
     emitters::{Emitter, EmitterInterface},
-    samplers::Sampler,
-    samplers::SamplerInterface,
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
 };
 

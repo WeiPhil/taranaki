@@ -1,7 +1,7 @@
 use super::BsdfInterface;
 use crate::{
     base::{
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
@@ -13,8 +13,10 @@ use crate::{
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 
-use crate::gen_struct_config;
-use crate::measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material};
+use crate::{
+    gen_struct_config,
+    measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material},
+};
 use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
@@ -67,7 +69,6 @@ impl From<SellmeierConfig> for Sellmeier {
         }
     }
 }
-impl UpdateWith<SellmeierConfig> for Sellmeier {}
 
 impl Sellmeier {
     #[allow(unused_variables)]
@@ -274,7 +275,7 @@ impl BsdfInterface for Sellmeier {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 
@@ -287,12 +288,14 @@ impl BsdfInterface for Sellmeier {
 mod gui {
 
     use super::*;
-    use crate::measured::{MATERIALS, MATERIALS_STR};
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
+        measured::{MATERIALS, MATERIALS_STR},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<SellmeierConfig> for Sellmeier {}
 
     impl ConfigurableUi for SellmeierConfig {
         fn configurable_ui(

@@ -1,8 +1,5 @@
 use super::RecFilterInterface;
-use crate::{
-    base::{configparsing::UpdateWith, Float},
-    gen_struct_config,
-};
+use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
 /**
@@ -31,7 +28,6 @@ impl From<GaussianConfig> for Gaussian {
         }
     }
 }
-impl UpdateWith<GaussianConfig> for Gaussian {}
 
 impl Gaussian {
     /// Returns the standard deviation of the filter
@@ -65,12 +61,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<GaussianConfig> for Gaussian {}
 
     impl ConfigurableUi for GaussianConfig {
         fn configurable_ui(

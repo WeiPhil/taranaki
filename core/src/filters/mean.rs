@@ -1,8 +1,5 @@
 use super::RecFilterInterface;
-use crate::{
-    base::{configparsing::UpdateWith, Float},
-    gen_struct_config,
-};
+use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
 /**
@@ -29,7 +26,6 @@ impl From<MeanConfig> for Mean {
         }
     }
 }
-impl UpdateWith<MeanConfig> for Mean {}
 
 impl RecFilterInterface for Mean {
     /// Evaluate the mean filter (box filter). Every sample is equally weighted.
@@ -57,12 +53,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<MeanConfig> for Mean {}
 
     impl ConfigurableUi for MeanConfig {
         fn configurable_ui(

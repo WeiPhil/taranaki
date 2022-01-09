@@ -4,10 +4,12 @@ pub mod thinlens;
 pub use perspective::*;
 pub use thinlens::*;
 
-use crate::base::configparsing::{Configurable, TnkiConfigId};
-use crate::base::spectrum::Spectrum;
-use crate::{base::ray::Ray, samplers::Sampler};
-use crate::{base::vector::Point2f, film::Film, gen_enum_config};
+use crate::{
+    base::{ray::Ray, spectrum::Spectrum, vector::Point2f},
+    film::Film,
+    gen_enum_config,
+    samplers::Sampler,
+};
 
 /// A generic Sensor enum to store concrete types that implement the SensorInterface trait
 #[enum_dispatch(SensorInterface)]
@@ -52,7 +54,7 @@ mod gui {
     use super::*;
 
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
         scene::{Scene, SceneEdit},
     };
 
@@ -108,7 +110,7 @@ mod gui {
                         SensorType::Thinlens => ThinlensConfig::default().into(),
                     };
                     let new_default_sensor_clone = new_default_sensor.clone();
-                    self.replace_with(new_default_sensor);
+                    *self = new_default_sensor;
                     scene_edits.insert(
                         new_default_sensor_clone.id(),
                         Box::new(move |scene: &mut Scene| {

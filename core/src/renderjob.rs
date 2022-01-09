@@ -11,11 +11,11 @@ use std::{
 use crossbeam_channel::{unbounded, Receiver, Sender};
 
 use crate::{
-    base::{bbox::Bbox2i, bitmap::DataFormat, configparsing::TnkiConfigId},
+    base::{bbox::Bbox2i, bitmap::DataFormat},
     film::{Film, PreviewModeConfig},
     integrators::IntegratorInterface,
     scene::{Scene, SceneConfig, SceneEdit},
-    sceneparser::SceneParser,
+    sceneparser,
     sensors::SensorInterface,
 };
 
@@ -54,7 +54,7 @@ impl RenderJob {
         output_filename: P,
         single_threaded: bool,
     ) -> RenderJob {
-        let (scene, scene_config) = SceneParser::parse_scene_from_file(scene_filename);
+        let (scene, scene_config) = sceneparser::parse_scene_from_file(scene_filename);
 
         RenderJob {
             output_filename: output_filename.into(),
@@ -315,7 +315,7 @@ impl ActiveRenderJob {
 mod gui {
 
     use super::*;
-    use crate::base::configparsing::ui::ConfigurableUi;
+    use crate::base::configparsing::{ui::ConfigurableUi, TnkiConfigId};
     use std::collections::HashMap;
 
     impl ConfigurableUi for ActiveRenderJob {

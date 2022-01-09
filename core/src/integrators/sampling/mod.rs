@@ -9,9 +9,7 @@ use crossbeam_channel::Sender;
 use rayon::iter::ParallelIterator;
 
 use crate::{
-    base::{
-        configparsing::TnkiConfigId, ray::Ray, spectrum::Spectrum, vector::Point2f, Float, UInt,
-    },
+    base::{ray::Ray, spectrum::Spectrum, vector::Point2f, Float, UInt},
     film::{FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     gen_enum_config,
     integrators::IntegratorInterface,
@@ -24,12 +22,7 @@ use crate::{
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Zero;
 
-pub use self::ao::*;
-pub use self::normals::*;
-pub use self::path::*;
-pub use self::pathbsdf::*;
-pub use self::pathnee::*;
-pub use self::pathvol::*;
+pub use self::{ao::*, normals::*, path::*, pathbsdf::*, pathnee::*, pathvol::*};
 
 #[enum_dispatch(SamplingIntegratorInterface)]
 #[derive(Debug, Clone)]
@@ -191,7 +184,10 @@ mod gui {
 
     use super::*;
 
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
 
     use std::collections::HashMap;
 

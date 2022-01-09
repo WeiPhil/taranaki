@@ -2,7 +2,7 @@ use super::{MediumInterface, SampledDistance};
 use crate::{
     base::{
         bitmap::DataFormat,
-        configparsing::{variants::texture_or_reflectance_spectrum, UpdateWith},
+        configparsing::variants::texture_or_reflectance_spectrum,
         ray::Ray,
         records::{ItsRecord, MediumRecord},
         spectrum::{Spectrum, SpectrumType, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
@@ -12,8 +12,10 @@ use crate::{
     mediums::MediumRef,
     phases::{isotropic::IsotropicConfig, PhaseFunction, PhaseFunctionConfig},
     samplers::{Sampler, SamplerInterface},
-    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, TextureConfig},
-    textures::{Texture, TextureInterface},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture, TextureConfig,
+        TextureInterface,
+    },
 };
 use std::fmt::Debug;
 
@@ -61,7 +63,6 @@ impl From<HomogeneousConfig> for Homogeneous {
         }
     }
 }
-impl UpdateWith<HomogeneousConfig> for Homogeneous {}
 
 impl MediumInterface for Homogeneous {
     fn phase_function(&self) -> &PhaseFunction {
@@ -156,10 +157,15 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
+        base::configparsing::{
+            ui::{ConfigurableUi, UpdateWith},
+            Configurable, TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<HomogeneousConfig> for Homogeneous {}
 
     impl ConfigurableUi for HomogeneousConfig {
         fn configurable_ui(

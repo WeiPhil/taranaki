@@ -6,10 +6,10 @@ pub mod point;
 
 use crate::{
     accel::ShapeKey,
-    base::records::{DirectLightRecord, PositionRecord},
     base::{
         configparsing::TnkiConfigId,
         ray::Ray,
+        records::{DirectLightRecord, PositionRecord},
         spectrum::{SpectralPdf, Spectrum},
         vector::*,
     },
@@ -17,16 +17,15 @@ use crate::{
     scene::Scene,
     shapes::Shape,
 };
-pub use area::Area as AreaEmitter;
-pub use area::AreaConfig as AreaEmitterConfig;
-pub use collimated::Collimated as CollimatedEmitter;
-pub use collimated::CollimatedConfig as CollimatedEmitterConfig;
-pub use constant::Constant as ConstantEmitter;
-pub use constant::ConstantConfig as ConstantEmitterConfig;
-pub use environment::Environment as EnvironmentEmitter;
-pub use environment::EnvironmentConfig as EnvironmentEmitterConfig;
-pub use point::Point as PointEmitter;
-pub use point::PointConfig as PointEmitterConfig;
+pub use area::{Area as AreaEmitter, AreaConfig as AreaEmitterConfig};
+pub use collimated::{
+    Collimated as CollimatedEmitter, CollimatedConfig as CollimatedEmitterConfig,
+};
+pub use constant::{Constant as ConstantEmitter, ConstantConfig as ConstantEmitterConfig};
+pub use environment::{
+    Environment as EnvironmentEmitter, EnvironmentConfig as EnvironmentEmitterConfig,
+};
+pub use point::{Point as PointEmitter, PointConfig as PointEmitterConfig};
 
 /// A generic Emitter enum to store concrete types that implement the EmitterInterface trait
 #[enum_dispatch(EmitterInterface, ConfigureWithScene)]

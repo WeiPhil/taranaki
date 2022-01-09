@@ -1,11 +1,12 @@
 use super::TextureInterface;
-use crate::base::{
-    configparsing::UpdateWith,
-    records::ItsRecord,
-    spectrum::{Spectrum, SpectrumType},
-    vector::*,
+use crate::{
+    base::{
+        records::ItsRecord,
+        spectrum::{Spectrum, SpectrumType},
+        vector::*,
+    },
+    gen_struct_config,
 };
-use crate::gen_struct_config;
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
@@ -43,7 +44,6 @@ impl From<ConstantSpectrumConfig> for ConstantSpectrum {
         }
     }
 }
-impl UpdateWith<ConstantSpectrumConfig> for ConstantSpectrum {}
 
 impl TextureInterface for ConstantSpectrum {
     #[allow(unused_variables)]
@@ -97,12 +97,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<ConstantSpectrumConfig> for ConstantSpectrum {}
 
     impl ConfigurableUi for ConstantSpectrumConfig {
         fn configurable_ui(

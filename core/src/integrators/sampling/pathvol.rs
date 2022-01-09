@@ -1,14 +1,9 @@
 use crate::{
-    base::ray::Ray,
     base::{
-        configparsing::UpdateWith,
+        ray::Ray,
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PhaseRecord, PositionRecord},
-        spectrum::{SpectralPdf, SpectralPdfAccumulator},
-        Float,
-    },
-    base::{
-        spectrum::{Spectrum, Zero},
-        Int,
+        spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
+        Float, Int,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
@@ -16,8 +11,7 @@ use crate::{
     integrators::SamplingIntegratorInterface,
     mediums::{Medium, MediumConfig, MediumInterface, SampledDistance},
     phases::PhaseFunctionInterface,
-    samplers::Sampler,
-    samplers::SamplerInterface,
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
     shapes::{ShapeInterface, ShapeRef},
 };
@@ -47,7 +41,6 @@ impl From<PathVolIntegratorConfig> for PathVolIntegrator {
         }
     }
 }
-impl UpdateWith<PathVolIntegratorConfig> for PathVolIntegrator {}
 
 #[allow(dead_code)]
 enum MisWeighting {
@@ -176,7 +169,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                     /**** Emitter Sampling ****/
 
                     // Ignore emitter sampling for BSDFs that have no smooth lobes
-                    if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
+                    if !(its.bsdf.lobes(&its) & BsdfLobe::SMOOTH).is_empty() {
                         // Create a new direct sampling record
 
                         // Sample a light
@@ -388,13 +381,15 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PathVolIntegratorConfig> for PathVolIntegrator {}
 
     impl ConfigurableUi for PathVolIntegratorConfig {
         fn configurable_ui(

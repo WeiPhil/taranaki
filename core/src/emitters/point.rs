@@ -1,11 +1,12 @@
 use std::fmt::Debug;
 
 use crate::{
-    base::{configparsing::Configurable, ray::Ray, spectrum::Spectrum, vector::*},
     base::{
-        configparsing::{variants::spectrum_config_or_illuminant_rgb, TnkiConfigId, UpdateWith},
+        configparsing::{variants::spectrum_config_or_illuminant_rgb, Configurable, TnkiConfigId},
+        ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
-        spectrum::{SpectralPdf, SpectrumType},
+        spectrum::{SpectralPdf, Spectrum, SpectrumType},
+        vector::*,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -41,7 +42,6 @@ impl From<PointConfig> for Point {
         }
     }
 }
-impl UpdateWith<PointConfig> for Point {}
 
 impl EmitterInterface for Point {
     #[allow(unused_variables)]
@@ -128,9 +128,11 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
+
+    impl UpdateWith<PointConfig> for Point {}
 
     impl ConfigurableUi for PointConfig {
         fn configurable_ui(

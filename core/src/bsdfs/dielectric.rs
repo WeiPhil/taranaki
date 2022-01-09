@@ -1,21 +1,16 @@
 use super::BsdfInterface;
-use crate::base::configparsing::Configurable;
-use crate::base::configparsing::TnkiConfigId;
-use crate::base::configparsing::UpdateWith;
-use crate::base::spectrum::SpectralPdf;
-use crate::gen_struct_config;
-use crate::samplers::SamplerInterface;
-use crate::test_sample_and_pdf_consistent;
-use crate::test_sample_equal_eval_over_pdf;
 use crate::{
     base::{
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::*,
-        records::{BsdfLobe, BsdfRecord, Measure},
-        spectrum::{Spectrum, Zero},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         Float,
     },
-    samplers::Sampler,
+    gen_struct_config,
+    samplers::{Sampler, SamplerInterface},
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 use std::fmt::Debug;
 
@@ -47,7 +42,6 @@ impl From<DielectricConfig> for Dielectric {
         }
     }
 }
-impl UpdateWith<DielectricConfig> for Dielectric {}
 
 impl BsdfInterface for Dielectric {
     fn sample_and_pdf(
@@ -166,7 +160,7 @@ impl BsdfInterface for Dielectric {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 
@@ -180,10 +174,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<DielectricConfig> for Dielectric {}
 
     impl ConfigurableUi for DielectricConfig {
         fn configurable_ui(

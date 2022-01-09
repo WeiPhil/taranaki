@@ -3,8 +3,10 @@ pub mod ui;
 pub mod variants;
 
 use serde::{Deserialize, Serialize};
-use std::cmp::PartialEq;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{
+    cmp::PartialEq,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialOrd, Ord, PartialEq, Eq, Hash)]
 pub struct TnkiConfigId(usize);
@@ -14,32 +16,7 @@ pub struct TnkiConfigId(usize);
 /// Note that all structures generated through the generation macros automatically implement this trait
 pub trait Configurable {
     fn id(&self) -> crate::base::configparsing::TnkiConfigId;
-
-    fn replace_with(&mut self, config: Self) -> Self
-    where
-        Self: Sized,
-    {
-        std::mem::replace(self, config)
-    }
 }
-
-pub trait UpdateWith<T: Into<Self> + Configurable>
-where
-    Self: Sized,
-{
-    fn update_with(&mut self, config: T) {
-        *self = config.into()
-    }
-}
-
-// pub trait FromConfigurable<T>: UpdateWith<T> + From<T> where T : Configurable {
-//     fn from(&mut self, config: T);
-
-//     fn update_with(&mut self, config: T) {
-//         *self = config.into()
-//     }
-// }
-// impl<T:  UpdateWith<T> + From<T>> FromConfigurable<T> for T where T : Configurable {}
 
 impl TnkiConfigId {
     pub fn gen() -> TnkiConfigId {
@@ -95,10 +72,11 @@ macro_rules! gen_anonymous_struct_config {
             #[allow(dead_code)]
             fn [<$structname:snake _ is_from_configurable_and_update_with>](){
                 fn is_from_configurable<T: From<$configstructname>>(){}
-                fn is_update_with<T: From<$configstructname> + crate::base::configparsing::UpdateWith<$configstructname>>(){}
-
                 is_from_configurable::<$structname>();
-                is_update_with::<$structname>();
+                #[cfg(feature = "gui")]{
+                    fn is_update_with<T: From<$configstructname> + crate::base::configparsing::ui::UpdateWith<$configstructname>>(){}
+                    is_update_with::<$structname>();
+                }
             }
         }
     };
@@ -143,10 +121,11 @@ macro_rules! gen_struct_config {
             #[allow(dead_code)]
             fn [<$structname:snake _ is_from_configurable_and_update_with>](){
                 fn is_from_configurable<T: From<$configstructname>>(){}
-                fn is_update_with<T: From<$configstructname> + crate::base::configparsing::UpdateWith<$configstructname>>(){}
-
                 is_from_configurable::<$structname>();
-                is_update_with::<$structname>();
+                #[cfg(feature = "gui")]{
+                    fn is_update_with<T: From<$configstructname> + crate::base::configparsing::ui::UpdateWith<$configstructname>>(){}
+                    is_update_with::<$structname>();
+                }
             }
         }
 
@@ -216,10 +195,11 @@ macro_rules! gen_struct_config {
             #[allow(dead_code)]
             fn [<$structname:snake _ is_from_configurable_and_update_with>](){
                 fn is_from_configurable<T: From<$configstructname>>(){}
-                fn is_update_with<T: From<$configstructname> + crate::base::configparsing::UpdateWith<$configstructname>>(){}
-
                 is_from_configurable::<$structname>();
-                is_update_with::<$structname>();
+                #[cfg(feature = "gui")]{
+                    fn is_update_with<T: From<$configstructname> + crate::base::configparsing::ui::UpdateWith<$configstructname>>(){}
+                    is_update_with::<$structname>();
+                }
             }
         }
     };
@@ -376,13 +356,18 @@ macro_rules! gen_enum_config {
             }
         }
 
-        impl crate::base::configparsing::UpdateWith<$enumnameconfig> for $enumname {
+
+        #[cfg(feature = "gui")]
+        impl crate::base::configparsing::ui::UpdateWith<$enumnameconfig> for $enumname {
             /// Create a new enum from a given configuration
             #[allow(unreachable_patterns)]
             fn update_with(&mut self, config: $enumnameconfig){
-                match (self,config){
+                match (self, config){
                     $(($enumname::$enumattribute(inner),$enumnameconfig::$enumattribute(enum_config)) => inner.update_with(enum_config) ,)*
-                    _ => panic!("Can't update with an incorrect configuration")
+                    (self_ref,config) => {
+                        debug!("Replacing enum configuration variant");
+                        *self_ref = config.into();
+                    },
                 }
             }
         }
@@ -461,7 +446,8 @@ macro_rules! gen_nested_enum_config {
             }
         }
 
-        impl crate::base::configparsing::UpdateWith<$enumnameconfig> for $enumname {
+        #[cfg(feature = "gui")]
+        impl crate::base::configparsing::ui::UpdateWith<$enumnameconfig> for $enumname {
             /// Create a new enum from a given configuration
             fn update_with(&mut self, config: $enumnameconfig){
                 match (self,config){

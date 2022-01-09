@@ -1,23 +1,23 @@
 use super::BsdfInterface;
 
-use crate::base::configparsing::{Configurable, TnkiConfigId, UpdateWith};
-use crate::base::spectrum::SpectralPdf;
-use crate::samplers::{Sampler, SamplerInterface};
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::variants::array2f_or_float,
+        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
         frame::Frame,
-        microfacet::MicrofacetDistributionInterface,
-        microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
+        microfacet::{
+            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
+            MicrofacetDistributionInterface,
+        },
         optics::{fresnel, reflect_around, refract_around},
-        spectrum::{Spectrum, Zero},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
+        spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
         Float,
     },
     gen_struct_config,
+    samplers::{Sampler, SamplerInterface},
+    test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
-use crate::{test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf};
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct RoughDielectric {
@@ -62,7 +62,6 @@ impl From<RoughDielectricConfig> for RoughDielectric {
         }
     }
 }
-impl UpdateWith<RoughDielectricConfig> for RoughDielectric {}
 
 impl BsdfInterface for RoughDielectric {
     fn sample_and_pdf(
@@ -264,7 +263,7 @@ impl BsdfInterface for RoughDielectric {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION
             | BsdfLobe::GLOSSY_TRANSMISSION
@@ -282,10 +281,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<RoughDielectricConfig> for RoughDielectric {}
 
     impl ConfigurableUi for RoughDielectricConfig {
         fn configurable_ui(

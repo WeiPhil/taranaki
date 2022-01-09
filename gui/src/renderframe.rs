@@ -1,16 +1,11 @@
-use std::collections::HashMap;
-use std::thread::ThreadId;
-use std::time::Instant;
+use std::{collections::HashMap, thread::ThreadId, time::Instant};
 
-use glium::glutin::window::Window;
 use glium::{
-    glutin::dpi::LogicalSize, implement_vertex, uniform, IndexBuffer, Program, Surface,
-    VertexBuffer,
+    glutin::{dpi::LogicalSize, window::Window},
+    implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
-use taranaki_core::base::bbox::Bbox2f32;
-use taranaki_core::base::vector::Point2f32;
-use taranaki_core::base::Float;
+use taranaki_core::base::{bbox::Bbox2f32, vector::Point2f32, Float};
 
 #[derive(Copy, Clone)]
 pub struct VertexGl {

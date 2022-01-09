@@ -1,8 +1,7 @@
 use std::{
     fs::File,
     io::{BufWriter, Write},
-    path::Path,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use crate::base::{

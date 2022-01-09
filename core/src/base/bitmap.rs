@@ -10,10 +10,10 @@ use crate::base::{
 };
 use core::panic;
 use exr::{
-    image::SpecificChannels,
+    image::{RgbaChannels, SpecificChannels},
     math::Vec2,
+    prelude as exrs,
     prelude::WritableImage,
-    {image::RgbaChannels, prelude as exrs},
 };
 use image::codecs::hdr;
 use serde::{de, Deserialize, Deserializer, Serialize};

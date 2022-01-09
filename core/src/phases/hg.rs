@@ -1,7 +1,7 @@
 use super::PhaseFunctionInterface;
 use crate::{
     base::{
-        configparsing::{TnkiConfigId, UpdateWith},
+        configparsing::TnkiConfigId,
         frame::Frame,
         records::{Measure, PhaseRecord},
         vector::Vector3f,
@@ -37,7 +37,6 @@ impl From<HenyeyGreensteinConfig> for HenyeyGreenstein {
         }
     }
 }
-impl UpdateWith<HenyeyGreensteinConfig> for HenyeyGreenstein {}
 
 impl PhaseFunctionInterface for HenyeyGreenstein {
     fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
@@ -98,12 +97,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<HenyeyGreensteinConfig> for HenyeyGreenstein {}
 
     impl ConfigurableUi for HenyeyGreensteinConfig {
         fn configurable_ui(

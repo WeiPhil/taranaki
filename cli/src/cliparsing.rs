@@ -28,7 +28,7 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
                 .short('v')
                 .long("verbosity")
                 .value_name("LOG_LEVEL")
-                .about("Log level (trace,debug,info,warn,error)")
+                .about("Override Log level (trace,debug,info,warn,error)")
                 .default_value("info"),
         ).get_matches();
 
@@ -59,17 +59,18 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
         }
     };
 
-    let possible_log_levels = ["trace", "debug", "info", "warn", "error"];
+    let log_levels = ["trace", "debug", "info", "warn", "error"];
 
     let log_level_str = matches.value_of("verbosity").unwrap();
-    let log_level = if possible_log_levels.contains(&log_level_str) {
+    if log_levels.contains(&log_level_str) {
+        if log_level_str != "info" {
+            // setting the logger verbosity if not the default one
+            std::env::set_var("TNKI_LOG", log_level_str);
+        }
         log_level_str
     } else {
         panic!("Invalid log level")
     };
-
-    // setting the logger verbosity
-    std::env::set_var("TARANAKI_LOG_LEVEL", log_level);
 
     Some(RenderJob::new(
         scene_filename,

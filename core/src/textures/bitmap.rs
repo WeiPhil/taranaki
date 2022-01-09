@@ -1,14 +1,15 @@
 use super::TextureInterface;
-use crate::base::{
-    bitmap::{from_data_format, BitmapStorage, DataFormat},
-    configparsing::UpdateWith,
-    records::ItsRecord,
-    spectrum::{Spectrum, Zero},
-    transform::{Transform2, Transform2Config},
-    vector::*,
-    Float,
+use crate::{
+    base::{
+        bitmap::{from_data_format, BitmapStorage, DataFormat},
+        records::ItsRecord,
+        spectrum::{Spectrum, Zero},
+        transform::{Transform2, Transform2Config},
+        vector::*,
+        Float,
+    },
+    gen_struct_config,
 };
-use crate::gen_struct_config;
 use std::{fmt::Debug, path::PathBuf};
 
 #[cfg(feature = "spectral")]
@@ -73,43 +74,6 @@ impl From<BitmapConfig> for Bitmap {
             mean,
             rescale: config.rescale,
         }
-    }
-}
-
-impl UpdateWith<BitmapConfig> for Bitmap {
-    fn update_with(&mut self, config: BitmapConfig) {
-        if config.changed_filename {
-            let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
-                Ok(bitmap) => bitmap,
-                Err(error) => {
-                    if config.filename == PathBuf::new() {
-                        warn!("No filename specified, using a constant unit bitmap instead");
-                    } else {
-                        error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
-                    }
-                    let mut bitmap = BitmapStorage::from_float3(
-                        vec![Vector3f::repeat(1.0)],
-                        Vector2s::new(1, 1),
-                        DataFormat::Rgb,
-                    );
-                    if config.format != DataFormat::Auto {
-                        bitmap.convert_into(config.format);
-                    }
-                    bitmap
-                }
-            };
-            let mean = bitmap
-                .data()
-                .chunks_exact(3)
-                .fold(Vector3f::zero(), |res, vec| {
-                    res + Vector3f::from_fn(|i, _| vec[i])
-                })
-                / (bitmap.data().len() / 3) as Float;
-            self.bitmap = bitmap;
-            self.mean = mean;
-        }
-        self.transform = config.transform.into();
-        self.rescale = config.rescale;
     }
 }
 
@@ -230,7 +194,7 @@ mod gui {
             configparsing::{
                 ui::{
                     browse_bitmap_file, configure_filename, update_on_drag_or_lost_focus,
-                    ConfigurableUi,
+                    ConfigurableUi, UpdateWith,
                 },
                 TnkiConfigId,
             },
@@ -239,6 +203,43 @@ mod gui {
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<BitmapConfig> for Bitmap {
+        fn update_with(&mut self, config: BitmapConfig) {
+            if config.changed_filename {
+                let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
+                    Ok(bitmap) => bitmap,
+                    Err(error) => {
+                        if config.filename == PathBuf::new() {
+                            warn!("No filename specified, using a constant unit bitmap instead");
+                        } else {
+                            error!("Error while loading bitmap from file : {}, using a constant unit bitmap instead", error);
+                        }
+                        let mut bitmap = BitmapStorage::from_float3(
+                            vec![Vector3f::repeat(1.0)],
+                            Vector2s::new(1, 1),
+                            DataFormat::Rgb,
+                        );
+                        if config.format != DataFormat::Auto {
+                            bitmap.convert_into(config.format);
+                        }
+                        bitmap
+                    }
+                };
+                let mean = bitmap
+                    .data()
+                    .chunks_exact(3)
+                    .fold(Vector3f::zero(), |res, vec| {
+                        res + Vector3f::from_fn(|i, _| vec[i])
+                    })
+                    / (bitmap.data().len() / 3) as Float;
+                self.bitmap = bitmap;
+                self.mean = mean;
+            }
+            self.transform = config.transform.into();
+            self.rescale = config.rescale;
+        }
+    }
 
     impl ConfigurableUi for BitmapConfig {
         fn configurable_ui(
@@ -256,7 +257,10 @@ mod gui {
                     configure_filename(ui, &mut self.filename, &browse_bitmap_file)
                 {
                     self.filename = new_filename;
+                    self.changed_filename = true;
                     update_parent = true;
+                } else {
+                    self.changed_filename = false;
                 }
                 if !FileManager::exists(&self.filename) {
                     ui.indent(format!("filename_env_{:?}", self.id), |ui| {

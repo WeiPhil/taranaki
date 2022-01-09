@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use crate::{base::filemanager::FileManager, scene::SceneEdit};
 
-use super::TnkiConfigId;
+use super::{Configurable, TnkiConfigId};
 
 /// A trait that can be implemented to provide a configurable user interface when a gui is used
 pub trait ConfigurableUi {
@@ -15,6 +15,15 @@ pub trait ConfigurableUi {
         ctx: &egui::CtxRef,
         scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool;
+}
+
+/// A trait that can be implemented to provide a better
+pub trait UpdateWith<T: Into<Self> + Configurable>
+where
+    Self: Sized, {
+    fn update_with(&mut self, config: T) {
+        *self = config.into()
+    }
 }
 
 pub fn configure_filename(

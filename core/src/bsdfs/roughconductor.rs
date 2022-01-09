@@ -1,17 +1,19 @@
 use super::BsdfInterface;
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
         configparsing::{
             variants::{array2f_or_float, texture_or_reflectance_spectrum},
-            Configurable, TnkiConfigId, UpdateWith,
+            Configurable, TnkiConfigId,
         },
         frame::Frame,
-        microfacet::MicrofacetDistributionInterface,
-        microfacet::{BeckmannDistribtion, GgxDistribution, MicrofacetDistribution},
+        microfacet::{
+            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
+            MicrofacetDistributionInterface,
+        },
         optics::{fresnel_complex_exact, reflect_around},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
     },
@@ -80,7 +82,6 @@ impl From<RoughConductorConfig> for RoughConductor {
         }
     }
 }
-impl UpdateWith<RoughConductorConfig> for RoughConductor {}
 
 impl BsdfInterface for RoughConductor {
     fn sample_and_pdf(
@@ -188,7 +189,7 @@ impl BsdfInterface for RoughConductor {
         SpectralPdf::from(d * g_wi / (4.0 * Frame::cos_theta(&bsdf_rec.wi)))
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
@@ -203,10 +204,44 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<RoughConductorConfig> for RoughConductor {
+        fn update_with(&mut self, mut config: RoughConductorConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+            // Set the data format to reflectance data for both kappa and eta if not specified
+            if let TextureConfig::Bitmap(config) = &mut config.eta {
+                if let DataFormat::Auto = config.format {
+                    config.format = DataFormat::ReflectanceRgb;
+                }
+            }
+            if let TextureConfig::Bitmap(config) = &mut config.kappa {
+                if let DataFormat::Auto = config.format {
+                    config.format = DataFormat::ReflectanceRgb;
+                }
+            }
+
+            self.eta.update_with(config.eta);
+            self.kappa.update_with(config.kappa);
+
+            let alpha = config.alpha;
+
+            let micro_dist = match config.distribution.as_ref() {
+                "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
+                "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
+                _ => {
+                    panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
+                }
+            };
+
+            self.micro_dist = micro_dist;
+        }
+    }
 
     impl ConfigurableUi for RoughConductorConfig {
         fn configurable_ui(

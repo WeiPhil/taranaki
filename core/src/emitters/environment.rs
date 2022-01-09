@@ -1,26 +1,22 @@
 use std::{fmt::Debug, path::PathBuf};
 
 use crate::{
-    base::records::DirectLightRecord,
-    base::Float,
     base::{
         bbox::Bbox3f,
         bitmap::{from_data_format, BitmapStorage, DataFormat},
-        configparsing::{Configurable, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         mipmap::Mipmap,
         ray::Ray,
-        records::Measure,
+        records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, Zero},
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
-        warp, INV_2PI, INV_PI, PI,
+        warp, Float, INV_2PI, INV_PI, PI,
     },
-    base::{configparsing::TnkiConfigId, records::PositionRecord},
     emitters::EmitterInterface,
     gen_struct_config,
     scene::Scene,
-    textures::BitmapTexture,
-    textures::{BitmapTextureConfig, TextureInterface},
+    textures::{BitmapTexture, BitmapTextureConfig, TextureInterface},
 };
 use warp::HierarchicalWarp;
 
@@ -100,22 +96,6 @@ impl From<EnvironmentConfig> for Environment {
             env_to_world,
             world_to_env,
             config_id,
-        }
-    }
-}
-
-impl UpdateWith<EnvironmentConfig> for Environment {
-    /// Updates a loaded environment map with a new config (and avoiding any bitmap reloading)
-    fn update_with(&mut self, config: EnvironmentConfig) {
-        if config.id() != self.config_id() {
-            warn!("Updating from a configurable with distinct id!");
-        }
-        if !config.changed_filename {
-            self.env_to_world = config.to_world.into();
-            self.world_to_env = self.env_to_world.inverse();
-            self.env_map.set_rescale(config.rescale);
-        } else {
-            *self = config.into();
         }
     }
 }
@@ -262,12 +242,28 @@ mod gui {
         base::{
             configparsing::ui::{
                 browse_bitmap_file, configure_filename, update_on_drag_or_lost_focus,
-                ConfigurableUi,
+                ConfigurableUi, UpdateWith,
             },
             filemanager::FileManager,
         },
         scene::SceneEdit,
     };
+
+    impl UpdateWith<EnvironmentConfig> for Environment {
+        /// Updates a loaded environment map with a new config (and avoiding any bitmap reloading)
+        fn update_with(&mut self, config: EnvironmentConfig) {
+            if config.id() != self.config_id() {
+                debug!("Updating from a configurable with distinct id!");
+            }
+            if !config.changed_filename {
+                self.env_to_world = config.to_world.into();
+                self.world_to_env = self.env_to_world.inverse();
+                self.env_map.set_rescale(config.rescale);
+            } else {
+                *self = config.into();
+            }
+        }
+    }
 
     impl ConfigurableUi for EnvironmentConfig {
         fn configurable_ui(

@@ -1,6 +1,6 @@
-use crate::{
-    base::spectrum::{Spectrum, SpectrumType, Wavelengths},
-    base::Float,
+use crate::base::{
+    spectrum::{Spectrum, SpectrumType, Wavelengths},
+    Float,
 };
 use num_traits::Zero;
 

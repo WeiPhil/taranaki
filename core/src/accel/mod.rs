@@ -52,7 +52,7 @@ pub trait ShapeAccelInterface {
     /// Remove a shape used by the acceleration (invalidates the acceleration)
     fn remove_shape(&mut self, shape: ShapeKey);
 
-    /// Removes all the shapes in the acceleration data-structure and returns them
+    /// Removes all the shapes referenced by the acceleration data-structure and returns them
     fn remove_shapes(&mut self) -> Vec<ShapeKey>;
 
     /// Adds a shape reference to the acceleration (invalidates the acceleration)
@@ -360,7 +360,7 @@ mod gui {
                         }
                     };
                     let new_accel_clone = new_accel.clone();
-                    self.replace_with(new_accel);
+                    *self = new_accel;
                     scene_edits.insert(
                         new_accel_clone.id(),
                         Box::new(move |scene| {

@@ -223,9 +223,9 @@ impl HierarchicalWarp {
 #[ignore]
 fn hierachical_sampling() {
     use super::bitmap::{BitmapStorage, DataFormat};
-    use crate::samplers::Sampler;
-    use crate::samplers::SamplerInterface;
-    use crate::samplers::{IndependentSampler, IndependentSamplerConfig};
+    use crate::samplers::{
+        IndependentSampler, IndependentSamplerConfig, Sampler, SamplerInterface,
+    };
     use std::path::PathBuf;
 
     let mut filename = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

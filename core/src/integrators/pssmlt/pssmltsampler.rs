@@ -2,7 +2,7 @@ use statrs::function::erf::erf_inv;
 
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{configparsing::UpdateWith, random::Pcg32, vector::*, Float, Int, SQRT_2},
+    base::{random::Pcg32, vector::*, Float, Int, SQRT_2},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -76,7 +76,6 @@ impl From<PssmltSamplerConfig> for PssmltSampler {
         }
     }
 }
-impl UpdateWith<PssmltSamplerConfig> for PssmltSampler {}
 
 impl PssmltSampler {
     /// Resets the sampler for the next iteration
@@ -201,12 +200,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PssmltSamplerConfig> for PssmltSampler {}
 
     impl ConfigurableUi for PssmltSamplerConfig {
         fn configurable_ui(

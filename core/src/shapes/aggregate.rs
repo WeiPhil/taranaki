@@ -2,7 +2,7 @@ use crate::{
     accel::{ShapeAccelInterface, *},
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -45,13 +45,6 @@ impl From<AggregateConfig> for Aggregate {
             accel,
             config_id,
         }
-    }
-}
-
-impl UpdateWith<AggregateConfig> for Aggregate {
-    fn update_with(&mut self, config: AggregateConfig) {
-        assert_eq!(self.config_id(), config.id());
-        self.object_to_world = config.to_world.into();
     }
 }
 
@@ -144,7 +137,19 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
+
+    impl UpdateWith<AggregateConfig> for Aggregate {
+        fn update_with(&mut self, config: AggregateConfig) {
+            if config.id() != self.config_id() {
+                debug!("Updating from a configurable with distinct id!");
+            }
+            self.object_to_world = config.to_world.into();
+        }
+    }
 
     impl ConfigurableUi for AggregateConfig {
         fn configurable_ui(

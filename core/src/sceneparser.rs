@@ -3,145 +3,142 @@ use std::{fs, path::PathBuf};
 use crate::{
     accel::{ShapeAccelConfig, ShapeAccelInterface, ShapeKey, ShapeMap},
     base::filemanager::{FileManager, FileManagerError},
+    bsdfs::{Bsdf, BsdfConfig},
     emitters::EmitterConfig,
     lighthierarchy::{EmitterKey, LightHierarchy},
-    scene::{BsdfMap, MultiSceneConfig, Scene, SceneConfig},
-    shapes::ShapeConfig,
-    shapes::{Instance, Shape, ShapeInterface},
+    scene::{BsdfKey, BsdfMap, MultiSceneConfig, Scene, SceneConfig},
+    shapes::{Instance, Shape, ShapeConfig, ShapeInterface},
 };
 
-pub struct SceneParser;
-
-impl SceneParser {
-    /**
-     *  Parses a .tnki scene file and builds a new scene and associated film.
-     *  During the parsing the working directory is temporarily set to the scene file
-     *  for intuitive scene description.
-     */
-    pub fn parse_scene_from_file<P: Into<PathBuf>>(filename: P) -> (Scene, SceneConfig) {
-        let filename = match FileManager::resolve(filename) {
-            Err(FileManagerError::FilenameNotInPath(missing_file)) => {
-                panic!(
-                    "The specified scene file {:?} does not exist on disk",
-                    missing_file
-                )
-            }
-            Ok(file) => file,
-        };
-
-        if let Some(scene_directory) = filename.parent() {
-            debug!("Adding '{}' to the path manager", scene_directory.display());
-            FileManager::add_path(scene_directory);
+/**
+ *  Parses a .tnki scene file and builds a new scene and associated film.
+ *  During the parsing the working directory is temporarily set to the scene file
+ *  for intuitive scene description.
+ */
+pub fn parse_scene_from_file<P: Into<PathBuf>>(filename: P) -> (Scene, SceneConfig) {
+    let filename = match FileManager::resolve(filename) {
+        Err(FileManagerError::FilenameNotInPath(missing_file)) => {
+            panic!(
+                "The specified scene file {:?} does not exist on disk",
+                missing_file
+            )
         }
+        Ok(file) => file,
+    };
 
-        let toml_string =
-            fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
+    if let Some(scene_directory) = filename.parent() {
+        debug!("Adding '{}' to the path manager", scene_directory.display());
+        FileManager::add_path(scene_directory);
+    }
 
-        let mut scene_config: SceneConfig = toml::from_str(&toml_string).unwrap();
+    let toml_string =
+        fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
 
+    let mut scene_config: SceneConfig = toml::from_str(&toml_string).unwrap();
+
+    // Set filename of the scene that created this config
+    scene_config.filename = filename;
+
+    // This is the only time we need to clone the scene config
+    // The clone is consumed to generate the scene while the main configuration is kept
+    // to further modify the scene through scene_edits.
+    let scene = Scene::from(scene_config.clone());
+
+    // TODO: check that the film has a format that corresponds to the output filename to avoid
+    // rendering when an incorrect combination is specified in advance.
+
+    match scene_config.name.as_ref() {
+        "" => info!("Scene loaded!"),
+        name => info!("Scene loaded! ({})", name),
+    }
+    trace!("{:#?}", scene);
+
+    (scene, scene_config)
+}
+
+/**
+ *  Loads a .tnki file describing multiple scenes.
+ *  During the parsing the working directory is temporarily set to the scene file
+ *  for intuitive scene description.
+ */
+pub fn parse_multi_scene_from_file<P: Into<PathBuf>>(filename: P) -> Vec<Scene> {
+    let filename = match FileManager::resolve(filename) {
+        Err(FileManagerError::FilenameNotInPath(missing_file)) => {
+            panic!(
+                "The specified scene file {:?} does not exist on disk",
+                missing_file
+            )
+        }
+        Ok(file) => file,
+    };
+
+    if let Some(scene_directory) = filename.parent() {
+        debug!("Adding '{}' to the path manager", scene_directory.display());
+        FileManager::add_path(scene_directory);
+    }
+
+    let toml_string =
+        fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
+
+    let mut scenes = Vec::new();
+
+    let mut multi_scene_config: MultiSceneConfig =
+            toml::from_str(&toml_string).expect("Couldn't load multiples scenes. The file must describe an array of [[scene]] at the top level.");
+
+    for scene_config in &mut multi_scene_config.scene {
         // Set filename of the scene that created this config
-        scene_config.filename = filename;
+
+        scene_config.filename = filename.clone();
 
         // This is the only time we need to clone the scene config
         // The clone is consumed to generate the scene while the main configuration is kept
         // to further modify the scene through scene_edits.
         let scene = Scene::from(scene_config.clone());
 
-        // TODO: check that the film has a format that corresponds to the output filename to avoid
-        // rendering when an incorrect combination is specified in advance.
-
         match scene_config.name.as_ref() {
             "" => info!("Scene loaded!"),
             name => info!("Scene loaded! ({})", name),
         }
-        debug!("\n{:#?}", scene);
 
-        (scene, scene_config)
+        scenes.push(scene);
     }
 
-    /**
-     *  Loads a .tnki file describing multiple scenes.
-     *  During the parsing the working directory is temporarily set to the scene file
-     *  for intuitive scene description.
-     */
-    pub fn parse_multi_scene_from_file<P: Into<PathBuf>>(filename: P) -> Vec<Scene> {
-        let filename = match FileManager::resolve(filename) {
-            Err(FileManagerError::FilenameNotInPath(missing_file)) => {
-                panic!(
-                    "The specified scene file {:?} does not exist on disk",
-                    missing_file
-                )
-            }
-            Ok(file) => file,
-        };
+    scenes
+}
 
-        if let Some(scene_directory) = filename.parent() {
-            debug!("Adding '{}' to the path manager", scene_directory.display());
-            FileManager::add_path(scene_directory);
+/// Parses am emitter config given its associated shape key
+/// and returns the emitter key assigned
+pub fn extract_shape_emitter(
+    mut emitter_config: EmitterConfig,
+    shape_key: ShapeKey,
+    lighthierarchy: &mut LightHierarchy,
+) -> EmitterKey {
+    match &mut emitter_config {
+        EmitterConfig::Area(area_config) => {
+            area_config.shape = shape_key;
         }
-
-        let toml_string =
-            fs::read_to_string(&filename).expect("The specified scene file couldn't be loaded!");
-
-        let mut scenes = Vec::new();
-
-        let mut multi_scene_config: MultiSceneConfig =
-            toml::from_str(&toml_string).expect("Couldn't load multiples scenes. The file must describe an array of [[scene]] at the top level.");
-
-        for scene_config in &mut multi_scene_config.scene {
-            // Set filename of the scene that created this config
-
-            scene_config.filename = filename.clone();
-
-            // This is the only time we need to clone the scene config
-            // The clone is consumed to generate the scene while the main configuration is kept
-            // to further modify the scene through scene_edits.
-            let scene = Scene::from(scene_config.clone());
-
-            match scene_config.name.as_ref() {
-                "" => info!("Scene loaded!"),
-                name => info!("Scene loaded! ({})", name),
-            }
-
-            scenes.push(scene);
+        EmitterConfig::Collimated(collimated_config) => {
+            collimated_config.shape = shape_key;
         }
+        _ => panic!("Only area or collimated emitters can be associated to shapes"),
+    };
+    lighthierarchy.add_emitter(emitter_config.into())
+}
 
-        scenes
-    }
+/// Parses and creates a shape from a configuration.
+/// This also creates and add any instances and bsdfs to the shapes (if any).
+/// Returns the associated shape key aswell as the keys of any linked instances.
+pub fn extract_shape_emitter_bsdf_and_instances(
+    shape_config: ShapeConfig,
+    shapes: &mut ShapeMap,
+    bsdfs: &mut BsdfMap,
+    lighthierarchy: &mut LightHierarchy,
+) -> (ShapeKey, Vec<ShapeKey>) {
+    let shape = shape_config.clone().into();
+    let shape_key = shapes.insert(shape);
+    let mut instance_keys = Vec::new();
 
-    /// Parses am emitter config given its associated shape key
-    /// and returns the emitter key assigned
-    pub fn extract_shape_emitter(
-        mut emitter_config: EmitterConfig,
-        shape_key: ShapeKey,
-        lighthierarchy: &mut LightHierarchy,
-    ) -> EmitterKey {
-        match &mut emitter_config {
-            EmitterConfig::Area(area_config) => {
-                area_config.shape = shape_key;
-            }
-            EmitterConfig::Collimated(collimated_config) => {
-                collimated_config.shape = shape_key;
-            }
-            _ => panic!("Only area or collimated emitters can be associated to shapes"),
-        };
-        lighthierarchy.add_emitter(emitter_config.into())
-    }
-
-    /// Parses and creates a shape from a configuration.
-    /// This also creates and add any instances and bsdfs to the shapes (if any).
-    /// Returns the associated shape key aswell as the keys of any linked instances.
-    pub fn extract_shape_emitter_bsdf_and_instances(
-        shape_config: ShapeConfig,
-        shapes: &mut ShapeMap,
-        bsdfs: &mut BsdfMap,
-        lighthierarchy: &mut LightHierarchy,
-    ) -> (ShapeKey, Vec<ShapeKey>) {
-        let shape = shape_config.clone().into();
-        let shape_key = shapes.insert(shape);
-        let mut instance_keys = Vec::new();
-
-        macro_rules! parse_shapes {
+    macro_rules! parse_shapes {
             ($($shapevariant:ident),+) => {
                 match shape_config {
                     ShapeConfig::Aggregate(config) => {
@@ -153,7 +150,7 @@ impl SceneParser {
                             let mut instance : Instance = instance_config.into();
                             // Set Bsdf
                             if let Some(bsdf_config) = inst_conf.bsdf {
-                                let bsdf_key = bsdfs.insert(bsdf_config.into());
+                                let bsdf_key = extract_bsdfs(bsdf_config,bsdfs);
                                 instance.set_bsdf(bsdf_key);
                             }
                             let instance_key = shapes.insert(Shape::Instance(instance));
@@ -161,7 +158,7 @@ impl SceneParser {
                         }
 
                         let nested_shape_keys =
-                            SceneParser::extract_accel(*config.accel, shapes, bsdfs, lighthierarchy);
+                             extract_accel(*config.accel, shapes, bsdfs,lighthierarchy);
 
                         match &mut shapes[shape_key] {
                             Shape::Aggregate(aggregate) => {
@@ -174,11 +171,11 @@ impl SceneParser {
                          // Set potential emitter
                         if let Some(emitter_config) = config.emitter {
                             let emitter_key =
-                                SceneParser::extract_shape_emitter(emitter_config, shape_key, lighthierarchy);
+                                extract_shape_emitter(emitter_config, shape_key, lighthierarchy);
                                 shapes[shape_key].set_emitter(Some(emitter_key));
                         };
                         // Set Bsdf
-                        let bsdf_key = bsdfs.insert(config.bsdf.into());
+                        let bsdf_key = extract_bsdfs(config.bsdf,bsdfs);
                         shapes[shape_key].set_bsdf(bsdf_key);
                     }),+
                     ShapeConfig::Instance(_) => {
@@ -187,41 +184,90 @@ impl SceneParser {
                 }
             }
         }
-        parse_shapes!(TriangleMesh, Rectangle, Cube, Sphere);
+    parse_shapes!(TriangleMesh, Rectangle, Cube, Sphere);
 
-        (shape_key, instance_keys)
-    }
+    (shape_key, instance_keys)
+}
 
-    /// Parses and creates shapes from a nested acceleration configuration.
-    /// It also creates and add any instances to the shapes (if any).
-    /// Returns the associated shape key aswell as the keys of any linked instances.
-    pub fn extract_accel(
-        accel_config: ShapeAccelConfig,
-        shapes: &mut ShapeMap,
-        bsdfs: &mut BsdfMap,
-        lighthierarchy: &mut LightHierarchy,
-    ) -> Vec<ShapeKey> {
-        let shape_configs = match accel_config {
-            ShapeAccelConfig::KdTree(config) => config.shapes,
-            ShapeAccelConfig::Bvh(config) => config.shapes,
-            ShapeAccelConfig::Plain(config) => config.shapes,
-        };
+/// Parses and creates the bsdfs from a bsdf configuration and return the top level bsdf key associated with the shape
+/// Certain bsdfs have nested bsdfs that need special treatment
+pub fn extract_bsdfs(bsdf_config: BsdfConfig, bsdfs: &mut BsdfMap) -> BsdfKey {
+    // Recursively add all nested bsdfs
+    match bsdf_config {
+        BsdfConfig::BumpMap(config) => {
+            let parent_key = bsdfs.insert(BsdfConfig::BumpMap(config.clone()).into());
 
-        let mut shape_keys = Vec::new();
+            let child_bsdf_key = extract_bsdfs(*config.bsdf, bsdfs);
 
-        for shape_config in shape_configs {
-            let (shape_key, instance_keys) = SceneParser::extract_shape_emitter_bsdf_and_instances(
-                shape_config,
-                shapes,
-                bsdfs,
-                lighthierarchy,
-            );
-            shape_keys.push(shape_key);
-            for instance_key in instance_keys {
-                shape_keys.push(instance_key);
+            if let Bsdf::BumpMap(bumpmap) = &mut bsdfs[parent_key] {
+                bumpmap.set_bsdf(child_bsdf_key);
             }
-        }
 
-        shape_keys
+            return parent_key;
+        }
+        BsdfConfig::NormalMap(config) => {
+            let parent_key = bsdfs.insert(BsdfConfig::NormalMap(config.clone()).into());
+
+            let child_bsdf_key = extract_bsdfs(*config.bsdf, bsdfs);
+
+            if let Bsdf::NormalMap(normalmap) = &mut bsdfs[parent_key] {
+                normalmap.set_bsdf(child_bsdf_key);
+            }
+
+            return parent_key;
+        }
+        BsdfConfig::DoubleSided(config) => {
+            let parent_key = bsdfs.insert(BsdfConfig::DoubleSided(config.clone()).into());
+
+            let front_bsdf_key = extract_bsdfs(*config.bsdf, bsdfs);
+
+            if let Bsdf::DoubleSided(doublesided) = &mut bsdfs[parent_key] {
+                doublesided.set_bsdf(front_bsdf_key);
+            }
+
+            if let Some(back_bsdf) = config.back_bsdf {
+                let back_bsdf_key = extract_bsdfs(*back_bsdf, bsdfs);
+
+                if let Bsdf::DoubleSided(doublesided) = &mut bsdfs[parent_key] {
+                    doublesided.set_back_bsdf(back_bsdf_key);
+                }
+            } else {
+                if let Bsdf::DoubleSided(doublesided) = &mut bsdfs[parent_key] {
+                    doublesided.set_back_bsdf(front_bsdf_key);
+                }
+            }
+
+            return parent_key;
+        }
+        other_config => bsdfs.insert(other_config.into()),
     }
+}
+
+/// Parses and creates shapes from a nested acceleration configuration.
+/// It also creates and add any instances to the shapes (if any).
+/// Returns the associated shape key aswell as the keys of any linked instances.
+pub fn extract_accel(
+    accel_config: ShapeAccelConfig,
+    shapes: &mut ShapeMap,
+    bsdfs: &mut BsdfMap,
+    lighthierarchy: &mut LightHierarchy,
+) -> Vec<ShapeKey> {
+    let shape_configs = match accel_config {
+        ShapeAccelConfig::KdTree(config) => config.shapes,
+        ShapeAccelConfig::Bvh(config) => config.shapes,
+        ShapeAccelConfig::Plain(config) => config.shapes,
+    };
+
+    let mut shape_keys = Vec::new();
+
+    for shape_config in shape_configs {
+        let (shape_key, instance_keys) =
+            extract_shape_emitter_bsdf_and_instances(shape_config, shapes, bsdfs, lighthierarchy);
+        shape_keys.push(shape_key);
+        for instance_key in instance_keys {
+            shape_keys.push(instance_key);
+        }
+    }
+
+    shape_keys
 }

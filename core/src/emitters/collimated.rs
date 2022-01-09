@@ -2,26 +2,23 @@ use std::fmt::Debug;
 
 use crate::{
     accel::ShapeKey,
-    base::configparsing::variants::texture_or_illuminant_spectrum,
-    base::Float,
     base::{
         bitmap::DataFormat,
-        configparsing::{TnkiConfigId, UpdateWith},
+        configparsing::{variants::texture_or_illuminant_spectrum, Configurable, TnkiConfigId},
         ray::Ray,
+        records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
-    },
-    base::{
-        configparsing::Configurable,
-        records::{DirectLightRecord, Measure, PositionRecord},
+        Float,
     },
     emitters::EmitterInterface,
     gen_struct_config,
     scene::Scene,
     shapes::{Shape, ShapeInterface},
-    textures::TextureConfig,
-    textures::TextureInterface,
-    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture, TextureConfig,
+        TextureInterface,
+    },
 };
 
 use slotmap::Key;
@@ -60,7 +57,6 @@ impl From<CollimatedConfig> for Collimated {
         }
     }
 }
-impl UpdateWith<CollimatedConfig> for Collimated {}
 
 impl EmitterInterface for Collimated {
     #[allow(unused_variables)]
@@ -187,9 +183,11 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
+
+    impl UpdateWith<CollimatedConfig> for Collimated {}
 
     impl ConfigurableUi for CollimatedConfig {
         fn configurable_ui(

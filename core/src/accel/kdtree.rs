@@ -3,13 +3,15 @@ use rayon::slice::ParallelSliceMut;
 use super::*;
 use crate::{
     accel::ShapeAccelInterface,
-    base::{bbox::Bbox3f, configparsing::UpdateWith},
-    base::{ray::ShadowRay, Float, Int},
+    base::{
+        bbox::Bbox3f,
+        ray::{Ray, ShadowRay},
+        records::ItsRecord,
+        Float, Int,
+    },
     gen_struct_config,
-    shapes::PrimIdx as InternalPrimIdx,
-    shapes::{Shape, ShapeConfig, ShapeInterface},
+    shapes::{PrimIdx as InternalPrimIdx, Shape, ShapeConfig, ShapeInterface},
 };
-use crate::{base::ray::Ray, base::records::ItsRecord};
 
 use std::{fmt::Debug, time::Instant};
 
@@ -298,7 +300,6 @@ impl From<KdTreeConfig> for KdTree {
         }
     }
 }
-impl UpdateWith<KdTreeConfig> for KdTree {}
 
 impl KdTree {
     /// Returns the bbox of the queried primitive id
@@ -602,7 +603,7 @@ impl ShapeAccelInterface for KdTree {
             self.shape_offsets.push(num_prim_after);
         }
 
-        info!(
+        debug!(
             "Building a KdTree containing {} primitives from {} shapes...",
             self.shape_offsets.last().unwrap(),
             self.shapes.len()
@@ -666,9 +667,9 @@ impl ShapeAccelInterface for KdTree {
 
         let elapsed_time = build_time.elapsed().as_secs();
         if elapsed_time > 60 {
-            info!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
+            debug!("Done in {}m{}", elapsed_time / 60, elapsed_time % 60);
         } else {
-            info!("Done in {}s", elapsed_time);
+            debug!("Done in {}s", elapsed_time);
         }
         self.valid = true;
     }
@@ -883,4 +884,12 @@ impl ShapeAccelInterface for KdTree {
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
     }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+    use super::*;
+    use crate::base::configparsing::ui::UpdateWith;
+
+    impl UpdateWith<KdTreeConfig> for KdTree {}
 }

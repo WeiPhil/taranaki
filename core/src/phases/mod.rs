@@ -2,17 +2,12 @@ pub mod hg;
 pub mod isotropic;
 
 use crate::{
-    base::{
-        configparsing::{Configurable, TnkiConfigId},
-        records::PhaseRecord,
-        Float,
-    },
+    base::{configparsing::TnkiConfigId, records::PhaseRecord, Float},
     gen_enum_config,
     samplers::Sampler,
 };
 
-use self::hg::*;
-use self::isotropic::*;
+use self::{hg::*, isotropic::*};
 
 #[enum_dispatch(PhaseFunctionInterface)]
 #[derive(Debug, Clone)]
@@ -59,7 +54,7 @@ mod gui {
     use super::*;
 
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::configparsing::{ui::ConfigurableUi, Configurable},
         scene::{Scene, SceneEdit},
     };
 
@@ -137,7 +132,7 @@ mod gui {
             if let Some(new_config) = new_config_tuple {
                 let prev_config_id = self.id();
                 let new_config_clone = new_config.clone();
-                self.replace_with(new_config);
+                *self = new_config;
                 scene_edits.insert(
                     new_config_clone.id(),
                     Box::new(move |scene: &mut Scene| {

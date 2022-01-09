@@ -28,8 +28,7 @@ impl Pcg32 {
     /// Returns the next random number from the generator
     pub fn gen<T>(&mut self) -> T
     where
-        Standard: Distribution<T>,
-    {
+        Standard: Distribution<T>, {
         self.rng_gen.gen::<T>()
     }
 
@@ -37,8 +36,7 @@ impl Pcg32 {
     pub fn in_range<T, R>(&mut self, range: R) -> T
     where
         T: SampleUniform,
-        R: SampleRange<T>,
-    {
+        R: SampleRange<T>, {
         self.rng_gen.gen_range::<T, R>(range)
     }
 }

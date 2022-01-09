@@ -2,22 +2,16 @@ use super::BsdfInterface;
 use crate::{
     base::{
         bitmap::DataFormat,
-        configparsing::{
-            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId, UpdateWith,
-        },
+        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
-        records::{BsdfLobe, BsdfRecord, Measure},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         warp, INV_PI,
     },
+    gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
-    textures::ConstantSpectrumConfig,
-};
-use crate::{
-    gen_struct_config,
-    textures::TextureConfig,
-    textures::{Texture, TextureInterface},
+    textures::{ConstantSpectrumConfig, Texture, TextureConfig, TextureInterface},
 };
 use core::fmt::Debug;
 
@@ -52,7 +46,6 @@ impl From<DiffuseConfig> for Diffuse {
         }
     }
 }
-impl UpdateWith<DiffuseConfig> for Diffuse {}
 
 impl BsdfInterface for Diffuse {
     fn sample_and_pdf(
@@ -103,7 +96,7 @@ impl BsdfInterface for Diffuse {
         SpectralPdf::from(warp::square_to_cosine_hemisphere_pdf(wo))
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIFFUSE_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
@@ -116,8 +109,26 @@ impl BsdfInterface for Diffuse {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
+
+    impl UpdateWith<DiffuseConfig> for Diffuse {
+        fn update_with(&mut self, mut config: DiffuseConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+
+            if let TextureConfig::Bitmap(config) = &mut config.albedo {
+                if let DataFormat::Auto = config.format {
+                    config.format = DataFormat::ReflectanceRgb;
+                }
+            }
+            self.albedo.update_with(config.albedo);
+        }
+    }
 
     impl ConfigurableUi for DiffuseConfig {
         fn configurable_ui(

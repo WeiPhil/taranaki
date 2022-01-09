@@ -2,14 +2,15 @@ pub mod bitmap;
 pub mod checkerboard;
 pub mod constantspectrum;
 
-use crate::base::{records::ItsRecord, spectrum::Spectrum, vector::*};
-use crate::gen_enum_config;
-pub use bitmap::Bitmap as BitmapTexture;
-pub use bitmap::BitmapConfig as BitmapTextureConfig;
-pub use checkerboard::Checkerboard as CheckerboardTexture;
-pub use checkerboard::CheckerboardConfig as CheckerboardTextureConfig;
-pub use constantspectrum::ConstantSpectrum;
-pub use constantspectrum::ConstantSpectrumConfig;
+use crate::{
+    base::{records::ItsRecord, spectrum::Spectrum, vector::*},
+    gen_enum_config,
+};
+pub use bitmap::{Bitmap as BitmapTexture, BitmapConfig as BitmapTextureConfig};
+pub use checkerboard::{
+    Checkerboard as CheckerboardTexture, CheckerboardConfig as CheckerboardTextureConfig,
+};
+pub use constantspectrum::{ConstantSpectrum, ConstantSpectrumConfig};
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::SampledWavelengths;
@@ -129,7 +130,7 @@ mod gui {
                         TextureType::Checkerboard => CheckerboardTextureConfig::default().into(),
                         TextureType::Bitmap => BitmapTextureConfig::default().into(),
                     };
-                    self.replace_with(new_default_texture);
+                    *self = new_default_texture;
                     update_parent = true;
                 }
             });

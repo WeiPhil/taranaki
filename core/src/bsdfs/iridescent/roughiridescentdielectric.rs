@@ -1,10 +1,10 @@
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
         frame::Frame,
         microfacet::*,
         optics::{reflect_around, refract_around, thin_film_dielectric_reflectance},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Vector2f,
         Float,
@@ -73,7 +73,6 @@ impl From<RoughIridescentDielectricConfig> for RoughIridescentDielectric {
         }
     }
 }
-impl UpdateWith<RoughIridescentDielectricConfig> for RoughIridescentDielectric {}
 
 impl BsdfInterface for RoughIridescentDielectric {
     fn sample_and_pdf(
@@ -363,7 +362,7 @@ impl BsdfInterface for RoughIridescentDielectric {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         // TODO : add anisotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION
             | BsdfLobe::GLOSSY_TRANSMISSION
@@ -381,10 +380,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<RoughIridescentDielectricConfig> for RoughIridescentDielectric {}
 
     impl ConfigurableUi for RoughIridescentDielectricConfig {
         fn configurable_ui(

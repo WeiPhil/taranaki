@@ -1,6 +1,9 @@
 use crate::{
-    base::ray::{Ray, ShadowRay},
-    base::{vector::*, Float, Int, UInt},
+    base::{
+        ray::{Ray, ShadowRay},
+        vector::*,
+        Float, Int, UInt,
+    },
     gen_struct_config_with_attributes,
 };
 use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd};
@@ -49,8 +52,7 @@ gen_struct_config_with_attributes!(Bbox2uConfig for Bbox2u, {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bbox<T, const R: usize>
 where
-    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<T>,
-{
+    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<T>, {
     pub min: Point<T, R>,
     pub max: Point<T, R>,
 }

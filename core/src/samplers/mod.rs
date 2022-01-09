@@ -3,11 +3,7 @@ pub mod independent;
 pub use self::independent::*;
 
 use crate::{
-    base::{
-        configparsing::{Configurable, TnkiConfigId},
-        vector::*,
-        Float,
-    },
+    base::{vector::*, Float},
     gen_enum_config,
     integrators::pssmlt::PssmltSampler,
 };
@@ -70,7 +66,10 @@ mod gui {
 
     use super::*;
 
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
+        scene::SceneEdit,
+    };
 
     use std::collections::HashMap;
 

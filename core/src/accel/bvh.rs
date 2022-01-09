@@ -2,7 +2,6 @@ use super::*;
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::UpdateWith,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
     },
@@ -63,7 +62,6 @@ impl From<BvhConfig> for Bvh {
         }
     }
 }
-impl UpdateWith<BvhConfig> for Bvh {}
 
 impl ShapeAccelInterface for Bvh {
     fn shapes(&self) -> &Vec<ShapeKey> {
@@ -113,4 +111,12 @@ impl ShapeAccelInterface for Bvh {
     fn config_id(&self) -> TnkiConfigId {
         self.config_id
     }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+    use super::*;
+    use crate::base::configparsing::ui::UpdateWith;
+
+    impl UpdateWith<BvhConfig> for Bvh {}
 }

@@ -1,18 +1,15 @@
 use crate::{
-    base::ray::Ray,
-    base::records::{BsdfLobe, BsdfRecord, DirectLightRecord, PositionRecord},
-    base::Int,
     base::{
-        configparsing::UpdateWith,
-        records::Measure,
+        ray::Ray,
+        records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdfAccumulator, Spectrum, Zero},
+        Int,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
-    samplers::Sampler,
-    samplers::SamplerInterface,
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
     shapes::ShapeInterface,
 };
@@ -38,7 +35,6 @@ impl From<PathNeeIntegratorConfig> for PathNeeIntegrator {
         }
     }
 }
-impl UpdateWith<PathNeeIntegratorConfig> for PathNeeIntegrator {}
 
 impl SamplingIntegratorInterface for PathNeeIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
@@ -93,7 +89,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
             /**** Emitter Sampling ****/
 
             // Ignore emitter sampling for BSDFs that have no smooth lobes
-            if !(its.bsdf.lobes() & BsdfLobe::SMOOTH).is_empty() {
+            if !(its.bsdf.lobes(&its) & BsdfLobe::SMOOTH).is_empty() {
                 // Create a new direct sampling record
                 let mut direct_light_rec = DirectLightRecord::from(&its);
 
@@ -182,12 +178,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PathNeeIntegratorConfig> for PathNeeIntegrator {}
 
     impl ConfigurableUi for PathNeeIntegratorConfig {
         fn configurable_ui(

@@ -17,9 +17,9 @@ pub use self::{
 };
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{Configurable, TnkiConfigId},
+        configparsing::TnkiConfigId,
+        records::{BsdfLobe, BsdfRecord, ItsRecord},
         spectrum::{SpectralPdf, Spectrum},
     },
     gen_enum_config,
@@ -114,7 +114,7 @@ pub trait BsdfInterface {
      *  light hierarchy for dirac distributions or particular queries that only work on
      *  certain types of BSDFs
      */
-    fn lobes(&self) -> BsdfLobe;
+    fn lobes(&self, its: &ItsRecord) -> BsdfLobe;
 
     /// Returns the unique id of the configuration used to create the bsdf
     fn config_id(&self) -> TnkiConfigId;
@@ -147,7 +147,7 @@ mod gui {
     use super::*;
 
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::configparsing::{ui::ConfigurableUi, Configurable},
         scene::{Scene, SceneEdit},
     };
 
@@ -224,25 +224,19 @@ mod gui {
 
             if let Some(new_config) = new_config_tuple {
                 let new_config_clone = new_config.clone();
-                let new_config_clone_id = new_config_clone.id();
-                let prev_config = self.replace_with(new_config);
-                let prev_config_id = prev_config.id();
-
+                let prev_config_id = self.id();
+                *self = new_config;
                 scene_edits.insert(
-                    new_config_clone_id,
+                    new_config_clone.id(),
                     Box::new(move |scene: &mut Scene| {
-                        scene.update_bsdf(new_config_clone, prev_config_id)
+                        scene.replace_bsdf(new_config_clone, prev_config_id)
                     }),
                 );
             } else if bsdf_updated {
-                let new_config_clone = self.clone();
-                let prev_config_id = self.id();
-
+                let updated_config = self.clone();
                 scene_edits.insert(
-                    prev_config_id,
-                    Box::new(move |scene: &mut Scene| {
-                        scene.update_bsdf(new_config_clone, prev_config_id)
-                    }),
+                    updated_config.id(),
+                    Box::new(move |scene: &mut Scene| scene.update_bsdf(updated_config)),
                 );
             }
             false

@@ -1,14 +1,22 @@
 use egui_glium::EguiGlium;
 use futures::executor::ThreadPool;
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
-use taranaki_core::base::logger::{error, info};
-use taranaki_core::base::vector::Vector2f32;
-use taranaki_core::renderjob::{ProgressReport, RenderError, RenderSuccess};
-use taranaki_core::scene::SceneConfig;
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+use taranaki_core::{
+    base::{
+        logger::{error, info},
+        vector::Vector2f32,
+    },
+    renderjob::{ProgressReport, RenderError, RenderSuccess},
+    scene::SceneConfig,
+};
 
-use glium::glutin::event_loop::EventLoopProxy;
-use glium::{self};
+use glium::{
+    glutin::event_loop::EventLoopProxy,
+    {self},
+};
 
 use taranaki_core::{
     base::logger::warn,
@@ -16,8 +24,7 @@ use taranaki_core::{
     renderjob::{ActiveRenderJob, RenderJob},
 };
 
-use crate::tnkieventhandler::TnkiEvent;
-use crate::{renderframe::RenderFrame, tools::editor::SceneEditor};
+use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent, tools::editor::SceneEditor};
 
 // These are SOFT max used to estimate the offset of the framebuffer at start
 const LEFT_PANEL_DEFAULT_WIDTH: f32 = 260.0;

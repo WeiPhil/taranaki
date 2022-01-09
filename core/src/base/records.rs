@@ -1,10 +1,9 @@
-use crate::bsdfs::BsdfInterface;
-use crate::mediums::MediumRef;
-use crate::scene::Scene;
 use crate::{
     base::{frame::Frame, vector::*, Float},
-    bsdfs::Bsdf,
+    bsdfs::{Bsdf, BsdfInterface},
     emitters::Emitter,
+    mediums::MediumRef,
+    scene::Scene,
     shapes::{ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
@@ -228,6 +227,9 @@ pub struct ItsRecord<'its> {
     /// The uv coordinate at the intersection
     pub uv: Point2f,
 
+    /// A reference to the the scene
+    pub scene: &'its Scene,
+
     /// A refernce to the BSDF at the intersection point
     pub bsdf: &'its Bsdf,
 
@@ -251,6 +253,7 @@ impl<'its> ItsRecord<'its> {
         uv: Point2f,
         dpdu: Vector3f,
         dpdv: Vector3f,
+        scene: &'its Scene,
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
     ) -> ItsRecord<'its> {
@@ -263,6 +266,7 @@ impl<'its> ItsRecord<'its> {
             dpdu,
             dpdv,
             uv,
+            scene,
             bsdf,
             shape,
         }
@@ -278,6 +282,7 @@ impl<'its> ItsRecord<'its> {
         uv: Point2f,
         dpdu: Vector3f,
         dpdv: Vector3f,
+        scene: &'its Scene,
         bsdf: &'its Bsdf,
         shape: ShapeRef<'its>,
         wavelengths: SampledWavelengths,
@@ -292,6 +297,7 @@ impl<'its> ItsRecord<'its> {
             dpdu,
             dpdv,
             bsdf,
+            scene,
             shape,
             wavelengths,
         }
@@ -411,7 +417,8 @@ impl<'its> DirectLightRecord<'its> {
     pub fn from(ref_its: &'its ItsRecord) -> Self {
         // If the bsdf can be evaluated on the backside or is transmissive the normal
         // is not relevant
-        let opt_n = if !(ref_its.bsdf.lobes() & (BsdfLobe::BACK_SIDE | BsdfLobe::TRANSMISSION))
+        let opt_n = if !(ref_its.bsdf.lobes(&ref_its)
+            & (BsdfLobe::BACK_SIDE | BsdfLobe::TRANSMISSION))
             .is_empty()
         {
             None

@@ -101,8 +101,10 @@ impl Mipmap {
 
 #[test]
 fn mipmap_construction() {
-    use super::bitmap::{BitmapStorage, DataFormat};
-    use super::vector::Vector2s;
+    use super::{
+        bitmap::{BitmapStorage, DataFormat},
+        vector::Vector2s,
+    };
     use std::path::PathBuf;
     // Reading a file and writing a file should result in the same image
     let root_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -148,8 +150,10 @@ fn mipmap_construction() {
 
 #[test]
 fn level_normalization() {
-    use super::bitmap::{BitmapStorage, DataFormat};
-    use super::vector::Vector2s;
+    use super::{
+        bitmap::{BitmapStorage, DataFormat},
+        vector::Vector2s,
+    };
     use approx::abs_diff_eq;
     use std::path::PathBuf;
     // Reading a file and writing a file should result in the same image

@@ -1,19 +1,18 @@
-use crate::base::spectrum::SpectrumType;
-use crate::textures::constantspectrum::SpectrumDisplayMode;
-use crate::textures::ConstantSpectrumConfig;
-use crate::textures::TextureConfig;
 use crate::{
     accel::ShapeAccelConfig,
     base::{
+        spectrum::SpectrumType,
         transform::Matrix4f,
-        vector::Color3f,
-        vector::{Vector2f, Vector3f},
+        vector::{Color3f, Vector2f, Vector3f},
         Float,
     },
     shapes::ShapeConfig,
+    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, TextureConfig},
 };
-use serde::de;
-use serde::de::{MapAccess, SeqAccess, Visitor};
+use serde::{
+    de,
+    de::{MapAccess, SeqAccess, Visitor},
+};
 
 use serde::{Deserialize, Deserializer};
 
@@ -21,8 +20,7 @@ use serde::{Deserialize, Deserializer};
 /// a reflectance spectra which is converted to a constant spectrum
 pub fn texture_or_reflectance_spectrum<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
 where
-    D: Deserializer<'de>,
-{
+    D: Deserializer<'de>, {
     // We can both parse a texture config or an array using this specialized deserializer
     struct TextureConfigOrReflectanceSpectrum;
 
@@ -35,8 +33,7 @@ where
 
         fn visit_f32<E>(self, v: f32) -> Result<TextureConfig, E>
         where
-            E: de::Error,
-        {
+            E: de::Error, {
             Ok(ConstantSpectrumConfig::new(
                 Color3f::repeat(v as Float),
                 SpectrumType::Reflectance,
@@ -47,8 +44,7 @@ where
 
         fn visit_f64<E>(self, v: f64) -> Result<TextureConfig, E>
         where
-            E: de::Error,
-        {
+            E: de::Error, {
             Ok(ConstantSpectrumConfig::new(
                 Color3f::repeat(v as Float),
                 SpectrumType::Reflectance,
@@ -61,8 +57,7 @@ where
         // the desired ConstantSpectrumConfig from an array
         fn visit_seq<A>(self, seq: A) -> Result<TextureConfig, A::Error>
         where
-            A: SeqAccess<'de>,
-        {
+            A: SeqAccess<'de>, {
             let res: Result<Color3f, A::Error> =
                 Deserialize::deserialize(serde::de::value::SeqAccessDeserializer::new(seq));
 
@@ -80,8 +75,7 @@ where
         // Visitor for a classic struct
         fn visit_map<M>(self, map: M) -> Result<TextureConfig, M::Error>
         where
-            M: MapAccess<'de>,
-        {
+            M: MapAccess<'de>, {
             Deserialize::deserialize(serde::de::value::MapAccessDeserializer::new(map))
         }
     }
@@ -93,8 +87,7 @@ where
 /// a illuminant spectra which is converted to a constant spectrum
 pub fn texture_or_illuminant_spectrum<'de, D>(deserializer: D) -> Result<TextureConfig, D::Error>
 where
-    D: Deserializer<'de>,
-{
+    D: Deserializer<'de>, {
     // We can both parse a texture config or an array using this specialized deserializer
     struct TextureConfigOrReflectanceSpectrum;
 
@@ -107,8 +100,7 @@ where
 
         fn visit_f32<E>(self, v: f32) -> Result<TextureConfig, E>
         where
-            E: de::Error,
-        {
+            E: de::Error, {
             Ok(ConstantSpectrumConfig::new(
                 Color3f::repeat(v as Float),
                 SpectrumType::Reflectance,
@@ -119,8 +111,7 @@ where
 
         fn visit_f64<E>(self, v: f64) -> Result<TextureConfig, E>
         where
-            E: de::Error,
-        {
+            E: de::Error, {
             Ok(ConstantSpectrumConfig::new(
                 Color3f::repeat(v as Float),
                 SpectrumType::Reflectance,
@@ -133,8 +124,7 @@ where
         // the desired ConstantSpectrumConfig from an array
         fn visit_seq<A>(self, seq: A) -> Result<TextureConfig, A::Error>
         where
-            A: SeqAccess<'de>,
-        {
+            A: SeqAccess<'de>, {
             let res: Result<Color3f, A::Error> =
                 Deserialize::deserialize(serde::de::value::SeqAccessDeserializer::new(seq));
 
@@ -152,8 +142,7 @@ where
         // Visitor for a classic struct
         fn visit_map<M>(self, map: M) -> Result<TextureConfig, M::Error>
         where
-            M: MapAccess<'de>,
-        {
+            M: MapAccess<'de>, {
             Deserialize::deserialize(serde::de::value::MapAccessDeserializer::new(map))
         }
     }
@@ -167,8 +156,7 @@ pub fn spectrum_config_or_reflectance_rgb<'de, D>(
     deserializer: D,
 ) -> Result<ConstantSpectrumConfig, D::Error>
 where
-    D: Deserializer<'de>,
-{
+    D: Deserializer<'de>, {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum SpectrumConfigOrReflectanceRgb {
@@ -198,8 +186,7 @@ pub fn spectrum_config_or_illuminant_rgb<'de, D>(
     deserializer: D,
 ) -> Result<ConstantSpectrumConfig, D::Error>
 where
-    D: Deserializer<'de>,
-{
+    D: Deserializer<'de>, {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum SpectrumConfigOrIlluminantRgb {
@@ -277,8 +264,7 @@ pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ve
 /// This allows a more intuitive 4x4 matrices deserialisation in scene files
 pub fn matrix_4x4<'de, D>(deserializer: D) -> Result<Matrix4f, D::Error>
 where
-    D: Deserializer<'de>,
-{
+    D: Deserializer<'de>, {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Matrix4x4 {
@@ -305,8 +291,7 @@ where
 /// This allows to deserialize the default acceleration when a vector of shape config is given
 pub fn default_accel_or_shape_vec<'de, D>(deserializer: D) -> Result<ShapeAccelConfig, D::Error>
 where
-    D: Deserializer<'de>,
-{
+    D: Deserializer<'de>, {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum SceneShapes {

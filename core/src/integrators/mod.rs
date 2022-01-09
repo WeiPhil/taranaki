@@ -4,13 +4,11 @@ pub mod sampling;
 use crossbeam_channel::Sender;
 
 use crate::{
-    base::configparsing::{Configurable, TnkiConfigId},
     gen_nested_enum_config,
     renderjob::{ProgressReport, RenderError, RenderJob, RenderSuccess},
 };
 
-pub use self::pssmlt::*;
-pub use self::sampling::*;
+pub use self::{pssmlt::*, sampling::*};
 
 #[enum_dispatch(IntegratorInterface)]
 #[derive(Debug, Clone)]
@@ -57,7 +55,7 @@ mod gui {
     use super::*;
 
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
         scene::{Scene, SceneEdit},
     };
 
@@ -215,7 +213,7 @@ mod gui {
 
             if let Some(new_config) = new_config_tuple {
                 let new_config_clone = new_config.clone();
-                self.replace_with(new_config);
+                *self = new_config;
                 scene_edits.insert(
                     new_config_clone.id(),
                     Box::new(move |scene: &mut Scene| scene.replace_integrator(new_config_clone)),

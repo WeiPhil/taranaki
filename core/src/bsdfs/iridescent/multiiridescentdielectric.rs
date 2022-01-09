@@ -1,10 +1,9 @@
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::{multilayered_thin_film_reflectance, reflect, refract},
-        records::Measure,
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
     },
     bsdfs::{
@@ -50,7 +49,6 @@ impl From<MultiIridescentDielectricConfig> for MultiIridescentDielectric {
         }
     }
 }
-impl UpdateWith<MultiIridescentDielectricConfig> for MultiIridescentDielectric {}
 
 impl BsdfInterface for MultiIridescentDielectric {
     fn sample_and_pdf(
@@ -234,7 +232,7 @@ impl BsdfInterface for MultiIridescentDielectric {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 
@@ -247,8 +245,13 @@ impl BsdfInterface for MultiIridescentDielectric {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
+
+    impl UpdateWith<MultiIridescentDielectricConfig> for MultiIridescentDielectric {}
 
     impl ConfigurableUi for MultiIridescentDielectricConfig {
         fn configurable_ui(

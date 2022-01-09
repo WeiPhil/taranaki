@@ -1,19 +1,21 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{
-            variants::spectrum_config_or_illuminant_rgb, Configurable, TnkiConfigId, UpdateWith,
-        },
+        configparsing::{variants::spectrum_config_or_illuminant_rgb, Configurable, TnkiConfigId},
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
         warp, Float,
     },
+    emitters::EmitterInterface,
+    gen_struct_config,
     scene::Scene,
-    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrum, ConstantSpectrumConfig},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrum, ConstantSpectrumConfig,
+        TextureInterface,
+    },
 };
-use crate::{emitters::EmitterInterface, gen_struct_config, textures::TextureInterface};
 use std::fmt::Debug;
 
 /// A constant emitter
@@ -42,7 +44,6 @@ impl From<ConstantConfig> for Constant {
         }
     }
 }
-impl UpdateWith<ConstantConfig> for Constant {}
 
 impl Constant {
     /// Configures a constant emitter for the given scene bbox and center
@@ -146,7 +147,12 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
+
+    impl UpdateWith<ConstantConfig> for Constant {}
 
     impl ConfigurableUi for ConstantConfig {
         fn configurable_ui(

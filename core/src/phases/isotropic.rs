@@ -1,7 +1,7 @@
 use super::PhaseFunctionInterface;
 use crate::{
     base::{
-        configparsing::{TnkiConfigId, UpdateWith},
+        configparsing::TnkiConfigId,
         records::{Measure, PhaseRecord},
         warp, Float,
     },
@@ -29,7 +29,6 @@ impl From<IsotropicConfig> for Isotropic {
         }
     }
 }
-impl UpdateWith<IsotropicConfig> for Isotropic {}
 
 impl PhaseFunctionInterface for Isotropic {
     fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
@@ -65,10 +64,15 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{ConfigurableUi, UpdateWith},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<IsotropicConfig> for Isotropic {}
 
     impl ConfigurableUi for IsotropicConfig {
         fn configurable_ui(

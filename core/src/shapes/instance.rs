@@ -2,7 +2,7 @@ use crate::{
     accel::{ShapeKey, ShapeMap},
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -57,7 +57,6 @@ impl From<InstanceConfig> for Instance {
         }
     }
 }
-impl UpdateWith<InstanceConfig> for Instance {}
 
 impl Instance {
     pub fn ray_intersect_instance<'a, 'b>(
@@ -181,7 +180,19 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
+
+    impl UpdateWith<InstanceConfig> for Instance {
+        fn update_with(&mut self, config: InstanceConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+            self.object_to_world = config.to_world.into();
+        }
+    }
 
     impl ConfigurableUi for InstanceConfig {
         fn configurable_ui(
@@ -211,12 +222,42 @@ mod gui {
                     ui.add_space(4.0);
 
                     if let Some(bsdf) = &mut self.bsdf {
+                        ui.add_space(4.0);
+
+                        let mut remove_bsdf = false;
                         ui.group(|ui| {
                             ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
                             ui.add_space(-4.0);
                             ui.separator();
-                            bsdf.configurable_ui(ui, ctx, scene_edits);
+                            ui.vertical(|ui| {
+                                if bsdf.configurable_ui(ui, ctx, scene_edits) {
+                                    update_parent = true;
+                                }
+                            });
+                            if ui
+                                .add(egui::Button::new(
+                                    egui::RichText::new("🗑")
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                ))
+                                .on_hover_text("Remove the bsdf")
+                                .clicked()
+                            {
+                                remove_bsdf = true;
+                            }
                         });
+                        if remove_bsdf {
+                            self.bsdf = None;
+                            update_parent = true;
+                        }
+                    } else {
+                        if ui
+                            .button("➕ 🌑")
+                            .on_hover_text("Add a bsdf override")
+                            .clicked()
+                        {
+                            self.bsdf = Some(BsdfConfig::default());
+                            update_parent = true;
+                        }
                     }
                 });
 

@@ -1,6 +1,6 @@
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{configparsing::UpdateWith, random::Pcg32, vector::*, Float},
+    base::{random::Pcg32, vector::*, Float},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -41,7 +41,6 @@ impl From<IndependentSamplerConfig> for IndependentSampler {
         }
     }
 }
-impl UpdateWith<IndependentSamplerConfig> for IndependentSampler {}
 
 impl SamplerInterface for IndependentSampler {
     fn next(&mut self) -> Float {
@@ -100,12 +99,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             Configurable, TnkiConfigId,
         },
         scene::{Scene, SceneEdit},
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<IndependentSamplerConfig> for IndependentSampler {}
 
     impl ConfigurableUi for IndependentSamplerConfig {
         fn configurable_ui(

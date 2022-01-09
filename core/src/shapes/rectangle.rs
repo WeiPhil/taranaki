@@ -1,24 +1,21 @@
-use crate::base::configparsing::{Configurable, TnkiConfigId, UpdateWith};
-use crate::base::spectrum::SpectralPdf;
-use crate::emitters::EmitterConfig;
-use crate::mediums::Medium;
-use crate::scene::BsdfKey;
-use crate::{base::ray::ShadowRay, bsdfs::DiffuseConfig};
 use crate::{
     base::{
         bbox::Bbox3f,
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
-        ray::Ray,
+        ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, Measure, PositionRecord},
+        spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
         Float,
     },
-    bsdfs::BsdfConfig,
-    emitters::Emitter,
+    bsdfs::{BsdfConfig, DiffuseConfig},
+    emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
-    scene::Scene,
+    mediums::Medium,
+    scene::{BsdfKey, Scene},
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use slotmap::Key;
@@ -86,7 +83,6 @@ impl From<RectangleConfig> for Rectangle {
         }
     }
 }
-impl UpdateWith<RectangleConfig> for Rectangle {}
 
 impl ShapeInterface for Rectangle {
     fn stored_prim_num(&self) -> usize {
@@ -135,6 +131,7 @@ impl ShapeInterface for Rectangle {
                 uv,
                 self.dpdu,
                 self.dpdv,
+                scene,
                 scene.bsdf(self.bsdf),
                 ShapeRef::Rectangle(self),
             ))
@@ -150,6 +147,7 @@ impl ShapeInterface for Rectangle {
                 uv,
                 self.dpdu,
                 self.dpdv,
+                scene,
                 scene.bsdf(self.bsdf),
                 ShapeRef::Rectangle(&self),
                 ray.wavelengths.clone(),
@@ -315,7 +313,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
         emitters::{area::AreaConfig, collimated::CollimatedConfig},
         scene::SceneEdit,
     };
@@ -326,6 +324,8 @@ mod gui {
         Area,
         Collimated,
     }
+
+    impl UpdateWith<RectangleConfig> for Rectangle {}
 
     impl ConfigurableUi for RectangleConfig {
         fn configurable_ui(

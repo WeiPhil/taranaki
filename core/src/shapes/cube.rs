@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::Bbox3f,
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
@@ -105,7 +105,6 @@ impl From<CubeConfig> for Cube {
         Cube(mesh)
     }
 }
-impl UpdateWith<CubeConfig> for Cube {}
 
 impl Cube {
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
@@ -214,7 +213,7 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::ConfigurableUi,
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
         emitters::{area::AreaConfig, collimated::CollimatedConfig},
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
@@ -226,6 +225,8 @@ mod gui {
         Area,
         Collimated,
     }
+
+    impl UpdateWith<CubeConfig> for Cube {}
 
     impl ConfigurableUi for CubeConfig {
         fn configurable_ui(

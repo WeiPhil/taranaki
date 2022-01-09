@@ -7,8 +7,7 @@ pub mod wavelengths;
 
 pub use crate::base::vector::Zero;
 
-pub use self::spectralpdf::*;
-pub use self::wavelengths::*;
+pub use self::{spectralpdf::*, wavelengths::*};
 
 use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
 use crate::base::{color, vector::Color3f, Float};

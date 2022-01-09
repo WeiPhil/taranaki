@@ -1,16 +1,14 @@
 use super::SamplingIntegratorInterface;
-use crate::base::configparsing::UpdateWith;
-use crate::samplers::Sampler;
 use crate::{
-    base::ray::{Ray, ShadowRay},
     base::{
+        ray::{Ray, ShadowRay},
         spectrum::{Spectrum, Zero},
-        warp,
+        warp, INF,
     },
-    samplers::SamplerInterface,
+    gen_struct_config,
+    samplers::{Sampler, SamplerInterface},
     scene::Scene,
 };
-use crate::{base::INF, gen_struct_config};
 
 #[derive(Debug, Clone)]
 pub struct AmbientOcclusionIntegrator;
@@ -22,7 +20,6 @@ impl From<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {
         AmbientOcclusionIntegrator
     }
 }
-impl UpdateWith<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {}
 
 impl SamplingIntegratorInterface for AmbientOcclusionIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
@@ -47,9 +44,14 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{ConfigurableUi, UpdateWith},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
+
+    impl UpdateWith<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {}
 
     impl ConfigurableUi for AmbientOcclusionIntegratorConfig {
         fn configurable_ui(

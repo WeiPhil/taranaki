@@ -1,13 +1,9 @@
 use crate::{
-    base::ray::Ray,
-    base::Int,
     base::{
-        configparsing::UpdateWith,
-        spectrum::{Spectrum, Zero},
-    },
-    base::{
+        ray::Ray,
         records::{BsdfRecord, PositionRecord},
-        spectrum::SpectralPdfAccumulator,
+        spectrum::{SpectralPdfAccumulator, Spectrum, Zero},
+        Int,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
@@ -39,7 +35,6 @@ impl From<PathBsdfIntegratorConfig> for PathBsdfIntegrator {
         }
     }
 }
-impl UpdateWith<PathBsdfIntegratorConfig> for PathBsdfIntegrator {}
 
 impl SamplingIntegratorInterface for PathBsdfIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
@@ -116,12 +111,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PathBsdfIntegratorConfig> for PathBsdfIntegrator {}
 
     impl ConfigurableUi for PathBsdfIntegratorConfig {
         fn configurable_ui(

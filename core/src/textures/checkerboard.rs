@@ -1,12 +1,17 @@
-use super::{ConstantSpectrum, ConstantSpectrumConfig, TextureInterface};
-use crate::base::{
-    configparsing::{variants::spectrum_config_or_reflectance_rgb, UpdateWith},
-    records::ItsRecord,
-    spectrum::Spectrum,
-    transform::{Transform2, Transform2Config},
-    vector::*,
+use super::{
+    constantspectrum::SpectrumDisplayMode, ConstantSpectrum, ConstantSpectrumConfig,
+    TextureInterface,
 };
-use crate::gen_struct_config;
+use crate::{
+    base::{
+        configparsing::variants::spectrum_config_or_reflectance_rgb,
+        records::ItsRecord,
+        spectrum::{Spectrum, SpectrumType},
+        transform::{Transform2, Transform2Config},
+        vector::*,
+    },
+    gen_struct_config,
+};
 use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
@@ -23,9 +28,9 @@ pub struct Checkerboard {
 
 gen_struct_config!(CheckerboardConfig for Checkerboard, {
     #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
-    color0 : ConstantSpectrumConfig = ConstantSpectrumConfig::default(),
+    color0 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.3),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
     #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
-    color1 : ConstantSpectrumConfig = ConstantSpectrumConfig::default(),
+    color1 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.8),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
     transform: Transform2Config = Transform2Config::default()
 });
 
@@ -39,7 +44,6 @@ impl From<CheckerboardConfig> for Checkerboard {
         }
     }
 }
-impl UpdateWith<CheckerboardConfig> for Checkerboard {}
 
 impl TextureInterface for Checkerboard {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
@@ -92,10 +96,15 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{ConfigurableUi, UpdateWith},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<CheckerboardConfig> for Checkerboard {}
 
     impl ConfigurableUi for CheckerboardConfig {
         fn configurable_ui(

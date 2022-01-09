@@ -2,25 +2,22 @@ use std::fmt::Debug;
 
 use crate::{
     accel::ShapeKey,
-    base::configparsing::variants::texture_or_illuminant_spectrum,
     base::{
         bitmap::DataFormat,
-        configparsing::{TnkiConfigId, UpdateWith},
+        configparsing::{variants::texture_or_illuminant_spectrum, Configurable, TnkiConfigId},
         ray::Ray,
+        records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
-    },
-    base::{
-        configparsing::Configurable,
-        records::{DirectLightRecord, Measure, PositionRecord},
     },
     emitters::EmitterInterface,
     gen_struct_config,
     scene::Scene,
     shapes::{Shape, ShapeInterface},
-    textures::TextureConfig,
-    textures::TextureInterface,
-    textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture},
+    textures::{
+        constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, Texture, TextureConfig,
+        TextureInterface,
+    },
 };
 
 use slotmap::Key;
@@ -60,7 +57,6 @@ impl From<AreaConfig> for Area {
         }
     }
 }
-impl UpdateWith<AreaConfig> for Area {}
 
 impl EmitterInterface for Area {
     #[allow(unused_variables)]
@@ -178,7 +174,12 @@ mod gui {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
+
+    impl UpdateWith<AreaConfig> for Area {}
 
     impl ConfigurableUi for AreaConfig {
         fn configurable_ui(

@@ -8,10 +8,14 @@ pub mod trianglemesh;
 pub use self::{aggregate::*, cube::*, instance::*, rectangle::*, sphere::*, trianglemesh::*};
 
 use crate::{
-    base::bbox::Bbox3f,
-    base::ray::{Ray, ShadowRay},
-    base::records::{DirectLightRecord, ItsRecord, PositionRecord},
-    base::{configparsing::TnkiConfigId, vector::Vector2f, Float},
+    base::{
+        bbox::Bbox3f,
+        configparsing::TnkiConfigId,
+        ray::{Ray, ShadowRay},
+        records::{DirectLightRecord, ItsRecord, PositionRecord},
+        vector::Vector2f,
+        Float,
+    },
     emitters::Emitter,
     gen_enum_config,
     lighthierarchy::EmitterKey,

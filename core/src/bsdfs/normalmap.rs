@@ -1,22 +1,23 @@
 use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
     base::{
         bitmap::DataFormat,
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::reflect_around,
-        records::ItsRecord,
+        records::{BsdfLobe, BsdfRecord, ItsRecord},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
     },
     gen_struct_config,
     samplers::Sampler,
+    scene::BsdfKey,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
     textures::{BitmapTexture, BitmapTextureConfig, TextureInterface},
 };
 use serde::{de, Deserialize, Deserializer, Serialize};
+use slotmap::Key;
 use std::fmt::Debug;
 
 /// Normal mapping can be applied to bsdfs to increases the details without
@@ -26,7 +27,7 @@ pub struct NormalMap {
     /// The bitmap texture used for displacement
     bitmap: BitmapTexture,
     /// The nested bsdf that will be evaluated
-    bsdf: Box<Bsdf>,
+    bsdf: BsdfKey,
     /// Strategy used when handling the normal mapping
     strategy: NormalMapStrategy,
     /// A unique id in sync with the associated configuration
@@ -63,7 +64,6 @@ impl From<NormalMapConfig> for NormalMap {
     /// Create a new constant texture with the given color
     fn from(mut config: NormalMapConfig) -> NormalMap {
         let config_id = config.id();
-        let bsdf = Box::new(Bsdf::from(*config.bsdf));
         // Normal maps are usually authored in linear space, we assume the source
         // is linear if the user didn't specified a specific format
         if config.bitmap.format == DataFormat::Auto {
@@ -72,23 +72,23 @@ impl From<NormalMapConfig> for NormalMap {
         let mut strategy = config.strategy;
         // If the user hasn't requested a specific strategy choose
         // the most adapted for the underlying bsdf
+        // TODO : Do this in an appropriate configure function
         if let NormalMapStrategy::Auto = config.strategy {
-            strategy = if !(bsdf.lobes() & BsdfLobe::TRANSMISSION).is_empty() {
-                NormalMapStrategy::Unaltered
-            } else {
-                NormalMapStrategy::Flip
-            }
+            // strategy = if !(bsdf.lobes() & BsdfLobe::TRANSMISSION).is_empty() {
+            //     NormalMapStrategy::Unaltered
+            // } else {
+            strategy = NormalMapStrategy::Flip
+            // }
         }
 
         NormalMap {
             bitmap: config.bitmap.into(),
-            bsdf,
+            bsdf: BsdfKey::null(),
             strategy,
             config_id,
         }
     }
 }
-impl UpdateWith<NormalMapConfig> for NormalMap {}
 
 impl NormalMap {
     /// Computes the new displaced frame that will be used for the underlying bsdf
@@ -115,8 +115,19 @@ impl NormalMap {
     }
 
     /// Returns a reference to the nested bsdf
-    pub fn bsdf_nested(&self) -> &Bsdf {
-        &self.bsdf
+    #[inline]
+    pub fn bsdf<'a>(&self, its: &'a ItsRecord) -> &'a Bsdf {
+        its.scene.bsdf(self.bsdf)
+    }
+
+    /// Returns the key used to reference the nested bsdf
+    pub fn bsdf_key(&self) -> BsdfKey {
+        self.bsdf
+    }
+
+    /// Sets the referenced bsdf
+    pub fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        self.bsdf = bsdf;
     }
 }
 
@@ -130,7 +141,9 @@ impl BsdfInterface for NormalMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let sampled = self.bsdf.sample(&mut displaced_bsdf_rec, sampler);
+        let sampled = self
+            .bsdf(&displaced_its)
+            .sample(&mut displaced_bsdf_rec, sampler);
 
         // If the contribution is not null handle the transformation back to the original frame
         if !sampled.is_zero() {
@@ -176,7 +189,7 @@ impl BsdfInterface for NormalMap {
         } else {
             displaced_bsdf_rec.eta = bsdf_rec.eta;
             displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
-            self.bsdf.eval(&displaced_bsdf_rec)
+            self.bsdf(&displaced_its).eval(&displaced_bsdf_rec)
         }
     }
 
@@ -202,7 +215,7 @@ impl BsdfInterface for NormalMap {
         } else {
             displaced_bsdf_rec.eta = bsdf_rec.eta;
             displaced_bsdf_rec.sampled_lobe = bsdf_rec.sampled_lobe;
-            self.bsdf.pdf(&displaced_bsdf_rec)
+            self.bsdf(&displaced_its).pdf(&displaced_bsdf_rec)
         }
     }
 
@@ -219,7 +232,9 @@ impl BsdfInterface for NormalMap {
 
         // Create the record to be used by the underlying bsdf
         let mut displaced_bsdf_rec = BsdfRecord::from_its(&displaced_its);
-        let (sampled, pdf) = self.bsdf.sample_and_pdf(&mut displaced_bsdf_rec, sampler);
+        let (sampled, pdf) = self
+            .bsdf(&displaced_its)
+            .sample_and_pdf(&mut displaced_bsdf_rec, sampler);
 
         // If the contribution is not null handle the transformation back to the original frame
         if !pdf.is_zero() {
@@ -243,8 +258,8 @@ impl BsdfInterface for NormalMap {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
-        self.bsdf.lobes()
+    fn lobes(&self, its: &ItsRecord) -> BsdfLobe {
+        its.scene.bsdf(self.bsdf).lobes(its)
     }
 
     fn config_id(&self) -> TnkiConfigId {
@@ -288,8 +303,20 @@ fn from_normal_map_strategy<'de, D: Deserializer<'de>>(
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
+
+    impl UpdateWith<NormalMapConfig> for NormalMap {
+        fn update_with(&mut self, config: NormalMapConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+            self.bitmap.update_with(config.bitmap);
+        }
+    }
 
     impl ConfigurableUi for NormalMapConfig {
         fn configurable_ui(

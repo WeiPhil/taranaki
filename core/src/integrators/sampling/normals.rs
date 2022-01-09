@@ -1,9 +1,12 @@
 use super::SamplingIntegratorInterface;
-use crate::base::configparsing::UpdateWith;
-use crate::{base::ray::Ray, gen_struct_config, scene::Scene};
 use crate::{
-    base::spectrum::{Spectrum, Zero},
+    base::{
+        ray::Ray,
+        spectrum::{Spectrum, Zero},
+    },
+    gen_struct_config,
     samplers::Sampler,
+    scene::Scene,
 };
 
 #[derive(Debug, Clone)]
@@ -16,7 +19,6 @@ impl From<NormalsIntegratorConfig> for NormalsIntegrator {
         NormalsIntegrator
     }
 }
-impl UpdateWith<NormalsIntegratorConfig> for NormalsIntegrator {}
 
 impl SamplingIntegratorInterface for NormalsIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {
@@ -34,9 +36,14 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        base::configparsing::{
+            ui::{ConfigurableUi, UpdateWith},
+            TnkiConfigId,
+        },
         scene::SceneEdit,
     };
+
+    impl UpdateWith<NormalsIntegratorConfig> for NormalsIntegrator {}
 
     impl ConfigurableUi for NormalsIntegratorConfig {
         fn configurable_ui(

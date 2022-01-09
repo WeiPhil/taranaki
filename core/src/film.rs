@@ -1,38 +1,24 @@
 use crate::{
-    base::{bitmap::BitmapStorage, vector::Vector2s},
-    filters::RecFilterConfig,
-};
-use crate::{
     base::{
-        bitmap::{from_data_format, DataFormat},
-        configparsing::UpdateWith,
-    },
-    filters::gaussian::GaussianConfig,
-};
-use spin::Mutex;
-use spin::RwLock;
-
-use crate::{
-    base::vector::Color3f,
-    base::vector::Point2i,
-    base::{
-        bbox::Bbox2u,
-        bbox::{Bbox2i, Bbox2uConfig},
-        vector::Point2u,
-        vector::{Point2f, Vector2f, Vector2u},
+        bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
+        bitmap::{from_data_format, BitmapStorage, DataFormat},
+        vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u},
         Float, Int, UInt,
     },
-    filters::{RecFilter, RecFilterInterface},
+    filters::{gaussian::GaussianConfig, RecFilter, RecFilterConfig, RecFilterInterface},
     gen_struct_config,
-    samplers::Sampler,
-    samplers::SamplerInterface,
+    samplers::{Sampler, SamplerInterface},
 };
+
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use spin::{Mutex, RwLock};
 use std::{
     cmp::Ordering,
+    fmt::Debug,
+    iter::StepBy,
+    ops::Range,
     sync::atomic::{AtomicBool, Ordering as AtomicOrdering},
 };
-use std::{fmt::Debug, iter::StepBy, ops::Range};
 
 /// Film block size
 pub const BLOCK_SIZE: UInt = 32;
@@ -181,7 +167,6 @@ impl From<FilmConfig> for Film {
         }
     }
 }
-impl UpdateWith<FilmConfig> for Film {}
 
 impl Film {
     /// This function allows to clone a film with its current pixel data, however, it is the user's
@@ -877,8 +862,7 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
     fn drive_unindexed<C>(self, consumer: C) -> C::Result
     where
-        C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>,
-    {
+        C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>, {
         (0..self.total_num_blocks)
             .into_par_iter()
             .map(|_| {
@@ -941,12 +925,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<FilmConfig> for Film {}
 
     impl ConfigurableUi for FilmConfig {
         fn configurable_ui(

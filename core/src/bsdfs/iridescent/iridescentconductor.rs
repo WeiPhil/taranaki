@@ -1,12 +1,10 @@
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
         bitmap::DataFormat,
-        configparsing::{
-            variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId, UpdateWith,
-        },
+        configparsing::{variants::texture_or_reflectance_spectrum, Configurable, TnkiConfigId},
         frame::Frame,
         optics::{reflect, thin_film_conductor_reflectance},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::Color3f,
         Float,
@@ -81,7 +79,6 @@ impl From<IridescentConductorConfig> for IridescentConductor {
         }
     }
 }
-impl UpdateWith<IridescentConductorConfig> for IridescentConductor {}
 
 impl BsdfInterface for IridescentConductor {
     fn sample_and_pdf(
@@ -181,7 +178,7 @@ impl BsdfInterface for IridescentConductor {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIRAC_REFLECTION | BsdfLobe::FRONT_SIDE
     }
 
@@ -195,10 +192,16 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<IridescentConductorConfig> for IridescentConductor {
+        fn update_with(&mut self, _config: IridescentConductorConfig) {
+            todo!()
+        }
+    }
 
     impl ConfigurableUi for IridescentConductorConfig {
         fn configurable_ui(

@@ -1,7 +1,6 @@
 use super::SensorInterface;
 use crate::{
     base::{
-        configparsing::UpdateWith,
         ray::Ray,
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
@@ -62,32 +61,6 @@ impl From<PerspectiveConfig> for Perspective {
             sample_to_camera,
             camera_to_sample,
         }
-    }
-}
-
-impl UpdateWith<PerspectiveConfig> for Perspective {
-    fn update_with(&mut self, config: PerspectiveConfig) {
-        let z_near = 0.0001;
-        let z_far = 10000.0;
-
-        // A perspective projection transform to transform the perspective frustum into a cube
-        let perspective = Transform3::perspective(
-            self.film.aspect_ratio,
-            config.fov.to_radians(),
-            z_near,
-            z_far,
-        );
-
-        // After projecting into clip space we rescale the image space between 0 and 1 and make sure
-        // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
-        let to_ndc = Transform3::scale(Vector3f::new(-0.5, -0.5, 1.0))
-            * Transform3::translation(Vector3f::new(-1.0, -1.0, 0.0));
-
-        /* Applies a perspective projection followed by a translation and
-        scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
-        self.camera_to_sample = to_ndc * perspective;
-        self.sample_to_camera = self.camera_to_sample.inverse();
-        self.camera_to_world = config.to_world.into();
     }
 }
 
@@ -156,12 +129,38 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             Configurable, TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<PerspectiveConfig> for Perspective {
+        fn update_with(&mut self, config: PerspectiveConfig) {
+            let z_near = 0.0001;
+            let z_far = 10000.0;
+
+            // A perspective projection transform to transform the perspective frustum into a cube
+            let perspective = Transform3::perspective(
+                self.film.aspect_ratio,
+                config.fov.to_radians(),
+                z_near,
+                z_far,
+            );
+
+            // After projecting into clip space we rescale the image space between 0 and 1 and make sure
+            // the top left corner of the image space corresponds to (0,0) and the bottom right to (1,1)
+            let to_ndc = Transform3::scale(Vector3f::new(-0.5, -0.5, 1.0))
+                * Transform3::translation(Vector3f::new(-1.0, -1.0, 0.0));
+
+            /* Applies a perspective projection followed by a translation and
+            scaling factor to land in normalized device coordinates (NDC) between 0 and 1. */
+            self.camera_to_sample = to_ndc * perspective;
+            self.sample_to_camera = self.camera_to_sample.inverse();
+            self.camera_to_world = config.to_world.into();
+        }
+    }
 
     impl ConfigurableUi for PerspectiveConfig {
         fn configurable_ui(

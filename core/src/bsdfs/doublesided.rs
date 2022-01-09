@@ -1,14 +1,17 @@
+use slotmap::Key;
+
 use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
 
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord},
     base::{
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
+        records::{BsdfLobe, BsdfRecord, ItsRecord},
         spectrum::{SpectralPdf, Spectrum},
     },
     gen_struct_config,
     samplers::Sampler,
+    scene::BsdfKey,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 use std::fmt::Debug;
@@ -17,55 +20,63 @@ use std::fmt::Debug;
 #[derive(Clone)]
 pub struct DoubleSided {
     /// The nested bsdf that will be evaluated when hitting the front
-    bsdf: Box<Bsdf>,
+    bsdf: BsdfKey,
     /// The nested bsdf that will be evaluated when hitting the back
     /// If none specified it will use the front one by default
-    bsdf_back: Box<Bsdf>,
+    back_bsdf: BsdfKey,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(DoubleSidedConfig for DoubleSided, {
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
-    bsdf_back: Option<Box<BsdfConfig>> = None,
+    back_bsdf: Option<Box<BsdfConfig>> = None,
 });
 
 impl From<DoubleSidedConfig> for DoubleSided {
     /// Create a new double-sided texture from the given config
     fn from(config: DoubleSidedConfig) -> DoubleSided {
-        // TODO : check no transmission in materials
         let config_id = config.id();
-        let bsdf = Box::new(Bsdf::from(*config.bsdf));
-        let bsdf_back = if let Some(config_bsdf_back) = config.bsdf_back {
-            Box::new(Bsdf::from(*config_bsdf_back))
-        } else {
-            bsdf.clone()
-        };
-
-        if !(bsdf.lobes() & BsdfLobe::TRANSMISSION).is_empty()
-            || !(bsdf_back.lobes() & BsdfLobe::TRANSMISSION).is_empty()
-        {
-            panic!("Double-sided bsdfs can't contain any transmission lobe!");
-        }
 
         DoubleSided {
-            bsdf,
-            bsdf_back,
+            bsdf: BsdfKey::null(),
+            back_bsdf: BsdfKey::null(),
             config_id,
         }
     }
 }
-impl UpdateWith<DoubleSidedConfig> for DoubleSided {}
 
 impl DoubleSided {
     /// Returns a reference to the nested front bsdf
-    pub fn bsdf_front(&self) -> &Bsdf {
-        &self.bsdf
+    #[inline]
+    pub fn bsdf<'a>(&self, its: &'a ItsRecord) -> &'a Bsdf {
+        its.scene.bsdf(self.bsdf)
+    }
+
+    /// Returns the key used to reference the nested front bsdf
+    pub fn bsdf_key(&self) -> BsdfKey {
+        self.bsdf
+    }
+
+    /// Sets the referenced front bsdf
+    pub fn set_bsdf(&mut self, bsdf: BsdfKey) {
+        self.bsdf = bsdf;
     }
 
     /// Returns a reference to the nested back bsdf
-    pub fn bsdf_back(&self) -> &Bsdf {
-        &self.bsdf_back
+    #[inline]
+    pub fn back_bsdf<'a>(&self, its: &'a ItsRecord) -> &'a Bsdf {
+        its.scene.bsdf(self.bsdf)
+    }
+
+    /// Returns the key used to reference the nested back bsdf
+    pub fn back_bsdf_key(&self) -> BsdfKey {
+        self.back_bsdf
+    }
+
+    /// Sets the referenced back bsdf
+    pub fn set_back_bsdf(&mut self, bsdf: BsdfKey) {
+        self.back_bsdf = bsdf;
     }
 }
 
@@ -76,11 +87,13 @@ impl BsdfInterface for DoubleSided {
         sampler: &mut Sampler,
     ) -> (Spectrum, SpectralPdf) {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-            self.bsdf.sample_and_pdf(bsdf_rec, sampler)
+            self.bsdf(bsdf_rec.its).sample_and_pdf(bsdf_rec, sampler)
         } else {
             // flip the ingoing direction to simulate a front-like material
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
-            let (sampled, pdf) = self.bsdf_back.sample_and_pdf(bsdf_rec, sampler);
+            let (sampled, pdf) = self
+                .back_bsdf(bsdf_rec.its)
+                .sample_and_pdf(bsdf_rec, sampler);
 
             // Revert the directions sampled
             bsdf_rec.wi.z = -bsdf_rec.wi.z;
@@ -93,7 +106,7 @@ impl BsdfInterface for DoubleSided {
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-            self.bsdf.eval(bsdf_rec)
+            self.bsdf(bsdf_rec.its).eval(bsdf_rec)
         } else {
             let mut flipped_rec = bsdf_rec.clone();
 
@@ -103,13 +116,13 @@ impl BsdfInterface for DoubleSided {
                 wo.z = -wo.z;
             }
 
-            self.bsdf_back.eval(&flipped_rec)
+            self.back_bsdf(bsdf_rec.its).eval(&flipped_rec)
         }
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {
         if Frame::cos_theta(&bsdf_rec.wi) > 0.0 {
-            self.bsdf.pdf(bsdf_rec)
+            self.bsdf(bsdf_rec.its).pdf(bsdf_rec)
         } else {
             let mut flipped_rec = bsdf_rec.clone();
 
@@ -119,12 +132,15 @@ impl BsdfInterface for DoubleSided {
                 wo.z = -wo.z;
             }
 
-            self.bsdf_back.pdf(&flipped_rec)
+            self.back_bsdf(bsdf_rec.its).pdf(&flipped_rec)
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
-        self.bsdf.lobes() | self.bsdf_back.lobes() | BsdfLobe::BACK_SIDE | BsdfLobe::FRONT_SIDE
+    fn lobes(&self, its: &ItsRecord) -> BsdfLobe {
+        its.scene.bsdf(self.bsdf).lobes(its)
+            | its.scene.bsdf(self.back_bsdf).lobes(its)
+            | BsdfLobe::BACK_SIDE
+            | BsdfLobe::FRONT_SIDE
     }
 
     fn config_id(&self) -> TnkiConfigId {
@@ -137,10 +153,10 @@ impl Debug for DoubleSided {
         write!(
             fmt,
             "DoubleSided [
-            bsdf_front : {:?},
-            bsdf_back : {:?}
+            front_bsdf : {:?},
+            back_bsdf : {:?}
         ]",
-            self.bsdf, self.bsdf_back
+            self.bsdf, self.back_bsdf
         )
     }
 }
@@ -149,8 +165,19 @@ impl Debug for DoubleSided {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
     use std::collections::HashMap;
+
+    impl UpdateWith<DoubleSidedConfig> for DoubleSided {
+        fn update_with(&mut self, config: DoubleSidedConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+        }
+    }
 
     impl ConfigurableUi for DoubleSidedConfig {
         fn configurable_ui(
@@ -163,7 +190,7 @@ mod gui {
 
             ui.vertical(|ui| {
                 ui.group(|ui| {
-                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tfront bsdf");
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
                     ui.add_space(-4.0);
                     ui.separator();
                     ui.vertical(|ui| {
@@ -173,7 +200,7 @@ mod gui {
                     });
                 });
 
-                if let Some(back_bsdf) = &mut self.bsdf_back {
+                if let Some(back_bsdf) = &mut self.back_bsdf {
                     ui.add_space(4.0);
 
                     let mut remove_back_bsdf = false;
@@ -198,16 +225,16 @@ mod gui {
                         }
                     });
                     if remove_back_bsdf {
-                        self.bsdf_back = None;
+                        self.back_bsdf = None;
                         update_parent = true;
                     }
                 } else {
                     if ui
                         .button("➕ 🌗")
-                        .on_hover_text("Add a back bsdf")
+                        .on_hover_text("Add a distinct back bsdf")
                         .clicked()
                     {
-                        self.bsdf_back = Some(Box::new(BsdfConfig::default()));
+                        self.back_bsdf = Some(Box::new(BsdfConfig::default()));
                         update_parent = true;
                     }
                 }

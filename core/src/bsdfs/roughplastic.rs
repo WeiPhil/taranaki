@@ -1,22 +1,21 @@
 use super::BsdfInterface;
 use crate::{
-    base::configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
     base::{
         bitmap::DataFormat,
-        configparsing::Configurable,
+        configparsing::{
+            variants::{array2f_or_float, texture_or_reflectance_spectrum},
+            Configurable, TnkiConfigId,
+        },
         frame::Frame,
         microfacet::{
             BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
             MicrofacetDistributionInterface,
         },
         optics::{fresnel, reflect_around},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
         warp, Float, INV_PI,
-    },
-    base::{
-        configparsing::{TnkiConfigId, UpdateWith},
-        records::{BsdfLobe, BsdfRecord, Measure},
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -60,8 +59,7 @@ impl From<RoughPlasticConfig> for RoughPlastic {
         let eta = config.int_ior / config.ext_ior;
         let alpha = config.alpha;
 
-        let micro_dist: MicrofacetDistribution;
-        micro_dist = match config.distribution.as_ref() {
+        let micro_dist = match config.distribution.as_ref() {
             "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
             "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
             _ => {
@@ -88,7 +86,6 @@ impl From<RoughPlasticConfig> for RoughPlastic {
         }
     }
 }
-impl UpdateWith<RoughPlasticConfig> for RoughPlastic {}
 
 impl BsdfInterface for RoughPlastic {
     fn sample_and_pdf(
@@ -201,7 +198,7 @@ impl BsdfInterface for RoughPlastic {
         )
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         // TODO : add anysotropy based on roughness
         BsdfLobe::GLOSSY_REFLECTION | BsdfLobe::FRONT_SIDE
     }
@@ -228,10 +225,42 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<RoughPlasticConfig> for RoughPlastic {
+        fn update_with(&mut self, mut config: RoughPlasticConfig) {
+            if self.config_id != config.id() {
+                debug!("Updating from a configurable with a distinct id!");
+            }
+
+            if let TextureConfig::Bitmap(config) = &mut config.albedo {
+                if let DataFormat::Auto = config.format {
+                    config.format = DataFormat::ReflectanceRgb;
+                }
+            }
+            self.albedo.update_with(config.albedo);
+
+            let mean = self.albedo.mean_float3();
+            let eta = config.int_ior / config.ext_ior;
+            let alpha = config.alpha;
+
+            let micro_dist = match config.distribution.as_ref() {
+                "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
+                "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
+                _ => {
+                    panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
+                }
+            };
+
+            self.eta = eta;
+            self.inv_eta = 1.0 / eta;
+            self.micro_dist = micro_dist;
+            self.ks = 1.0 - mean.max();
+        }
+    }
 
     impl ConfigurableUi for RoughPlasticConfig {
         fn configurable_ui(

@@ -5,10 +5,7 @@ pub mod roughiridescentconductor;
 pub mod roughiridescentdielectric;
 pub mod roughmultiiridescentdielectric;
 
-use crate::{
-    base::{configparsing::UpdateWith, Float},
-    gen_struct_config,
-};
+use crate::{base::Float, gen_struct_config};
 
 pub use self::{
     iridescentconductor::*, iridescentdielectric::*, multiiridescentdielectric::*,
@@ -38,7 +35,6 @@ impl From<ThinFilmLayerConfig> for ThinFilmLayer {
         }
     }
 }
-impl UpdateWith<ThinFilmLayerConfig> for ThinFilmLayer {}
 
 #[cfg(feature = "gui")]
 mod gui {
@@ -46,12 +42,14 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             TnkiConfigId,
         },
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<ThinFilmLayerConfig> for ThinFilmLayer {}
 
     impl ConfigurableUi for ThinFilmLayerConfig {
         fn configurable_ui(

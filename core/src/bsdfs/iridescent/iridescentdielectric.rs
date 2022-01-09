@@ -1,9 +1,9 @@
 use crate::{
-    base::records::{BsdfLobe, BsdfRecord, Measure},
     base::{
-        configparsing::{Configurable, TnkiConfigId, UpdateWith},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         optics::{reflect, refract, thin_film_dielectric_reflectance},
+        records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         Float,
     },
@@ -55,7 +55,6 @@ impl From<IridescentDielectricConfig> for IridescentDielectric {
         }
     }
 }
-impl UpdateWith<IridescentDielectricConfig> for IridescentDielectric {}
 
 impl BsdfInterface for IridescentDielectric {
     fn sample_and_pdf(
@@ -252,7 +251,7 @@ impl BsdfInterface for IridescentDielectric {
         }
     }
 
-    fn lobes(&self) -> BsdfLobe {
+    fn lobes(&self, _its: &ItsRecord) -> BsdfLobe {
         BsdfLobe::DIRAC | BsdfLobe::FRONT_SIDE | BsdfLobe::BACK_SIDE
     }
 
@@ -266,10 +265,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi},
+        base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
         scene::SceneEdit,
     };
     use std::collections::HashMap;
+
+    impl UpdateWith<IridescentDielectricConfig> for IridescentDielectric {}
 
     impl ConfigurableUi for IridescentDielectricConfig {
         fn configurable_ui(
