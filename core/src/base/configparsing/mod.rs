@@ -356,6 +356,38 @@ macro_rules! gen_enum_config {
             }
         }
 
+        impl $enumnameconfig{
+            paste!{
+                $(
+                    pub fn [<into_ $enumattribute:snake>](self) -> Option<$configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _ref>](&self) -> Option<&$configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _mut>](&mut self) -> Option<&mut $configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+                )*
+            }
+        }
 
         #[cfg(feature = "gui")]
         impl crate::base::configparsing::ui::UpdateWith<$enumnameconfig> for $enumname {
@@ -402,6 +434,40 @@ macro_rules! gen_enum_config {
                 }
             }
         )*
+
+        impl $enumnameconfig{
+            paste!{
+                $(
+                    pub fn [<into_ $enumattribute:snake>](self) -> Option<$configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _ref>](&self) -> Option<&$configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _mut>](&mut self) -> Option<&mut $configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+                )*
+            }
+        }
+
     };
 }
 

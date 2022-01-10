@@ -383,29 +383,29 @@ mod gui {
         pub fn update_bsdf(&mut self, updated_config: BsdfConfig) {
             let mut new_bsdf = None;
             let mut bsdf_to_remove = None;
-            let double_sided_bsdf_key = None;
-            for bsdf in self.bsdfs.values_mut() {
+            let mut double_sided_bsdf_key = None;
+            for (bsdf_key, bsdf) in self.bsdfs.iter_mut() {
                 if updated_config.id() == bsdf.config_id() {
                     // Double sided bsdfs might have added or removed a back bsdf, make sure to add or remove it accordingly
                     // TODO : add the mutable scene ref to the update_with function? Might be a good way of having the logic where
                     // it matters!
                     if let Bsdf::DoubleSided(double_sided) = bsdf {
-                        if let BsdfConfig::DoubleSided(double_sided_config) = updated_config {
-                            if double_sided.back_bsdf_key() == double_sided.bsdf_key()
-                                && double_sided_config.back_bsdf.as_ref().is_some()
-                            {
-                                new_bsdf = Some(*double_sided_config.back_bsdf.clone().unwrap());
-                                break;
-                            } else if double_sided.back_bsdf_key() != double_sided.bsdf_key()
-                                && double_sided_config.back_bsdf.is_none()
-                            {
-                                // Back bsdf has been removed
-                                bsdf_to_remove = Some(double_sided.back_bsdf_key());
-                                double_sided.set_back_bsdf(double_sided.bsdf_key());
-                                break;
-                            }
-                            double_sided.update_with(double_sided_config);
+                        let double_sided_config = updated_config.into_double_sided().unwrap();
+
+                        if double_sided.back_bsdf_key() == double_sided.bsdf_key()
+                            && double_sided_config.back_bsdf.as_ref().is_some()
+                        {
+                            new_bsdf = Some(*double_sided_config.back_bsdf.clone().unwrap());
+                            double_sided_bsdf_key = Some(bsdf_key);
+                        } else if double_sided.back_bsdf_key() != double_sided.bsdf_key()
+                            && double_sided_config.back_bsdf.is_none()
+                        {
+                            // Back bsdf has been removed
+                            bsdf_to_remove = Some(double_sided.back_bsdf_key());
+                            double_sided.set_back_bsdf(double_sided.bsdf_key());
                         }
+                        double_sided.update_with(double_sided_config);
+                        break;
                     } else {
                         bsdf.update_with(updated_config);
                     }

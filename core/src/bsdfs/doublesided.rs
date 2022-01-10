@@ -64,7 +64,7 @@ impl DoubleSided {
     /// Returns a reference to the nested back bsdf
     #[inline]
     pub fn back_bsdf<'a>(&self, its: &'a ItsRecord) -> &'a Bsdf {
-        its.scene.bsdf(self.bsdf)
+        its.scene.bsdf(self.back_bsdf)
     }
 
     /// Returns the key used to reference the nested back bsdf
