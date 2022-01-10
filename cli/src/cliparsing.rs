@@ -8,27 +8,27 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
     let matches = App::new("Taranaki")
         .version("0.1.0")
         .about("A physically-based raytracer in Rust")
-        .arg(Arg::new("scene_filename").required(scene_required).about("Input scene filename"))
+        .arg(Arg::new("scene_filename").required(scene_required).help("Input scene filename"))
         .arg(
             Arg::new("output")
                 .short('o')
                 .long("output")
                 .value_name("FILE")
-                .about("Output filename, supported formats are (png/exr/jpg/tiff/gif/ppm) [default: *.exr]")
+                .help("Output filename, supported formats are (png/exr/jpg/tiff/gif/ppm) [default: *.exr]")
                 .takes_value(true),
         )
         .arg(
             Arg::new("single_threaded")
                 .short('t')
                 .long("singlethreaded")
-                .about("Use only one core?")
+                .help("Use only one core?")
         )
         .arg(
             Arg::new("verbosity")
                 .short('v')
                 .long("verbosity")
                 .value_name("LOG_LEVEL")
-                .about("Override Log level (trace,debug,info,warn,error)")
+                .help("Override Log level (trace,debug,info,warn,error)")
                 .default_value("info"),
         ).get_matches();
 
