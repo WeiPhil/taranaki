@@ -10,12 +10,12 @@ use crate::{
         vector::*,
         Float,
     },
-    bsdfs::{BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
     mediums::Medium,
-    scene::{BsdfKey, Scene},
+    scene::Scene,
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use slotmap::Key;
@@ -23,7 +23,7 @@ use slotmap::Key;
 use std::fmt::Debug;
 
 /// A [-1,1] x [-1,1] rectangle on the xz plane  
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Rectangle {
     bsdf: BsdfKey,
     emitter: Option<EmitterKey>,
@@ -291,18 +291,6 @@ impl ShapeInterface for Rectangle {
         } else {
             panic!("Can't convert the pdf to {:?}", rec.measure);
         }
-    }
-}
-
-impl Debug for Rectangle {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "Rectangle [ bsdf = {:?}
-            bbox = {:?} ]",
-            self.bsdf,
-            self.bbox(0, 0.0, 0.0),
-        )
     }
 }
 

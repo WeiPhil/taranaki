@@ -296,8 +296,8 @@ impl<'its> ItsRecord<'its> {
             uv,
             dpdu,
             dpdv,
-            bsdf,
             scene,
+            bsdf,
             shape,
             wavelengths,
         }

@@ -12,17 +12,17 @@ use crate::{
         vector::*,
         Float, *,
     },
-    bsdfs::{BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::{BsdfKey, Scene},
+    scene::Scene,
     shapes::{PrimIdx, ShapeInterface, ShapeRef},
 };
 use std::fmt::Debug;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Sphere {
     /// Center of the sphere after applying transformations
     center: Point3f,
@@ -368,19 +368,6 @@ impl ShapeInterface for Sphere {
         } else {
             panic!("Can't convert the pdf to {:?}", rec.measure);
         }
-    }
-}
-
-impl Debug for Sphere {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        fmt.debug_struct("Sphere")
-            .field("center", &self.center)
-            .field("radius", &self.radius)
-            .field("area", &self.area)
-            .field("inv_area", &self.inv_area)
-            .field("bsdf", &self.bsdf)
-            .field("bbox", &self.bbox(0, 0.0, 0.0))
-            .finish()
     }
 }
 

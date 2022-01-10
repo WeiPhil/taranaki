@@ -7,7 +7,7 @@ use crate::{
         records::ItsRecord,
         vector::Point3f,
     },
-    bsdfs::Bsdf,
+    bsdfs::{Bsdf, BsdfKey, BsdfMap},
     emitters::{Emitter, EmitterConfig},
     integrators::{Integrator, IntegratorConfig},
     lighthierarchy::{EmitterKey, LightHierarchy},
@@ -20,14 +20,6 @@ use serde::{Deserialize, Serialize};
 use std::{fmt::Debug, path::PathBuf};
 
 pub type SceneEdit = Box<dyn FnOnce(&mut Scene)>;
-
-use slotmap::*;
-
-new_key_type! {
-    pub struct BsdfKey;
-}
-
-pub type BsdfMap = HopSlotMap<BsdfKey, Bsdf>;
 
 /**
     A datastructure containing both the geometry of the scene (with all its attached shaders)
@@ -189,17 +181,13 @@ impl Scene {
         // that the shapes associated with acceleration data-structure are
         // mutually exclusive. There might be a better solution.
         let mut accel_aliases = Vec::new();
-        for (_, shape) in &mut self.shapes {
-            match shape {
-                Shape::Aggregate(aggregate) => {
-                    let accel_alias = aggregate.accel_mut() as *mut ShapeAccel;
-                    accel_aliases.push(unsafe { &mut *accel_alias });
-                }
-                _ => (),
+        for shape in &mut self.shapes.values_mut() {
+            if let Shape::Aggregate(aggregate) = shape {
+                let accel_alias = aggregate.accel_mut() as *mut ShapeAccel;
+                accel_aliases.push(unsafe { &mut *accel_alias });
             }
         }
-        // Reverse the order of build to build last added accelerations first
-        for accel_alias in accel_aliases.into_iter().rev() {
+        for accel_alias in accel_aliases.into_iter() {
             if !accel_alias.valid() {
                 nested_rebuilt = true;
                 accel_alias.build(&self.shapes);
@@ -234,8 +222,16 @@ impl Scene {
         unsafe { self.bsdfs.get_unchecked(bsdf_key) }
     }
 
+    pub fn bsdfs(&self) -> &BsdfMap {
+        &self.bsdfs
+    }
+
     pub fn shape(&self, shape_key: ShapeKey) -> &Shape {
         unsafe { self.shapes.get_unchecked(shape_key) }
+    }
+
+    pub fn shapes(&self) -> &ShapeMap {
+        &self.shapes
     }
 
     pub fn emitter(&self, emitter_key: EmitterKey) -> &Emitter {
@@ -276,6 +272,8 @@ mod gui {
         sceneparser::extract_bsdfs,
         shapes::{Instance, InstanceConfig, ShapeConfig, ShapeInterface},
     };
+
+    use slotmap::Key;
 
     use std::collections::HashMap;
 

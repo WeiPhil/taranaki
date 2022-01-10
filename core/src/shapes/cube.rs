@@ -8,12 +8,12 @@ use crate::{
         vector::*,
         Float,
     },
-    bsdfs::{BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::{BsdfKey, Scene},
+    scene::Scene,
 };
 use std::{
     fmt::Debug,

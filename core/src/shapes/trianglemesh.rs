@@ -1,5 +1,3 @@
-use slotmap::Key;
-
 use crate::{
     base::{
         bbox::Bbox3f,
@@ -14,14 +12,16 @@ use crate::{
         vector::*,
         Float, EPSILON,
     },
-    bsdfs::{BsdfConfig, DiffuseConfig},
+    bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
     gen_struct_config,
     lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
-    scene::{BsdfKey, Scene},
+    scene::Scene,
 };
+
 use core::panic;
+use slotmap::Key;
 use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
 
 use super::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef};

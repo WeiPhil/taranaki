@@ -3,10 +3,10 @@ use std::{fs, path::PathBuf};
 use crate::{
     accel::{ShapeAccelConfig, ShapeAccelInterface, ShapeKey, ShapeMap},
     base::filemanager::{FileManager, FileManagerError},
-    bsdfs::{Bsdf, BsdfConfig},
+    bsdfs::{Bsdf, BsdfConfig, BsdfKey, BsdfMap},
     emitters::EmitterConfig,
     lighthierarchy::{EmitterKey, LightHierarchy},
-    scene::{BsdfKey, BsdfMap, MultiSceneConfig, Scene, SceneConfig},
+    scene::{MultiSceneConfig, Scene, SceneConfig},
     shapes::{Instance, Shape, ShapeConfig, ShapeInterface},
 };
 

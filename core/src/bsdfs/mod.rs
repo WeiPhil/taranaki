@@ -11,6 +11,8 @@ pub mod roughdielectric;
 pub mod roughplastic;
 pub mod sellmeier;
 
+use slotmap::{new_key_type, HopSlotMap};
+
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
     normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
@@ -26,6 +28,12 @@ use crate::{
     samplers::Sampler,
 };
 use std::fmt::Debug;
+
+new_key_type! {
+    pub struct BsdfKey;
+}
+
+pub type BsdfMap = HopSlotMap<BsdfKey, Bsdf>;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
 #[enum_dispatch(BsdfInterface)]
@@ -256,6 +264,8 @@ macro_rules! test_sample_equal_eval_over_pdf {
             use crate::bsdfs::*;
             use crate::samplers::*;
             use crate::shapes::*;
+            use crate::accel::*;
+            use crate::scene::*;
             #[cfg(feature="spectral")]
             use crate::base::spectrum::SPECTRUM_SAMPLES;
 
@@ -266,8 +276,22 @@ macro_rules! test_sample_equal_eval_over_pdf {
 
             let mut sampler = Sampler::Independent(IndependentSamplerConfig::default().into());
 
-            let bsdf: Bsdf = Bsdf::$bsdfvariant(($bsdfvariantconfig).into());
-            let dummy_shape: Sphere = SphereConfig::default().into();
+            let mut scene_config : SceneConfig = SceneConfig::default();
+            let bsdfconfig = BsdfConfig::$bsdfvariant(($bsdfvariantconfig).into());
+            let mut dummy_shape = SphereConfig::default();
+            dummy_shape.bsdf = bsdfconfig;
+            let mut accel = KdTreeConfig::default();
+            accel.shapes = vec![ShapeConfig::Sphere(dummy_shape)];
+            scene_config.accel = ShapeAccelConfig::KdTree(accel);
+            let scene : Scene = scene_config.into();
+            let (_,shape) = scene.shapes().iter().next().unwrap();
+            let shape_ref = if let Shape::Sphere(sphere) = shape {
+                ShapeRef::Sphere(&sphere)
+            }else{
+                panic!("shape not found");
+            };
+
+            let (_,bsdf) = scene.bsdfs().iter().next().unwrap();
 
             let frame = Frame::from_vector(Normal3f::new(0.0, 1.0, 0.0));
 
@@ -288,8 +312,9 @@ macro_rules! test_sample_equal_eval_over_pdf {
                     Point2f::origin(),
                     Vector3f::new(0.0,0.0,1.0),
                     Vector3f::new(1.0,0.0,0.0),
+                    &scene,
                     &bsdf,
-                    crate::shapes::ShapeRef::Sphere(&dummy_shape),
+                    shape_ref,
                     #[cfg(feature = "spectral")]
                     {
                         SampledWavelengths::from(500.0)
@@ -342,6 +367,8 @@ macro_rules! test_sample_and_pdf_consistent {
             use crate::bsdfs::*;
             use crate::samplers::*;
             use crate::shapes::*;
+            use crate::accel::*;
+            use crate::scene::*;
 
             use approx::abs_diff_eq;
 
@@ -351,8 +378,22 @@ macro_rules! test_sample_and_pdf_consistent {
             let mut sampler_a = Sampler::Independent(IndependentSamplerConfig::default().into());
             let mut sampler_b = Sampler::Independent(IndependentSamplerConfig::default().into());
 
-            let bsdf: Bsdf = Bsdf::$bsdfvariant(($bsdfvariantconfig).into());
-            let dummy_shape: Sphere = SphereConfig::default().into();
+            let mut scene_config : SceneConfig = SceneConfig::default();
+            let bsdfconfig = BsdfConfig::$bsdfvariant(($bsdfvariantconfig).into());
+            let mut dummy_shape = SphereConfig::default();
+            dummy_shape.bsdf = bsdfconfig;
+            let mut accel = KdTreeConfig::default();
+            accel.shapes = vec![ShapeConfig::Sphere(dummy_shape)];
+            scene_config.accel = ShapeAccelConfig::KdTree(accel);
+            let scene : Scene = scene_config.into();
+            let (_,shape) = scene.shapes().iter().next().unwrap();
+            let shape_ref = if let Shape::Sphere(sphere) = shape {
+                ShapeRef::Sphere(&sphere)
+            }else{
+                panic!("shape not found");
+            };
+
+            let (_,bsdf) = scene.bsdfs().iter().next().unwrap();
 
             let frame = Frame::from_vector(Normal3f::new(0.0, 1.0, 0.0));
 
@@ -375,8 +416,9 @@ macro_rules! test_sample_and_pdf_consistent {
                     Point2f::origin(),
                     Vector3f::new(0.0,0.0,1.0),
                     Vector3f::new(1.0,0.0,0.0),
+                    &scene,
                     &bsdf,
-                    crate::shapes::ShapeRef::Sphere(&dummy_shape),
+                    shape_ref,
                     #[cfg(feature = "spectral")]
                     {
                         SampledWavelengths::from(500.0)

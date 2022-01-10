@@ -91,20 +91,10 @@ impl ShapeAccelInterface for Plain {
             let mut intersection = None;
             let mut ray = ray.clone();
             for shape in self.shapes.iter().map(|&key| scene.shape(key)) {
-                match shape {
-                    Shape::Instance(instance) => {
-                        if let Some(temp_rec) = instance.ray_intersect_instance(&ray, scene) {
-                            ray.max_t = temp_rec.t;
-                            intersection = Some(temp_rec);
-                        }
-                    }
-                    _ => {
-                        for idx in 0..shape.stored_prim_num() {
-                            if let Some(temp_rec) = shape.ray_intersect(idx, &ray, scene) {
-                                ray.max_t = temp_rec.t;
-                                intersection = Some(temp_rec);
-                            }
-                        }
+                for idx in 0..shape.stored_prim_num() {
+                    if let Some(temp_rec) = shape.ray_intersect(idx, &ray, scene) {
+                        ray.max_t = temp_rec.t;
+                        intersection = Some(temp_rec);
                     }
                 }
             }
@@ -117,18 +107,9 @@ impl ShapeAccelInterface for Plain {
     fn shadow_ray_intersect(&self, ray: &ShadowRay, scene: &Scene) -> bool {
         if let Some((_min_t, _max_t)) = self.bbox.shadow_ray_intersect(ray) {
             for shape in self.shapes.iter().map(|&key| scene.shape(key)) {
-                match shape {
-                    Shape::Instance(instance) => {
-                        if instance.shadow_ray_intersect_instance(&ray, &scene) {
-                            return true;
-                        }
-                    }
-                    _ => {
-                        for idx in 0..shape.stored_prim_num() {
-                            if shape.shadow_ray_intersect(idx, &ray, scene) {
-                                return true;
-                            }
-                        }
+                for idx in 0..shape.stored_prim_num() {
+                    if shape.shadow_ray_intersect(idx, &ray, scene) {
+                        return true;
                     }
                 }
             }

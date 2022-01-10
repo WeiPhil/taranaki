@@ -1,6 +1,4 @@
-use slotmap::Key;
-
-use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
+use super::{Bsdf, BsdfConfig, BsdfInterface, BsdfKey, DiffuseConfig};
 
 use crate::{
     base::{
@@ -11,9 +9,9 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
-    scene::BsdfKey,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
+use slotmap::Key;
 use std::fmt::Debug;
 
 /// The bumpmap bsdf does no

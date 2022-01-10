@@ -16,11 +16,12 @@ use crate::{
         vector::Vector2f,
         Float,
     },
+    bsdfs::BsdfKey,
     emitters::Emitter,
     gen_enum_config,
     lighthierarchy::EmitterKey,
     mediums::Medium,
-    scene::{BsdfKey, Scene},
+    scene::Scene,
 };
 
 /// Primitive index inside a shape (non-unique)
@@ -213,7 +214,7 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray, scene),
             ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray, scene),
             ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-            ShapeRef::Aggregate(_) => todo!(),
+            ShapeRef::Aggregate(shape) => shape.shadow_ray_intersect(idx, ray, scene),
         }
     }
 
@@ -224,7 +225,7 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Aggregate(_) => todo!(),
+            ShapeRef::Aggregate(shape) => shape.bbox(idx, time_start, time_end),
         }
     }
 
@@ -235,7 +236,7 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.is_emitter(),
             ShapeRef::Cube(shape) => shape.is_emitter(),
             ShapeRef::Instance(shape) => shape.is_emitter(),
-            ShapeRef::Aggregate(_) => todo!(),
+            ShapeRef::Aggregate(shape) => shape.is_emitter(),
         }
     }
 
@@ -246,7 +247,7 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.emitter_key(),
             ShapeRef::Cube(shape) => shape.emitter_key(),
             ShapeRef::Instance(shape) => shape.emitter_key(),
-            ShapeRef::Aggregate(_) => todo!(),
+            ShapeRef::Aggregate(shape) => shape.emitter_key(),
         }
     }
 
@@ -257,7 +258,7 @@ impl ShapeInterface for ShapeRef<'_> {
             ShapeRef::Rectangle(shape) => shape.emitter(scene),
             ShapeRef::Cube(shape) => shape.emitter(scene),
             ShapeRef::Instance(shape) => shape.emitter(scene),
-            ShapeRef::Aggregate(_) => todo!(),
+            ShapeRef::Aggregate(shape) => shape.emitter(scene),
         }
     }
 

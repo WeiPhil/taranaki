@@ -9,7 +9,7 @@ mod directlight {
         base::{filemanager::FileManager, vector::Point2f},
         integrators::{Integrator, SamplingIntegratorInterface},
         samplers::SamplerInterface,
-        sceneparser::SceneParser,
+        sceneparser,
         sensors::SensorInterface,
     };
 
@@ -23,7 +23,7 @@ mod directlight {
 
         let ref_value = 0.0898394;
 
-        let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
+        let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
             let samples_per_pixel = 10000;
@@ -64,7 +64,7 @@ mod directlight {
 
         let ref_value = 0.02292;
 
-        let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
+        let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
             let samples_per_pixel = 10000;
@@ -105,7 +105,7 @@ mod directlight {
 
         let ref_value = 0.0534198;
 
-        let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
+        let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
             let samples_per_pixel = 10000;
@@ -146,7 +146,7 @@ mod directlight {
 
         let ref_value = 0.0205314;
 
-        let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
+        let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
             let samples_per_pixel = 10000;
@@ -187,7 +187,7 @@ mod directlight {
 
         let ref_value = 0.26174;
 
-        let test_scenes = SceneParser::parse_multi_scene_from_file(filename);
+        let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
         for scene in test_scenes {
             let samples_per_pixel = 10000;

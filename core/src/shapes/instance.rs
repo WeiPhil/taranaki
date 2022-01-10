@@ -9,12 +9,12 @@ use crate::{
         transform::{Transform3, Transform3Config},
         Float,
     },
-    bsdfs::BsdfConfig,
+    bsdfs::{BsdfConfig, BsdfKey},
     gen_struct_config,
     lighthierarchy::EmitterKey,
-    scene::{BsdfKey, Scene},
+    scene::Scene,
 };
-use core::panic;
+
 use std::fmt::Debug;
 
 use crate::shapes::{PrimIdx, ShapeInterface};
@@ -59,11 +59,49 @@ impl From<InstanceConfig> for Instance {
 }
 
 impl Instance {
-    pub fn ray_intersect_instance<'a, 'b>(
+    pub fn shape(&self) -> ShapeKey {
+        self.shape
+    }
+
+    pub fn bbox_instance(
+        &self,
+        time_start: Float,
+        time_end: Float,
+        shape_map: &ShapeMap,
+    ) -> Bbox3f {
+        let instance_bbox =
+            unsafe { shape_map.get_unchecked(self.shape) }.bbox(0, time_start, time_end);
+        // To compute the transformed bounding box we need to transform each point of the bbox
+        let mut transformed_bbox =
+            Bbox3f::new_collapsed(self.object_to_world * instance_bbox.corner(0));
+        for i in 1..8 {
+            transformed_bbox.expand_with(&(self.object_to_world * instance_bbox.corner(i)));
+        }
+
+        return transformed_bbox;
+    }
+}
+
+impl ShapeInterface for Instance {
+    fn stored_prim_num(&self) -> usize {
+        1
+    }
+
+    fn effective_prim_num(&self, scene: &Scene) -> usize {
+        match scene.shape(self.shape) {
+            Shape::Instance(instance) => instance.effective_prim_num(scene),
+            Shape::Aggregate(aggregate) => aggregate.effective_prim_num(scene),
+            shape => shape.stored_prim_num(),
+        }
+    }
+
+    fn ray_intersect<'a, 'b>(
         &'a self,
+        idx: PrimIdx,
         ray: &'b Ray,
         scene: &'a Scene,
     ) -> Option<ItsRecord<'a>> {
+        assert_eq!(idx, 0);
         let transformed_ray = self.object_to_world.inverse() * ray;
         let mut hit = scene
             .shape(self.shape)
@@ -89,46 +127,12 @@ impl Instance {
         hit
     }
 
-    pub fn shadow_ray_intersect_instance(&self, ray: &ShadowRay, scene: &Scene) -> bool {
+    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
+        assert_eq!(idx, 0);
         let transformed_ray = self.object_to_world.inverse() * ray;
         scene
             .shape(self.shape)
             .shadow_ray_intersect(0, &transformed_ray, scene)
-    }
-
-    pub fn bbox_instance(
-        &self,
-        time_start: Float,
-        time_end: Float,
-        shape_map: &ShapeMap,
-    ) -> Bbox3f {
-        let aggregate_bbox = shape_map[self.shape].bbox(0, time_start, time_end);
-        // To compute the transformed bounding box we need to transform each point of the bbox
-        let mut transformed_bbox =
-            Bbox3f::new_collapsed(self.object_to_world * aggregate_bbox.corner(0));
-        for i in 1..8 {
-            transformed_bbox.expand_with(&(self.object_to_world * aggregate_bbox.corner(i)));
-        }
-
-        return transformed_bbox;
-    }
-
-    pub fn shape(&self) -> ShapeKey {
-        self.shape
-    }
-}
-
-impl ShapeInterface for Instance {
-    fn stored_prim_num(&self) -> usize {
-        1
-    }
-
-    fn effective_prim_num(&self, scene: &Scene) -> usize {
-        match scene.shape(self.shape) {
-            Shape::Instance(instance) => instance.effective_prim_num(scene),
-            Shape::Aggregate(group) => group.effective_prim_num(scene),
-            shape => shape.stored_prim_num(),
-        }
     }
 
     fn set_bsdf(&mut self, bsdf: BsdfKey) {
@@ -145,14 +149,6 @@ impl ShapeInterface for Instance {
         } else {
             BsdfKey::null()
         }
-    }
-
-    fn ray_intersect(&self, _idx: PrimIdx, _ray: &Ray, _scene: &Scene) -> Option<ItsRecord> {
-        panic!("ray_intersect not available for instances use ray_intersect_instance instead");
-    }
-
-    fn shadow_ray_intersect(&self, _idx: PrimIdx, _ray: &ShadowRay, _scene: &Scene) -> bool {
-        panic!("shadow_ray_intersect not available for instances use shadow_ray_intersect_instance instead");
     }
 
     fn is_emitter(&self) -> bool {

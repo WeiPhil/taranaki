@@ -535,10 +535,7 @@ impl KdTree {
         scene: &'a Scene,
     ) -> bool {
         let shape = scene.shape(self.shapes[shape_idx]);
-        match shape {
-            Shape::Instance(instance) => instance.shadow_ray_intersect_instance(ray, scene),
-            _ => shape.shadow_ray_intersect(prim_idx, ray, scene),
-        }
+        shape.shadow_ray_intersect(prim_idx, ray, scene)
     }
 
     /// Helper function to intersect instances transparently
@@ -550,10 +547,7 @@ impl KdTree {
         scene: &'a Scene,
     ) -> Option<ItsRecord<'a>> {
         let shape = scene.shape(self.shapes[shape_idx]);
-        match shape {
-            Shape::Instance(instance) => instance.ray_intersect_instance(ray, scene),
-            _ => shape.ray_intersect(prim_idx, ray, scene),
-        }
+        shape.ray_intersect(prim_idx, ray, scene)
     }
 }
 

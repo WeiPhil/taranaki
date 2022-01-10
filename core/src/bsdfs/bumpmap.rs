@@ -1,6 +1,4 @@
-use slotmap::Key;
-
-use super::{Bsdf, BsdfConfig, BsdfInterface, DiffuseConfig};
+use super::{Bsdf, BsdfConfig, BsdfInterface, BsdfKey, DiffuseConfig};
 
 use crate::{
     base::{
@@ -14,10 +12,10 @@ use crate::{
     },
     gen_struct_config,
     samplers::Sampler,
-    scene::BsdfKey,
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
     textures::{BitmapTexture, BitmapTextureConfig, TextureInterface},
 };
+use slotmap::Key;
 use std::fmt::Debug;
 
 /// Bump mapping can be applied to bsdfs to increases the details without
