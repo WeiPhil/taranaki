@@ -63,12 +63,12 @@ impl From<RoughConductorConfig> for RoughConductor {
         };
 
         // Set the data format to reflectance data for both kappa and eta if not specified
-        if let TextureConfig::Bitmap(config) = &mut config.eta {
+        if let TextureConfig::BitmapTexture(config) = &mut config.eta {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
         }
-        if let TextureConfig::Bitmap(config) = &mut config.kappa {
+        if let TextureConfig::BitmapTexture(config) = &mut config.kappa {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
@@ -215,12 +215,12 @@ mod gui {
                 debug!("Updating from a configurable with a distinct id!");
             }
             // Set the data format to reflectance data for both kappa and eta if not specified
-            if let TextureConfig::Bitmap(config) = &mut config.eta {
+            if let TextureConfig::BitmapTexture(config) = &mut config.eta {
                 if let DataFormat::Auto = config.format {
                     config.format = DataFormat::ReflectanceRgb;
                 }
             }
-            if let TextureConfig::Bitmap(config) = &mut config.kappa {
+            if let TextureConfig::BitmapTexture(config) = &mut config.kappa {
                 if let DataFormat::Auto = config.format {
                     config.format = DataFormat::ReflectanceRgb;
                 }

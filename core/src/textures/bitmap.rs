@@ -16,8 +16,8 @@ use std::{fmt::Debug, path::PathBuf};
 use crate::base::spectrum::SampledWavelengths;
 
 /// A bitmap texture
-#[derive(Clone)]
-pub struct Bitmap {
+#[derive(Clone, Debug)]
+pub struct BitmapTexture {
     /// The underlying data representing the bitmap texture
     bitmap: BitmapStorage,
     /// An optional transform to apply to the uv coordinates
@@ -28,7 +28,7 @@ pub struct Bitmap {
     rescale: Float,
 }
 
-gen_struct_config!(BitmapConfig for Bitmap, {
+gen_struct_config!(BitmapTextureConfig for BitmapTexture, {
     filename: PathBuf = PathBuf::new(),
     rescale: Float = 1.0,
     #[serde(deserialize_with="from_data_format")]
@@ -38,9 +38,9 @@ gen_struct_config!(BitmapConfig for Bitmap, {
     changed_filename: bool = false,
 });
 
-impl From<BitmapConfig> for Bitmap {
+impl From<BitmapTextureConfig> for BitmapTexture {
     /// Create a new bitmap texture from the given configuration file
-    fn from(config: BitmapConfig) -> Bitmap {
+    fn from(config: BitmapTextureConfig) -> BitmapTexture {
         let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
             Ok(bitmap) => bitmap,
             Err(error) => {
@@ -68,7 +68,7 @@ impl From<BitmapConfig> for Bitmap {
             })
             / (bitmap.data().len() / 3) as Float;
 
-        Bitmap {
+        BitmapTexture {
             bitmap,
             transform: config.transform.into(),
             mean,
@@ -77,7 +77,7 @@ impl From<BitmapConfig> for Bitmap {
     }
 }
 
-impl Bitmap {
+impl BitmapTexture {
     pub fn storage(&self) -> &BitmapStorage {
         &self.bitmap
     }
@@ -87,7 +87,7 @@ impl Bitmap {
     }
 }
 
-impl TextureInterface for Bitmap {
+impl TextureInterface for BitmapTexture {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
@@ -174,17 +174,6 @@ impl TextureInterface for Bitmap {
     }
 }
 
-impl Debug for Bitmap {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("BitmapTexture")
-            .field("storage", &self.bitmap)
-            .field("transform", &self.transform)
-            .field("mean", &self.mean)
-            .field("rescale", &self.rescale)
-            .finish()
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 
@@ -204,8 +193,8 @@ mod gui {
     };
     use std::collections::HashMap;
 
-    impl UpdateWith<BitmapConfig> for Bitmap {
-        fn update_with(&mut self, config: BitmapConfig) {
+    impl UpdateWith<BitmapTextureConfig> for BitmapTexture {
+        fn update_with(&mut self, config: BitmapTextureConfig) {
             if config.changed_filename {
                 let bitmap = match BitmapStorage::load_from_file(&config.filename, config.format) {
                     Ok(bitmap) => bitmap,
@@ -241,7 +230,7 @@ mod gui {
         }
     }
 
-    impl ConfigurableUi for BitmapConfig {
+    impl ConfigurableUi for BitmapTextureConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,

@@ -11,21 +11,15 @@ use crate::{
 
 #[derive(Clone, Debug)]
 pub struct Bvh {
-    _shapes: ShapeMap,
-    _shape_keys: Vec<ShapeKey>,
-    _bbox: Bbox3f,
+    shapes: Vec<ShapeKey>,
+    bbox: Bbox3f,
+
     /// Whether the acceleration data-structure is built and valid
-    _valid: bool,
+    valid: bool,
     /// Configuration id associated with this entity
     /// (Note that the root acceleration data-structure has one assigned even if not generated
     /// through a configuration structure)
     config_id: TnkiConfigId,
-}
-
-impl Default for Bvh {
-    fn default() -> Self {
-        BvhConfig::default().into()
-    }
 }
 
 gen_struct_config!(BvhConfig for Bvh, {
@@ -35,77 +29,102 @@ gen_struct_config!(BvhConfig for Bvh, {
 });
 
 impl From<BvhConfig> for Bvh {
-    /// Create a new BVH from a configuration
+    /// Create a new plain shape group from a configuration
     fn from(config: BvhConfig) -> Bvh {
         let config_id = config.id();
-        let mut shapes = ShapeMap::with_key();
-        let mut shape_keys = Vec::with_capacity(config.shapes.len());
-
-        for shape in config.shapes {
-            shape_keys.push(shapes.insert(shape.into()));
-        }
-
-        let mut bbox = Bbox3f::empty();
-        // Create adequate shape offsets for the registered shapes
-        for (_, shape) in &shapes {
-            for i in 0..shape.stored_prim_num() {
-                bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
-            }
-        }
 
         Bvh {
-            _shapes: shapes,
-            _shape_keys: shape_keys,
-            _bbox: bbox,
-            _valid: false,
+            shapes: Vec::new(),
+            bbox: Bbox3f::empty(),
+            valid: false,
             config_id,
         }
     }
 }
 
 impl ShapeAccelInterface for Bvh {
-    fn shapes(&self) -> &Vec<ShapeKey> {
-        todo!()
-    }
-    fn set_shapes(&mut self, _shapes: Vec<ShapeKey>) {
-        todo!()
+    fn set_shapes(&mut self, shapes: Vec<ShapeKey>) {
+        self.shapes = shapes;
+        self.valid = false;
     }
 
-    fn remove_shape(&mut self, _shape: ShapeKey) {
-        // self.shapes.retain(|&key| key != shape);
+    fn remove_shape(&mut self, shape: ShapeKey) {
+        self.shapes.retain(|&key| key != shape);
+        self.valid = false;
     }
 
     fn remove_shapes(&mut self) -> Vec<ShapeKey> {
-        // self.shapes.drain(..).collect()
-        todo!()
+        self.shapes.drain(..).collect()
     }
 
-    fn add_shape(&mut self, _shape: ShapeKey) {
-        // self.shapes.push(shape);
+    fn add_shape(&mut self, shape: ShapeKey) {
+        self.shapes.push(shape);
+        self.valid = false;
+    }
+
+    fn shapes(&self) -> &Vec<ShapeKey> {
+        &self.shapes
     }
 
     fn bbox(&self) -> &Bbox3f {
-        todo!()
+        &self.bbox
     }
 
-    fn build(&mut self, _shape_map: &ShapeMap) {
-        todo!()
+    fn build(&mut self, shape_map: &ShapeMap) {
+        for &shape_key in &self.shapes {
+            let shape = &shape_map[shape_key];
+            if let Shape::Instance(instance) = shape {
+                self.bbox
+                    .expand_mut(&instance.bbox_instance(0.0, 0.0, shape_map))
+            } else {
+                for i in 0..shape.stored_prim_num() {
+                    self.bbox.expand_mut(&shape.bbox(i, 0.0, 0.0));
+                }
+            }
+        }
+        self.valid = true;
     }
 
-    fn ray_intersect<'a, 'b>(&'a self, _ray: &'b Ray, _scene: &'a Scene) -> Option<ItsRecord<'a>> {
-        todo!()
+    /// Bruteforce ray intersection over the stored shapes
+    fn ray_intersect<'a, 'b>(&'a self, ray: &'b Ray, scene: &'a Scene) -> Option<ItsRecord<'a>> {
+        if let Some((_min_t, _max_t)) = self.bbox.ray_intersect(ray) {
+            let mut intersection = None;
+            let mut ray = ray.clone();
+            for shape in self.shapes.iter().map(|&key| scene.shape(key)) {
+                for idx in 0..shape.stored_prim_num() {
+                    if let Some(temp_rec) = shape.ray_intersect(idx, &ray, scene) {
+                        ray.max_t = temp_rec.t;
+                        intersection = Some(temp_rec);
+                    }
+                }
+            }
+            intersection
+        } else {
+            None
+        }
     }
 
-    fn shadow_ray_intersect<'a, 'b>(&'a self, _ray: &'b ShadowRay, _scene: &'a Scene) -> bool {
-        todo!()
+    fn shadow_ray_intersect(&self, ray: &ShadowRay, scene: &Scene) -> bool {
+        if let Some((_min_t, _max_t)) = self.bbox.shadow_ray_intersect(ray) {
+            for shape in self.shapes.iter().map(|&key| scene.shape(key)) {
+                for idx in 0..shape.stored_prim_num() {
+                    if shape.shadow_ray_intersect(idx, &ray, scene) {
+                        return true;
+                    }
+                }
+            }
+            false
+        } else {
+            false
+        }
     }
 
     fn valid(&self) -> bool {
-        self._valid
+        self.valid
     }
 
     fn invalidate(&mut self) {
-        self._valid = false;
+        self.valid = false;
     }
 
     fn config_id(&self) -> TnkiConfigId {
@@ -115,8 +134,24 @@ impl ShapeAccelInterface for Bvh {
 
 #[cfg(feature = "gui")]
 mod gui {
+    use std::collections::HashMap;
+
     use super::*;
-    use crate::base::configparsing::ui::UpdateWith;
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
 
     impl UpdateWith<BvhConfig> for Bvh {}
+
+    impl ConfigurableUi for BvhConfig {
+        fn configurable_ui(
+            &mut self,
+            _ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            false
+        }
+    }
 }

@@ -17,33 +17,29 @@ use crate::{
     scene::Scene,
     shapes::Shape,
 };
-pub use area::{Area as AreaEmitter, AreaConfig as AreaEmitterConfig};
-pub use collimated::{
-    Collimated as CollimatedEmitter, CollimatedConfig as CollimatedEmitterConfig,
-};
-pub use constant::{Constant as ConstantEmitter, ConstantConfig as ConstantEmitterConfig};
-pub use environment::{
-    Environment as EnvironmentEmitter, EnvironmentConfig as EnvironmentEmitterConfig,
-};
-pub use point::{Point as PointEmitter, PointConfig as PointEmitterConfig};
+pub use area::{AreaEmitter, AreaEmitterConfig};
+pub use collimated::{CollimatedEmitter, CollimatedEmitterConfig};
+pub use constant::{ConstantEmitter, ConstantEmitterConfig};
+pub use environment::{EnvironmentEmitter, EnvironmentEmitterConfig};
+pub use point::{PointEmitter, PointEmitterConfig};
 
 /// A generic Emitter enum to store concrete types that implement the EmitterInterface trait
 #[enum_dispatch(EmitterInterface, ConfigureWithScene)]
 #[derive(Debug, Clone)]
 pub enum Emitter {
-    Constant(ConstantEmitter),
-    Point(PointEmitter),
-    Area(AreaEmitter),
-    Environment(EnvironmentEmitter),
-    Collimated(CollimatedEmitter),
+    ConstantEmitter,
+    PointEmitter,
+    AreaEmitter,
+    EnvironmentEmitter,
+    CollimatedEmitter,
 }
 
 gen_enum_config!(EmitterConfig for Emitter, {
-    Constant as "constant" : ConstantEmitterConfig,
-    Point as "point" : PointEmitterConfig,
-    Area as "area" : AreaEmitterConfig,
-    Environment as "environment" : EnvironmentEmitterConfig,
-    Collimated as "collimated" : CollimatedEmitterConfig,
+    ConstantEmitter as "constant" : ConstantEmitterConfig,
+    PointEmitter as "point" : PointEmitterConfig,
+    AreaEmitter as "area" : AreaEmitterConfig,
+    EnvironmentEmitter as "environment" : EnvironmentEmitterConfig,
+    CollimatedEmitter as "collimated" : CollimatedEmitterConfig,
 });
 
 #[enum_dispatch]
@@ -117,7 +113,9 @@ pub trait EmitterInterface {
 mod gui {
 
     use super::*;
-    use crate::{base::configparsing::ui::ConfigurableUi, scene::SceneEdit};
+    use crate::{
+        base::configparsing::ui::ConfigurableUi, enum_config_configurable_uis, scene::SceneEdit,
+    };
     use std::collections::HashMap;
 
     impl ConfigurableUi for EmitterConfig {
@@ -127,13 +125,24 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            match self {
-                EmitterConfig::Area(config) => config.configurable_ui(ui, ctx, scene_edits),
-                EmitterConfig::Collimated(config) => config.configurable_ui(ui, ctx, scene_edits),
-                EmitterConfig::Constant(config) => config.configurable_ui(ui, ctx, scene_edits),
-                EmitterConfig::Environment(config) => config.configurable_ui(ui, ctx, scene_edits),
-                EmitterConfig::Point(config) => config.configurable_ui(ui, ctx, scene_edits),
-            };
+            let mut _update_parent = false;
+
+            enum_config_configurable_uis!(
+                self,
+                ui,
+                ctx,
+                scene_edits,
+                _update_parent,
+                EmitterConfig,
+                EmitterType,
+                [
+                    AreaEmitter,
+                    CollimatedEmitter,
+                    ConstantEmitter,
+                    EnvironmentEmitter,
+                    PointEmitter
+                ]
+            );
 
             false
         }

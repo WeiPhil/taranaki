@@ -45,13 +45,13 @@ gen_struct_config!(HomogeneousConfig for Homogeneous, {
 impl From<HomogeneousConfig> for Homogeneous {
     /// Constructs a homogeneous medium from a given configuration
     fn from(mut config: HomogeneousConfig) -> Self {
-        if let TextureConfig::Bitmap(config) = &mut config.mu_a {
+        if let TextureConfig::BitmapTexture(config) = &mut config.mu_a {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
         }
 
-        if let TextureConfig::Bitmap(config) = &mut config.mu_s {
+        if let TextureConfig::BitmapTexture(config) = &mut config.mu_s {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }

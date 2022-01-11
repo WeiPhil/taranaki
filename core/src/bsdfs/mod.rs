@@ -39,23 +39,23 @@ pub type BsdfMap = HopSlotMap<BsdfKey, Bsdf>;
 #[enum_dispatch(BsdfInterface)]
 #[derive(Debug, Clone)]
 pub enum Bsdf {
-    Dielectric(Dielectric),
-    RoughDielectric(RoughDielectric),
-    Diffuse(Diffuse),
-    RoughPlastic(RoughPlastic),
-    Conductor(Conductor),
-    RoughConductor(RoughConductor),
-    Null(Null),
-    BumpMap(BumpMap),
-    NormalMap(NormalMap),
-    DoubleSided(DoubleSided),
-    Sellmeier(Sellmeier),
-    IridescentConductor(IridescentConductor),
-    RoughIridescentConductor(RoughIridescentConductor),
-    IridescentDielectric(IridescentDielectric),
-    RoughIridescentDielectric(RoughIridescentDielectric),
-    MultiIridescentDielectric(MultiIridescentDielectric),
-    RoughMultiIridescentDielectric(RoughMultiIridescentDielectric),
+    Dielectric,
+    RoughDielectric,
+    Diffuse,
+    RoughPlastic,
+    Conductor,
+    RoughConductor,
+    Null,
+    BumpMap,
+    NormalMap,
+    DoubleSided,
+    Sellmeier,
+    IridescentConductor,
+    RoughIridescentConductor,
+    IridescentDielectric,
+    RoughIridescentDielectric,
+    MultiIridescentDielectric,
+    RoughMultiIridescentDielectric,
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -131,32 +131,13 @@ pub trait BsdfInterface {
 #[cfg(feature = "gui")]
 mod gui {
 
-    #[derive(PartialEq, Clone)]
-    enum BsdfType {
-        Dielectric,
-        RoughDielectric,
-        Diffuse,
-        RoughPlastic,
-        Conductor,
-        RoughConductor,
-        Null,
-        BumpMap,
-        NormalMap,
-        DoubleSided,
-        Sellmeier,
-        IridescentConductor,
-        RoughIridescentConductor,
-        IridescentDielectric,
-        RoughIridescentDielectric,
-        MultiIridescentDielectric,
-        RoughMultiIridescentDielectric,
-    }
-
     use super::*;
 
     use crate::{
         base::configparsing::{ui::ConfigurableUi, Configurable},
+        enum_config_collapsing_header_configurable_uis,
         scene::{Scene, SceneEdit},
+        selectable_enum_config_types,
     };
 
     use std::collections::HashMap;
@@ -168,69 +149,78 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            let mut new_config_tuple = None;
+            let mut new_bsdf_config = None;
 
             let mut bsdf_updated = false;
 
             ui.vertical_centered_justified(|ui| {
-
-                macro_rules! bsdf_configurable_ui {
-                    ($(($bsdfvariant:ident,$bsdfvariantconfig:ident,$bsdfname:expr)),+) => {
-                        match self {
-                            $(BsdfConfig::$bsdfvariant(config) => {
-                                egui::CollapsingHeader::new($bsdfname)
-                                    .default_open(true)
-                                    .id_source(config.id())
-                                    .show(ui, |ui| {
-                                        if config.configurable_ui(ui, ctx, scene_edits) {
-                                            bsdf_updated = true;
-                                        }
-                                    });
-                            }),+
-                        }
-
-                        let mut bsdf_replace = None;
-
-                        egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
-                            .selected_text("Replace BSDF")
-                            .width(130.0)
-                            .show_ui(ui, |ui| {
-                                $(ui.selectable_value(&mut bsdf_replace, Some(BsdfType::$bsdfvariant), $bsdfname);)+
-                            });
-
-                        if let Some(bsdf_type) = bsdf_replace {
-                            let new_default_bsdf : BsdfConfig = match bsdf_type {
-                                $(BsdfType::$bsdfvariant => $bsdfvariantconfig::default().into()),+
-                            };
-                            new_config_tuple = Some(new_default_bsdf);
-                        }
-                    }
-                }
-
-                // This macro call handles any BSDF change in the gui
-                // Make sure your BSDF is added to this list
-                bsdf_configurable_ui!(
-                    (Dielectric, DielectricConfig, "Dielectric"),
-                    (RoughDielectric, RoughDielectricConfig, "Rough Dielectric"),
-                    (Diffuse, DiffuseConfig, "Diffuse"),
-                    (RoughPlastic, RoughPlasticConfig, "Rough Plastic"),
-                    (Conductor, ConductorConfig , "Conductor"),
-                    (RoughConductor, RoughConductorConfig, "Rough Conductor"),
-                    (Null, NullConfig, "Null"),
-                    (BumpMap, BumpMapConfig, "Bump Mapped"),
-                    (NormalMap, NormalMapConfig, "Normal Mapped"),
-                    (DoubleSided, DoubleSidedConfig, "Double Sided"),
-                    (Sellmeier, SellmeierConfig, "Sellmeier"),
-                    (IridescentConductor, IridescentConductorConfig, "Iridescent Conductor"),
-                    (RoughIridescentConductor, RoughIridescentConductorConfig, "Rough Iridescent Conductor"),
-                    (IridescentDielectric, IridescentDielectricConfig, "Iridescent Dielectric"),
-                    (RoughIridescentDielectric, RoughIridescentDielectricConfig, "Rough Iridescent Dielectric"),
-                    (MultiIridescentDielectric, MultiIridescentDielectricConfig, "Multi Iridescent Dielectric"),
-                    (RoughMultiIridescentDielectric, RoughMultiIridescentDielectricConfig, "Rough Multi Iridescent Dielectric")
+                enum_config_collapsing_header_configurable_uis!(
+                    self,
+                    ui,
+                    ctx,
+                    scene_edits,
+                    bsdf_updated,
+                    BsdfConfig,
+                    BsdfType,
+                    [
+                        Dielectric,
+                        RoughDielectric,
+                        Diffuse,
+                        RoughPlastic,
+                        Conductor,
+                        RoughConductor,
+                        Null,
+                        BumpMap,
+                        NormalMap,
+                        DoubleSided,
+                        Sellmeier,
+                        IridescentConductor,
+                        RoughIridescentConductor,
+                        IridescentDielectric,
+                        RoughIridescentDielectric,
+                        MultiIridescentDielectric,
+                        RoughMultiIridescentDielectric
+                    ]
                 );
+
+                let mut bsdf_replace = None;
+
+                egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
+                    .selected_text("Replace BSDF")
+                    .width(130.0)
+                    .show_ui(ui, |ui| {
+                        selectable_enum_config_types!(
+                            ui,
+                            bsdf_replace,
+                            BsdfType,
+                            [
+                                Dielectric,
+                                RoughDielectric,
+                                Diffuse,
+                                RoughPlastic,
+                                Conductor,
+                                RoughConductor,
+                                Null,
+                                BumpMap,
+                                NormalMap,
+                                DoubleSided,
+                                Sellmeier,
+                                IridescentConductor,
+                                RoughIridescentConductor,
+                                IridescentDielectric,
+                                RoughIridescentDielectric,
+                                MultiIridescentDielectric,
+                                RoughMultiIridescentDielectric
+                            ]
+                        );
+                    });
+
+                if let Some(bsdf_type) = bsdf_replace {
+                    new_bsdf_config = Some(bsdf_type.into_default_config());
+                }
             });
 
-            if let Some(new_config) = new_config_tuple {
+            if let Some(new_config) = new_bsdf_config {
                 let new_config_clone = new_config.clone();
                 let prev_config_id = self.id();
                 *self = new_config;

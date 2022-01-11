@@ -118,8 +118,8 @@ impl LightHierarchy {
     pub fn build(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
             match env_emitter {
-                Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
-                Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
+                Emitter::EnvironmentEmitter(env) => env.configure(&scene_bbox, scene_center),
+                Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
                 _ => (),
             }
         }

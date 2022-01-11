@@ -77,7 +77,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.radius)
-                                .clamp_range(0.0..=Float::MAX)
+                                .clamp_range(0.0..=10.0)
                                 .speed(0.5),
                         ),
                         &mut update_parent,

@@ -31,12 +31,12 @@ pub type PrimIdx = usize;
 #[enum_dispatch(ShapeInterface)]
 #[derive(Debug, Clone)]
 pub enum Shape {
-    TriangleMesh(TriangleMesh),
-    Sphere(Sphere),
-    Rectangle(Rectangle),
-    Cube(Cube),
-    Instance(Instance),
-    Aggregate(Aggregate),
+    TriangleMesh,
+    Sphere,
+    Rectangle,
+    Cube,
+    Instance,
+    Aggregate,
 }
 
 gen_enum_config!(ShapeConfig for Shape, {

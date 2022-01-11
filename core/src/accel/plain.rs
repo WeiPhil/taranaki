@@ -134,8 +134,24 @@ impl ShapeAccelInterface for Plain {
 
 #[cfg(feature = "gui")]
 mod gui {
+    use std::collections::HashMap;
+
     use super::*;
-    use crate::base::configparsing::ui::UpdateWith;
+    use crate::{
+        base::configparsing::ui::{ConfigurableUi, UpdateWith},
+        scene::SceneEdit,
+    };
 
     impl UpdateWith<PlainConfig> for Plain {}
+
+    impl ConfigurableUi for PlainConfig {
+        fn configurable_ui(
+            &mut self,
+            _ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            false
+        }
+    }
 }

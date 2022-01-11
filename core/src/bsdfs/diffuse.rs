@@ -34,7 +34,7 @@ impl From<DiffuseConfig> for Diffuse {
     /// Create a new diffuse BSDF with the given albedo
     fn from(mut config: DiffuseConfig) -> Diffuse {
         let config_id = config.id();
-        if let TextureConfig::Bitmap(config) = &mut config.albedo {
+        if let TextureConfig::BitmapTexture(config) = &mut config.albedo {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
@@ -121,7 +121,7 @@ mod gui {
                 debug!("Updating from a configurable with a distinct id!");
             }
 
-            if let TextureConfig::Bitmap(config) = &mut config.albedo {
+            if let TextureConfig::BitmapTexture(config) = &mut config.albedo {
                 if let DataFormat::Auto = config.format {
                     config.format = DataFormat::ReflectanceRgb;
                 }

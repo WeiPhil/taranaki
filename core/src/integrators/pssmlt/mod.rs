@@ -45,7 +45,7 @@ gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
     parallel_chains : usize = 1000,
     large_step_probability : Float = 0.3,
     sigma : Float = 0.01,
-    nested_integrator: SamplingIntegratorConfig = SamplingIntegratorConfig::Path(PathIntegratorConfig::default()),
+    nested_integrator: SamplingIntegratorConfig = SamplingIntegratorConfig::PathIntegrator(PathIntegratorConfig::default()),
 });
 
 impl From<PssmltIntegratorConfig> for PssmltIntegrator {
@@ -109,7 +109,7 @@ impl PssmltIntegrator {
 
 macro_rules! as_pssmlt_sampler_call {
     ($sampler:expr,$function:ident($($opt:expr),*)) => {
-        if let Sampler::Pssmlt(pssmlt_sampler) = &mut $sampler {
+        if let Sampler::PssmltSampler(pssmlt_sampler) = &mut $sampler {
             pssmlt_sampler.$function($($opt),*);
         } else {
             unreachable!()
@@ -135,7 +135,7 @@ impl IntegratorInterface for PssmltIntegrator {
             (0..self.luminance_samples)
                 .into_par_iter()
                 .map(|seed| {
-                    let mut sampler = Sampler::Pssmlt(
+                    let mut sampler = Sampler::PssmltSampler(
                         PssmltSamplerConfig::new(
                             base_seed + seed as u64,
                             self.sigma,
@@ -197,7 +197,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                 let seed = luminance_dist.sample(rng.gen::<Float>());
 
-                let mut sampler = Sampler::Pssmlt(
+                let mut sampler = Sampler::PssmltSampler(
                     PssmltSamplerConfig::new(
                         base_seed + seed as u64,
                         self.sigma,

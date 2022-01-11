@@ -27,7 +27,7 @@ use warp::HierarchicalWarp;
  *  incoming direction.
 */
 #[derive(Debug, Clone)]
-pub struct Environment {
+pub struct EnvironmentEmitter {
     /// A texture representing the environment map
     env_map: BitmapTexture,
     scene_center: Option<Point3f>,
@@ -38,7 +38,7 @@ pub struct Environment {
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(EnvironmentConfig for Environment, {
+gen_struct_config!(EnvironmentEmitterConfig for EnvironmentEmitter, {
     rescale : Float = 1.0,
     filename: PathBuf = PathBuf::new(),
     #[serde(deserialize_with="from_data_format")]
@@ -49,9 +49,9 @@ gen_struct_config!(EnvironmentConfig for Environment, {
     changed_filename : bool = false,
 });
 
-impl From<EnvironmentConfig> for Environment {
+impl From<EnvironmentEmitterConfig> for EnvironmentEmitter {
     /// Create a new area emitter with the given intensity and associated mesh
-    fn from(config: EnvironmentConfig) -> Environment {
+    fn from(config: EnvironmentEmitterConfig) -> EnvironmentEmitter {
         let config_id = config.id();
         let env_map = BitmapTexture::from(BitmapTextureConfig::new(
             config.filename,
@@ -88,7 +88,7 @@ impl From<EnvironmentConfig> for Environment {
         let env_to_world: Transform3 = config.to_world.into();
         let world_to_env: Transform3 = env_to_world.inverse();
 
-        Environment {
+        EnvironmentEmitter {
             env_map,
             scene_center: None,
             scene_radius: None,
@@ -100,7 +100,7 @@ impl From<EnvironmentConfig> for Environment {
     }
 }
 
-impl Environment {
+impl EnvironmentEmitter {
     /// Configures an environment emitter for the given scene bbox and center
     pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
@@ -108,7 +108,7 @@ impl Environment {
     }
 }
 
-impl EmitterInterface for Environment {
+impl EmitterInterface for EnvironmentEmitter {
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         let dir = self.world_to_env * ray.dir;
         // Compute theta and phi in spherical coordinates from
@@ -249,9 +249,9 @@ mod gui {
         scene::SceneEdit,
     };
 
-    impl UpdateWith<EnvironmentConfig> for Environment {
+    impl UpdateWith<EnvironmentEmitterConfig> for EnvironmentEmitter {
         /// Updates a loaded environment map with a new config (and avoiding any bitmap reloading)
-        fn update_with(&mut self, config: EnvironmentConfig) {
+        fn update_with(&mut self, config: EnvironmentEmitterConfig) {
             if config.id() != self.config_id() {
                 debug!("Updating from a configurable with distinct id!");
             }
@@ -265,7 +265,7 @@ mod gui {
         }
     }
 
-    impl ConfigurableUi for EnvironmentConfig {
+    impl ConfigurableUi for EnvironmentEmitterConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -273,7 +273,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Environment",))
+            egui::CollapsingHeader::new(format!("Environment Emitter",))
                 .id_source(self.id())
                 .default_open(true)
                 .show(ui, |ui| {

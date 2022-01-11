@@ -23,15 +23,15 @@ use crate::{
 
 use slotmap::Key;
 
-#[derive(Clone)]
-pub struct Collimated {
+#[derive(Clone, Debug)]
+pub struct CollimatedEmitter {
     radiance: Texture,
     exponent: Float,
     shape: ShapeKey,
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(CollimatedConfig for Collimated, {
+gen_struct_config!(CollimatedEmitterConfig for CollimatedEmitter, {
     exponent: Float = 2.0,
     #[serde(skip)]
     shape: ShapeKey = ShapeKey::null(),
@@ -39,17 +39,17 @@ gen_struct_config!(CollimatedConfig for Collimated, {
     radiance: TextureConfig =  ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
-impl From<CollimatedConfig> for Collimated {
+impl From<CollimatedEmitterConfig> for CollimatedEmitter {
     /// Create a new area emitter with the given intensity and associated mesh
-    fn from(mut config: CollimatedConfig) -> Collimated {
+    fn from(mut config: CollimatedEmitterConfig) -> CollimatedEmitter {
         let config_id = config.id();
-        if let TextureConfig::Bitmap(config) = &mut config.radiance {
+        if let TextureConfig::BitmapTexture(config) = &mut config.radiance {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::IlluminantRgb;
             }
         }
 
-        Collimated {
+        CollimatedEmitter {
             radiance: config.radiance.into(),
             shape: config.shape,
             exponent: config.exponent,
@@ -58,7 +58,7 @@ impl From<CollimatedConfig> for Collimated {
     }
 }
 
-impl EmitterInterface for Collimated {
+impl EmitterInterface for CollimatedEmitter {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         // #[cfg(feature = "rgb")]
@@ -93,7 +93,7 @@ impl EmitterInterface for Collimated {
 
     /**
      *  When sampling an area light we sample a position on the shape and
-     *  converts from Collimated Measure to Solid Angle measure when neeeded.
+     *  converts from CollimatedEmitter Measure to Solid Angle measure when neeeded.
      */
     fn sample_direct(
         &self,
@@ -165,17 +165,6 @@ impl EmitterInterface for Collimated {
     }
 }
 
-impl Debug for Collimated {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "CollimatedEmitter [ radiance = {:?}  
-            shape = {:?}]",
-            self.radiance, &self.shape
-        )
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 
@@ -187,9 +176,9 @@ mod gui {
         scene::SceneEdit,
     };
 
-    impl UpdateWith<CollimatedConfig> for Collimated {}
+    impl UpdateWith<CollimatedEmitterConfig> for CollimatedEmitter {}
 
-    impl ConfigurableUi for CollimatedConfig {
+    impl ConfigurableUi for CollimatedEmitterConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -197,7 +186,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Collimated",))
+            egui::CollapsingHeader::new(format!("Collimated Emitter",))
                 .id_source(self.id)
                 .show(ui, |ui| {
                     egui::CollapsingHeader::new("radiance")

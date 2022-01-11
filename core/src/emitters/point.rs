@@ -18,24 +18,24 @@ use crate::{
 };
 
 #[derive(Clone, Debug)]
-pub struct Point {
+pub struct PointEmitter {
     /// The intensity of the point light or equivalently its power / 4Pi
     intensity: ConstantSpectrum,
     position: Point3f,
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(PointConfig for Point, {
+gen_struct_config!(PointEmitterConfig for PointEmitter, {
     position: Point3f = Point3f::new(0.0,0.0,0.0),
     #[serde(deserialize_with="spectrum_config_or_illuminant_rgb")]
     intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
-impl From<PointConfig> for Point {
+impl From<PointEmitterConfig> for PointEmitter {
     /// Create a new point light
-    fn from(config: PointConfig) -> Point {
+    fn from(config: PointEmitterConfig) -> PointEmitter {
         let config_id = config.id();
-        Point {
+        PointEmitter {
             intensity: config.intensity.into(),
             position: config.position,
             config_id,
@@ -43,7 +43,7 @@ impl From<PointConfig> for Point {
     }
 }
 
-impl EmitterInterface for Point {
+impl EmitterInterface for PointEmitter {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]
@@ -132,9 +132,9 @@ mod gui {
         scene::SceneEdit,
     };
 
-    impl UpdateWith<PointConfig> for Point {}
+    impl UpdateWith<PointEmitterConfig> for PointEmitter {}
 
-    impl ConfigurableUi for PointConfig {
+    impl ConfigurableUi for PointEmitterConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -142,7 +142,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Point",))
+            egui::CollapsingHeader::new(format!("Point Light Emitter",))
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {

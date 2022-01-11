@@ -20,13 +20,13 @@ use crate::base::spectrum::SampledWavelengths;
 /// A checkerboard texture given two colors, the uv_scale defines the frequency of the pattern
 /// TODO: Store spectrum representation!
 #[derive(Clone, Debug)]
-pub struct Checkerboard {
+pub struct CheckerboardTexture {
     color0: ConstantSpectrum,
     color1: ConstantSpectrum,
     transform: Transform2,
 }
 
-gen_struct_config!(CheckerboardConfig for Checkerboard, {
+gen_struct_config!(CheckerboardTextureConfig for CheckerboardTexture, {
     #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
     color0 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.3),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
     #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
@@ -34,10 +34,10 @@ gen_struct_config!(CheckerboardConfig for Checkerboard, {
     transform: Transform2Config = Transform2Config::default()
 });
 
-impl From<CheckerboardConfig> for Checkerboard {
+impl From<CheckerboardTextureConfig> for CheckerboardTexture {
     /// Create a new checkerboard texture from the given configuration
-    fn from(config: CheckerboardConfig) -> Checkerboard {
-        Checkerboard {
+    fn from(config: CheckerboardTextureConfig) -> CheckerboardTexture {
+        CheckerboardTexture {
             color0: config.color0.into(),
             color1: config.color1.into(),
             transform: config.transform.into(),
@@ -45,7 +45,7 @@ impl From<CheckerboardConfig> for Checkerboard {
     }
 }
 
-impl TextureInterface for Checkerboard {
+impl TextureInterface for CheckerboardTexture {
     fn eval(&self, its: &ItsRecord) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
@@ -104,9 +104,9 @@ mod gui {
     };
     use std::collections::HashMap;
 
-    impl UpdateWith<CheckerboardConfig> for Checkerboard {}
+    impl UpdateWith<CheckerboardTextureConfig> for CheckerboardTexture {}
 
-    impl ConfigurableUi for CheckerboardConfig {
+    impl ConfigurableUi for CheckerboardTextureConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,

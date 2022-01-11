@@ -20,7 +20,8 @@ pub trait ConfigurableUi {
 /// A trait that can be implemented to provide a better
 pub trait UpdateWith<T: Into<Self> + Configurable>
 where
-    Self: Sized, {
+    Self: Sized,
+{
     fn update_with(&mut self, config: T) {
         *self = config.into()
     }
@@ -92,4 +93,46 @@ pub fn update_on_drag_or_lost_focus(response: egui::Response, should_update: &mu
     if (response.dragged() && response.changed()) || response.lost_focus() {
         *should_update = true;
     }
+}
+
+#[macro_export]
+macro_rules! selectable_enum_config_types {
+    ($ui:ident,$replace_opt:ident,$enumtype:ident,[$($variant:ident),+ $(,)?]) => {
+        $($ui.selectable_value(&mut $replace_opt, Some($enumtype::$variant), $enumtype::$variant.to_string());)+
+    };
+}
+
+#[macro_export]
+macro_rules! enum_config_configurable_uis {
+    ($self:ident,$ui:ident,$ctx:ident,$scene_edits:ident, $update_var:ident, $enumconfig:ident, $enumtype:ident,[$($variant:ident),+ $(,)?]) => {
+        #[allow(unreachable_patterns)]
+        match $self {
+            $($enumconfig::$variant(config) => {
+                if config.configurable_ui($ui, $ctx, $scene_edits) {
+                    $update_var = true;
+                }
+            }),+
+            _ => ()
+        }
+    };
+}
+
+#[macro_export]
+macro_rules! enum_config_collapsing_header_configurable_uis {
+    ($self:ident,$ui:ident, $ctx:ident, $scene_edits:ident, $update_var:ident, $enumconfig:ident, $enumtype:ident,[$($variant:ident),+ $(,)?]) => {
+        #[allow(unreachable_patterns)]
+        match $self {
+            $($enumconfig::$variant(config) => {
+                egui::CollapsingHeader::new($enumtype::$variant.to_string())
+                    .default_open(true)
+                    .id_source(config.id())
+                    .show($ui, |ui| {
+                        if config.configurable_ui(ui, $ctx, $scene_edits) {
+                            $update_var = true;
+                        }
+                    });
+            }),+
+            _ => ()
+        }
+    };
 }

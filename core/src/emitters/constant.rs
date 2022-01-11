@@ -19,24 +19,24 @@ use crate::{
 use std::fmt::Debug;
 
 /// A constant emitter
-#[derive(Clone)]
-pub struct Constant {
+#[derive(Clone, Debug)]
+pub struct ConstantEmitter {
     intensity: ConstantSpectrum,
     scene_center: Option<Point3f>,
     scene_radius: Option<Float>,
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(ConstantConfig for Constant, {
+gen_struct_config!(ConstantEmitterConfig for ConstantEmitter, {
     #[serde(deserialize_with="spectrum_config_or_illuminant_rgb")]
     intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into()
 });
 
-impl From<ConstantConfig> for Constant {
+impl From<ConstantEmitterConfig> for ConstantEmitter {
     /// Create a new constant emitter with the given color
-    fn from(config: ConstantConfig) -> Constant {
+    fn from(config: ConstantEmitterConfig) -> ConstantEmitter {
         let config_id = config.id();
-        Constant {
+        ConstantEmitter {
             intensity: config.intensity.into(),
             scene_center: None,
             scene_radius: None,
@@ -45,7 +45,7 @@ impl From<ConstantConfig> for Constant {
     }
 }
 
-impl Constant {
+impl ConstantEmitter {
     /// Configures a constant emitter for the given scene bbox and center
     pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
@@ -53,7 +53,7 @@ impl Constant {
     }
 }
 
-impl EmitterInterface for Constant {
+impl EmitterInterface for ConstantEmitter {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]
@@ -135,12 +135,6 @@ impl EmitterInterface for Constant {
     }
 }
 
-impl Debug for Constant {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(fmt, "ConstantEmitter [ radiance = {:?} ]", self.intensity)
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 
@@ -152,9 +146,9 @@ mod gui {
         scene::SceneEdit,
     };
 
-    impl UpdateWith<ConstantConfig> for Constant {}
+    impl UpdateWith<ConstantEmitterConfig> for ConstantEmitter {}
 
-    impl ConfigurableUi for ConstantConfig {
+    impl ConfigurableUi for ConstantEmitterConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,

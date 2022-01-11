@@ -8,20 +8,28 @@ use crate::{
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     scene::Scene,
+    textures::{ConstantSpectrum, ConstantSpectrumConfig, TextureInterface},
 };
 
+/// A simple ambiant occlusion integrator with a configurable albedo.
 #[derive(Debug, Clone)]
-pub struct AmbientOcclusionIntegrator;
+pub struct AoIntegrator {
+    albedo: ConstantSpectrum,
+}
 
-gen_struct_config!(AmbientOcclusionIntegratorConfig for AmbientOcclusionIntegrator);
+gen_struct_config!(AoIntegratorConfig for AoIntegrator,{
+    albedo : ConstantSpectrumConfig = ConstantSpectrumConfig::default()
+});
 
-impl From<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {
-    fn from(_config: AmbientOcclusionIntegratorConfig) -> AmbientOcclusionIntegrator {
-        AmbientOcclusionIntegrator
+impl From<AoIntegratorConfig> for AoIntegrator {
+    fn from(config: AoIntegratorConfig) -> AoIntegrator {
+        AoIntegrator {
+            albedo: config.albedo.into(),
+        }
     }
 }
 
-impl SamplingIntegratorInterface for AmbientOcclusionIntegrator {
+impl SamplingIntegratorInterface for AoIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
         if let Some(its) = scene.ray_intersect(ray) {
             let shadow_ray = ShadowRay::new(
@@ -31,7 +39,7 @@ impl SamplingIntegratorInterface for AmbientOcclusionIntegrator {
                 INF,
             );
             if !scene.shadow_ray_intersect(&shadow_ray) {
-                return Spectrum::from(1.0);
+                return self.albedo.eval(&its);
             }
         }
         Spectrum::zero()
@@ -51,17 +59,23 @@ mod gui {
         scene::SceneEdit,
     };
 
-    impl UpdateWith<AmbientOcclusionIntegratorConfig> for AmbientOcclusionIntegrator {}
+    impl UpdateWith<AoIntegratorConfig> for AoIntegrator {}
 
-    impl ConfigurableUi for AmbientOcclusionIntegratorConfig {
+    impl ConfigurableUi for AoIntegratorConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            ui.label("No parameters");
-            false
+            let mut update_parent = false;
+
+            ui.vertical_centered_justified(|ui| {
+                if self.albedo.configurable_ui(ui, ctx, scene_edits) {
+                    update_parent = true;
+                }
+            });
+            update_parent
         }
     }
 }

@@ -114,10 +114,10 @@ pub fn extract_shape_emitter(
     lighthierarchy: &mut LightHierarchy,
 ) -> EmitterKey {
     match &mut emitter_config {
-        EmitterConfig::Area(area_config) => {
+        EmitterConfig::AreaEmitter(area_config) => {
             area_config.shape = shape_key;
         }
-        EmitterConfig::Collimated(collimated_config) => {
+        EmitterConfig::CollimatedEmitter(collimated_config) => {
             collimated_config.shape = shape_key;
         }
         _ => panic!("Only area or collimated emitters can be associated to shapes"),

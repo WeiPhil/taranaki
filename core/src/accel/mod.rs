@@ -27,9 +27,9 @@ pub type ShapeMap = HopSlotMap<ShapeKey, Shape>;
 #[enum_dispatch(ShapeAccelInterface)]
 #[derive(Debug, Clone)]
 pub enum ShapeAccel {
-    KdTree(KdTree),
-    Bvh(Bvh),
-    Plain(Plain),
+    KdTree,
+    Bvh,
+    Plain,
 }
 
 gen_enum_config!(ShapeAccelConfig for ShapeAccel, {
@@ -94,24 +94,9 @@ mod gui {
     use crate::{
         base::{configparsing::ui::ConfigurableUi, filemanager::FileManager},
         scene::{Scene, SceneEdit},
+        selectable_enum_config_types,
         shapes::SphereConfig,
     };
-
-    #[derive(PartialEq, Clone)]
-    enum ShapeAccelType {
-        KdTree,
-        Bvh,
-        Plain,
-    }
-
-    #[derive(PartialEq, Eq, Debug, Clone)]
-    enum ShapeType {
-        TriangleMesh,
-        Rectangle,
-        Cube,
-        Sphere,
-        Aggregate,
-    }
 
     impl ShapeAccelConfig {
         fn shape_creation_window(
@@ -133,72 +118,25 @@ mod gui {
                 .open(&mut open_window)
                 .show(ctx, |ui| {
                     if let Some(shape_config) = shape_creation {
-                        let (mut shape_type, shape_text) = match shape_config {
-                            ShapeConfig::TriangleMesh(_) => {
-                                (ShapeType::TriangleMesh, "Triangle Mesh")
-                            }
-                            ShapeConfig::Sphere(_) => (ShapeType::Sphere, "Sphere"),
-                            ShapeConfig::Cube(_) => (ShapeType::Cube, "Cube"),
-                            ShapeConfig::Rectangle(_) => (ShapeType::Rectangle, "Rectangle"),
-                            ShapeConfig::Aggregate(_) => (ShapeType::Aggregate, "Aggregate"),
-                            ShapeConfig::Instance(_) => unreachable!(),
-                        };
-                        let current_shape_type = shape_type.clone();
+                        let shape_type = shape_config.enum_type();
+                        let mut shape_replace = None;
                         ui.vertical_centered_justified(|ui| {
                             ui.horizontal(|ui| {
                                 ui.label("Shape type: ");
                                 egui::ComboBox::from_id_source("change_shape_combobox")
-                                    .selected_text(shape_text)
+                                    .selected_text(shape_type.to_string())
                                     .show_ui(ui, |ui| {
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::TriangleMesh,
-                                            "Triangle Mesh",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Rectangle,
-                                            "Rectangle",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Cube,
-                                            "Cube",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Sphere,
-                                            "Sphere",
-                                        );
-                                        ui.selectable_value(
-                                            &mut shape_type,
-                                            ShapeType::Aggregate,
-                                            "Aggregate",
+                                        selectable_enum_config_types!(
+                                            ui,
+                                            shape_replace,
+                                            ShapeType,
+                                            [TriangleMesh, Rectangle, Cube, Sphere, Aggregate]
                                         );
                                     });
                             })
                         });
-                        if current_shape_type != shape_type {
-                            match shape_type {
-                                ShapeType::TriangleMesh => {
-                                    *shape_config =
-                                        ShapeConfig::TriangleMesh(TriangleMeshConfig::default());
-                                }
-                                ShapeType::Rectangle => {
-                                    *shape_config =
-                                        ShapeConfig::Rectangle(RectangleConfig::default());
-                                }
-                                ShapeType::Cube => {
-                                    *shape_config = ShapeConfig::Cube(CubeConfig::default());
-                                }
-                                ShapeType::Sphere => {
-                                    *shape_config = ShapeConfig::Sphere(SphereConfig::default());
-                                }
-                                ShapeType::Aggregate => {
-                                    *shape_config =
-                                        ShapeConfig::Aggregate(AggregateConfig::default());
-                                }
-                            }
+                        if let Some(shape_type) = shape_replace {
+                            *shape_config = shape_type.into_default_config();
                         }
                         let mut dummy_scene_edits = HashMap::new();
                         shape_config.configurable_ui(ui, ctx, &mut dummy_scene_edits);
@@ -261,17 +199,18 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let accel_config_id = self.id();
+            let accel_name = self.enum_type().to_string();
 
             ui.vertical_centered_justified(|ui| {
-                let (accel_name, shape_configs, shape_creation) = match self {
+                let (shape_configs, shape_creation) = match self {
                     ShapeAccelConfig::KdTree(config) => {
-                        ("KdTree", &mut config.shapes, &mut config.shape_creation)
+                        (&mut config.shapes, &mut config.shape_creation)
                     }
                     ShapeAccelConfig::Bvh(config) => {
-                        ("BVH", &mut config.shapes, &mut config.shape_creation)
+                        (&mut config.shapes, &mut config.shape_creation)
                     }
                     ShapeAccelConfig::Plain(config) => {
-                        ("Plain", &mut config.shapes, &mut config.shape_creation)
+                        (&mut config.shapes, &mut config.shape_creation)
                     }
                 };
 
@@ -332,18 +271,12 @@ mod gui {
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", accel_config_id))
                     .selected_text("Replace Acceleration")
-                    .width(130.0)
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut accel_replace,
-                            Some(ShapeAccelType::KdTree),
-                            "KdTree",
-                        );
-                        ui.selectable_value(&mut accel_replace, Some(ShapeAccelType::Bvh), "BVH");
-                        ui.selectable_value(
-                            &mut accel_replace,
-                            Some(ShapeAccelType::Plain),
-                            "Plain",
+                        selectable_enum_config_types!(
+                            ui,
+                            accel_replace,
+                            ShapeAccelType,
+                            [KdTree, Bvh, Plain]
                         );
                     });
 

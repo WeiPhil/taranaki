@@ -356,7 +356,63 @@ macro_rules! gen_enum_config {
             }
         }
 
+        paste!{
+            #[derive(PartialEq, Clone, Debug)]
+            pub enum [<$enumname Type>]{
+                $(
+                $enumattribute,
+                )*
+            }
+
+            impl std::fmt::Display for [<$enumname Type>] {
+                fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            [<$enumname Type>]::$enumattribute => {
+                                let string = stringify!([<$enumattribute:snake>]).split('_').map(|s|
+                                    format!("{}{}",s.chars().nth(0).unwrap().to_uppercase(),&s[1..])
+                                ).collect::<Vec<String>>();
+                                write!(f, "{}", string.join(" "))
+                            }
+                        )*
+                        _ => panic!("Enum config not defined for this enum variant!")
+                    }
+                }
+            }
+
+            impl [<$enumname Type>]{
+
+                /// Returns the wrapped default config of the enum type
+                pub fn into_default_config(self) -> $enumnameconfig {
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            [<$enumname Type>]::$enumattribute => $enumnameconfig::$enumattribute($configtypename::default()),
+                        )*
+                        _ => panic!("Enum config not defined for this enum variant!")
+                    }
+                }
+
+            }
+        }
+
         impl $enumnameconfig{
+
+            paste!{
+
+                /// Returns the type of the enum config
+                pub fn enum_type(&self) -> [<$enumname Type>]{
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            $enumnameconfig::$enumattribute(_) => [<$enumname Type>]::$enumattribute,
+                        )*
+                        _ => panic!("Enum config not defined for this enum variant!")
+                    }
+                }
+            }
+
             paste!{
                 $(
                     pub fn [<into_ $enumattribute:snake>](self) -> Option<$configtypename>{
@@ -380,6 +436,52 @@ macro_rules! gen_enum_config {
                     pub fn [<as_ $enumattribute:snake _mut>](&mut self) -> Option<&mut $configtypename>{
                         #[allow(irrefutable_let_patterns)]
                         if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+                )*
+            }
+        }
+
+        impl $enumname{
+            paste!{
+                /// Returns the type of the enum config
+                pub fn enum_type(&self) -> [<$enumname Type>]{
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            $enumname::$enumattribute(_) => [<$enumname Type>]::$enumattribute,
+                        )*
+                        _ => panic!("Enum not defined for this enum variant!")
+                    }
+                }
+            }
+
+            paste!{
+                $(
+                    pub fn [<into_ $enumattribute:snake>](self) -> Option<$enumattribute>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumname::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _ref>](&self) -> Option<&$enumattribute>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumname::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _mut>](&mut self) -> Option<&mut $enumattribute>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumname::$enumattribute(inner) = self {
                             Some(inner)
                         } else {
                             None
@@ -509,6 +611,141 @@ macro_rules! gen_nested_enum_config {
                 match config{
                     $($enumnameconfig::$enumattribute(enum_config) => $enumname::$enumattribute(<$configtypename>::from(enum_config).into()) ,)*
                 }
+            }
+        }
+
+        paste!{
+            #[derive(PartialEq, Clone, Debug)]
+            pub enum [<$enumname Type>]{
+                $(
+                $enumattribute,
+                )*
+            }
+
+            impl std::fmt::Display for [<$enumname Type>] {
+                fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            [<$enumname Type>]::$enumattribute => {
+                                let string = stringify!([<$enumattribute:snake>]).split('_').map(|s|
+                                    format!("{}{}",s.chars().nth(0).unwrap().to_uppercase(),&s[1..])
+                                ).collect::<Vec<String>>();
+                                write!(f, "{}", string.join(" "))
+                            }
+                        )*
+                        _ => panic!("Enum config not defined for this enum variant!")
+                    }
+                }
+            }
+
+            impl [<$enumname Type>]{
+
+                /// Returns the wrapped default config of the enum type
+                pub fn into_default_config(self) -> $enumnameconfig {
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            [<$enumname Type>]::$enumattribute => $enumnameconfig::$enumattribute($configtypename::default()),
+                        )*
+                        _ => panic!("Enum config not defined for this enum variant!")
+                    }
+                }
+
+            }
+        }
+
+        impl $enumnameconfig{
+
+            paste!{
+
+                /// Returns the type of the enum config
+                pub fn enum_type(&self) -> [<$enumname Type>]{
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            $enumnameconfig::$enumattribute(_) => [<$enumname Type>]::$enumattribute,
+                        )*
+                        _ => panic!("Enum config not defined for this enum variant!")
+                    }
+                }
+            }
+
+            paste!{
+                $(
+                    pub fn [<into_ $enumattribute:snake>](self) -> Option<$configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _ref>](&self) -> Option<&$configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _mut>](&mut self) -> Option<&mut $configtypename>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumnameconfig::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+                )*
+            }
+        }
+
+        impl $enumname{
+            paste!{
+                /// Returns the type of the enum config
+                pub fn enum_type(&self) -> [<$enumname Type>]{
+                    #[allow(unreachable_patterns)]
+                    match self{
+                        $(
+                            $enumname::$enumattribute(_) => [<$enumname Type>]::$enumattribute,
+                        )*
+                        _ => panic!("Enum not defined for this enum variant!")
+                    }
+                }
+            }
+
+            paste!{
+                $(
+                    pub fn [<into_ $enumattribute:snake>](self) -> Option<$enumattribute>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumname::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _ref>](&self) -> Option<&$enumattribute>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumname::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+
+                    pub fn [<as_ $enumattribute:snake _mut>](&mut self) -> Option<&mut $enumattribute>{
+                        #[allow(irrefutable_let_patterns)]
+                        if let $enumname::$enumattribute(inner) = self {
+                            Some(inner)
+                        } else {
+                            None
+                        }
+                    }
+                )*
             }
         }
 

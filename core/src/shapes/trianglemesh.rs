@@ -828,7 +828,7 @@ mod gui {
         base::configparsing::ui::{
             browse_obj_file, configure_filename, ConfigurableUi, UpdateWith,
         },
-        emitters::{area::AreaConfig, collimated::CollimatedConfig},
+        emitters::{area::AreaEmitterConfig, collimated::CollimatedEmitterConfig},
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
@@ -1019,10 +1019,12 @@ mod gui {
                         });
 
                     let emitter_config_add = match emitter_add {
-                        AddEmitterType::Area => Some(EmitterConfig::Area(AreaConfig::default())),
-                        AddEmitterType::Collimated => {
-                            Some(EmitterConfig::Collimated(CollimatedConfig::default()))
+                        AddEmitterType::Area => {
+                            Some(EmitterConfig::AreaEmitter(AreaEmitterConfig::default()))
                         }
+                        AddEmitterType::Collimated => Some(EmitterConfig::CollimatedEmitter(
+                            CollimatedEmitterConfig::default(),
+                        )),
                         AddEmitterType::None => None,
                     };
 

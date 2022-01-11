@@ -38,17 +38,13 @@ pub trait RecFilterInterface {
 #[cfg(feature = "gui")]
 mod gui {
 
-    #[derive(PartialEq, Clone)]
-    enum RecFilterType {
-        Mean,
-        Gaussian,
-    }
-
     use super::*;
 
     use crate::{
         base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
+        enum_config_collapsing_header_configurable_uis,
         scene::SceneEdit,
+        selectable_enum_config_types,
     };
 
     use std::collections::HashMap;
@@ -64,43 +60,32 @@ mod gui {
 
             ui.set_width(ui.available_width());
             ui.vertical_centered_justified(|ui| {
-                match self {
-                    RecFilterConfig::Mean(config) => {
-                        egui::CollapsingHeader::new("Mean Filter")
-                            .id_source(config.id())
-                            .show(ui, |ui| {
-                                update_parent =
-                                    config.configurable_ui(ui, ctx, scene_edits) || update_parent;
-                            });
-                    }
-                    RecFilterConfig::Gaussian(config) => {
-                        egui::CollapsingHeader::new("Gaussian Filter")
-                            .id_source(config.id())
-                            .show(ui, |ui| {
-                                update_parent =
-                                    config.configurable_ui(ui, ctx, scene_edits) || update_parent;
-                            });
-                    }
-                };
-
                 let mut filter_replace = None;
+
+                enum_config_collapsing_header_configurable_uis!(
+                    self,
+                    ui,
+                    ctx,
+                    scene_edits,
+                    update_parent,
+                    RecFilterConfig,
+                    RecFilterType,
+                    [Mean, Gaussian]
+                );
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
                     .selected_text("Replace Filter")
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut filter_replace, Some(RecFilterType::Mean), "Mean");
-                        ui.selectable_value(
-                            &mut filter_replace,
-                            Some(RecFilterType::Gaussian),
-                            "Gaussian",
+                        selectable_enum_config_types!(
+                            ui,
+                            filter_replace,
+                            RecFilterType,
+                            [Mean, Gaussian]
                         );
                     });
 
                 if let Some(filter_type) = filter_replace {
-                    *self = match filter_type {
-                        RecFilterType::Mean => MeanConfig::default().into(),
-                        RecFilterType::Gaussian => GaussianConfig::default().into(),
-                    };
+                    *self = filter_type.into_default_config();
                     update_parent = true;
                 }
             });

@@ -264,9 +264,7 @@ mod gui {
             Configurable, TnkiConfigId,
         },
         bsdfs::{BsdfConfig, BsdfInterface, BumpMap, DoubleSided, NormalMap},
-        emitters::{
-            ConstantEmitterConfig, EmitterInterface, EnvironmentEmitterConfig, PointEmitterConfig,
-        },
+        emitters::{EmitterInterface, EmitterType, EnvironmentEmitterConfig, PointEmitterConfig},
         mediums::MediumInterface,
         phases::{PhaseFunctionConfig, PhaseFunctionInterface},
         sceneparser::extract_bsdfs,
@@ -284,13 +282,6 @@ mod gui {
         Sensor,
         Shapes,
         Emitters,
-    }
-
-    #[derive(PartialEq, Eq, Debug, Clone)]
-    enum EmitterType {
-        Environment,
-        Constant,
-        Point,
     }
 
     #[derive(Debug, Clone)]
@@ -314,7 +305,9 @@ mod gui {
             emitter_config: EmitterConfig,
             shape_config_id: Option<TnkiConfigId>,
         ) {
-            if let EmitterConfig::Area(_) | EmitterConfig::Collimated(_) = emitter_config {
+            if let EmitterConfig::AreaEmitter(_) | EmitterConfig::CollimatedEmitter(_) =
+                emitter_config
+            {
                 let shape_config_id = shape_config_id
                     .expect("A shape emitter needs a corresponding shape config id!");
                 for (shape_key, shape) in &mut self.shapes {
@@ -338,8 +331,8 @@ mod gui {
                 let scene_center =
                     Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
                 match self.lighthierarchy.emitter_mut(emitter_key) {
-                    Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
-                    Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
+                    Emitter::EnvironmentEmitter(env) => env.configure(&scene_bbox, scene_center),
+                    Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
                     _ => (),
                 }
 
@@ -349,6 +342,10 @@ mod gui {
 
         pub fn replace_integrator(&mut self, new_config: IntegratorConfig) {
             self.integrator = new_config.into();
+        }
+
+        pub fn update_integrator(&mut self, updated_config: IntegratorConfig) {
+            self.integrator.update_with(updated_config)
         }
 
         pub fn replace_sampler(&mut self, new_config: SamplerConfig) {
@@ -416,11 +413,11 @@ mod gui {
 
             if let Some(new_bsdf) = new_bsdf {
                 let child_key = extract_bsdfs(new_bsdf, &mut self.bsdfs);
-                if let Bsdf::DoubleSided(double_sided) =
-                    &mut self.bsdfs[double_sided_bsdf_key.unwrap()]
-                {
-                    double_sided.set_back_bsdf(child_key);
-                }
+                self.bsdfs[double_sided_bsdf_key.unwrap()]
+                    .as_double_sided_mut()
+                    .unwrap()
+                    .set_back_bsdf(child_key);
+
                 return;
             }
             if let Some(bsdf_to_remove_key) = bsdf_to_remove {
@@ -585,36 +582,31 @@ mod gui {
                 match shape {
                     Shape::Aggregate(aggregate) => {
                         if aggregate.config_id() == prev_config_id {
-                            if let ShapeConfig::Aggregate(aggregate_config) = new_config {
-                                aggregate.update_with(aggregate_config);
-                                shape_ref = Some((shape_key, shape));
-                                break;
-                            }
+                            aggregate.update_with(new_config.into_aggregate().unwrap());
+                            shape_ref = Some((shape_key, shape));
+                            break;
                         }
                     }
                     Shape::Instance(instance) => {
                         if instance.config_id() == prev_config_id {
-                            if let ShapeConfig::Instance(mut instance_config) = new_config {
-                                // Add or remove the bsdf according the config
-                                if instance.bsdf_key().is_null()
-                                    && instance_config.bsdf.as_ref().is_some()
-                                {
-                                    let new_back_bsdf = instance_config.bsdf.clone().unwrap();
-                                    let child_key = extract_bsdfs(new_back_bsdf, &mut self.bsdfs);
-                                    instance.set_bsdf(child_key);
-                                } else if !instance.bsdf_key().is_null()
-                                    && instance_config.bsdf.is_none()
-                                {
-                                    // Back bsdf has been removed
-                                    Scene::remove_bsdf_with_key(
-                                        &mut self.bsdfs,
-                                        instance.bsdf_key(),
-                                    );
-                                    instance.set_bsdf(BsdfKey::null());
-                                }
-                                instance_config.shape = instance.shape();
-                                instance.update_with(instance_config);
+                            let mut instance_config = new_config.into_instance().unwrap();
+                            // Add or remove the bsdf according the config
+                            if instance.bsdf_key().is_null()
+                                && instance_config.bsdf.as_ref().is_some()
+                            {
+                                let new_back_bsdf = instance_config.bsdf.clone().unwrap();
+                                let child_key = extract_bsdfs(new_back_bsdf, &mut self.bsdfs);
+                                instance.set_bsdf(child_key);
+                            } else if !instance.bsdf_key().is_null()
+                                && instance_config.bsdf.is_none()
+                            {
+                                // Back bsdf has been removed
+                                Scene::remove_bsdf_with_key(&mut self.bsdfs, instance.bsdf_key());
+                                instance.set_bsdf(BsdfKey::null());
                             }
+                            instance_config.shape = instance.shape();
+                            instance.update_with(instance_config);
+
                             shape_ref = Some((shape_key, shape));
                             break;
                         }
@@ -823,10 +815,10 @@ mod gui {
                     // Retrive it from the emitter's shape
                     if let Some(shape_key) = emitter.shape_key() {
                         match &mut new_config {
-                            EmitterConfig::Area(area_config) => {
+                            EmitterConfig::AreaEmitter(area_config) => {
                                 area_config.shape = shape_key;
                             }
-                            EmitterConfig::Collimated(collimated_config) => {
+                            EmitterConfig::CollimatedEmitter(collimated_config) => {
                                 collimated_config.shape = shape_key;
                             }
                             _ => panic!("This type of emitter is not handled for shapes"),
@@ -840,8 +832,10 @@ mod gui {
                         Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
                     match self.lighthierarchy.emitter_mut(emitter_key) {
-                        Emitter::Constant(env) => env.configure(&scene_bbox, scene_center),
-                        Emitter::Environment(env) => env.configure(&scene_bbox, scene_center),
+                        Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
+                        Emitter::EnvironmentEmitter(env) => {
+                            env.configure(&scene_bbox, scene_center)
+                        }
                         _ => (),
                     }
 
@@ -885,12 +879,13 @@ mod gui {
                 let scene_center =
                     Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
-                if let Emitter::Environment(environment) = self.lighthierarchy.emitter_mut(env_key)
+                if let Emitter::EnvironmentEmitter(environment) =
+                    self.lighthierarchy.emitter_mut(env_key)
                 {
                     environment.update_with(new_config);
                     environment.configure(&scene_bbox, scene_center);
                     return;
-                } else if let Emitter::Constant(environment) =
+                } else if let Emitter::ConstantEmitter(environment) =
                     self.lighthierarchy.emitter_mut(env_key)
                 {
                     environment.configure(&scene_bbox, scene_center);
@@ -917,7 +912,8 @@ mod gui {
                     let mut environment_present = false;
                     for emitter_config in self.emitter.iter() {
                         match emitter_config {
-                            EmitterConfig::Environment(_) | EmitterConfig::Constant(_) => {
+                            EmitterConfig::EnvironmentEmitter(_)
+                            | EmitterConfig::ConstantEmitter(_) => {
                                 environment_present = true;
                                 break;
                             }
@@ -927,16 +923,17 @@ mod gui {
 
                     let mut created_emitter_is_env = false;
                     if let Some(emitter_config) = self.scene_ui_state.emitter_creation.as_mut() {
-                        let (mut emitter_type, emitter_text) = match emitter_config {
-                            EmitterConfig::Environment(_) => {
+                        let mut emitter_type = emitter_config.enum_type();
+                        let emitter_text = match emitter_type {
+                            EmitterType::EnvironmentEmitter => {
                                 created_emitter_is_env = true;
-                                (EmitterType::Environment, "Environment Emitter")
+                                "Environment Emitter"
                             }
-                            EmitterConfig::Constant(_) => {
+                            EmitterType::ConstantEmitter => {
                                 created_emitter_is_env = true;
-                                (EmitterType::Constant, "Constant Emitter")
+                                "Constant Emitter"
                             }
-                            EmitterConfig::Point(_) => (EmitterType::Point, "Point Light"),
+                            EmitterType::PointEmitter => "Point Light",
                             _ => panic!("Can't create emitters that need a shape"),
                         };
                         let current_emitter_type = emitter_type.clone();
@@ -949,38 +946,24 @@ mod gui {
                                     .show_ui(ui, |ui| {
                                         ui.selectable_value(
                                             &mut emitter_type,
-                                            EmitterType::Environment,
+                                            EmitterType::EnvironmentEmitter,
                                             "Environment Emitter",
                                         );
                                         ui.selectable_value(
                                             &mut emitter_type,
-                                            EmitterType::Constant,
+                                            EmitterType::ConstantEmitter,
                                             "Constant Emitter",
                                         );
                                         ui.selectable_value(
                                             &mut emitter_type,
-                                            EmitterType::Point,
+                                            EmitterType::PointEmitter,
                                             "Point Light",
                                         );
                                     });
                             })
                         });
                         if current_emitter_type != emitter_type {
-                            match emitter_type {
-                                EmitterType::Environment => {
-                                    *emitter_config = EmitterConfig::Environment(
-                                        EnvironmentEmitterConfig::default(),
-                                    );
-                                }
-                                EmitterType::Constant => {
-                                    *emitter_config =
-                                        EmitterConfig::Constant(ConstantEmitterConfig::default());
-                                }
-                                EmitterType::Point => {
-                                    *emitter_config =
-                                        EmitterConfig::Point(PointEmitterConfig::default());
-                                }
-                            }
+                            *emitter_config = emitter_type.into_default_config();
                         }
                         let mut dummy_scene_edits = HashMap::new();
                         emitter_config.configurable_ui(ui, ctx, &mut dummy_scene_edits);
@@ -1122,8 +1105,9 @@ mod gui {
                                 .clicked()
                                 && self.scene_ui_state.emitter_creation.is_none()
                             {
-                                self.scene_ui_state.emitter_creation =
-                                    Some(EmitterConfig::Point(PointEmitterConfig::default()));
+                                self.scene_ui_state.emitter_creation = Some(
+                                    EmitterConfig::PointEmitter(PointEmitterConfig::default()),
+                                );
                             }
                         }
                     });

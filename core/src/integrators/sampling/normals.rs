@@ -1,4 +1,6 @@
 use super::SamplingIntegratorInterface;
+#[cfg(feature = "spectral")]
+use crate::base::spectrum::SpectrumType;
 use crate::{
     base::{
         ray::Ray,
@@ -22,8 +24,19 @@ impl From<NormalsIntegratorConfig> for NormalsIntegrator {
 
 impl SamplingIntegratorInterface for NormalsIntegrator {
     fn sample(&self, ray: &mut Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {
-        if let Some(rec) = scene.ray_intersect(ray) {
-            Spectrum::from_slice(rec.sh_frame.n.abs().as_slice())
+        if let Some(its) = scene.ray_intersect(ray) {
+            #[cfg(feature = "rgb")]
+            {
+                Spectrum::from_rgb_slice(its.sh_frame.n.abs().as_slice())
+            }
+            #[cfg(feature = "spectral")]
+            {
+                Spectrum::from_rgb_slice(
+                    its.sh_frame.n.abs().as_slice(),
+                    &its.wavelengths,
+                    SpectrumType::Reflectance,
+                )
+            }
         } else {
             Spectrum::zero()
         }

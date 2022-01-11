@@ -5,9 +5,6 @@ pub mod pathbsdf;
 pub mod pathnee;
 pub mod pathvol;
 
-use crossbeam_channel::Sender;
-use rayon::iter::ParallelIterator;
-
 use crate::{
     base::{ray::Ray, spectrum::Spectrum, vector::Point2f, Float, UInt},
     film::{FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
@@ -22,31 +19,41 @@ use crate::{
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::Zero;
 
-pub use self::{ao::*, normals::*, path::*, pathbsdf::*, pathnee::*, pathvol::*};
+pub use self::{
+    ao::{AoIntegrator, AoIntegratorConfig},
+    normals::{NormalsIntegrator, NormalsIntegratorConfig},
+    path::{PathIntegrator, PathIntegratorConfig},
+    pathbsdf::{PathBsdfIntegrator, PathBsdfIntegratorConfig},
+    pathnee::{PathNeeIntegrator, PathNeeIntegratorConfig},
+    pathvol::{PathVolIntegrator, PathVolIntegratorConfig},
+};
+
+use crossbeam_channel::Sender;
+use rayon::iter::ParallelIterator;
 
 #[enum_dispatch(SamplingIntegratorInterface)]
 #[derive(Debug, Clone)]
 pub enum SamplingIntegrator {
-    Normals(NormalsIntegrator),
-    AmbientOcclusion(AmbientOcclusionIntegrator),
-    Path(PathIntegrator),
-    PathBsdf(PathBsdfIntegrator),
-    PathNee(PathNeeIntegrator),
-    PathVol(PathVolIntegrator),
+    NormalsIntegrator,
+    AoIntegrator,
+    PathIntegrator,
+    PathBsdfIntegrator,
+    PathNeeIntegrator,
+    PathVolIntegrator,
 }
 
 gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
-    Normals as "normals" : NormalsIntegratorConfig,
-    AmbientOcclusion as "ao" : AmbientOcclusionIntegratorConfig,
-    Path as "path" : PathIntegratorConfig,
-    PathBsdf as "pathbsdf" : PathBsdfIntegratorConfig,
-    PathNee as "pathnee" : PathNeeIntegratorConfig,
-    PathVol as "pathvol" : PathVolIntegratorConfig,
+    NormalsIntegrator as "normals" : NormalsIntegratorConfig,
+    AoIntegrator as "ao" : AoIntegratorConfig,
+    PathIntegrator as "path" : PathIntegratorConfig,
+    PathBsdfIntegrator as "pathbsdf" : PathBsdfIntegratorConfig,
+    PathNeeIntegrator as "pathnee" : PathNeeIntegratorConfig,
+    PathVolIntegrator as "pathvol" : PathVolIntegratorConfig,
 });
 
 impl Default for SamplingIntegratorConfig {
     fn default() -> Self {
-        SamplingIntegratorConfig::Path(PathIntegratorConfig::default())
+        SamplingIntegratorConfig::PathIntegrator(PathIntegratorConfig::default())
     }
 }
 
@@ -199,22 +206,22 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             match self {
-                SamplingIntegratorConfig::Normals(config) => {
+                SamplingIntegratorConfig::NormalsIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
-                SamplingIntegratorConfig::AmbientOcclusion(config) => {
+                SamplingIntegratorConfig::AoIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
-                SamplingIntegratorConfig::Path(config) => {
+                SamplingIntegratorConfig::PathIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
-                SamplingIntegratorConfig::PathBsdf(config) => {
+                SamplingIntegratorConfig::PathBsdfIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
-                SamplingIntegratorConfig::PathNee(config) => {
+                SamplingIntegratorConfig::PathNeeIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
-                SamplingIntegratorConfig::PathVol(config) => {
+                SamplingIntegratorConfig::PathVolIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
             }

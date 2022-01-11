@@ -379,7 +379,7 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
-        emitters::{area::AreaConfig, collimated::CollimatedConfig},
+        emitters::{area::AreaEmitterConfig, collimated::CollimatedEmitterConfig},
         mediums::homogeneous::HomogeneousConfig,
         scene::SceneEdit,
     };
@@ -521,11 +521,11 @@ mod gui {
 
                         let emitter_config_add = match emitter_add {
                             AddEmitterType::Area => {
-                                Some(EmitterConfig::Area(AreaConfig::default()))
+                                Some(EmitterConfig::AreaEmitter(AreaEmitterConfig::default()))
                             }
-                            AddEmitterType::Collimated => {
-                                Some(EmitterConfig::Collimated(CollimatedConfig::default()))
-                            }
+                            AddEmitterType::Collimated => Some(EmitterConfig::CollimatedEmitter(
+                                CollimatedEmitterConfig::default(),
+                            )),
                             AddEmitterType::None => None,
                         };
 

@@ -6,10 +6,8 @@ use crate::{
     base::{records::ItsRecord, spectrum::Spectrum, vector::*},
     gen_enum_config,
 };
-pub use bitmap::{Bitmap as BitmapTexture, BitmapConfig as BitmapTextureConfig};
-pub use checkerboard::{
-    Checkerboard as CheckerboardTexture, CheckerboardConfig as CheckerboardTextureConfig,
-};
+pub use bitmap::{BitmapTexture, BitmapTextureConfig};
+pub use checkerboard::{CheckerboardTexture, CheckerboardTextureConfig};
 pub use constantspectrum::{ConstantSpectrum, ConstantSpectrumConfig};
 
 #[cfg(feature = "spectral")]
@@ -18,15 +16,15 @@ use crate::base::spectrum::SampledWavelengths;
 #[enum_dispatch(TextureInterface)]
 #[derive(Debug, Clone)]
 pub enum Texture {
-    ConstantSpectrum(ConstantSpectrum),
-    Checkerboard(CheckerboardTexture),
-    Bitmap(BitmapTexture),
+    ConstantSpectrum,
+    CheckerboardTexture,
+    BitmapTexture,
 }
 
 gen_enum_config!(TextureConfig for Texture, {
     ConstantSpectrum as "constant" : ConstantSpectrumConfig,
-    Checkerboard as "checkerboard" : CheckerboardTextureConfig,
-    Bitmap as "bitmap" : BitmapTextureConfig,
+    CheckerboardTexture as "checkerboard" : CheckerboardTextureConfig,
+    BitmapTexture as "bitmap" : BitmapTextureConfig,
 });
 
 impl Default for TextureConfig {
@@ -63,16 +61,11 @@ mod gui {
     use super::*;
     use crate::{
         base::configparsing::{ui::ConfigurableUi, Configurable, TnkiConfigId},
+        enum_config_configurable_uis,
         scene::SceneEdit,
+        selectable_enum_config_types,
     };
     use std::collections::HashMap;
-
-    #[derive(PartialEq, Clone)]
-    enum TextureType {
-        Constant,
-        Checkerboard,
-        Bitmap,
-    }
 
     impl ConfigurableUi for TextureConfig {
         fn configurable_ui(
@@ -87,50 +80,31 @@ mod gui {
                 let mut texture_replace = None;
 
                 egui::ComboBox::from_id_source(format!("combobox : {:?}", self.id()))
-                    .selected_text(match &self {
-                        TextureConfig::ConstantSpectrum(_) => "Constant",
-                        TextureConfig::Checkerboard(_) => "Checkerboard",
-                        TextureConfig::Bitmap(_) => "Bitmap",
-                    })
+                    .selected_text(self.enum_type().to_string())
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut texture_replace,
-                            Some(TextureType::Constant),
-                            "Constant",
-                        );
-                        ui.selectable_value(
-                            &mut texture_replace,
-                            Some(TextureType::Checkerboard),
-                            "Checkerboard",
-                        );
-                        ui.selectable_value(
-                            &mut texture_replace,
-                            Some(TextureType::Bitmap),
-                            "Bitmap",
+                        selectable_enum_config_types!(
+                            ui,
+                            texture_replace,
+                            TextureType,
+                            [ConstantSpectrum, CheckerboardTexture, BitmapTexture]
                         );
                     });
 
                 ui.horizontal(|ui| {
-                    match self {
-                        TextureConfig::ConstantSpectrum(config) => {
-                            update_parent = config.configurable_ui(ui, ctx, scene_edits);
-                        }
-                        TextureConfig::Checkerboard(config) => {
-                            update_parent = config.configurable_ui(ui, ctx, scene_edits);
-                        }
-                        TextureConfig::Bitmap(config) => {
-                            update_parent = config.configurable_ui(ui, ctx, scene_edits);
-                        }
-                    };
+                    enum_config_configurable_uis!(
+                        self,
+                        ui,
+                        ctx,
+                        scene_edits,
+                        update_parent,
+                        TextureConfig,
+                        TextureType,
+                        [ConstantSpectrum, CheckerboardTexture, BitmapTexture]
+                    );
                 });
 
                 if let Some(texture_type) = texture_replace {
-                    let new_default_texture = match texture_type {
-                        TextureType::Constant => ConstantSpectrumConfig::default().into(),
-                        TextureType::Checkerboard => CheckerboardTextureConfig::default().into(),
-                        TextureType::Bitmap => BitmapTextureConfig::default().into(),
-                    };
-                    *self = new_default_texture;
+                    *self = texture_type.into_default_config();
                     update_parent = true;
                 }
             });

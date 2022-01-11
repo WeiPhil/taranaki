@@ -67,7 +67,7 @@ impl From<RoughPlasticConfig> for RoughPlastic {
             }
         };
 
-        if let TextureConfig::Bitmap(config) = &mut config.albedo {
+        if let TextureConfig::BitmapTexture(config) = &mut config.albedo {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
@@ -236,7 +236,7 @@ mod gui {
                 debug!("Updating from a configurable with a distinct id!");
             }
 
-            if let TextureConfig::Bitmap(config) = &mut config.albedo {
+            if let TextureConfig::BitmapTexture(config) = &mut config.albedo {
                 if let DataFormat::Auto = config.format {
                     config.format = DataFormat::ReflectanceRgb;
                 }

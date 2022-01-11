@@ -22,35 +22,35 @@ use crate::{
 
 use slotmap::Key;
 
-#[derive(Clone)]
-pub struct Area {
+#[derive(Clone, Debug)]
+pub struct AreaEmitter {
     radiance: Texture,
     shape: ShapeKey,
     config_id: TnkiConfigId,
 }
 
-gen_struct_config!(AreaConfig for Area, {
+gen_struct_config!(AreaEmitterConfig for AreaEmitter, {
     #[serde(skip)]
     shape: ShapeKey = ShapeKey::null(),
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]
     radiance: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
 });
 
-impl From<AreaConfig> for Area {
+impl From<AreaEmitterConfig> for AreaEmitter {
     /// Create a new area emitter with the given intensity and associated mesh
-    fn from(mut config: AreaConfig) -> Area {
+    fn from(mut config: AreaEmitterConfig) -> AreaEmitter {
         assert!(
             config.shape != ShapeKey::null(),
             "No shape was associated with this configuration!"
         );
         let config_id = config.id();
-        if let TextureConfig::Bitmap(config) = &mut config.radiance {
+        if let TextureConfig::BitmapTexture(config) = &mut config.radiance {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::IlluminantRgb;
             }
         }
 
-        Area {
+        AreaEmitter {
             radiance: config.radiance.into(),
             shape: config.shape,
             config_id,
@@ -58,7 +58,7 @@ impl From<AreaConfig> for Area {
     }
 }
 
-impl EmitterInterface for Area {
+impl EmitterInterface for AreaEmitter {
     #[allow(unused_variables)]
     fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]
@@ -157,17 +157,6 @@ impl EmitterInterface for Area {
     }
 }
 
-impl Debug for Area {
-    fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
-        write!(
-            fmt,
-            "AreaEmitter [ radiance = {:?}  
-            shape = {:?}]",
-            self.radiance, self.shape
-        )
-    }
-}
-
 #[cfg(feature = "gui")]
 mod gui {
 
@@ -179,9 +168,9 @@ mod gui {
         scene::SceneEdit,
     };
 
-    impl UpdateWith<AreaConfig> for Area {}
+    impl UpdateWith<AreaEmitterConfig> for AreaEmitter {}
 
-    impl ConfigurableUi for AreaConfig {
+    impl ConfigurableUi for AreaEmitterConfig {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
@@ -189,7 +178,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Area",))
+            egui::CollapsingHeader::new(format!("Area Emitter",))
                 .id_source(self.id)
                 .show(ui, |ui| {
                     egui::CollapsingHeader::new("radiance")

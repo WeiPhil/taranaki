@@ -13,17 +13,17 @@ use std::{fmt::Debug, ops::Range};
 #[enum_dispatch(SamplerInterface)]
 #[derive(Clone, Debug)]
 pub enum Sampler {
-    Independent(IndependentSampler),
-    Pssmlt(PssmltSampler),
+    IndependentSampler,
+    PssmltSampler,
 }
 
 gen_enum_config!(SamplerConfig for Sampler, {
-    Independent as "independent" : IndependentSamplerConfig,
+    IndependentSampler as "independent" : IndependentSamplerConfig,
 });
 
 impl Default for SamplerConfig {
     fn default() -> Self {
-        SamplerConfig::Independent(IndependentSamplerConfig::default())
+        SamplerConfig::IndependentSampler(IndependentSamplerConfig::default())
     }
 }
 #[enum_dispatch]
@@ -84,7 +84,7 @@ mod gui {
             ui.vertical_centered_justified(|ui| {
                 let _sampler_initial_type;
                 match self {
-                    SamplerConfig::Independent(config) => {
+                    SamplerConfig::IndependentSampler(config) => {
                         _sampler_initial_type = SamplerType::Independent;
                         egui::CollapsingHeader::new("Independent Sampler")
                             .default_open(true)

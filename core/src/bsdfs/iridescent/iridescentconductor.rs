@@ -58,12 +58,12 @@ impl From<IridescentConductorConfig> for IridescentConductor {
         }
 
         // Set the data format to reflectance data for both kappa and eta if not specified
-        if let TextureConfig::Bitmap(config) = &mut config.eta_base {
+        if let TextureConfig::BitmapTexture(config) = &mut config.eta_base {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
         }
-        if let TextureConfig::Bitmap(config) = &mut config.kappa_base {
+        if let TextureConfig::BitmapTexture(config) = &mut config.kappa_base {
             if let DataFormat::Auto = config.format {
                 config.format = DataFormat::ReflectanceRgb;
             }
@@ -240,8 +240,8 @@ mod gui {
 
                 let eta_base_const = &mut match &mut self.eta_base {
                     TextureConfig::ConstantSpectrum(config) => config.rgb[0],
-                    TextureConfig::Checkerboard(_) => 0.0,
-                    TextureConfig::Bitmap(_) => 0.0,
+                    TextureConfig::CheckerboardTexture(_) => 0.0,
+                    TextureConfig::BitmapTexture(_) => 0.0,
                 };
 
                 update_on_drag_or_lost_focus(
@@ -260,8 +260,8 @@ mod gui {
                 ui.label("kappa base(constant spectrum)");
                 let kappa_base_const = &mut match &mut self.kappa_base {
                     TextureConfig::ConstantSpectrum(config) => config.rgb[0],
-                    TextureConfig::Checkerboard(_) => 0.0,
-                    TextureConfig::Bitmap(_) => 0.0,
+                    TextureConfig::CheckerboardTexture(_) => 0.0,
+                    TextureConfig::BitmapTexture(_) => 0.0,
                 };
                 update_on_drag_or_lost_focus(
                     ui.add(egui::DragValue::new(kappa_base_const).speed(0.1)),
