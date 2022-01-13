@@ -11,7 +11,7 @@ use std::{
 use crossbeam_channel::{unbounded, Receiver, Sender};
 
 use crate::{
-    base::{bbox::Bbox2i, bitmap::DataFormat},
+    base::{bbox::Bbox2i, bitmap::DataFormat, Float},
     film::{Film, PreviewModeConfig},
     integrators::IntegratorInterface,
     scene::{Scene, SceneConfig, SceneEdit},
@@ -44,7 +44,7 @@ pub enum RenderError {
 
 pub enum ProgressReport {
     StartBlock((Bbox2i, ThreadId)),
-    EndBlock((f32, ThreadId)),
+    EndBlock((Float, ThreadId)),
     RenderEnd,
 }
 

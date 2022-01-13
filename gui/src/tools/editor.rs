@@ -6,6 +6,7 @@ use taranaki_core::{
     base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
         logger::error,
+        Float,
     },
     film::{PreviewModeConfig, BLOCK_SIZE},
     renderjob::{ActiveRenderJob, RenderJob},
@@ -157,7 +158,7 @@ impl SceneEditor {
         mut active_render_job: Option<ActiveRenderJob>,
         render_frame: &mut RenderFrame,
         executor: &ThreadPool,
-        render_progress: &mut f32,
+        render_progress: &mut Float,
     ) -> Option<ActiveRenderJob> {
         let attached = !self.detached;
         let editor_visible = &mut self.editor_visible;

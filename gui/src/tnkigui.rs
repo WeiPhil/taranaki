@@ -8,6 +8,7 @@ use taranaki_core::{
     base::{
         logger::{error, info},
         vector::Vector2f32,
+        Float,
     },
     renderjob::{ProgressReport, RenderError, RenderSuccess},
     scene::SceneConfig,
@@ -36,7 +37,7 @@ pub struct TnkiGui {
     active_render_job: Option<ActiveRenderJob>,
     scene_editor: SceneEditor,
     render_frame: RenderFrame,
-    render_progress: f32,
+    render_progress: Float,
     display_block_progress: bool,
 }
 
@@ -317,7 +318,7 @@ impl TnkiGui {
                                 let underlying_width = rect.width();
                                 // Clamp to a minimal width that also looks good visually
                                 rect.set_width(
-                                    underlying_width * self.render_progress.clamp(0.01,1.0),
+                                    underlying_width * self.render_progress.clamp(0.01,1.0) as f32,
                                 );
                                 ui.painter().rect(
                                     rect,

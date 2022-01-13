@@ -21,9 +21,9 @@ const EMPTY_BONUS: Float = 0.5;
 const MAX_DEPTH: Int = -1;
 const MAX_PRIMS: usize = 1;
 
-/// BVH internal unique primitive id
+/// KdTree internal unique primitive id
 type KdTreePrimId = usize;
-/// BVH internal shape index
+/// KdTree internal shape index
 pub type KdTreeShapeIdx = usize;
 
 /// A KD Tree acceleration datastructure for ray intersection using the surface area heuristic (SAH).

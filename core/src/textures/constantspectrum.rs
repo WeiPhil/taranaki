@@ -134,7 +134,7 @@ mod gui {
                 match self.display_mode {
                     SpectrumDisplayMode::Wheel => {
                         if ui
-                            .color_edit_button_rgb(&mut self.rgb.data.0[0])
+                            .color_edit_button_rgb(&mut self.rgb.cast::<f32>().data.0[0])
                             .on_hover_text(spectrum_type_str)
                             .changed()
                         {
