@@ -109,9 +109,6 @@ impl ShapeInterface for Instance {
 
         if let Some(rec) = &mut hit {
             rec.pos = self.object_to_world * rec.pos;
-
-            rec.wi = self.object_to_world * rec.wi;
-
             rec.dpdu = self.object_to_world * rec.dpdu;
             rec.dpdv = self.object_to_world * rec.dpdv;
             let sh_n = self.object_to_world.transform_normal(&rec.sh_frame.n);
@@ -119,6 +116,9 @@ impl ShapeInterface for Instance {
 
             let geo_n = self.object_to_world.transform_normal(&rec.geo_frame.n);
             rec.geo_frame = Frame::from_n_dpdu(geo_n, rec.dpdu);
+
+            // Use the _original_ ray with the _transformed_ shading frame
+            rec.wi = rec.sh_frame.to_local(&-ray.dir);
 
             if let Some(bsdf) = self.opt_bsdf {
                 rec.bsdf = scene.bsdf(bsdf);
