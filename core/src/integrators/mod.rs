@@ -81,6 +81,7 @@ mod gui {
                             PathNeeIntegrator,
                             PathVolIntegrator,
                             AoIntegrator,
+                            NormalsIntegrator,
                         ]
                     );
                 } else {
@@ -113,6 +114,7 @@ mod gui {
                                 PathNeeIntegrator,
                                 PathVolIntegrator,
                                 AoIntegrator,
+                                NormalsIntegrator,
                             ]
                         );
                         ui.selectable_value(

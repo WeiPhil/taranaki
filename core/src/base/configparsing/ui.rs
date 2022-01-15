@@ -20,8 +20,7 @@ pub trait ConfigurableUi {
 /// A trait that can be implemented to provide a better
 pub trait UpdateWith<T: Into<Self> + Configurable>
 where
-    Self: Sized,
-{
+    Self: Sized, {
     fn update_with(&mut self, config: T) {
         *self = config.into()
     }
