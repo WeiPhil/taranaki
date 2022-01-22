@@ -22,6 +22,8 @@ pub struct PathVolIntegrator {
     max_depth: Int,
     /// Russian roulette starting depth (-1 = never use russian roulette)
     rr_start_depth: Int,
+    /// Should we account for direct hits on environment maps or not ?
+    envmap_visible: bool,
     /// The medium in which the scene is rendered. None indicates vacuum.
     scene_medium: Option<Medium>,
 }
@@ -29,6 +31,7 @@ pub struct PathVolIntegrator {
 gen_struct_config!(PathVolIntegratorConfig for PathVolIntegrator, {
     max_depth: Int = -1,
     rr_start_depth: Int = 5,
+    envmap_visible: bool = true,
     scene_medium : Option<MediumConfig> = None,
 });
 
@@ -38,6 +41,7 @@ impl From<PathVolIntegratorConfig> for PathVolIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
             scene_medium: config.scene_medium.map(|medium| medium.into()),
+            envmap_visible: config.envmap_visible,
         }
     }
 }
@@ -106,7 +110,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
         loop {
             // If no intersection was found we might still hit an environment map at depth 1
             if next_its.is_none() {
-                if depth == 1 {
+                if depth == 1 && self.envmap_visible {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                         incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                     }
@@ -400,7 +404,7 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.vertical_centered_justified(|ui| {
+            ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("max depth");
                     update_on_drag_or_lost_focus(
@@ -426,6 +430,13 @@ mod gui {
                         &mut update_parent,
                     );
                 });
+
+                if ui
+                    .checkbox(&mut self.envmap_visible, "Envmap visibility")
+                    .clicked()
+                {
+                    update_parent = true;
+                }
 
                 if let Some(medium) = &mut self.scene_medium {
                     let mut remove_medium = false;

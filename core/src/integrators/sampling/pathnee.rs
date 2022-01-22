@@ -20,11 +20,14 @@ pub struct PathNeeIntegrator {
     max_depth: Int,
     /// Russian roulette starting depth (-1 = never use russian roulette)
     rr_start_depth: Int,
+    /// Should we account for direct hits on environment maps or not ?
+    envmap_visible: bool,
 }
 
 gen_struct_config!(PathNeeIntegratorConfig for PathNeeIntegrator, {
     max_depth: Int = -1,
     rr_start_depth: Int = 5,
+    envmap_visible: bool = true,
 });
 
 impl From<PathNeeIntegratorConfig> for PathNeeIntegrator {
@@ -32,6 +35,7 @@ impl From<PathNeeIntegratorConfig> for PathNeeIntegrator {
         PathNeeIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
+            envmap_visible: config.envmap_visible,
         }
     }
 }
@@ -58,7 +62,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
         loop {
             // If no intersection was found we might still hit an environment map
             if next_its.is_none() {
-                if query_emitted_radiance {
+                if query_emitted_radiance && !(depth == 1 && !self.envmap_visible) {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                         incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                     }
@@ -196,7 +200,7 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.vertical_centered_justified(|ui| {
+            ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("max depth");
                     update_on_drag_or_lost_focus(
@@ -220,6 +224,13 @@ mod gui {
                         &mut update_parent,
                     );
                 });
+
+                if ui
+                    .checkbox(&mut self.envmap_visible, "Envmap visibility")
+                    .clicked()
+                {
+                    update_parent = true;
+                }
             });
             update_parent
         }

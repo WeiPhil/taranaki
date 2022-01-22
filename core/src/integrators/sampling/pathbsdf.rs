@@ -20,11 +20,14 @@ pub struct PathBsdfIntegrator {
     max_depth: Int,
     /// Russian roulette starting depth (-1 = never use russian roulette)
     rr_start_depth: Int,
+    /// Should we account for direct hits on environment maps or not ?
+    envmap_visible: bool,
 }
 
 gen_struct_config!(PathBsdfIntegratorConfig for PathBsdfIntegrator, {
     max_depth: Int = -1,
     rr_start_depth: Int = 5,
+    envmap_visible: bool = true,
 });
 
 impl From<PathBsdfIntegratorConfig> for PathBsdfIntegrator {
@@ -32,6 +35,7 @@ impl From<PathBsdfIntegratorConfig> for PathBsdfIntegrator {
         PathBsdfIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
+            envmap_visible: config.envmap_visible,
         }
     }
 }
@@ -93,8 +97,10 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                 }
                 depth += 1;
             } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
-                // If no intersection was found we might still hit an environment map
-                incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
+                if !(depth == 1 && !self.envmap_visible) {
+                    // If no intersection was found we might still hit an environment map
+                    incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
+                }
                 break;
             } else {
                 break;
@@ -129,7 +135,7 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.vertical_centered_justified(|ui| {
+            ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("max depth");
                     update_on_drag_or_lost_focus(
@@ -153,6 +159,13 @@ mod gui {
                         &mut update_parent,
                     );
                 });
+
+                if ui
+                    .checkbox(&mut self.envmap_visible, "Envmap visibility")
+                    .clicked()
+                {
+                    update_parent = true;
+                }
             });
             update_parent
         }
