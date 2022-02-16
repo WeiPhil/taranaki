@@ -120,7 +120,10 @@ impl LightHierarchy {
             match env_emitter {
                 Emitter::EnvironmentEmitter(env) => env.configure(&scene_bbox, scene_center),
                 Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
-                _ => (),
+                Emitter::DirectionalEmitter(env) => env.configure(&scene_bbox, scene_center),
+                _ => unreachable!(
+                    "Environment emitters need to be configured when building the light hierarchy."
+                ),
             }
         }
     }
@@ -177,7 +180,7 @@ impl LightHierarchy {
      */
     pub fn eval_environment(&self, ray: &Ray) -> Option<(Spectrum, &Emitter)> {
         if let Some(env) = self.env_emitter.and_then(|key| self.emitters.get(key)) {
-            let emitter_value = env.emitted_radiance(ray);
+            let emitter_value = env.eval_env(ray);
             if !emitter_value.is_zero() {
                 Some((emitter_value, env))
             } else {

@@ -379,6 +379,7 @@ impl PositionRecord {
  *  one of the appropriate builder functions provided. (e.g for estimating the probability
  *  of sampling a certain direction with another strategy)
  */
+#[derive(Debug)]
 pub struct DirectLightRecord<'its> {
     /// The associated measure for evaluating the direct lighting and the pdf.
     /// If not specified this defaults to SolidAngle measure.

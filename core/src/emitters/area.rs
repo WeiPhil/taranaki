@@ -59,34 +59,6 @@ impl From<AreaEmitterConfig> for AreaEmitter {
 }
 
 impl EmitterInterface for AreaEmitter {
-    #[allow(unused_variables)]
-    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
-        #[cfg(feature = "rgb")]
-        {
-            self.radiance.eval_at(&Point2f::origin())
-        }
-        #[cfg(feature = "spectral")]
-        {
-            self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
-        }
-    }
-
-    fn eval(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
-        // Check that we are not on the backside of the light assuming dir to point to the light
-        if ray.dir.dot(&emit_pos_rec.n) < 0.0 {
-            #[cfg(feature = "rgb")]
-            {
-                self.radiance.eval_at(&Point2f::origin())
-            }
-            #[cfg(feature = "spectral")]
-            {
-                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
-            }
-        } else {
-            Spectrum::zero()
-        }
-    }
-
     /**
      *  When sampling an area light we sample a position on the shape and
      *  converts from Area Measure to Solid Angle measure when neeeded.
@@ -133,6 +105,22 @@ impl EmitterInterface for AreaEmitter {
             SpectralPdf::from(scene.shape(self.shape).pdf_direct(rec))
         } else {
             SpectralPdf::zero()
+        }
+    }
+
+    fn eval_position(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+        // Check that we are not on the backside of the light assuming dir to point to the light
+        if ray.dir.dot(&emit_pos_rec.n) < 0.0 {
+            #[cfg(feature = "rgb")]
+            {
+                self.radiance.eval_at(&Point2f::origin())
+            }
+            #[cfg(feature = "spectral")]
+            {
+                self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
+            }
+        } else {
+            Spectrum::zero()
         }
     }
 

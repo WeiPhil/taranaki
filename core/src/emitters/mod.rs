@@ -1,6 +1,7 @@
 pub mod area;
 pub mod collimated;
 pub mod constant;
+pub mod directional;
 pub mod environment;
 pub mod point;
 
@@ -20,6 +21,7 @@ use crate::{
 pub use area::{AreaEmitter, AreaEmitterConfig};
 pub use collimated::{CollimatedEmitter, CollimatedEmitterConfig};
 pub use constant::{ConstantEmitter, ConstantEmitterConfig};
+pub use directional::{DirectionalEmitter, DirectionalEmitterConfig};
 pub use environment::{EnvironmentEmitter, EnvironmentEmitterConfig};
 pub use point::{PointEmitter, PointEmitterConfig};
 
@@ -31,6 +33,7 @@ pub enum Emitter {
     PointEmitter,
     AreaEmitter,
     EnvironmentEmitter,
+    DirectionalEmitter,
     CollimatedEmitter,
 }
 
@@ -39,21 +42,19 @@ gen_enum_config!(EmitterConfig for Emitter, {
     PointEmitter as "point" : PointEmitterConfig,
     AreaEmitter as "area" : AreaEmitterConfig,
     EnvironmentEmitter as "environment" : EnvironmentEmitterConfig,
+    DirectionalEmitter as "directional" : DirectionalEmitterConfig,
     CollimatedEmitter as "collimated" : CollimatedEmitterConfig,
 });
 
 #[enum_dispatch]
 pub trait EmitterInterface {
     /**
-     *  Returns the radiance emitted for the given incoming ray.
+     *  Returns the radiance emitted by a potential environment map for the given incoming ray diraction.
      */
-    fn emitted_radiance(&self, ray: &Ray) -> Spectrum;
-
-    /**
-     *  Evaluates the incident radiance arriving at a reference point given a filled
-     *  emitter position record and an incoming direction (i.e. emit_pos - ref_pos)
-     */
-    fn eval(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum;
+    fn eval_env(&self, _ray: &Ray) -> Spectrum {
+        // TODO : create an eval function for all emitters that takes an intersection and an arbitrary direction to evaluate
+        unimplemented!();
+    }
 
     /**
      *  Samples the incident radiance arriving at a reference point and fills the emitter
@@ -75,6 +76,12 @@ pub trait EmitterInterface {
      *  direct illumination strategy. (e.g. after populating the record with `self.to_query`)
      */
     fn pdf_direct(&self, direct_light_rec: &DirectLightRecord, scene: &Scene) -> SpectralPdf;
+
+    /**
+     *  Evaluates the incident radiance arriving at a reference point given a filled
+     *  emitter position record and an incoming direction (i.e. emit_pos - ref_pos)
+     */
+    fn eval_position(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum;
 
     /**
      *  Uniformly samples a position on the shape and returns the sampled position,
@@ -140,6 +147,7 @@ mod gui {
                     CollimatedEmitter,
                     ConstantEmitter,
                     EnvironmentEmitter,
+                    DirectionalEmitter,
                     PointEmitter
                 ]
             );

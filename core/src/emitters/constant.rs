@@ -55,19 +55,7 @@ impl ConstantEmitter {
 
 impl EmitterInterface for ConstantEmitter {
     #[allow(unused_variables)]
-    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
-        #[cfg(feature = "rgb")]
-        {
-            self.intensity.eval_at(&Point2f::origin())
-        }
-        #[cfg(feature = "spectral")]
-        {
-            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
-        }
-    }
-
-    #[allow(unused_variables)]
-    fn eval(&self, _emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+    fn eval_env(&self, ray: &Ray) -> Spectrum {
         #[cfg(feature = "rgb")]
         {
             self.intensity.eval_at(&Point2f::origin())
@@ -109,7 +97,22 @@ impl EmitterInterface for ConstantEmitter {
         SpectralPdf::from(warp::square_to_uniform_sphere_pdf())
     }
 
+    #[allow(unused_variables)]
+    fn eval_position(&self, _emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
+        }
+    }
+
     fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
+        // Not used yet for environment maps
+        assert!(false);
+
         let dir = warp::square_to_uniform_sphere(sample);
 
         PositionRecord {
@@ -121,6 +124,9 @@ impl EmitterInterface for ConstantEmitter {
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
+        // Not used yet for environment maps
+        assert!(false);
+
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
         pos_sample.measure = Measure::SolidAngle;
         SpectralPdf::from(pos_sample.pdf)

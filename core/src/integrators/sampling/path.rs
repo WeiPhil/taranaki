@@ -115,8 +115,9 @@ impl SamplingIntegratorInterface for PathIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad +=
-                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad += spectral_pdf.mis_weight()
+                        * throughput
+                        * emitter.eval_position(&emit_pos_rec, ray);
                 }
             }
 
@@ -218,7 +219,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
                         .with_measure(Measure::SolidAngle);
 
                     emitter_value =
-                        emitter.eval(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
+                        emitter.eval_position(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
                 }
             } else {
                 // If no intersection was found we might still hit an environment map

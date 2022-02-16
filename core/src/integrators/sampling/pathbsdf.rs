@@ -57,8 +57,9 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                     // if we hit a light, add it's contribution
                     let emit_pos_rec = PositionRecord::from_its(&its);
 
-                    incident_rad +=
-                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad += spectral_pdf.mis_weight()
+                        * throughput
+                        * emitter.eval_position(&emit_pos_rec, ray);
                 }
 
                 if depth >= self.max_depth && self.max_depth >= 0 {

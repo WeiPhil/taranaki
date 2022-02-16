@@ -44,30 +44,6 @@ impl From<PointEmitterConfig> for PointEmitter {
 }
 
 impl EmitterInterface for PointEmitter {
-    #[allow(unused_variables)]
-    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
-        #[cfg(feature = "rgb")]
-        {
-            self.intensity.eval_at(&Point2f::origin())
-        }
-        #[cfg(feature = "spectral")]
-        {
-            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
-        }
-    }
-
-    #[allow(unused_variables)]
-    fn eval(&self, _emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
-        #[cfg(feature = "rgb")]
-        {
-            self.intensity.eval_at(&Point2f::origin())
-        }
-        #[cfg(feature = "spectral")]
-        {
-            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
-        }
-    }
-
     fn sample_direct(
         &self,
         rec: &mut DirectLightRecord,
@@ -101,7 +77,19 @@ impl EmitterInterface for PointEmitter {
     }
 
     fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord, _scene: &Scene) -> SpectralPdf {
-        todo!()
+        SpectralPdf::from(1.0)
+    }
+
+    #[allow(unused_variables)]
+    fn eval_position(&self, _emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+        #[cfg(feature = "rgb")]
+        {
+            self.intensity.eval_at(&Point2f::origin())
+        }
+        #[cfg(feature = "spectral")]
+        {
+            self.intensity.eval_at(&Point2f::origin(), &ray.wavelengths)
+        }
     }
 
     fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {

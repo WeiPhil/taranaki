@@ -59,38 +59,6 @@ impl From<CollimatedEmitterConfig> for CollimatedEmitter {
 }
 
 impl EmitterInterface for CollimatedEmitter {
-    #[allow(unused_variables)]
-    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
-        // #[cfg(feature = "rgb")]
-        // {
-        //     self.radiance.eval_at(&Point2f::origin())
-        // }
-        // #[cfg(feature = "spectral")]
-        // {
-        //     self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
-        // }
-        todo!()
-    }
-
-    fn eval(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
-        // Check that we are not on the backside of the light assuming dir to point to the light
-        let cos_theta = -ray.dir.dot(&emit_pos_rec.n);
-        if cos_theta > 0.0 {
-            let intensity;
-            #[cfg(feature = "rgb")]
-            {
-                intensity = self.radiance.eval_at(&Point2f::origin());
-            }
-            #[cfg(feature = "spectral")]
-            {
-                intensity = self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
-            }
-            intensity * cos_theta.powf(self.exponent)
-        } else {
-            Spectrum::zero()
-        }
-    }
-
     /**
      *  When sampling an area light we sample a position on the shape and
      *  converts from CollimatedEmitter Measure to Solid Angle measure when neeeded.
@@ -141,6 +109,25 @@ impl EmitterInterface for CollimatedEmitter {
             SpectralPdf::from(scene.shape(self.shape).pdf_direct(rec))
         } else {
             SpectralPdf::zero()
+        }
+    }
+
+    fn eval_position(&self, emit_pos_rec: &PositionRecord, ray: &Ray) -> Spectrum {
+        // Check that we are not on the backside of the light assuming dir to point to the light
+        let cos_theta = -ray.dir.dot(&emit_pos_rec.n);
+        if cos_theta > 0.0 {
+            let intensity;
+            #[cfg(feature = "rgb")]
+            {
+                intensity = self.radiance.eval_at(&Point2f::origin());
+            }
+            #[cfg(feature = "spectral")]
+            {
+                intensity = self.radiance.eval_at(&Point2f::origin(), &ray.wavelengths)
+            }
+            intensity * cos_theta.powf(self.exponent)
+        } else {
+            Spectrum::zero()
         }
     }
 

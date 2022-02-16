@@ -80,8 +80,9 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad +=
-                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad += spectral_pdf.mis_weight()
+                        * throughput
+                        * emitter.eval_position(&emit_pos_rec, ray);
                 }
             }
 

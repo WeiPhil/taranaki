@@ -333,7 +333,11 @@ mod gui {
                 match self.lighthierarchy.emitter_mut(emitter_key) {
                     Emitter::EnvironmentEmitter(env) => env.configure(&scene_bbox, scene_center),
                     Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
-                    _ => (),
+                    Emitter::DirectionalEmitter(env) => env.configure(&scene_bbox, scene_center),
+                    emitter => assert!(
+                        !emitter.is_environment(),
+                        "Environment emitters need to be configured properly!"
+                    ),
                 }
 
                 self.valid = self.valid || (!self.needs_rebuild && !self.shapes.is_empty());
@@ -836,7 +840,13 @@ mod gui {
                         Emitter::EnvironmentEmitter(env) => {
                             env.configure(&scene_bbox, scene_center)
                         }
-                        _ => (),
+                        Emitter::DirectionalEmitter(env) => {
+                            env.configure(&scene_bbox, scene_center)
+                        }
+                        emitter => assert!(
+                            !emitter.is_environment(),
+                            "Environment emitters need to be configured properly!"
+                        ),
                     }
 
                     return;
@@ -913,7 +923,8 @@ mod gui {
                     for emitter_config in self.emitter.iter() {
                         match emitter_config {
                             EmitterConfig::EnvironmentEmitter(_)
-                            | EmitterConfig::ConstantEmitter(_) => {
+                            | EmitterConfig::ConstantEmitter(_)
+                            | EmitterConfig::DirectionalEmitter(_) => {
                                 environment_present = true;
                                 break;
                             }
@@ -932,6 +943,10 @@ mod gui {
                             EmitterType::ConstantEmitter => {
                                 created_emitter_is_env = true;
                                 "Constant Emitter"
+                            }
+                            EmitterType::DirectionalEmitter => {
+                                created_emitter_is_env = true;
+                                "Directional Emitter"
                             }
                             EmitterType::PointEmitter => "Point Light",
                             _ => panic!("Can't create emitters that need a shape"),
@@ -953,6 +968,11 @@ mod gui {
                                             &mut emitter_type,
                                             EmitterType::ConstantEmitter,
                                             "Constant Emitter",
+                                        );
+                                        ui.selectable_value(
+                                            &mut emitter_type,
+                                            EmitterType::DirectionalEmitter,
+                                            "Directional Emitter",
                                         );
                                         ui.selectable_value(
                                             &mut emitter_type,

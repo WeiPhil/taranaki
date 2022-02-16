@@ -109,7 +109,7 @@ impl EnvironmentEmitter {
 }
 
 impl EmitterInterface for EnvironmentEmitter {
-    fn emitted_radiance(&self, ray: &Ray) -> Spectrum {
+    fn eval_env(&self, ray: &Ray) -> Spectrum {
         let dir = self.world_to_env * ray.dir;
         // Compute theta and phi in spherical coordinates from
         let theta = dir.y.clamp(-1.0, 1.0).acos();
@@ -126,13 +126,6 @@ impl EmitterInterface for EnvironmentEmitter {
         {
             self.env_map.eval_at(&uv, &ray.wavelengths)
         }
-    }
-
-    fn eval(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
-        // No position can be created on an environment emitter as it is not tied to a mesh
-        // `emitted_radiance` is used instead to evaluate the radiance incoming from a certain
-        // direction
-        Spectrum::zero()
     }
 
     fn sample_direct(
@@ -206,7 +199,20 @@ impl EmitterInterface for EnvironmentEmitter {
         }
     }
 
+    fn eval_position(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
+        // Not used yet for environment maps
+        assert!(false);
+
+        // No position can be created on an environment emitter as it is not tied to a mesh
+        // `emitted_radiance` is used instead to evaluate the radiance incoming from a certain
+        // direction
+        Spectrum::zero()
+    }
+
     fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
+        // Not used yet for environment maps
+        assert!(false);
+
         let dir = warp::square_to_uniform_sphere(sample);
 
         PositionRecord {
@@ -218,6 +224,9 @@ impl EmitterInterface for EnvironmentEmitter {
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
+        // Not used yet for environment maps
+        assert!(false);
+
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
         pos_sample.measure = Measure::SolidAngle;
         SpectralPdf::from(pos_sample.pdf)

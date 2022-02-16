@@ -125,8 +125,9 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                 // if we hit an emissive shape, add it's contribution
                 if let Some(emitter) = its.shape.emitter(scene) {
                     let emit_pos_rec = PositionRecord::from_its(&its);
-                    incident_rad +=
-                        spectral_pdf.mis_weight() * throughput * emitter.eval(&emit_pos_rec, ray);
+                    incident_rad += spectral_pdf.mis_weight()
+                        * throughput
+                        * emitter.eval_position(&emit_pos_rec, ray);
                 }
             }
 
@@ -278,8 +279,10 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                                 .fill_with_emit_its(emit_its, scene)
                                 .with_measure(Measure::SolidAngle);
 
-                            emitter_value =
-                                emitter.eval(direct_light_rec.emit_pos_rec.as_ref().unwrap(), ray);
+                            emitter_value = emitter.eval_position(
+                                direct_light_rec.emit_pos_rec.as_ref().unwrap(),
+                                ray,
+                            );
 
                             // In case we are in a medium, compute the attenuated radiance due to transmittance
                             if let Some(medium_shape) = active_medium_shape {
@@ -355,7 +358,7 @@ impl SamplingIntegratorInterface for PathVolIntegrator {
                             incident_rad += spectral_pdf.mis_weight()
                                 * transmittance
                                 * throughput
-                                * emitter.eval(&emit_pos_rec, ray);
+                                * emitter.eval_position(&emit_pos_rec, ray);
                         }
                     }
                 }
