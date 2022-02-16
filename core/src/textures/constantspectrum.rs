@@ -96,9 +96,12 @@ mod gui {
 
     use super::*;
     use crate::{
-        base::configparsing::{
-            ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
-            TnkiConfigId,
+        base::{
+            configparsing::{
+                ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
+                TnkiConfigId,
+            },
+            Float,
         },
         scene::SceneEdit,
     };
@@ -133,11 +136,14 @@ mod gui {
 
                 match self.display_mode {
                     SpectrumDisplayMode::Wheel => {
+                        // ToDo : Update when color_edit_button_rgb handles arbitrary floating point types
+                        let mut rgb_f32 = self.rgb.cast::<f32>();
                         if ui
-                            .color_edit_button_rgb(&mut self.rgb.data.0[0])
+                            .color_edit_button_rgb(&mut rgb_f32.data.0[0])
                             .on_hover_text(spectrum_type_str)
                             .changed()
                         {
+                            self.rgb = rgb_f32.cast::<Float>();
                             update_parent = true
                         }
                     }

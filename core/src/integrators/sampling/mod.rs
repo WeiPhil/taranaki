@@ -115,10 +115,10 @@ impl SamplingIntegrator {
 }
 
 /// Get the number of blocks times max sample count (only suited for progress indication)
-fn block_progress_per_spp(total_num_blocks: usize, done_spp: usize, total_spp: usize) -> Float {
-    let num_blocks_samples = (total_num_blocks * total_spp) as Float;
+fn block_progress_per_spp(total_num_blocks: usize, done_spp: usize, total_spp: usize) -> f32 {
+    let num_blocks_samples = (total_num_blocks * total_spp) as f32;
 
-    done_spp as Float / num_blocks_samples
+    done_spp as f32 / num_blocks_samples
 }
 
 impl IntegratorInterface for SamplingIntegrator {

@@ -129,7 +129,7 @@ impl IntegratorInterface for PssmltIntegrator {
         let base_seed = scene.sampler.seed();
 
         // Approximate percentage progress per block (This is approximate as some chains might do more work than others)
-        let block_progress = 1.0 / (self.parallel_chains as Float);
+        let block_progress = 1.0 / (self.parallel_chains as f32);
 
         let luminance_values = Arc::new(
             (0..self.luminance_samples)
