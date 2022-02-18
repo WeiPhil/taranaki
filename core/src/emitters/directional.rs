@@ -74,7 +74,7 @@ impl EmitterInterface for DirectionalEmitter {
         _scene: &Scene,
     ) -> Spectrum {
         rec.dir = Some(self.direction.normalize());
-        rec.dist = self.scene_radius;
+        rec.dist = Some(Float::MAX);
 
         rec.pdf = SpectralPdf::from(1.0);
         rec.measure = Measure::Dirac;
@@ -101,7 +101,7 @@ impl EmitterInterface for DirectionalEmitter {
     }
 
     fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         let dir = self.direction.normalize();
@@ -115,7 +115,7 @@ impl EmitterInterface for DirectionalEmitter {
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         pos_sample.pdf = 1.0;

@@ -179,7 +179,7 @@ mod gui {
                         IridescentDielectric,
                         RoughIridescentDielectric,
                         MultiIridescentDielectric,
-                        RoughMultiIridescentDielectric
+                        RoughMultiIridescentDielectric,
                     ]
                 );
 
@@ -210,7 +210,7 @@ mod gui {
                                 IridescentDielectric,
                                 RoughIridescentDielectric,
                                 MultiIridescentDielectric,
-                                RoughMultiIridescentDielectric
+                                RoughMultiIridescentDielectric,
                             ]
                         );
                     });
@@ -264,7 +264,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
             #[cfg(feature = "spectral")]
             use crate::base::spectrum::SampledWavelengths;
 
-            let mut sampler = Sampler::Independent(IndependentSamplerConfig::default().into());
+            let mut sampler = Sampler::IndependentSampler(IndependentSamplerConfig::default().into());
 
             let mut scene_config : SceneConfig = SceneConfig::default();
             let bsdfconfig = BsdfConfig::$bsdfvariant(($bsdfvariantconfig).into());
@@ -319,7 +319,6 @@ macro_rules! test_sample_equal_eval_over_pdf {
 
                 // println!("sampled : {:?}", sampled);
                 // println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
-                // println!("sampled : {:?}", sampled);
 
 
                 #[cfg(feature="rgb")]
@@ -365,8 +364,8 @@ macro_rules! test_sample_and_pdf_consistent {
             #[cfg(feature = "spectral")]
             use crate::base::spectrum::SampledWavelengths;
 
-            let mut sampler_a = Sampler::Independent(IndependentSamplerConfig::default().into());
-            let mut sampler_b = Sampler::Independent(IndependentSamplerConfig::default().into());
+            let mut sampler_a = Sampler::IndependentSampler(IndependentSamplerConfig::default().into());
+            let mut sampler_b = Sampler::IndependentSampler(IndependentSamplerConfig::default().into());
 
             let mut scene_config : SceneConfig = SceneConfig::default();
             let bsdfconfig = BsdfConfig::$bsdfvariant(($bsdfvariantconfig).into());

@@ -1,6 +1,6 @@
 use na::UniformNorm;
 
-use crate::base::{vector::*, Float, INF};
+use crate::base::{vector::*, Float};
 use std::fmt::Debug;
 
 /// Epsilon to not self-intersect the geometry at the origin
@@ -81,7 +81,7 @@ impl Ray {
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             time,
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
-            max_t: INF,
+            max_t: Float::MAX,
         }
     }
 
@@ -101,7 +101,7 @@ impl Ray {
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             time,
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
-            max_t: INF,
+            max_t: Float::MAX,
             wavelengths,
             wavelength_pdf,
         }

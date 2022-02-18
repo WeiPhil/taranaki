@@ -53,9 +53,6 @@ pub const INV_4PI: Float = 1.0 / (4.0 * PI);
 pub const INV_SQRT_PI: Float = 0.5 * consts::FRAC_2_SQRT_PI;
 pub const SQRT_2: Float = consts::SQRT_2;
 
-pub const INF: Float = Float::INFINITY;
-pub const NEG_INF: Float = Float::NEG_INFINITY;
-
 /// Epsilon value adjustment for floating point issues
 #[cfg(not(feature = "double_precision"))]
 pub const EPSILON: Float = 1e-8;

@@ -355,7 +355,7 @@ impl KdTree {
         // Choose split axis position for interior node
         let mut best_axis = None;
         let mut best_offset = None;
-        let mut best_cost = Float::INFINITY;
+        let mut best_cost = Float::MAX;
         let old_cost = ITS_COST * num_primitives as Float;
         let total_area = node_bbox.surface_area();
         let inv_total_area = 1.0 / total_area;

@@ -73,7 +73,7 @@ impl EmitterInterface for ConstantEmitter {
         _scene: &Scene,
     ) -> Spectrum {
         rec.dir = Some(warp::square_to_uniform_sphere(sample));
-        rec.dist = self.scene_radius;
+        rec.dist = Some(Float::MAX);
         rec.measure = Measure::SolidAngle;
         rec.pdf = SpectralPdf::from(warp::square_to_uniform_sphere_pdf());
 
@@ -110,7 +110,7 @@ impl EmitterInterface for ConstantEmitter {
     }
 
     fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         let dir = warp::square_to_uniform_sphere(sample);
@@ -124,7 +124,7 @@ impl EmitterInterface for ConstantEmitter {
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();

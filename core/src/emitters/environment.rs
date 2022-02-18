@@ -163,7 +163,7 @@ impl EmitterInterface for EnvironmentEmitter {
         rec.dir = Some(
             self.env_to_world * Vector3f::new(sin_theta * sin_phi, cos_theta, -sin_theta * cos_phi),
         );
-        rec.dist = self.scene_radius;
+        rec.dist = Some(Float::MAX);
 
         // Apply the jacobian of the transformation from the envmap pdf to solid angle measure
         // g(u,v)  = (PI * sampled_pos.y, 2*PI * sampled_pos.x) = (theta,phi) -> det|J| = 2*PI^2
@@ -200,7 +200,7 @@ impl EmitterInterface for EnvironmentEmitter {
     }
 
     fn eval_position(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         // No position can be created on an environment emitter as it is not tied to a mesh
@@ -210,7 +210,7 @@ impl EmitterInterface for EnvironmentEmitter {
     }
 
     fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         let dir = warp::square_to_uniform_sphere(sample);
@@ -224,7 +224,7 @@ impl EmitterInterface for EnvironmentEmitter {
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
-        // Not used yet for environment maps
+        // Not used yet for distant lights
         assert!(false);
 
         pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
