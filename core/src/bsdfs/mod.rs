@@ -1,4 +1,6 @@
 pub mod bumpmap;
+pub mod compositeconductor;
+pub mod compositedielectric;
 pub mod conductor;
 pub mod dielectric;
 pub mod diffuse;
@@ -15,9 +17,9 @@ pub mod sellmeier;
 use slotmap::{new_key_type, HopSlotMap};
 
 pub use self::{
-    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
-    multilayered::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*,
-    sellmeier::*,
+    bumpmap::*, compositeconductor::*, compositedielectric::*, conductor::*, dielectric::*,
+    diffuse::*, doublesided::*, iridescent::*, multilayered::*, normalmap::*, null::*,
+    roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -60,6 +62,8 @@ pub enum Bsdf {
     RoughMultiIridescentDielectric,
     MultiLayeredRef,
     MultiLayeredFast,
+    CompositeDielectric,
+    CompositeConductor,
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -82,6 +86,8 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
     MultiLayeredRef as "multilayeredref" : MultiLayeredRefConfig,
     MultiLayeredFast as "multilayeredfast" : MultiLayeredFastConfig,
+    CompositeDielectric as "compositedielectric" : CompositeDielectricConfig,
+    CompositeConductor as "compositeconductor" : CompositeConductorConfig,
 });
 
 impl Default for BsdfConfig {
@@ -188,6 +194,8 @@ mod gui {
                         RoughMultiIridescentDielectric,
                         MultiLayeredRef,
                         MultiLayeredFast,
+                        CompositeDielectric,
+                        CompositeConductor,
                     ]
                 );
 
@@ -221,6 +229,8 @@ mod gui {
                                 RoughMultiIridescentDielectric,
                                 MultiLayeredRef,
                                 MultiLayeredFast,
+                                CompositeDielectric,
+                                CompositeConductor,
                             ]
                         );
                     });

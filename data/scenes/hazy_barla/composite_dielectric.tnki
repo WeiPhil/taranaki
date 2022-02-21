@@ -1,0 +1,66 @@
+name = 'Empty Scene'
+
+[integrator]
+type = 'path'
+max_depth = 2
+
+[sensor]
+type = 'perspective'
+
+[sensor.film]
+width = 512
+height = 512
+
+[sensor.film.filter]
+type = 'gaussian'
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    0.0,
+    0.0,
+    -4.0,
+]
+
+[sampler]
+type = 'independent'
+samples_per_pixel = 2048
+samples_per_progression = 64
+
+[accel]
+type = 'kdtree'
+
+[[accel.shapes]]
+type = 'sphere'
+
+[accel.shapes.bsdf]
+type = 'compositedielectric'
+r_c = 0.25
+alpha_n = [
+    0.01,
+    0.01,
+]
+beta_h = 0.077
+lamda_h = [
+    2.725,
+    2.726,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[emitter]]
+type = 'environment'
+filename = '/home/phil/Documents/taranaki/data/textures/uffizi.exr'
+
+[[emitter.to_world]]
+type = 'rotation'
+axis = [
+    0.0,
+    1.0,
+    0.0,
+]
+angle = 90.0
+
+[[emitter.uv_transform]]
+type = 'scaling'
