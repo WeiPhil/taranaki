@@ -6,11 +6,26 @@ use super::{
 
 use statrs::function::erf::*;
 
-#[enum_dispatch(MicrofacetDistributionInterface)]
+#[enum_dispatch(MicrofacetDistInterface)]
 #[derive(Debug, Clone)]
-pub enum MicrofacetDistribution {
+pub enum MicrofacetDist {
     Beckmann(BeckmannDistribtion),
     Ggx(GgxDistribution),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub enum MicrofacetDistType {
+    Beckmann,
+    Ggx,
+}
+
+impl MicrofacetDist {
+    pub fn new(alpha_x: Float, alpha_y: Float, dist_type: MicrofacetDistType) -> MicrofacetDist {
+        match dist_type {
+            MicrofacetDistType::Beckmann => BeckmannDistribtion::new(alpha_x, alpha_y).into(),
+            MicrofacetDistType::Ggx => GgxDistribution::new(alpha_x, alpha_y).into(),
+        }
+    }
 }
 
 /**
@@ -39,7 +54,7 @@ fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
  *  be preferred as it greatly reduces the variance of the estimator.
  */
 #[enum_dispatch]
-pub trait MicrofacetDistributionInterface {
+pub trait MicrofacetDistInterface {
     /// Evaluates the microfacet distribution for the given microfacet normal
     fn eval(&self, m: &Normal3f) -> Float;
 
@@ -167,7 +182,7 @@ impl BeckmannDistribtion {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
  *
 */
-impl MicrofacetDistributionInterface for BeckmannDistribtion {
+impl MicrofacetDistInterface for BeckmannDistribtion {
     fn eval(&self, m: &Normal3f) -> Float {
         if Frame::cos_theta(m) <= 0.0 {
             return 0.0;
@@ -308,7 +323,7 @@ impl GgxDistribution {
  *  of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014" and
  *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
 */
-impl MicrofacetDistributionInterface for GgxDistribution {
+impl MicrofacetDistInterface for GgxDistribution {
     fn eval(&self, m: &Normal3f) -> Float {
         if Frame::cos_theta(m) <= 0.0 {
             return 0.0;
@@ -408,5 +423,45 @@ impl MicrofacetDistributionInterface for GgxDistribution {
 
     fn roughness(&self) -> Vector2f {
         Vector2f::new(self.alpha_x, self.alpha_y)
+    }
+}
+
+#[cfg(feature = "gui")]
+mod gui {
+
+    use super::*;
+    use crate::{
+        base::configparsing::{ui::ConfigurableUi, TnkiConfigId},
+        scene::SceneEdit,
+    };
+    use std::collections::HashMap;
+
+    impl ConfigurableUi for MicrofacetDistType {
+        fn configurable_ui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &egui::CtxRef,
+            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+        ) -> bool {
+            let mut update_parent = false;
+
+            let current = self.clone();
+            let mut selected = self.clone();
+
+            ui.label("Microfacet distribution");
+            egui::ComboBox::from_id_source("Microfacet Distribution")
+                .selected_text(format!("{:?}", selected))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut selected, MicrofacetDistType::Ggx, "Ggx");
+                    ui.selectable_value(&mut selected, MicrofacetDistType::Beckmann, "Beckmann");
+                });
+
+            if current != selected {
+                update_parent = true;
+                *self = selected;
+            }
+
+            update_parent
+        }
     }
 }

@@ -2,14 +2,13 @@ use crate::{
     base::{
         bitmap::DataFormat,
         configparsing::{
-            variants::{array2f_or_float, texture_or_reflectance_spectrum},
+            variants::{
+                array2f_or_float, from_microfacet_dist_type, texture_or_reflectance_spectrum,
+            },
             Configurable, TnkiConfigId,
         },
         frame::Frame,
-        microfacet::{
-            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
-            MicrofacetDistributionInterface,
-        },
+        microfacet::{MicrofacetDist, MicrofacetDistInterface, MicrofacetDistType},
         optics::{reflect_around, thin_film_conductor_reflectance},
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
@@ -43,7 +42,7 @@ pub struct RoughIridescentConductor {
     /// Index of refraction of the base layer (imaginary part)
     kappa_base: Texture,
     /// Microfacet distribution model used
-    micro_dist: MicrofacetDistribution,
+    micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -52,7 +51,8 @@ gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, 
     eta_ext: Float = 1.000277,
     eta_film: Float = 1.5046,
     film_thickness: Float = 400.0,
-    distribution : String = String::from("ggx"),
+    #[serde(deserialize_with = "from_microfacet_dist_type")]
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
@@ -71,13 +71,7 @@ impl From<RoughIridescentConductorConfig> for RoughIridescentConductor {
 
         // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
-        let micro_dist = match config.distribution.as_ref() {
-            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
-            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
-            _ => {
-                panic!("distribution: expects 'ggx' or 'beckmann'")
-            }
-        };
+        let micro_dist = MicrofacetDist::new(alpha.x, alpha.y, config.distribution);
 
         // Set the data format to reflectance data for both kappa and eta if not specified
         if let TextureConfig::BitmapTexture(config) = &mut config.eta_base {
@@ -275,10 +269,17 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
+
+            ui.horizontal(|ui| {
+                if self.distribution.configurable_ui(ui, ctx, scene_edits) {
+                    update_parent = true;
+                }
+            });
+            ui.separator();
 
             ui.horizontal(|ui| {
                 ui.label("roughness (alpha)");

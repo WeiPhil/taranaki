@@ -8,8 +8,7 @@ use crate::{
         },
         frame::Frame,
         microfacet::{
-            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
-            MicrofacetDistributionInterface,
+            BeckmannDistribtion, GgxDistribution, MicrofacetDist, MicrofacetDistInterface,
         },
         optics::{fresnel, reflect_around},
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
@@ -31,7 +30,7 @@ pub struct RoughPlastic {
     /// Inverse of the relative index of refraction
     inv_eta: Float,
     /// Microfacet distribution
-    micro_dist: MicrofacetDistribution,
+    micro_dist: MicrofacetDist,
     /// Albedo of the diffuse component
     albedo: Texture,
     /// Specular normalization factor for energy conservation

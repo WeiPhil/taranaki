@@ -1,6 +1,9 @@
 use crate::{
     base::{
-        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
+        configparsing::{
+            variants::{array2f_or_float, from_microfacet_dist_type},
+            Configurable, TnkiConfigId,
+        },
         frame::Frame,
         microfacet::*,
         optics::{multilayered_thin_film_reflectance, reflect_around, refract_around},
@@ -23,13 +26,14 @@ pub struct RoughMultiIridescentDielectric {
     /// Layers with different thickness and iors
     layers: Vec<ThinFilmLayer>,
     /// Microfacet distribution model used
-    micro_dist: MicrofacetDistribution,
+    micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(RoughMultiIridescentDielectricConfig for RoughMultiIridescentDielectric, {
-    distribution : String = String::from("ggx"),
+    #[serde(deserialize_with = "from_microfacet_dist_type")]
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
     layers: Vec<ThinFilmLayerConfig> = vec![ThinFilmLayerConfig::default(),ThinFilmLayerConfig::new(1.5046,400.0),ThinFilmLayerConfig::default()],
@@ -45,13 +49,7 @@ impl From<RoughMultiIridescentDielectricConfig> for RoughMultiIridescentDielectr
 
         // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
-        let micro_dist = match config.distribution.as_ref() {
-            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
-            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
-            _ => {
-                panic!("distribution: expects 'ggx' or 'beckmann'")
-            }
-        };
+        let micro_dist = MicrofacetDist::new(alpha.x, alpha.y, config.distribution);
 
         RoughMultiIridescentDielectric {
             layers: config
@@ -444,7 +442,7 @@ mod gui {
 test_sample_equal_eval_over_pdf!(
     RoughMultiIridescentDielectric,
     RoughMultiIridescentDielectricConfig::new(
-        "ggx".into(),
+        MicrofacetDistType::Ggx,
         Vector2f::new(0.1, 0.1),
         vec![
             ThinFilmLayerConfig::new(1.0, 400.0),
@@ -458,7 +456,7 @@ test_sample_equal_eval_over_pdf!(
 test_sample_and_pdf_consistent!(
     RoughMultiIridescentDielectric,
     RoughMultiIridescentDielectricConfig::new(
-        "ggx".into(),
+        MicrofacetDistType::Ggx,
         Vector2f::new(0.1, 0.1),
         vec![
             ThinFilmLayerConfig::new(1.0, 400.0),

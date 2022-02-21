@@ -1,6 +1,9 @@
 use crate::{
     base::{
-        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
+        configparsing::{
+            variants::{array2f_or_float, from_microfacet_dist_type},
+            Configurable, TnkiConfigId,
+        },
         frame::Frame,
         microfacet::*,
         optics::{reflect_around, refract_around, thin_film_dielectric_reflectance},
@@ -30,7 +33,7 @@ pub struct RoughIridescentDielectric {
     /// Index of refraction of the base layer (real only)
     eta_base: Float,
     /// Microfacet distribution model used
-    micro_dist: MicrofacetDistribution,
+    micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -40,7 +43,8 @@ gen_struct_config!(RoughIridescentDielectricConfig for RoughIridescentDielectric
     eta_film: Float = 1.5046,
     film_thickness: Float = 400.0,
     eta_base: Float = 1.000277,
-    distribution : String = String::from("ggx"),
+    #[serde(deserialize_with = "from_microfacet_dist_type")]
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
 });
@@ -55,13 +59,7 @@ impl From<RoughIridescentDielectricConfig> for RoughIridescentDielectric {
 
         // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
-        let micro_dist = match config.distribution.as_ref() {
-            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
-            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
-            _ => {
-                panic!("distribution: expects 'ggx' or 'beckmann'")
-            }
-        };
+        let micro_dist = MicrofacetDist::new(alpha.x, alpha.y, config.distribution);
 
         RoughIridescentDielectric {
             eta_ext: config.eta_ext,
@@ -391,10 +389,17 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
+
+            ui.horizontal(|ui| {
+                if self.distribution.configurable_ui(ui, ctx, scene_edits) {
+                    update_parent = true;
+                }
+            });
+            ui.separator();
 
             ui.horizontal(|ui| {
                 ui.label("roughness (alpha)");
@@ -478,7 +483,7 @@ test_sample_equal_eval_over_pdf!(
         1.5,
         400.0,
         1.3,
-        "ggx".into(),
+        MicrofacetDistType::Ggx,
         Vector2f::new(0.1, 0.1)
     ),
     1000,
@@ -491,7 +496,7 @@ test_sample_and_pdf_consistent!(
         1.5,
         400.0,
         1.3,
-        "ggx".into(),
+        MicrofacetDistType::Ggx,
         Vector2f::new(0.1, 0.1)
     ),
     100,

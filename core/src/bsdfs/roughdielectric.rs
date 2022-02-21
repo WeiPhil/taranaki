@@ -2,12 +2,12 @@ use super::BsdfInterface;
 
 use crate::{
     base::{
-        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
-        frame::Frame,
-        microfacet::{
-            BeckmannDistribtion, GgxDistribution, MicrofacetDistribution,
-            MicrofacetDistributionInterface,
+        configparsing::{
+            variants::{array2f_or_float, from_microfacet_dist_type},
+            Configurable, TnkiConfigId,
         },
+        frame::Frame,
+        microfacet::{MicrofacetDist, MicrofacetDistInterface, MicrofacetDistType},
         optics::{fresnel, reflect_around, refract_around},
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -26,7 +26,7 @@ pub struct RoughDielectric {
     /// Inverse of the relative index of refraction
     inv_eta: Float,
     /// Microfacet distribution model used
-    micro_dist: MicrofacetDistribution,
+    micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -38,27 +38,24 @@ gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
     ext_ior : Float = 1.000277 ,
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float = 1.5046 ,
-    distribution : String = String::from("ggx")
+    #[serde(deserialize_with = "from_microfacet_dist_type")]
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
 });
 
 impl From<RoughDielectricConfig> for RoughDielectric {
     fn from(config: RoughDielectricConfig) -> RoughDielectric {
+        let config_id = config.id();
+
         // We clamp the roughness to 1e-4 to avoid floating point issues
         let alpha = Vector2f::new(config.alpha.x.max(1e-4), config.alpha.y.max(1e-4));
-        let micro_dist = match config.distribution.as_ref() {
-            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
-            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
-            _ => {
-                panic!("distribution: expects 'ggx' or 'beckmann'")
-            }
-        };
+        let micro_dist = MicrofacetDist::new(alpha.x, alpha.y, config.distribution);
         let eta = config.int_ior / config.ext_ior;
 
         RoughDielectric {
             micro_dist,
             eta,
             inv_eta: 1.0 / eta,
-            config_id: config.id(),
+            config_id,
         }
     }
 }
@@ -292,8 +289,8 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
@@ -323,7 +320,9 @@ mod gui {
                 });
 
                 ui.horizontal(|ui| {
-                    ui.label("distribution todo");
+                    if self.distribution.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
                 });
 
                 ui.horizontal(|ui| {
