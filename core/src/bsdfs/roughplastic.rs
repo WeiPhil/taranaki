@@ -163,7 +163,7 @@ impl BsdfInterface for RoughPlastic {
             return self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo);
         }
         let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
-        let (_, f) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
+        let (f, _) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
 
         // Note that the cos_theta(wo) factor cancels out for the microfacet component
         self.albedo.eval(bsdf_rec.its) * INV_PI * Frame::cos_theta(wo)

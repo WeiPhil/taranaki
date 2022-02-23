@@ -1,3 +1,4 @@
+pub mod multilayeredfast;
 pub mod multilayeredref;
 
 use crate::{
@@ -5,7 +6,6 @@ use crate::{
         configparsing::variants::{array2f_or_float, texture_or_reflectance_spectrum},
         spectrum::SpectrumType,
         vector::{Color3f, Vector2f},
-        Float,
     },
     gen_struct_config,
     textures::{
@@ -13,6 +13,7 @@ use crate::{
     },
 };
 
+pub use self::multilayeredfast::*;
 pub use self::multilayeredref::*;
 
 #[derive(Debug, Clone)]

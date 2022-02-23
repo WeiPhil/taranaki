@@ -1,0 +1,116 @@
+name = 'Empty Scene'
+
+[integrator]
+type = 'path'
+max_depth = 2
+
+[sensor]
+type = 'perspective'
+fov = 16.0
+
+[sensor.film]
+width = 512
+height = 512
+
+[sensor.film.filter]
+type = 'gaussian'
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    8.0,
+    3.0,
+    0.0,
+]
+
+[sampler]
+type = 'independent'
+samples_per_pixel = 1024
+
+[accel]
+type = 'kdtree'
+
+[[accel.shapes]]
+type = 'sphere'
+
+[accel.shapes.bsdf]
+type = 'multilayeredfast'
+eta_ext = 1.00028
+
+[[accel.shapes.bsdf.layers]]
+alpha = [
+    0.05,
+    0.05,
+]
+
+[accel.shapes.bsdf.layers.eta]
+type = 'constant'
+rgb = [
+    1.5,
+    1.5,
+    1.5,
+]
+
+[accel.shapes.bsdf.layers.kappa]
+type = 'constant'
+rgb = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[accel.shapes.bsdf.layers]]
+alpha = [
+    0.2,
+    0.0001,
+]
+
+[accel.shapes.bsdf.layers.eta]
+type = 'constant'
+rgb = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[accel.shapes.bsdf.layers.kappa]
+type = 'constant'
+rgb = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'rotation'
+axis = [
+    1.0,
+    0.0,
+    0.0,
+]
+angle = 90.0
+
+[[accel.shapes.to_world]]
+type = 'rotation'
+axis = [
+    0.0,
+    1.0,
+    0.0,
+]
+angle = 45.0
+
+[[emitter]]
+type = 'environment'
+filename = '/home/phil/Documents/taranaki/data/textures/kitchen.hdr'
+
+[[emitter.to_world]]
+type = 'rotation'
+axis = [
+    0.0,
+    1.0,
+    0.0,
+]
+angle = -90.0
+
+[[emitter.uv_transform]]
+type = 'scaling'

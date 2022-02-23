@@ -1,0 +1,214 @@
+name = 'Empty Scene'
+
+[integrator]
+type = 'pathbsdf'
+max_depth = 2
+
+[sensor]
+type = 'perspective'
+fov = 18.0
+
+[sensor.film]
+width = 512
+height = 512
+
+[sensor.film.filter]
+type = 'gaussian'
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    8.0,
+    3.0,
+    0.0,
+]
+target = [
+    0.0,
+    1.0,
+    0.0,
+]
+
+[sampler]
+type = 'independent'
+samples_per_pixel = 64
+samples_per_progression = 64
+
+[accel]
+type = 'kdtree'
+
+[[accel.shapes]]
+type = 'sphere'
+center = [
+    0.0,
+    1.0,
+    0.0,
+]
+
+[accel.shapes.bsdf]
+type = 'multilayeredref'
+eta_ext = 1.00028
+
+[[accel.shapes.bsdf.layers]]
+alpha = [
+    0.01,
+    0.01,
+]
+
+[accel.shapes.bsdf.layers.eta]
+type = 'constant'
+rgb = [
+    1.5,
+    1.5,
+    1.5,
+]
+
+[accel.shapes.bsdf.layers.kappa]
+type = 'constant'
+rgb = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[accel.shapes.bsdf.layers]]
+[accel.shapes.bsdf.layers.eta]
+type = 'constant'
+rgb = [
+    0.3,
+    1.0,
+    1.0,
+]
+
+[accel.shapes.bsdf.layers.kappa]
+type = 'constant'
+rgb = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[accel.shapes]]
+type = 'rectangle'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.05,
+    0.05,
+    0.05,
+]
+
+[[accel.shapes.to_world]]
+type = 'scaling'
+scale = [
+    50.0,
+    1.0,
+    50.0,
+]
+
+[[accel.shapes]]
+type = 'rectangle'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+
+[accel.shapes.emitter]
+type = 'area'
+
+[accel.shapes.emitter.radiance]
+type = 'constant'
+rgb = [
+    2.0,
+    2.0,
+    2.0,
+]
+spectrum_type = 'illuminant'
+
+[[accel.shapes.to_world]]
+type = 'rotation'
+axis = [
+    1.0,
+    0.0,
+    0.0,
+]
+angle = 180.0
+
+[[accel.shapes.to_world]]
+type = 'scaling'
+scale = [
+    2.0,
+    1.0,
+    5.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'translation'
+translate = [
+    0.0,
+    5.0,
+    0.0,
+]
+
+[[accel.shapes]]
+type = 'rectangle'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+
+[accel.shapes.emitter]
+type = 'area'
+
+[accel.shapes.emitter.radiance]
+type = 'constant'
+rgb = [
+    1.0,
+    1.0,
+    1.0,
+]
+spectrum_type = 'illuminant'
+
+[[accel.shapes.to_world]]
+type = 'rotation'
+axis = [
+    1.0,
+    0.0,
+    0.0,
+]
+angle = 91.0
+
+[[accel.shapes.to_world]]
+type = 'rotation'
+axis = [
+    0.0,
+    1.0,
+    0.0,
+]
+angle = -90.0
+
+[[accel.shapes.to_world]]
+type = 'scaling'
+scale = [
+    1.0,
+    5.0,
+    10.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'translation'
+translate = [
+    8.0,
+    3.0,
+    0.0,
+]

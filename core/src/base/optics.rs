@@ -9,6 +9,8 @@ use crate::{
     bsdfs::iridescent::ThinFilmLayer,
 };
 
+use super::vector::Color3f;
+
 /// Reflects a vector arround the normal assuming w is in local coordinates
 pub fn reflect(w: &Vector3f) -> Vector3f {
     Vector3f::new(-w.x, -w.y, w.z)
@@ -53,7 +55,7 @@ pub fn fresnel_schlick(cos_theta: Float, eta: Float) -> Float {
  */
 pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float) {
     if (eta - 1.0).abs() < Float::EPSILON {
-        return (-cos_theta_i, 0.0);
+        return (0.0, -cos_theta_i);
     }
 
     let mut cos_theta_i = cos_theta_i;
@@ -73,7 +75,7 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
 
     // Total internal reflection when the square root would be undefined
     if sin_theta_sqr >= 1.0 {
-        return (0.0, 1.0);
+        return (1.0, 0.0);
     }
     let mut cos_theta_t = (1.0 - sin_theta_sqr).sqrt();
 
@@ -87,7 +89,7 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
         cos_theta_t = -cos_theta_t
     }
 
-    (cos_theta_t, (rs * rs + rp * rp) * 0.5)
+    ((rs * rs + rp * rp) * 0.5, cos_theta_t)
 }
 
 /**
@@ -120,6 +122,26 @@ pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Spectrum, kappa: &Spectru
     let rp: Spectrum = (rs * (t3 - t4)) / (t3 + t4);
 
     0.5 * (rp + rs)
+}
+
+fn gulbrandsen_eta(r: Float, g: Float) -> Float {
+    g * (1.0 - r) / (1.0 + r) + (1.0 - g) * (1.0 + r.sqrt()) / (1.0 - r.sqrt())
+}
+fn gulbrandsen_kappa(eta: Float, r: Float) -> Float {
+    (1.0 / (1.0 - r) * ((r * (eta + 1.0) * (eta + 1.0)) - (eta - 1.0) * (eta - 1.0))).sqrt()
+}
+
+/// Gulbrandsen artistic mapping for conductor's eta and kappa given the reflectivity r and the edge tint g
+pub fn gulbrandsen_mapping(r: Color3f, g: Color3f) -> (Color3f, Color3f) {
+    let eta = Color3f::from_iterator(r.iter().zip(g.iter()).map(|(r, g)| gulbrandsen_eta(*r, *g)));
+
+    let kappa = Color3f::from_iterator(
+        r.iter()
+            .zip(eta.iter())
+            .map(|(r, eta)| gulbrandsen_kappa(*eta, *r)),
+    );
+
+    (eta, kappa)
 }
 
 // /**
@@ -569,7 +591,7 @@ fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
             &SampledWavelengths::from(580.0),
         );
 
-        let (cos_theta_t_2, f) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
+        let (f, cos_theta_t_2) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
         assert!(abs_diff_eq!(reflectance[0], f));
         assert!(abs_diff_eq!(cos_theta_t_1, cos_theta_t_2));
     }

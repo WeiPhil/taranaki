@@ -59,6 +59,7 @@ pub enum Bsdf {
     MultiIridescentDielectric,
     RoughMultiIridescentDielectric,
     MultiLayeredRef,
+    MultiLayeredFast,
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -80,6 +81,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
     RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
     MultiLayeredRef as "multilayeredref" : MultiLayeredRefConfig,
+    MultiLayeredFast as "multilayeredfast" : MultiLayeredFastConfig,
 });
 
 impl Default for BsdfConfig {
@@ -185,6 +187,7 @@ mod gui {
                         MultiIridescentDielectric,
                         RoughMultiIridescentDielectric,
                         MultiLayeredRef,
+                        MultiLayeredFast,
                     ]
                 );
 
@@ -217,6 +220,7 @@ mod gui {
                                 MultiIridescentDielectric,
                                 RoughMultiIridescentDielectric,
                                 MultiLayeredRef,
+                                MultiLayeredFast,
                             ]
                         );
                     });

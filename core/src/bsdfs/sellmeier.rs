@@ -109,7 +109,7 @@ impl BsdfInterface for Sellmeier {
         let inv_eta = self.ext_ior / int_ior;
 
         // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+        let (fresnel, cos_theta_t) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
         if sampler.next() <= fresnel {
             // sampling a reflection
@@ -182,7 +182,7 @@ impl BsdfInterface for Sellmeier {
         let inv_eta = self.ext_ior / int_ior;
 
         // Compute the fresnel
-        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+        let (fresnel, cos_theta_t) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {
@@ -243,7 +243,7 @@ impl BsdfInterface for Sellmeier {
         let inv_eta = self.ext_ior / int_ior;
 
         // Compute the fresnel
-        let (cos_theta_t, fresnel) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
+        let (fresnel, cos_theta_t) = fresnel(Frame::cos_theta(&bsdf_rec.wi), eta, inv_eta);
 
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         if Frame::cos_theta(&bsdf_rec.wi) * Frame::cos_theta(wo) >= 0.0 {

@@ -50,7 +50,7 @@ impl BsdfInterface for Dielectric {
         sampler: &mut Sampler,
     ) -> (Spectrum, SpectralPdf) {
         // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (cos_theta_t, fresnel) =
+        let (fresnel, cos_theta_t) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         if sampler.next() <= fresnel {
@@ -99,7 +99,7 @@ impl BsdfInterface for Dielectric {
             return Spectrum::zero();
         }
         // Compute the fresnel
-        let (cos_theta_t, fresnel) =
+        let (fresnel, cos_theta_t) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         // We evaluate the reflection/refraction based on which hemisphere both directions are
@@ -141,7 +141,7 @@ impl BsdfInterface for Dielectric {
             return SpectralPdf::zero();
         }
         // Compute the fresnel
-        let (cos_theta_t, fresnel) =
+        let (fresnel, cos_theta_t) =
             fresnel(Frame::cos_theta(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         // We evaluate the reflection/refraction based on which hemisphere both directions are

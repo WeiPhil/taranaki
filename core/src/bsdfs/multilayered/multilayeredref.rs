@@ -18,14 +18,11 @@ use crate::{
 
 use crate::rand::Rng;
 
-#[cfg(feature = "rgb")]
-use crate::base::spectrum::SampledWavelengths;
-
 use std::fmt::Debug;
 
 use super::{BsdfLayer, BsdfLayerConfig};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MultiLayeredRef {
     dist_type: MicrofacetDistType,
     /// External IoR
@@ -36,18 +33,6 @@ pub struct MultiLayeredRef {
     max_bounces: Int,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
-}
-
-impl Clone for MultiLayeredRef {
-    fn clone(&self) -> Self {
-        Self {
-            dist_type: self.dist_type.clone(),
-            eta_ext: self.eta_ext.clone(),
-            layers: self.layers.clone(),
-            max_bounces: self.max_bounces.clone(),
-            config_id: self.config_id.clone(),
-        }
-    }
 }
 
 gen_struct_config!(MultiLayeredRefConfig for MultiLayeredRef, {
@@ -77,7 +62,7 @@ impl MultiLayeredRef {
             return Spectrum::zero();
         }
 
-        let (cos_theta_t, fresnel) = fresnel(wi.dot(&m), eta, inv_eta);
+        let (fresnel, cos_theta_t) = fresnel(wi.dot(&m), eta, inv_eta);
 
         let micro_facet_pdf = micro_dist.pdf(&(Frame::cos_theta(&wi).signum() * wi), &m);
 
@@ -203,7 +188,7 @@ impl MultiLayeredRef {
         wh *= Frame::cos_theta(&wh).signum();
 
         // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (_, fresnel) = fresnel(wh.dot(&wi), eta, inv_eta);
+        let (fresnel, _) = fresnel(wh.dot(&wi), eta, inv_eta);
 
         let d = micro_dist.eval(&wh);
 
@@ -306,7 +291,7 @@ impl MultiLayeredRef {
             return SpectralPdf::zero();
         }
 
-        let (_, fresnel) = fresnel(wi.dot(&wh), eta, inv_eta);
+        let (fresnel, _) = fresnel(wi.dot(&wh), eta, inv_eta);
 
         if reflected {
             SpectralPdf::from((fresnel * micro_facet_pdf * jacobian).abs())
@@ -617,20 +602,20 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label("max bounces :");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.max_bounces)
-                                .clamp_range(-1..=Int::MAX)
-                                .speed(1),
-                        )
-                        .on_hover_text("'-1' indicates an unbounded max depth"),
-                        &mut update_parent,
-                    );
-                });
+            ui.horizontal(|ui| {
+                ui.label("max bounces :");
+                update_on_drag_or_lost_focus(
+                    ui.add(
+                        egui::DragValue::new(&mut self.max_bounces)
+                            .clamp_range(-1..=Int::MAX)
+                            .speed(1),
+                    )
+                    .on_hover_text("'-1' indicates an unbounded max depth"),
+                    &mut update_parent,
+                );
+            });
 
+            ui.group(|ui| {
                 ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tlayers");
                 ui.add_space(-4.0);
                 ui.separator();
@@ -664,9 +649,11 @@ mod gui {
                             update_parent = true;
                             remove_layer_idx = idx;
                         }
-                        if layer_config.configurable_ui(ui, ctx, scene_edits) {
-                            update_parent = true;
-                        }
+                        ui.collapsing(format!("Layer {:?}", idx + 1), |ui| {
+                            if layer_config.configurable_ui(ui, ctx, scene_edits) {
+                                update_parent = true;
+                            }
+                        });
                     });
 
                     ui.separator();

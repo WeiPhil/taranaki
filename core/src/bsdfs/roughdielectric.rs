@@ -77,7 +77,7 @@ impl BsdfInterface for RoughDielectric {
             return (Spectrum::zero(), SpectralPdf::zero());
         }
 
-        let (cos_theta_t, fresnel) = fresnel(bsdf_rec.wi.dot(&m), self.eta, self.inv_eta);
+        let (fresnel, cos_theta_t) = fresnel(bsdf_rec.wi.dot(&m), self.eta, self.inv_eta);
 
         let micro_facet_pdf = self
             .micro_dist
@@ -169,7 +169,7 @@ impl BsdfInterface for RoughDielectric {
         wh *= Frame::cos_theta(&wh).signum();
 
         // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (_, fresnel) = fresnel(wh.dot(&bsdf_rec.wi), self.eta, self.inv_eta);
+        let (fresnel, _) = fresnel(wh.dot(&bsdf_rec.wi), self.eta, self.inv_eta);
 
         let d = self.micro_dist.eval(&wh);
 
@@ -251,7 +251,7 @@ impl BsdfInterface for RoughDielectric {
             return SpectralPdf::zero();
         }
 
-        let (_, fresnel) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
+        let (fresnel, _) = fresnel(bsdf_rec.wi.dot(&wh), self.eta, self.inv_eta);
 
         if reflected {
             SpectralPdf::from((fresnel * micro_facet_pdf * jacobian).abs())
