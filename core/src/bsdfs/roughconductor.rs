@@ -4,9 +4,7 @@ use crate::{
     base::{
         bitmap::DataFormat,
         configparsing::{
-            variants::{
-                array2f_or_float, from_microfacet_dist_type, texture_or_reflectance_spectrum,
-            },
+            variants::{array2f_or_float, texture_or_reflectance_spectrum},
             Configurable, TnkiConfigId,
         },
         frame::Frame,
@@ -39,7 +37,6 @@ pub struct RoughConductor {
 }
 
 gen_struct_config!(RoughConductorConfig for RoughConductor, {
-    #[serde(deserialize_with = "from_microfacet_dist_type")]
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),

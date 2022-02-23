@@ -30,8 +30,10 @@ mod directlight {
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
-                Integrator::Sampling(integrator) => integrator,
-                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::SamplingIntegrator(integrator) => integrator,
+                Integrator::PssmltIntegrator(_) => {
+                    panic!("The test only supports sampling integrators")
+                }
             };
 
             let mut ttest = TTest::new(0.05);
@@ -71,8 +73,10 @@ mod directlight {
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
-                Integrator::Sampling(integrator) => integrator,
-                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::SamplingIntegrator(integrator) => integrator,
+                Integrator::PssmltIntegrator(_) => {
+                    panic!("The test only supports sampling integrators")
+                }
             };
 
             let mut ttest = TTest::new(0.05);
@@ -112,8 +116,10 @@ mod directlight {
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
-                Integrator::Sampling(integrator) => integrator,
-                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::SamplingIntegrator(integrator) => integrator,
+                Integrator::PssmltIntegrator(_) => {
+                    panic!("The test only supports sampling integrators")
+                }
             };
 
             let mut ttest = TTest::new(0.05);
@@ -153,8 +159,10 @@ mod directlight {
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
-                Integrator::Sampling(integrator) => integrator,
-                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::SamplingIntegrator(integrator) => integrator,
+                Integrator::PssmltIntegrator(_) => {
+                    panic!("The test only supports sampling integrators")
+                }
             };
 
             let mut ttest = TTest::new(0.05);
@@ -194,8 +202,10 @@ mod directlight {
             let mut sampler = scene.sampler.clone();
 
             let integrator = match &scene.integrator {
-                Integrator::Sampling(integrator) => integrator,
-                Integrator::Pssmlt(_) => panic!("The test only supports sampling integrators"),
+                Integrator::SamplingIntegrator(integrator) => integrator,
+                Integrator::PssmltIntegrator(_) => {
+                    panic!("The test only supports sampling integrators")
+                }
             };
 
             let mut ttest = TTest::new(0.05);

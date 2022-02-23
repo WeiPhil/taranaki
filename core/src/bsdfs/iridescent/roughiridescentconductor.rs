@@ -2,9 +2,7 @@ use crate::{
     base::{
         bitmap::DataFormat,
         configparsing::{
-            variants::{
-                array2f_or_float, from_microfacet_dist_type, texture_or_reflectance_spectrum,
-            },
+            variants::{array2f_or_float, texture_or_reflectance_spectrum},
             Configurable, TnkiConfigId,
         },
         frame::Frame,
@@ -51,7 +49,6 @@ gen_struct_config!(RoughIridescentConductorConfig for RoughIridescentConductor, 
     eta_ext: Float = 1.000277,
     eta_film: Float = 1.5046,
     film_thickness: Float = 400.0,
-    #[serde(deserialize_with = "from_microfacet_dist_type")]
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
@@ -144,11 +141,11 @@ impl BsdfInterface for RoughIridescentConductor {
         let f_airy = thin_film_conductor_reflectance(
             self.eta_ext,
             self.eta_film,
-            self.eta_base.eval(&bsdf_rec.its)[0],
-            self.kappa_base.eval(&bsdf_rec.its)[0],
+            self.eta_base.eval(bsdf_rec.its)[0],
+            self.kappa_base.eval(bsdf_rec.its)[0],
             self.film_thickness,
             bsdf_rec.wi.dot(&m),
-            &sampled_wavelengths,
+            sampled_wavelengths,
         );
 
         let d = self.micro_dist.eval(&m);
@@ -203,11 +200,11 @@ impl BsdfInterface for RoughIridescentConductor {
         let f_airy = thin_film_conductor_reflectance(
             self.eta_ext,
             self.eta_film,
-            self.eta_base.eval(&bsdf_rec.its)[0],
-            self.kappa_base.eval(&bsdf_rec.its)[0],
+            self.eta_base.eval(bsdf_rec.its)[0],
+            self.kappa_base.eval(bsdf_rec.its)[0],
             self.film_thickness,
             bsdf_rec.wi.dot(&wh),
-            &sampled_wavelengths,
+            sampled_wavelengths,
         );
 
         // The cos_theta(wo) factor in the denominator cancels out because

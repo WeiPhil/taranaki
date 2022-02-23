@@ -81,7 +81,7 @@ impl BsdfInterface for MultiIridescentDielectric {
             bsdf_rec.eta = 1.0;
             bsdf_rec.measure = Measure::Dirac;
             (
-                Spectrum::from(reflectance / reflectance.mean()),
+                reflectance / reflectance.mean(),
                 SpectralPdf::from(reflectance.mean()),
             )
         } else {
@@ -151,7 +151,7 @@ impl BsdfInterface for MultiIridescentDielectric {
             if (reflect(&bsdf_rec.wi).dot(wo) - 1.0).abs() > 1e-3 {
                 return Spectrum::zero();
             }
-            Spectrum::from(reflectance)
+            reflectance
         } else {
             let num_layers = self.layers.len();
 

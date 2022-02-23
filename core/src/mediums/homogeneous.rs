@@ -91,8 +91,8 @@ impl MediumInterface for Homogeneous {
         // We have to make a decision which wavelenght/color channel should be sampled
         // We use a simple uniform distribution
         let sampled_channel = sampler.in_range(0..SPECTRUM_SAMPLES);
-        let mu_a = self.mu_a.eval(&medium_entry_its);
-        let mu_s = self.mu_s.eval(&medium_entry_its);
+        let mu_a = self.mu_a.eval(medium_entry_its);
+        let mu_s = self.mu_s.eval(medium_entry_its);
         let mu_t = mu_a + mu_s;
 
         let sampled_distance = -(1.0 - sampler.next()).ln() * (1.0 / mu_t[sampled_channel]);
@@ -146,7 +146,7 @@ impl MediumInterface for Homogeneous {
         medium_entry_its: &ItsRecord,
     ) -> Spectrum {
         let distance = (to - from).norm();
-        let mu_t = self.mu_a.eval(&medium_entry_its) + self.mu_s.eval(&medium_entry_its);
+        let mu_t = self.mu_a.eval(medium_entry_its) + self.mu_s.eval(medium_entry_its);
 
         (-distance * mu_t).exp()
     }

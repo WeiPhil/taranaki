@@ -78,7 +78,7 @@ mod transform3 {
         fn regularise(matrix: &mut Matrix4f, keep_homogenous: bool) {
             if matrix.try_inverse().is_none() {
                 debug!("Regularised non-invertible transform");
-                while let None = matrix.try_inverse() {
+                while matrix.try_inverse().is_none() {
                     matrix[(0, 0)] += REGUL_EPSILON;
                     matrix[(1, 1)] += REGUL_EPSILON;
                     matrix[(2, 2)] += REGUL_EPSILON;
@@ -416,7 +416,7 @@ mod transform2 {
         fn regularise(matrix: &mut Matrix3f, keep_homogenous: bool) {
             if matrix.try_inverse().is_none() {
                 debug!("Regularised non-invertible transform");
-                while let None = matrix.try_inverse() {
+                while matrix.try_inverse().is_none() {
                     matrix[(0, 0)] += REGUL_EPSILON;
                     matrix[(1, 1)] += REGUL_EPSILON;
                     if !keep_homogenous {

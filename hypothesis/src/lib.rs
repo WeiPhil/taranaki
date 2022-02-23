@@ -32,7 +32,7 @@ impl TTest {
         for elem in self.data.iter() {
             sample_mean += *elem;
         }
-        sample_mean = sample_mean * inv_n;
+        sample_mean *= inv_n;
         // Compute the sample standard deviation
         let mut sample_std_dev = 0.0;
         for elem in self.data.iter() {

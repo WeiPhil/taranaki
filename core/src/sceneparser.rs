@@ -203,7 +203,7 @@ pub fn extract_bsdfs(bsdf_config: BsdfConfig, bsdfs: &mut BsdfMap) -> BsdfKey {
                 bumpmap.set_bsdf(child_bsdf_key);
             }
 
-            return parent_key;
+            parent_key
         }
         BsdfConfig::NormalMap(config) => {
             let parent_key = bsdfs.insert(BsdfConfig::NormalMap(config.clone()).into());
@@ -214,7 +214,7 @@ pub fn extract_bsdfs(bsdf_config: BsdfConfig, bsdfs: &mut BsdfMap) -> BsdfKey {
                 normalmap.set_bsdf(child_bsdf_key);
             }
 
-            return parent_key;
+            parent_key
         }
         BsdfConfig::DoubleSided(config) => {
             let parent_key = bsdfs.insert(BsdfConfig::DoubleSided(config.clone()).into());
@@ -237,7 +237,7 @@ pub fn extract_bsdfs(bsdf_config: BsdfConfig, bsdfs: &mut BsdfMap) -> BsdfKey {
                 }
             }
 
-            return parent_key;
+            parent_key
         }
         other_config => bsdfs.insert(other_config.into()),
     }

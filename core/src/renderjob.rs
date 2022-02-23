@@ -1,5 +1,5 @@
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -110,7 +110,7 @@ impl RenderJob {
         self.interrupted.store(false, Ordering::SeqCst);
         self.scene()
             .integrator
-            .render(&self, progress_sender.as_ref())
+            .render(self, progress_sender.as_ref())
     }
 
     pub fn preview_mode(&self) -> bool {
@@ -167,7 +167,7 @@ impl RenderJob {
     }
 
     /// Return the output filename for the current render job
-    pub fn output_filename(&self) -> &Path {
+    pub fn output_filename(&self) -> &PathBuf {
         &self.output_filename
     }
 
@@ -212,7 +212,7 @@ impl ActiveRenderJob {
         (self.job.clone(), Some(self.render_progress.0.clone()))
     }
 
-    pub fn output_filename(&self) -> &Path {
+    pub fn output_filename(&self) -> &PathBuf {
         self.job.output_filename()
     }
 
@@ -252,8 +252,8 @@ impl ActiveRenderJob {
         self.scene_config.filename = scene_filename.into();
     }
 
-    pub fn scene_filename(&self) -> &Path {
-        self.scene_config.filename.as_path()
+    pub fn scene_filename(&self) -> &PathBuf {
+        &self.scene_config.filename
     }
 
     pub fn scene(&self) -> &Scene {

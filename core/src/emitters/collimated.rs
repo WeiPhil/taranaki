@@ -173,7 +173,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Collimated Emitter",))
+            egui::CollapsingHeader::new("Collimated Emitter")
                 .id_source(self.id)
                 .show(ui, |ui| {
                     egui::CollapsingHeader::new("radiance")

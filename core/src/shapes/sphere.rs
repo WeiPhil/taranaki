@@ -205,7 +205,7 @@ impl ShapeInterface for Sphere {
                         dpdv,
                         scene,
                         scene.bsdf(self.bsdf),
-                        ShapeRef::Sphere(&self),
+                        ShapeRef::Sphere(self),
                         ray.wavelengths.clone(),
                     ))
                 }

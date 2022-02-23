@@ -42,7 +42,7 @@ impl TnkiEventHandler {
         match tnki_event {
             TnkiEvent::AddRenderJob(render_job) => {
                 if !gui.active_render_job_running() {
-                    gui.add_render_job_as_active(*render_job, &display);
+                    gui.add_render_job_as_active(*render_job, display);
                 } else {
                     gui.add_render_job(*render_job);
                 }

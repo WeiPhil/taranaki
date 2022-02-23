@@ -28,7 +28,7 @@ pub struct PointEmitter {
 gen_struct_config!(PointEmitterConfig for PointEmitter, {
     position: Point3f = Point3f::new(0.0,0.0,0.0),
     #[serde(deserialize_with="spectrum_config_or_illuminant_rgb")]
-    intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
+    intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw),
 });
 
 impl From<PointEmitterConfig> for PointEmitter {
@@ -130,7 +130,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Point Light Emitter",))
+            egui::CollapsingHeader::new("Point Light Emitter")
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {

@@ -185,17 +185,15 @@ impl SceneEditor {
                                 scene_edits.insert(TnkiConfigId::invalid(), Box::new(move |_| ()));
                             }
                         }
-                    } else {
-                        if let Some(active) = active_render_job.as_mut() {
-                            active.interrupt();
-                            if let Some(job) = active.try_job_mut() {
-                                job.set_preview_mode_config(None);
-                            }
-                            active.set_running(false);
-                            event_loop_proxy
-                                .send_event(TnkiEvent::RenderJobEnd(false))
-                                .ok();
+                    } else if let Some(active) = active_render_job.as_mut() {
+                        active.interrupt();
+                        if let Some(job) = active.try_job_mut() {
+                            job.set_preview_mode_config(None);
                         }
+                        active.set_running(false);
+                        event_loop_proxy
+                            .send_event(TnkiEvent::RenderJobEnd(false))
+                            .ok();
                     }
                 }
                 if *preview_mode {

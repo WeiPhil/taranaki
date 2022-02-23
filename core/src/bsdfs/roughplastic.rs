@@ -7,9 +7,7 @@ use crate::{
             Configurable, TnkiConfigId,
         },
         frame::Frame,
-        microfacet::{
-            BeckmannDistribtion, GgxDistribution, MicrofacetDist, MicrofacetDistInterface,
-        },
+        microfacet::{MicrofacetDist, MicrofacetDistInterface, MicrofacetDistType},
         optics::{fresnel, reflect_around},
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -47,7 +45,7 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float = 1.5046 ,
     /// Microfacet distribution model used
-    distribution : String = String::from("ggx"),
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     albedo:TextureConfig = ConstantSpectrumConfig::default().into(),
 });
@@ -58,13 +56,7 @@ impl From<RoughPlasticConfig> for RoughPlastic {
         let eta = config.int_ior / config.ext_ior;
         let alpha = config.alpha;
 
-        let micro_dist = match config.distribution.as_ref() {
-            "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
-            "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
-            _ => {
-                panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
-            }
-        };
+        let micro_dist = MicrofacetDist::new(alpha.x, alpha.y, config.distribution);
 
         if let TextureConfig::BitmapTexture(config) = &mut config.albedo {
             if let DataFormat::Auto = config.format {
@@ -246,13 +238,7 @@ mod gui {
             let eta = config.int_ior / config.ext_ior;
             let alpha = config.alpha;
 
-            let micro_dist = match config.distribution.as_ref() {
-                "ggx" => GgxDistribution::new(alpha.x, alpha.y).into(),
-                "beckmann" => BeckmannDistribtion::new(alpha.x, alpha.y).into(),
-                _ => {
-                    panic!("[RoughPlastic] expects \"ggx\" or \"beckmann\" as microfacet distribution!")
-                }
-            };
+            let micro_dist = MicrofacetDist::new(alpha.x, alpha.y, config.distribution);
 
             self.eta = eta;
             self.inv_eta = 1.0 / eta;
@@ -305,7 +291,9 @@ mod gui {
                 });
 
                 ui.horizontal(|ui| {
-                    ui.label("distribution todo");
+                    if self.distribution.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
                 });
 
                 ui.horizontal(|ui| {

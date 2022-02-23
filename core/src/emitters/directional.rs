@@ -34,7 +34,7 @@ pub struct DirectionalEmitter {
 
 gen_struct_config!(DirectionalEmitterConfig for DirectionalEmitter, {
     direction : Vector3f = Vector3f::new(0.0,1.0,0.0),
-    radiance : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into(),
+    radiance : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw),
 });
 
 impl From<DirectionalEmitterConfig> for DirectionalEmitter {
@@ -100,9 +100,10 @@ impl EmitterInterface for DirectionalEmitter {
         Spectrum::zero()
     }
 
+    #[allow(unreachable_code)]
     fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
         let dir = self.direction.normalize();
 
@@ -114,12 +115,13 @@ impl EmitterInterface for DirectionalEmitter {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
+    #[allow(unreachable_code)]
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
-        pos_sample.pdf = 1.0;
-        pos_sample.measure = Measure::Dirac;
+        _pos_sample.pdf = 1.0;
+        _pos_sample.measure = Measure::Dirac;
         SpectralPdf::from(1.0)
     }
 
@@ -153,7 +155,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Directional Light Emitter",))
+            egui::CollapsingHeader::new("Directional Light Emitter")
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {

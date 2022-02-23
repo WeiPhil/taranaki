@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        configparsing::{variants::from_microfacet_dist_type, Configurable, TnkiConfigId},
+        configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         microfacet::{MicrofacetDist, MicrofacetDistInterface, MicrofacetDistType},
         optics::{fresnel, fresnel_complex_exact, reflect_around, refract_around},
@@ -38,7 +38,6 @@ pub struct MultiLayeredRef {
 gen_struct_config!(MultiLayeredRefConfig for MultiLayeredRef, {
     eta_ext: Float = 1.0,
     max_bounces : Int = 100,
-    #[serde(deserialize_with = "from_microfacet_dist_type")]
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     layers: Vec<BsdfLayerConfig> = vec![BsdfLayerConfig::default()],
 });
@@ -55,7 +54,7 @@ impl MultiLayeredRef {
     ) -> Spectrum {
         let inv_eta = 1.0 / eta;
         // Sample the distribution of visible microfacet normal
-        let m = micro_dist.sample(&(Frame::cos_theta(&wi).signum() * wi), sample.xy());
+        let m = micro_dist.sample(&(Frame::cos_theta(wi).signum() * wi), sample.xy());
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
@@ -64,7 +63,7 @@ impl MultiLayeredRef {
 
         let (fresnel, cos_theta_t) = fresnel(wi.dot(&m), eta, inv_eta);
 
-        let micro_facet_pdf = micro_dist.pdf(&(Frame::cos_theta(&wi).signum() * wi), &m);
+        let micro_facet_pdf = micro_dist.pdf(&(Frame::cos_theta(wi).signum() * wi), &m);
 
         if micro_facet_pdf == 0.0 {
             return Spectrum::zero();
@@ -72,21 +71,21 @@ impl MultiLayeredRef {
 
         let (wo, weight) = if sample.z <= fresnel {
             // Reflected incident direction about m
-            let wo = reflect_around(&wi, &m);
+            let wo = reflect_around(wi, &m);
 
             // bsdf_rec.eta = 1.0;
             *wo_sampled = wo;
             // bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
             *is_reflected = true;
 
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&wi) <= 0.0 {
+            if Frame::cos_theta(&wo) * Frame::cos_theta(wi) <= 0.0 {
                 return Spectrum::zero();
             }
 
             (wo, 1.0)
         } else {
             // Refracted direction with respect to the halfvector m
-            let wo = refract_around(&wi, &m, cos_theta_t, eta, inv_eta);
+            let wo = refract_around(wi, &m, cos_theta_t, eta, inv_eta);
 
             *wo_sampled = wo;
             // sampled_lobe = BsdfLobe::GLOSSY_TRANSMISSION;
@@ -107,7 +106,7 @@ impl MultiLayeredRef {
                 compression = eta;
             };
 
-            if Frame::cos_theta(&wo) * Frame::cos_theta(&wi) >= 0.0 {
+            if Frame::cos_theta(&wo) * Frame::cos_theta(wi) >= 0.0 {
                 return Spectrum::zero();
             }
 
@@ -130,14 +129,14 @@ impl MultiLayeredRef {
         wo_sampled: &mut Vector3f,
     ) -> Spectrum {
         // If the incident direction is not in the right hemisphere
-        if Frame::cos_theta(&wi) <= 0.0 {
+        if Frame::cos_theta(wi) <= 0.0 {
             return Spectrum::zero();
         }
 
         // bsdf_rec.eta = 1.0;
 
         // Sample the distribution of visible microfacet normal
-        let m = micro_dist.sample(&wi, sample.xy());
+        let m = micro_dist.sample(wi, sample.xy());
 
         // Avoids a rare case where the normal constructed had infinite slope
         if !m.x.is_finite() || !m.y.is_finite() {
@@ -145,7 +144,7 @@ impl MultiLayeredRef {
         }
 
         // Reflected incident direction about m
-        let wo = reflect_around(&wi, &m);
+        let wo = reflect_around(wi, &m);
         *wo_sampled = wo;
         // bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
@@ -154,7 +153,7 @@ impl MultiLayeredRef {
         }
 
         let g_wo = micro_dist.smith_g1(&wo, &m);
-        let f: Spectrum = fresnel_complex_exact(wi.dot(&m), &eta, &kappa);
+        let f = fresnel_complex_exact(wi.dot(&m), eta, kappa);
         let d = micro_dist.eval(&m);
 
         if d == 0.0 {
@@ -172,13 +171,13 @@ impl MultiLayeredRef {
         micro_dist: &MicrofacetDist,
     ) -> Spectrum {
         let inv_eta = 1.0 / eta;
-        let reflected = Frame::cos_theta(&wi) * Frame::cos_theta(wo) > 0.0;
+        let reflected = Frame::cos_theta(wi) * Frame::cos_theta(wo) > 0.0;
 
         // We evaluate the reflection/refraction based on which hemisphere both directions are
         let mut wh = if reflected {
             (wi + wo).normalize()
         } else {
-            if Frame::cos_theta(&wi) > 0.0 {
+            if Frame::cos_theta(wi) > 0.0 {
                 (wi + eta * wo).normalize()
             } else {
                 (wi + 1.0 / eta * wo).normalize()
@@ -188,22 +187,22 @@ impl MultiLayeredRef {
         wh *= Frame::cos_theta(&wh).signum();
 
         // Compute the fresnel to know if we should sample a reflection or a refraction
-        let (fresnel, _) = fresnel(wh.dot(&wi), eta, inv_eta);
+        let (fresnel, _) = fresnel(wh.dot(wi), eta, inv_eta);
 
         let d = micro_dist.eval(&wh);
 
         if d == 0.0 {
             return Spectrum::zero();
         }
-        let g = micro_dist.shadow_masking(&wi, wo, &wh);
+        let g = micro_dist.shadow_masking(wi, wo, &wh);
 
         if reflected {
             // The cos_theta(wo) factor in the denominator cancels out because
             // we evalute eval * cos_theta(wo)
-            Spectrum::from(fresnel * g * d / (4.0 * Frame::cos_theta(&wi).abs()))
+            Spectrum::from(fresnel * g * d / (4.0 * Frame::cos_theta(wi).abs()))
         } else {
             // let compression;
-            let eta = if Frame::cos_theta(&wi) > 0.0 {
+            let eta = if Frame::cos_theta(wi) > 0.0 {
                 // compression = self.inv_eta;
                 eta
             } else {
@@ -217,7 +216,7 @@ impl MultiLayeredRef {
 
             Spectrum::from(
                 (((1.0 - fresnel) * g * d * wi.dot(&wh) * wo.dot(&wh))
-                    / (Frame::cos_theta(&wi) * denom * denom))
+                    / (Frame::cos_theta(wi) * denom * denom))
                     .abs(),
             )
         }
@@ -244,7 +243,7 @@ impl MultiLayeredRef {
 
         // The cos_theta(wo) factor in the denominator cancels out because
         // we evalute eval * cos_theta(wo)
-        f * g * d / (4.0 * Frame::cos_theta(&wi))
+        f * g * d / (4.0 * Frame::cos_theta(wi))
     }
 
     fn pdf_rough_dielectric(
@@ -349,7 +348,7 @@ impl BsdfInterface for MultiLayeredRef {
         }
         /* Characteristics of the photon: direction, energy, position in the layered
          * structure. */
-        let mut wi = bsdf_rec.wi.clone();
+        let mut wi = bsdf_rec.wi;
         let mut index: Int = 0;
         let mut bounces = 0;
         let mut e = Spectrum::repeat(1.0);
@@ -433,7 +432,7 @@ impl BsdfInterface for MultiLayeredRef {
             }
         }
 
-        return (Spectrum::zero(), SpectralPdf::zero());
+        (Spectrum::zero(), SpectralPdf::zero())
     }
 
     fn eval(&self, bsdf_rec: &BsdfRecord) -> Spectrum {
@@ -443,7 +442,7 @@ impl BsdfInterface for MultiLayeredRef {
 
         if bsdf_rec.measure != Measure::SolidAngle
             || Frame::cos_theta(&bsdf_rec.wi) <= 0.0
-            || Frame::cos_theta(&wo) <= 0.0
+            || Frame::cos_theta(wo) <= 0.0
         {
             return Spectrum::zero();
         }
@@ -535,7 +534,7 @@ impl BsdfInterface for MultiLayeredRef {
                 return f;
             }
         }
-        return f;
+        f
     }
 
     /// Returns the pdf of the first layer as an approximation  
@@ -555,16 +554,11 @@ impl BsdfInterface for MultiLayeredRef {
         /* A small epsilon is added to the pdf*/
         if kappa.is_zero() {
             // Dielectric
-            return self.pdf_rough_dielectric(
-                bsdf_rec.wi,
-                bsdf_rec.wo.unwrap(),
-                eta.mean(),
-                micro_dist,
-            ) + EPSILON;
+            self.pdf_rough_dielectric(bsdf_rec.wi, bsdf_rec.wo.unwrap(), eta.mean(), micro_dist)
+                + EPSILON
         } else {
             // Conductor
-            return self.pdf_rough_conductor(bsdf_rec.wi, bsdf_rec.wo.unwrap(), micro_dist)
-                + EPSILON;
+            self.pdf_rough_conductor(bsdf_rec.wi, bsdf_rec.wo.unwrap(), micro_dist) + EPSILON
         }
     }
 

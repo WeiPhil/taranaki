@@ -86,7 +86,7 @@ impl PssmltIntegrator {
                 (radiance_estimate * ray_weight).to_xyz()
             }
         };
-        PathSplat(pixel_pos.into(), xyz_radiance)
+        PathSplat(pixel_pos, xyz_radiance)
     }
 
     fn sample_path_splat_into(
@@ -144,9 +144,7 @@ impl IntegratorInterface for PssmltIntegrator {
                         .into(),
                     );
 
-                    let path_splat_luminance =
-                        self.sample_path_splat(scene, &mut sampler, film).1.y;
-                    path_splat_luminance
+                    self.sample_path_splat(scene, &mut sampler, film).1.y
                 })
                 .collect::<Vec<Float>>(),
         );

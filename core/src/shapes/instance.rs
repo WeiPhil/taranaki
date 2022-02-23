@@ -78,7 +78,7 @@ impl Instance {
             transformed_bbox.expand_with(&(self.object_to_world * instance_bbox.corner(i)));
         }
 
-        return transformed_bbox;
+        transformed_bbox
     }
 }
 

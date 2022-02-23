@@ -63,7 +63,7 @@ fn main() {
         initial_render_jobs,
         &display,
         event_loop_proxy.clone(),
-        executor.clone(),
+        executor,
     );
 
     let ctrlc_event_loop_proxy = event_loop_proxy.clone();

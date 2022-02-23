@@ -118,9 +118,9 @@ impl LightHierarchy {
     pub fn build(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
             match env_emitter {
-                Emitter::EnvironmentEmitter(env) => env.configure(&scene_bbox, scene_center),
-                Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
-                Emitter::DirectionalEmitter(env) => env.configure(&scene_bbox, scene_center),
+                Emitter::EnvironmentEmitter(env) => env.configure(scene_bbox, scene_center),
+                Emitter::ConstantEmitter(env) => env.configure(scene_bbox, scene_center),
+                Emitter::DirectionalEmitter(env) => env.configure(scene_bbox, scene_center),
                 _ => unreachable!(
                     "Environment emitters need to be configured when building the light hierarchy."
                 ),
@@ -208,6 +208,6 @@ impl LightHierarchy {
 
         let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
 
-        SpectralPdf::from(sampled_emitter_pdf * uniform_emitter_pdf)
+        sampled_emitter_pdf * uniform_emitter_pdf
     }
 }

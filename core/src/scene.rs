@@ -207,11 +207,11 @@ impl Scene {
     }
 
     pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
-        self.accel.ray_intersect(ray, &self)
+        self.accel.ray_intersect(ray, self)
     }
 
     pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> bool {
-        self.accel.shadow_ray_intersect(ray, &self)
+        self.accel.shadow_ray_intersect(ray, self)
     }
 
     pub fn bbox(&self) -> &Bbox3f {
@@ -331,9 +331,9 @@ mod gui {
                 let scene_center =
                     Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
                 match self.lighthierarchy.emitter_mut(emitter_key) {
-                    Emitter::EnvironmentEmitter(env) => env.configure(&scene_bbox, scene_center),
-                    Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
-                    Emitter::DirectionalEmitter(env) => env.configure(&scene_bbox, scene_center),
+                    Emitter::EnvironmentEmitter(env) => env.configure(scene_bbox, scene_center),
+                    Emitter::ConstantEmitter(env) => env.configure(scene_bbox, scene_center),
+                    Emitter::DirectionalEmitter(env) => env.configure(scene_bbox, scene_center),
                     emitter => assert!(
                         !emitter.is_environment(),
                         "Environment emitters need to be configured properly!"
@@ -544,9 +544,10 @@ mod gui {
             new_config: PhaseFunctionConfig,
         ) {
             for (_, shape) in &mut self.shapes {
-                if shape.medium().map_or(false, |medium| {
+                let same_id = shape.medium().map_or(false, |medium| {
                     medium.phase_function().config_id() == prev_config_id
-                }) {
+                });
+                if same_id {
                     *shape.medium_mut().unwrap().phase_function_mut() = new_config.into();
                     return;
                 }
@@ -836,13 +837,9 @@ mod gui {
                         Point3f::from((scene_bbox.min.coords + scene_bbox.max.coords) * 0.5);
 
                     match self.lighthierarchy.emitter_mut(emitter_key) {
-                        Emitter::ConstantEmitter(env) => env.configure(&scene_bbox, scene_center),
-                        Emitter::EnvironmentEmitter(env) => {
-                            env.configure(&scene_bbox, scene_center)
-                        }
-                        Emitter::DirectionalEmitter(env) => {
-                            env.configure(&scene_bbox, scene_center)
-                        }
+                        Emitter::ConstantEmitter(env) => env.configure(scene_bbox, scene_center),
+                        Emitter::EnvironmentEmitter(env) => env.configure(scene_bbox, scene_center),
+                        Emitter::DirectionalEmitter(env) => env.configure(scene_bbox, scene_center),
                         emitter => assert!(
                             !emitter.is_environment(),
                             "Environment emitters need to be configured properly!"
@@ -893,12 +890,12 @@ mod gui {
                     self.lighthierarchy.emitter_mut(env_key)
                 {
                     environment.update_with(new_config);
-                    environment.configure(&scene_bbox, scene_center);
+                    environment.configure(scene_bbox, scene_center);
                     return;
                 } else if let Emitter::ConstantEmitter(environment) =
                     self.lighthierarchy.emitter_mut(env_key)
                 {
-                    environment.configure(&scene_bbox, scene_center);
+                    environment.configure(scene_bbox, scene_center);
                     return;
                 }
             }

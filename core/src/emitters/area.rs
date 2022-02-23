@@ -166,7 +166,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Area Emitter",))
+            egui::CollapsingHeader::new("Area Emitter")
                 .id_source(self.id)
                 .show(ui, |ui| {
                     egui::CollapsingHeader::new("radiance")

@@ -29,7 +29,7 @@ pub struct ConstantEmitter {
 
 gen_struct_config!(ConstantEmitterConfig for ConstantEmitter, {
     #[serde(deserialize_with="spectrum_config_or_illuminant_rgb")]
-    intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw).into()
+    intensity : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0), SpectrumType::Illuminant, SpectrumDisplayMode::Raw)
 });
 
 impl From<ConstantEmitterConfig> for ConstantEmitter {
@@ -109,11 +109,12 @@ impl EmitterInterface for ConstantEmitter {
         }
     }
 
-    fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
+    #[allow(unreachable_code)]
+    fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
-        let dir = warp::square_to_uniform_sphere(sample);
+        let dir = warp::square_to_uniform_sphere(_sample);
 
         PositionRecord {
             pos: self.scene_center.unwrap() + dir * self.scene_radius.unwrap(),
@@ -123,13 +124,14 @@ impl EmitterInterface for ConstantEmitter {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
+    #[allow(unreachable_code)]
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
-        pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
-        pos_sample.measure = Measure::SolidAngle;
-        SpectralPdf::from(pos_sample.pdf)
+        _pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
+        _pos_sample.measure = Measure::SolidAngle;
+        SpectralPdf::from(_pos_sample.pdf)
     }
 
     fn is_environment(&self) -> bool {
@@ -162,7 +164,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Constant",))
+            egui::CollapsingHeader::new("Constant")
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {

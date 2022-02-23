@@ -426,6 +426,27 @@ impl MicrofacetDistInterface for GgxDistribution {
     }
 }
 
+/// Helper to safely parse microfacet distributions
+impl<'de> serde::Deserialize<'de> for MicrofacetDistType {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        match toml::Value::deserialize(deserializer)? {
+            toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
+                "ggx" => Ok(MicrofacetDistType::Ggx),
+                "beckmann" => Ok(MicrofacetDistType::Beckmann),
+                _ => Err(serde::de::Error::custom(
+                    "MicrofacetDistType : expected one of 'ggx' or 'beckmann'",
+                )),
+            },
+            _ => Err(serde::de::Error::custom(
+                "MicrofacetDistType : expected one of 'ggx' or 'beckmann'",
+            )),
+        }
+    }
+}
+
 #[cfg(feature = "gui")]
 mod gui {
 

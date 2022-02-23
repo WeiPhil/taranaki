@@ -48,12 +48,10 @@ impl TnkiGui {
         executor: ThreadPool,
     ) -> Self {
         let scene_editor = SceneEditor::new(event_loop_proxy.clone());
-        let active_render_job = queued_render_jobs
-            .pop()
-            .map(|job| ActiveRenderJob::new(job));
+        let active_render_job = queued_render_jobs.pop().map(ActiveRenderJob::new);
 
         // Creates the frame that will display our render
-        let render_frame = RenderFrame::new(&display);
+        let render_frame = RenderFrame::new(display);
 
         TnkiGui {
             event_loop_proxy,
@@ -100,13 +98,13 @@ impl TnkiGui {
             );
         });
 
-        let film_aspect_ratio = self.active_film().and_then(|film| Some(film.aspect_ratio));
+        let film_aspect_ratio = self.active_film().map(|film| film.aspect_ratio);
         // Draw the render frame first
         self.render_frame
             .draw(display.gl_window().window(), &mut frame, film_aspect_ratio);
 
         // Then the gui on top of it
-        egui.paint(&display, &mut frame, shapes);
+        egui.paint(display, &mut frame, shapes);
 
         // And execute
         frame.finish().unwrap();
@@ -181,7 +179,7 @@ impl TnkiGui {
                     egui::ComboBox::from_id_source("Scene Selector")
                         .width(ui.available_width())
                         .selected_text(self.active_render_job.as_ref().map_or("None", |active| {
-                            &active.scene_filename().file_name().unwrap().to_str().unwrap()
+                            active.scene_filename().file_name().unwrap().to_str().unwrap()
                         }))
                         .show_ui(ui, |ui| {
                             let mut selected_value = 0;

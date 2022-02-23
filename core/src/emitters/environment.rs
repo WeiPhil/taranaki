@@ -3,7 +3,7 @@ use std::{fmt::Debug, path::PathBuf};
 use crate::{
     base::{
         bbox::Bbox3f,
-        bitmap::{from_data_format, BitmapStorage, DataFormat},
+        bitmap::{BitmapStorage, DataFormat},
         configparsing::{Configurable, TnkiConfigId},
         mipmap::Mipmap,
         ray::Ray,
@@ -41,7 +41,6 @@ pub struct EnvironmentEmitter {
 gen_struct_config!(EnvironmentEmitterConfig for EnvironmentEmitter, {
     rescale : Float = 1.0,
     filename: PathBuf = PathBuf::new(),
-    #[serde(deserialize_with="from_data_format")]
     format : DataFormat = DataFormat::IlluminantRgb,
     to_world: Transform3Config = Transform3Config::default(),
     uv_transform: Transform2Config = Transform2Config::default(),
@@ -199,9 +198,10 @@ impl EmitterInterface for EnvironmentEmitter {
         }
     }
 
+    #[allow(unreachable_code)]
     fn eval_position(&self, _emit_pos_rec: &PositionRecord, _ray: &Ray) -> Spectrum {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
         // No position can be created on an environment emitter as it is not tied to a mesh
         // `emitted_radiance` is used instead to evaluate the radiance incoming from a certain
@@ -209,11 +209,12 @@ impl EmitterInterface for EnvironmentEmitter {
         Spectrum::zero()
     }
 
-    fn sample_position(&self, sample: Vector2f, _scene: &Scene) -> PositionRecord {
+    #[allow(unreachable_code)]
+    fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
-        let dir = warp::square_to_uniform_sphere(sample);
+        let dir = warp::square_to_uniform_sphere(_sample);
 
         PositionRecord {
             pos: self.scene_center.unwrap() + dir * self.scene_radius.unwrap(),
@@ -223,13 +224,14 @@ impl EmitterInterface for EnvironmentEmitter {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
+    #[allow(unreachable_code)]
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
         // Not used yet for distant lights
-        assert!(false);
+        unreachable!();
 
-        pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
-        pos_sample.measure = Measure::SolidAngle;
-        SpectralPdf::from(pos_sample.pdf)
+        _pos_sample.pdf = warp::square_to_uniform_sphere_pdf();
+        _pos_sample.measure = Measure::SolidAngle;
+        SpectralPdf::from(_pos_sample.pdf)
     }
 
     fn is_environment(&self) -> bool {
@@ -282,7 +284,7 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut should_update = false;
-            egui::CollapsingHeader::new(format!("Environment Emitter",))
+            egui::CollapsingHeader::new("Environment Emitter")
                 .id_source(self.id())
                 .default_open(true)
                 .show(ui, |ui| {

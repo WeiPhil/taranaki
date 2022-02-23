@@ -71,12 +71,12 @@ impl ShapeInterface for Aggregate {
         scene: &'a Scene,
     ) -> Option<ItsRecord> {
         assert_eq!(idx, 0);
-        self.accel.ray_intersect(&ray, scene)
+        self.accel.ray_intersect(ray, scene)
     }
 
     fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
         assert_eq!(idx, 0);
-        self.accel.shadow_ray_intersect(&ray, scene)
+        self.accel.shadow_ray_intersect(ray, scene)
     }
 
     fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
@@ -122,7 +122,7 @@ mod gui {
             ctx: &egui::CtxRef,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            egui::CollapsingHeader::new(format!("Aggregate"))
+            egui::CollapsingHeader::new("Aggregate")
                 .id_source(self.id)
                 .show(ui, |ui| {
                     ui.group(|ui| {

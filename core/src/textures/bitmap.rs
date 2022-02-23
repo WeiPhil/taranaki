@@ -1,7 +1,7 @@
 use super::TextureInterface;
 use crate::{
     base::{
-        bitmap::{from_data_format, BitmapStorage, DataFormat},
+        bitmap::{BitmapStorage, DataFormat},
         records::ItsRecord,
         spectrum::{Spectrum, Zero},
         transform::{Transform2, Transform2Config},
@@ -31,7 +31,6 @@ pub struct BitmapTexture {
 gen_struct_config!(BitmapTextureConfig for BitmapTexture, {
     filename: PathBuf = PathBuf::new(),
     rescale: Float = 1.0,
-    #[serde(deserialize_with="from_data_format")]
     format : DataFormat = DataFormat::Auto,
     transform: Transform2Config = Transform2Config::default(),
     #[serde(skip)]
@@ -144,7 +143,7 @@ impl TextureInterface for BitmapTexture {
         if pos.y > height - 1 {
             pos.y = height - 1
         }
-        self.bitmap.spectrum_at(pos.x, pos.y, &wavelengths) * self.rescale
+        self.bitmap.spectrum_at(pos.x, pos.y, wavelengths) * self.rescale
     }
 
     fn eval_float3(&self, uv: &Point2f) -> Vector3f {

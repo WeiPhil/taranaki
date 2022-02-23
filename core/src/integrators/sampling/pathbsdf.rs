@@ -98,7 +98,7 @@ impl SamplingIntegratorInterface for PathBsdfIntegrator {
                 }
                 depth += 1;
             } else if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
-                if !(depth == 1 && !self.envmap_visible) {
+                if depth != 1 || self.envmap_visible {
                     // If no intersection was found we might still hit an environment map
                     incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                 }

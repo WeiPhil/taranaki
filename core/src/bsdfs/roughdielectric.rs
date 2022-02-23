@@ -2,10 +2,7 @@ use super::BsdfInterface;
 
 use crate::{
     base::{
-        configparsing::{
-            variants::{array2f_or_float, from_microfacet_dist_type},
-            Configurable, TnkiConfigId,
-        },
+        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
         frame::Frame,
         microfacet::{MicrofacetDist, MicrofacetDistInterface, MicrofacetDistType},
         optics::{fresnel, reflect_around, refract_around},
@@ -38,7 +35,6 @@ gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
     ext_ior : Float = 1.000277 ,
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
     int_ior : Float = 1.5046 ,
-    #[serde(deserialize_with = "from_microfacet_dist_type")]
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
 });
 

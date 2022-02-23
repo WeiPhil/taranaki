@@ -149,7 +149,7 @@ impl ShapeInterface for Rectangle {
                 self.dpdv,
                 scene,
                 scene.bsdf(self.bsdf),
-                ShapeRef::Rectangle(&self),
+                ShapeRef::Rectangle(self),
                 ray.wavelengths.clone(),
             ))
         }

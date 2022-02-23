@@ -62,7 +62,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
         loop {
             // If no intersection was found we might still hit an environment map
             if next_its.is_none() {
-                if query_emitted_radiance && !(depth == 1 && !self.envmap_visible) {
+                if (self.envmap_visible || depth != 1) && query_emitted_radiance {
                     if let Some((emitter_value, _)) = scene.lighthierarchy.eval_environment(ray) {
                         incident_rad += spectral_pdf.mis_weight() * throughput * emitter_value;
                     }

@@ -1,9 +1,6 @@
 use crate::{
     base::{
-        configparsing::{
-            variants::{array2f_or_float, from_microfacet_dist_type},
-            Configurable, TnkiConfigId,
-        },
+        configparsing::{variants::array2f_or_float, Configurable, TnkiConfigId},
         frame::Frame,
         microfacet::*,
         optics::{multilayered_thin_film_reflectance, reflect_around, refract_around},
@@ -32,7 +29,6 @@ pub struct RoughMultiIridescentDielectric {
 }
 
 gen_struct_config!(RoughMultiIridescentDielectricConfig for RoughMultiIridescentDielectric, {
-    #[serde(deserialize_with = "from_microfacet_dist_type")]
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),

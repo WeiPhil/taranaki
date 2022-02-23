@@ -396,7 +396,7 @@ impl BsdfInterface for MultiLayeredFast {
         }
 
         assert!(res.is_finite());
-        return res;
+        res
     }
 
     fn pdf(&self, bsdf_rec: &BsdfRecord) -> SpectralPdf {

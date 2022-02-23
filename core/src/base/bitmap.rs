@@ -16,7 +16,7 @@ use exr::{
     prelude::WritableImage,
 };
 use image::codecs::hdr;
-use serde::{de, Deserialize, Deserializer, Serialize};
+
 use std::{
     error::Error,
     ffi::OsStr,
@@ -31,7 +31,7 @@ use super::spectrum::SampledWavelengths;
 #[cfg(feature = "spectral")]
 use super::spectrum::SpectrumType;
 
-#[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Copy, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DataFormat {
     /// The auto format usually converts image read from disk into linear rgb.
@@ -1019,33 +1019,36 @@ impl Debug for BitmapStorage {
 }
 
 /// Helper to safely parse the pixel type of an image
-pub fn from_data_format<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> std::result::Result<DataFormat, D::Error> {
-    match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
-            "auto" => Ok(DataFormat::Auto),
-            "rgb" => Ok(DataFormat::Rgb),
-            "rgba" => Ok(DataFormat::Rgba),
-            "xyz" => Ok(DataFormat::Xyz),
-            "xyza" => Ok(DataFormat::Xyza),
-            "luminance" => Ok(DataFormat::Luminance),
-            "raw4" => Ok(DataFormat::Raw4),
-            "raw3" => Ok(DataFormat::Raw3),
-            "raw2" => Ok(DataFormat::Raw2),
-            "raw" => Ok(DataFormat::Raw),
-            "wavelength_spectrum" => Ok(DataFormat::SpectrumSamples),
-            "reflectance_rgb" => Ok(DataFormat::ReflectanceRgb),
-            "illuminant_rgb" => Ok(DataFormat::IlluminantRgb),
-            _ => Err(de::Error::custom(
-                "DataFormat : expected one of 'rgb', 'rgba', 'xyz', 'xyza', 'luminance', 
-                'raw4', 'raw3', 'raw2', 'raw', 'reflectance_rgb', 'illuminant_rgb' or 'wavelength_spectrum'",
-            )),
-        },
-        _ => Err(de::Error::custom(
-            "DataFormat : expected one of 'rgb', 'rgba', 'xyz', 'xyza', 'luminance', 
-            'raw4', 'raw3', 'raw2', 'raw', 'reflectance_rgb', 'illuminant_rgb' or 'wavelength_spectrum'",
-        )),
+impl<'de> serde::Deserialize<'de> for DataFormat {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        match toml::Value::deserialize(deserializer)? {
+                toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
+                    "auto" => Ok(DataFormat::Auto),
+                    "rgb" => Ok(DataFormat::Rgb),
+                    "rgba" => Ok(DataFormat::Rgba),
+                    "xyz" => Ok(DataFormat::Xyz),
+                    "xyza" => Ok(DataFormat::Xyza),
+                    "luminance" => Ok(DataFormat::Luminance),
+                    "raw4" => Ok(DataFormat::Raw4),
+                    "raw3" => Ok(DataFormat::Raw3),
+                    "raw2" => Ok(DataFormat::Raw2),
+                    "raw" => Ok(DataFormat::Raw),
+                    "wavelength_spectrum" => Ok(DataFormat::SpectrumSamples),
+                    "reflectance_rgb" => Ok(DataFormat::ReflectanceRgb),
+                    "illuminant_rgb" => Ok(DataFormat::IlluminantRgb),
+                    _ => Err(serde::de::Error::custom(
+                        "DataFormat : expected one of 'rgb', 'rgba', 'xyz', 'xyza', 'luminance', 
+                        'raw4', 'raw3', 'raw2', 'raw', 'reflectance_rgb', 'illuminant_rgb' or 'wavelength_spectrum'",
+                    )),
+                },
+                _ => Err(serde::de::Error::custom(
+                    "DataFormat : expected one of 'rgb', 'rgba', 'xyz', 'xyza', 'luminance', 
+                    'raw4', 'raw3', 'raw2', 'raw', 'reflectance_rgb', 'illuminant_rgb' or 'wavelength_spectrum'",
+                )),
+            }
     }
 }
 

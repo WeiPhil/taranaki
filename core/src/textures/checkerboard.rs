@@ -28,9 +28,9 @@ pub struct CheckerboardTexture {
 
 gen_struct_config!(CheckerboardTextureConfig for CheckerboardTexture, {
     #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
-    color0 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.3),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
+    color0 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.3),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel),
     #[serde(deserialize_with="spectrum_config_or_reflectance_rgb")]
-    color1 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.8),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
+    color1 : ConstantSpectrumConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.8),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel),
     transform: Transform2Config = Transform2Config::default()
 });
 
@@ -71,9 +71,9 @@ impl TextureInterface for CheckerboardTexture {
     fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         let uv = self.transform * uv;
         if (uv.x - uv.x.floor() > 0.5) == (uv.y - uv.y.floor() > 0.5) {
-            self.color0.eval_at(&uv, &wavelengths)
+            self.color0.eval_at(&uv, wavelengths)
         } else {
-            self.color1.eval_at(&uv, &wavelengths)
+            self.color1.eval_at(&uv, wavelengths)
         }
     }
 

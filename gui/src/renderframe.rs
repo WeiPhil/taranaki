@@ -31,7 +31,7 @@ impl RenderFrame {
         // Render texture program, and buffer
         let render_texture_padding =
             Bbox2f32::new(Point2f32::new(0.0, 0.0), Point2f32::new(0.0, 0.0));
-        let render_texture_draw_data = Self::render_texture_program_and_index_buffer(&display);
+        let render_texture_draw_data = Self::render_texture_program_and_index_buffer(display);
         // A dummy black texture
         let render_texture = glium::texture::Texture2d::new(
             display,
@@ -41,7 +41,7 @@ impl RenderFrame {
         let render_texture_update_time = Instant::now();
 
         // Progress quads program and index buffer
-        let progress_quad_draw_data = Self::progress_quad_program_and_buffers(&display);
+        let progress_quad_draw_data = Self::progress_quad_program_and_buffers(display);
         let progress_quads_transforms = HashMap::new();
 
         RenderFrame {
@@ -127,7 +127,7 @@ impl RenderFrame {
                 ..Default::default()
             };
 
-            for (_, &quad_transform) in &self.progress_quads_transforms {
+            for &quad_transform in self.progress_quads_transforms.values() {
                 frame
                     .draw(
                         &self.progress_quad_draw_data.1,

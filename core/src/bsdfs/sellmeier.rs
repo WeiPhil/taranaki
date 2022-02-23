@@ -342,7 +342,7 @@ mod gui {
                 });
 
                 if let Some(initial_material) = self.material.as_ref() {
-                    let mut changed_material = initial_material.clone();
+                    let mut changed_material = *initial_material;
 
                     ui.horizontal(|ui| {
                         ui.label("Measured Material");

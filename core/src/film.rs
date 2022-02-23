@@ -1,7 +1,7 @@
 use crate::{
     base::{
         bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
-        bitmap::{from_data_format, BitmapStorage, DataFormat},
+        bitmap::{BitmapStorage, DataFormat},
         vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u},
         Float, Int, UInt,
     },
@@ -60,7 +60,6 @@ pub struct Film {
 gen_struct_config!(FilmConfig for Film, {
     width: UInt = 960,
     height: UInt = 540,
-    #[serde(deserialize_with="from_data_format")]
     output_format: DataFormat = DataFormat::Auto,
     crop_region: Option<Bbox2uConfig> = None,
     filter: RecFilterConfig = RecFilterConfig::Gaussian(GaussianConfig::default()),
@@ -862,7 +861,8 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
     fn drive_unindexed<C>(self, consumer: C) -> C::Result
     where
-        C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>, {
+        C: rayon::iter::plumbing::UnindexedConsumer<Self::Item>,
+    {
         (0..self.total_num_blocks)
             .into_par_iter()
             .map(|_| {
@@ -896,16 +896,12 @@ impl<'a> ParallelIterator for FilmBlockGenerator<'a> {
 
                 self.advance_block_generator(&mut mut_data);
                 // We force the samples per progression to 1 during the preview
-                let preview_mode_config =
-                    mut_data
-                        .preview_mode_config
-                        .as_ref()
-                        .map_or(None, |config| {
-                            if config.steps_left > 0 {
-                                block_samples = 1;
-                            };
-                            Some(*config)
-                        });
+                let preview_mode_config = mut_data.preview_mode_config.as_ref().map(|config| {
+                    if config.steps_left > 0 {
+                        block_samples = 1;
+                    };
+                    *config
+                });
 
                 drop(mut_data);
 

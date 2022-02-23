@@ -112,11 +112,11 @@ impl BsdfInterface for IridescentConductor {
                 thin_film_conductor_reflectance(
                     self.eta_ext,
                     self.eta_film,
-                    self.eta_base.eval(&bsdf_rec.its)[0],
-                    self.kappa_base.eval(&bsdf_rec.its)[0],
+                    self.eta_base.eval(bsdf_rec.its)[0],
+                    self.kappa_base.eval(bsdf_rec.its)[0],
                     self.film_thickness,
                     Frame::cos_theta(&bsdf_rec.its.wi),
-                    &sampled_wavelengths,
+                    sampled_wavelengths,
                 ),
                 SpectralPdf::from(1.0),
             )
@@ -152,11 +152,11 @@ impl BsdfInterface for IridescentConductor {
             thin_film_conductor_reflectance(
                 self.eta_ext,
                 self.eta_film,
-                self.eta_base.eval(&bsdf_rec.its)[0],
-                self.kappa_base.eval(&bsdf_rec.its)[0],
+                self.eta_base.eval(bsdf_rec.its)[0],
+                self.kappa_base.eval(bsdf_rec.its)[0],
                 self.film_thickness,
                 Frame::cos_theta(&bsdf_rec.its.wi),
-                &sampled_wavelengths,
+                sampled_wavelengths,
             )
         }
     }

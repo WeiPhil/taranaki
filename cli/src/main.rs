@@ -38,8 +38,7 @@ fn main() {
     // Spawn the main rendering thread
     let handle = std::thread::spawn(move || {
         info!("Rendering... ");
-        let result = render_job_spawned.render(render_progress_sender);
-        result
+        render_job_spawned.render(render_progress_sender)
     });
 
     let pb = indicatif::ProgressBar::new(10000);
