@@ -408,26 +408,6 @@ pub fn thin_film_dielectric_reflectance(
     ((airy_s + airy_p) * 0.5, cos_theta_3)
 }
 
-fn gulbrandsen_eta(r: Float, g: Float) -> Float {
-    g * (1.0 - r) / (1.0 + r) + (1.0 - g) * (1.0 + r.sqrt()) / (1.0 - r.sqrt())
-}
-fn gulbrandsen_kappa(eta: Float, r: Float) -> Float {
-    (1.0 / (1.0 - r) * ((r * (eta + 1.0) * (eta + 1.0)) - (eta - 1.0) * (eta - 1.0))).sqrt()
-}
-
-/// Gulbrandsen artistic mapping for conductor's eta and kappa given the reflectivity r and the edge tint g
-pub fn gulbrandsen_mapping(r: Color3f, g: Color3f) -> (Color3f, Color3f) {
-    let eta = Color3f::from_iterator(r.iter().zip(g.iter()).map(|(r, g)| gulbrandsen_eta(*r, *g)));
-
-    let kappa = Color3f::from_iterator(
-        r.iter()
-            .zip(eta.iter())
-            .map(|(r, eta)| gulbrandsen_kappa(*eta, *r)),
-    );
-
-    (eta, kappa)
-}
-
 fn characteristic_matrix(
     n: Float,
     z: Float,

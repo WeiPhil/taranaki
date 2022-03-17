@@ -3,6 +3,7 @@ use super::{Bsdf, BsdfConfig, BsdfInterface, RoughDielectricConfig};
 use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
+        microfacet::MicrofacetDistType,
         records::{BsdfLobe, BsdfRecord, ItsRecord},
         spectrum::{SpectralPdf, Spectrum},
         vector::Vector2f,
@@ -29,6 +30,7 @@ pub struct CompositeDielectric {
 }
 
 gen_struct_config!(CompositeDielectricConfig for CompositeDielectric, {
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     r_c: Float = 0.05,
     alpha_n: Vector2f = Vector2f::repeat(0.05),
     beta_h: Float = 0.05,
@@ -75,13 +77,13 @@ impl CompositeDielectric {
             alpha_n,
             1.0,
             eta,
-            String::from("ggx"),
+            config.distribution,
         ));
         let wide_bsdf = BsdfConfig::from(RoughDielectricConfig::new(
             alpha_w,
             1.0,
             eta,
-            String::from("ggx"),
+            config.distribution,
         ));
 
         (narrow_bsdf, wide_bsdf, beta)
@@ -153,8 +155,8 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
@@ -169,6 +171,12 @@ mod gui {
                         ),
                         &mut update_parent,
                     );
+                });
+
+                ui.horizontal(|ui| {
+                    if self.distribution.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
+                    }
                 });
 
                 ui.horizontal(|ui| {

@@ -3,6 +3,7 @@ use super::{Bsdf, BsdfConfig, BsdfInterface, RoughConductorConfig};
 use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
+        microfacet::MicrofacetDistType,
         optics::gulbrandsen_mapping,
         records::{BsdfLobe, BsdfRecord, ItsRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType},
@@ -31,6 +32,7 @@ pub struct CompositeConductor {
 }
 
 gen_struct_config!(CompositeConductorConfig for CompositeConductor, {
+    distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     r_c: Color3f = Color3f::repeat(0.5),
     g: Color3f = Color3f::repeat(0.5),
     alpha_n: Vector2f = Vector2f::repeat(0.05),
@@ -87,13 +89,13 @@ impl CompositeConductor {
         );
 
         let narrow_bsdf = BsdfConfig::from(RoughConductorConfig::new(
-            String::from("ggx"),
+            config.distribution,
             alpha_n,
             eta_tex.clone(),
             kappa_tex.clone(),
         ));
         let wide_bsdf = BsdfConfig::from(RoughConductorConfig::new(
-            String::from("ggx"),
+            config.distribution,
             alpha_w,
             eta_tex,
             kappa_tex,
@@ -168,8 +170,8 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
-            _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
+            ctx: &egui::CtxRef,
+            scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
 
@@ -199,6 +201,12 @@ mod gui {
                     {
                         self.g = rgb_f32.cast::<Float>();
                         update_parent = true
+                    }
+                });
+
+                ui.horizontal(|ui| {
+                    if self.distribution.configurable_ui(ui, ctx, scene_edits) {
+                        update_parent = true;
                     }
                 });
 
