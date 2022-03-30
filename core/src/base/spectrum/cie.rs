@@ -1,4 +1,4 @@
-use crate::base::Float;
+use crate::base::{Float, ScalarFloat};
 
 /*
  * This file is a simple Rust port of the data present in
@@ -17,7 +17,7 @@ pub const CIE_WAVELENGTH_MAX: f64 = 830.0;
 pub const CIE_WAVELENGTH_RANGE: f64 = CIE_WAVELENGTH_MAX - CIE_WAVELENGTH_MIN;
 pub const CIE_WAVELENGTH_RANGE_INV: f64 = 1.0 / CIE_WAVELENGTH_RANGE;
 pub const CIE_SAMPLES: usize = 95;
-pub const CIE_Y_NORMALISATION: Float = 1.0 / 106.7502593994140625;
+pub const CIE_Y_NORMALISATION: ScalarFloat = 1.0 / 106.7502593994140625;
 
 #[rustfmt::skip]
 pub const CIE_X : [f64;CIE_SAMPLES] = [
@@ -102,13 +102,16 @@ pub const CIE_Z: [f64;CIE_SAMPLES] = [
     0.000000000000, 0.000000000000, 0.000000000000
 ];
 
-pub fn cie_lerp(data: &[f64], mut x: f64) -> Float {
-    x -= CIE_WAVELENGTH_MIN as f64;
-    x *= (CIE_SAMPLES - 1) as f64 * CIE_WAVELENGTH_RANGE_INV;
+pub fn cie_lerp(data: &[f64], mut x: Float) -> Float {
+    x -= CIE_WAVELENGTH_MIN as ScalarFloat;
+    x *= (CIE_SAMPLES - 1) as ScalarFloat * CIE_WAVELENGTH_RANGE_INV as ScalarFloat;
+    #[cfg(feature = "forward_autodiff")]
+    let offset = i32::from(x).clamp(0, (CIE_SAMPLES - 2) as i32);
+    #[cfg(not(feature = "forward_autodiff"))]
     let offset = (x as i32).clamp(0, (CIE_SAMPLES - 2) as i32);
-    let weight = x - offset as f64;
+    let weight = x - offset as ScalarFloat;
     let offset = offset as usize;
-    ((1.0 - weight) * data[offset] + weight * data[offset + 1]) as Float
+    (1.0 - weight) * data[offset] as ScalarFloat + weight * data[offset + 1] as ScalarFloat
 }
 
 //  #define N(x) (x / 10566.864005283874576)

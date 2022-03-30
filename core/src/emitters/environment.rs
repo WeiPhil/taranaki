@@ -73,7 +73,7 @@ impl From<EnvironmentEmitterConfig> for EnvironmentEmitter {
             );
             let mut bitmap = BitmapStorage::from_float3(
                 vec![Vector3f::new(1.0, 1.0, 1.0)],
-                Vector2s::new(1, 1),
+                Vector2s::new(1usize, 1),
                 DataFormat::Raw3,
             );
             bitmap.convert_into(config.format);

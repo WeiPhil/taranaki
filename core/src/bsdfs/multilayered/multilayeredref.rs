@@ -377,7 +377,7 @@ impl BsdfInterface for MultiLayeredRef {
                 // Dielectric
                 let mut is_reflected = true;
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector3f::new(rand.gen(), rand.gen(), rand.gen());
+                let sample = Vector3f::new(rand.gen::<Float>(), rand.gen(), rand.gen());
 
                 // the sampling takes care of inverting eta given cosTheta(wi)'s sign
                 e *= self.sample_rough_dielectric(
@@ -394,7 +394,7 @@ impl BsdfInterface for MultiLayeredRef {
             } else {
                 // Conductor
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector2f::new(rand.gen(), rand.gen());
+                let sample = Vector2f::new(rand.gen::<Float>(), rand.gen());
                 e *= self.sample_rough_conductor(&wi, &eta, &kappa, &micro_dist, &sample, &mut wo);
 
                 is_going_up = !is_going_up;
@@ -486,7 +486,7 @@ impl BsdfInterface for MultiLayeredRef {
             let mut wo_sampled = Vector3f::zero();
             if kappa.is_zero() {
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector3f::new(rand.gen(), rand.gen(), rand.gen());
+                let sample = Vector3f::new(rand.gen::<Float>(), rand.gen(), rand.gen());
                 let mut is_reflected = true;
 
                 // the sampling takes care of inverting eta given cosTheta(wi)'s sign
@@ -504,7 +504,7 @@ impl BsdfInterface for MultiLayeredRef {
                 }
             } else {
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector2f::new(rand.gen(), rand.gen());
+                let sample = Vector2f::new(rand.gen::<Float>(), rand.gen());
                 e *= self.sample_rough_conductor(
                     &wi,
                     &eta,

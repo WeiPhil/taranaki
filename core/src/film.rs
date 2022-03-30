@@ -971,7 +971,7 @@ mod gui {
                     // Create a new crop region
                     if use_crop && self.crop_region.is_none() {
                         self.crop_region = Some(Bbox2uConfig::new(
-                            Point2u::new(0, 0),
+                            Point2u::new(0u32, 0),
                             Point2u::new(self.width, self.height),
                         ));
                     } else if !use_crop && self.crop_region.is_some() {

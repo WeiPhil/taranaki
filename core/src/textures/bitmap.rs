@@ -50,7 +50,7 @@ impl From<BitmapTextureConfig> for BitmapTexture {
                 }
                 let mut bitmap = BitmapStorage::from_float3(
                     vec![Vector3f::repeat(1.0)],
-                    Vector2s::new(1, 1),
+                    Vector2s::new(1usize, 1),
                     DataFormat::Rgb,
                 );
                 if config.format != DataFormat::Auto {
@@ -205,7 +205,7 @@ mod gui {
                         }
                         let mut bitmap = BitmapStorage::from_float3(
                             vec![Vector3f::repeat(1.0)],
-                            Vector2s::new(1, 1),
+                            Vector2s::new(1usize, 1),
                             DataFormat::Rgb,
                         );
                         if config.format != DataFormat::Auto {

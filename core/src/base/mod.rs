@@ -20,11 +20,25 @@ pub mod transform;
 pub mod vector;
 pub mod warp;
 
-// Defining the Float,Int and Uint type that will later be made compilation dependent
+pub use num_traits::Float as FloatTrait;
+
+// #[cfg(feature = "backward_autodiff")]
+// use na::autodiff::backward::Diff;
+// #[cfg(feature = "forward_autodiff")]
+// use na::autodiff::forward::Dual;
+
+// Defining the ScalarFloat,Int and Uint type that will later be made compilation dependent
 #[cfg(not(feature = "double_precision"))]
-pub type Float = f32;
+pub type ScalarFloat = f32;
 #[cfg(feature = "double_precision")]
-pub type Float = f64;
+pub type ScalarFloat = f64;
+
+// #[cfg(feature = "forward_autodiff")]
+// pub type Float = Dual<ScalarFloat, 1>;
+// #[cfg(feature = "backward_autodiff")]
+// pub type Float = Diff<ScalarFloat>;
+// #[cfg(not(any(feature = "forward_autodiff", feature = "backward_autodiff")))]
+pub type Float = ScalarFloat;
 
 #[cfg(not(feature = "double_precision"))]
 use std::f32;
@@ -44,17 +58,17 @@ pub type Int32 = i32;
 pub type UInt64 = u64;
 pub type Int64 = i64;
 
-pub const PI: Float = consts::PI;
-pub const PI_2: Float = consts::FRAC_PI_2;
-pub const PI_4: Float = consts::FRAC_PI_4;
-pub const INV_PI: Float = consts::FRAC_1_PI;
-pub const INV_2PI: Float = 1.0 / (2.0 * PI);
-pub const INV_4PI: Float = 1.0 / (4.0 * PI);
-pub const INV_SQRT_PI: Float = 0.5 * consts::FRAC_2_SQRT_PI;
-pub const SQRT_2: Float = consts::SQRT_2;
+pub const PI: ScalarFloat = consts::PI;
+pub const PI_2: ScalarFloat = consts::FRAC_PI_2;
+pub const PI_4: ScalarFloat = consts::FRAC_PI_4;
+pub const INV_PI: ScalarFloat = consts::FRAC_1_PI;
+pub const INV_2PI: ScalarFloat = 1.0 / (2.0 * PI);
+pub const INV_4PI: ScalarFloat = 1.0 / (4.0 * PI);
+pub const INV_SQRT_PI: ScalarFloat = 0.5 * consts::FRAC_2_SQRT_PI;
+pub const SQRT_2: ScalarFloat = consts::SQRT_2;
 
 /// Epsilon value adjustment for floating point issues
 #[cfg(not(feature = "double_precision"))]
-pub const EPSILON: Float = 1e-8;
+pub const EPSILON: ScalarFloat = 1e-8;
 #[cfg(feature = "double_precision")]
-pub const EPSILON: Float = 1e-12;
+pub const EPSILON: ScalarFloat = 1e-12;

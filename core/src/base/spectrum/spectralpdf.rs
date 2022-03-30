@@ -3,7 +3,7 @@ use crate::base::Float;
 use std::ops::{Mul, MulAssign};
 
 #[cfg(feature = "spectral")]
-use na::{Const, OVector};
+use na::SVector;
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::{Spectrum, SPECTRUM_SAMPLES};
@@ -18,19 +18,18 @@ pub type SpectralPdf = Spectrum;
 /// and can therefore be represented solely as a Float  
 pub type SpectralPdf = Float;
 
+/// When tracking spectral pdf accumulations along a path
+/// product of very small pdfs often lead to incorrect floating point
+/// rounding errors which lead to division by zero if not handled correctly.
+/// This structure allows common operation with SpectralPdf while avoiding the
+/// mentionned issues by pre-dividing the spectral pdf by it's first channel.
+/// While this can seem problematic at first, we notice that we only need to compute
+/// MIS weights of the wavelength's dependent pdfs relative to the channel that constructs
+/// the path.
 #[cfg(feature = "spectral")]
-/// When tracking spectral pdf accumulations along a path
-/// product of very small pdfs often lead to incorrect floating point
-/// rounding errors which lead to division by zero if not handled correctly.
-/// This structure allows common operation with SpectralPdf while avoiding the
-/// mentionned issues by pre-dividing the spectral pdf by it's first channel.
-/// While this can seem problematic at first, we notice that we only need to compute
-/// MIS weights of the wavelength's dependent pdfs relative to the channel that constructs
-/// the path.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SpectralPdfAccumulator(OVector<Float, Const<SPECTRUM_SAMPLES>>);
+pub struct SpectralPdfAccumulator(SVector<Float, SPECTRUM_SAMPLES>);
 
-#[cfg(feature = "rgb")]
 /// When tracking spectral pdf accumulations along a path
 /// product of very small pdfs often lead to incorrect floating point
 /// rounding errors which lead to division by zero if not handled correctly.
@@ -39,6 +38,7 @@ pub struct SpectralPdfAccumulator(OVector<Float, Const<SPECTRUM_SAMPLES>>);
 /// While this can seem problematic at first, we notice that we only need to compute
 /// MIS weights of the wavelength's dependent pdfs relative to the channel that constructs
 /// the path.
+#[cfg(feature = "rgb")]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpectralPdfAccumulator(Float);
 
@@ -46,11 +46,11 @@ impl SpectralPdfAccumulator {
     pub fn new() -> Self {
         #[cfg(feature = "spectral")]
         {
-            SpectralPdfAccumulator(OVector::<Float, Const<SPECTRUM_SAMPLES>>::repeat(1.0))
+            SpectralPdfAccumulator(SVector::<Float, SPECTRUM_SAMPLES>::repeat(1.0))
         }
         #[cfg(feature = "rgb")]
         {
-            SpectralPdfAccumulator(1.0)
+            SpectralPdfAccumulator(Float::from(1.0))
         }
     }
 
@@ -60,7 +60,7 @@ impl SpectralPdfAccumulator {
     /// independent of the chosen wavelength.
     #[cfg(feature = "spectral")]
     pub fn mis_weight(&self) -> Float {
-        self.0.sum().recip()
+        Float::from(1.0) / self.0.sum()
     }
 
     /// Compute the mis weight due to wavelenght dependencies as described in
@@ -72,7 +72,7 @@ impl SpectralPdfAccumulator {
     pub fn mis_weight(&self) -> Float {
         // For rgb renderers this trivially simplifies to 1 as path are
         // independent of the chosen wavelength
-        1.0
+        Float::from(1.0)
     }
 }
 
@@ -152,8 +152,8 @@ impl_spectral_pdf_aggregate_variant!(Mul, mul, SpectralPdfAccumulator; self, oth
 
 #[cfg(feature = "spectral")]
 impl_spectral_pdf_aggregate_variant!(Mul, mul, SpectralPdf; self, other =>
-    {SpectralPdfAccumulator(self.0.component_mul(&(other * other[0].recip()).0) )},
-    {SpectralPdfAccumulator(self.0.component_mul(&(other * other[0].recip()).0) )}
+    {SpectralPdfAccumulator(self.0.component_mul(&(other / other[0]).0) )},
+    {SpectralPdfAccumulator(self.0.component_mul(&(other / other[0]).0) )}
 );
 
 #[cfg(feature = "spectral")]
@@ -164,8 +164,8 @@ impl_spectral_pdf_aggregate_variant_assign!(MulAssign, mul_assign, SpectralPdfAc
 
 #[cfg(feature = "spectral")]
 impl_spectral_pdf_aggregate_variant_assign!(MulAssign, mul_assign, SpectralPdf;self, other =>
-    {self.0.component_mul_assign(&(other * other[0].recip()).0)},
-    {self.0.component_mul_assign(&(other * other[0].recip()).0)}
+    {self.0.component_mul_assign(&(other / other[0]).0)},
+    {self.0.component_mul_assign(&(other / other[0]).0)}
 );
 
 #[cfg(feature = "rgb")]

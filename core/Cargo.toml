@@ -11,8 +11,8 @@ env_logger = "0.9.0"
 exr = "1.4.1"
 image = "0.23.14"
 log = "0.4.14"
-nalgebra = { version = "0.30.1", features = ["serde-serialize"] }
-num-traits = "*"                                                  # nalgebra dependency for some tests and initializer
+nalgebra = { path = "../../nalgebra", features = ["serde-serialize"] }
+num-traits = "*"                                                       # nalgebra dependency for some tests and initializer
 rand = "0.8.4"
 rand_pcg = "0.3.1"
 rayon = "1.5.1"
@@ -40,4 +40,6 @@ default = []
 double_precision = []
 rgb = []
 spectral = []
-gui = ["egui", "rfd"]
+gui = ["egui", "rfd"] #, "nalgebra/autodiff_gui"]
+# forward_autodiff = ["nalgebra/autodiff"]
+# backward_autodiff = ["nalgebra/autodiff"]

@@ -145,7 +145,7 @@ impl BitmapStorage {
         resolution: Vector2s,
     ) -> BitmapStorage {
         // TODO: For now only one SPD can be stored
-        assert_eq!(resolution, Vector2s::repeat(1));
+        assert_eq!(resolution, Vector2s::repeat(1usize));
         let num_samples = wavelengths.len();
         assert_eq!(num_samples, values.len());
         let mut data = wavelengths;

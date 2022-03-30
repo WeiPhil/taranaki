@@ -1,47 +1,56 @@
 use std::ops::{Index, IndexMut};
 
-use crate::base::{spectrum::INV_SPECTRUM_SAMPLES, Float};
+use na::Scalar;
+
+use crate::base::{spectrum::INV_SPECTRUM_SAMPLES, Float, ScalarFloat};
 
 use super::{GenericSpectrum, Spectrum, SPECTRUM_SAMPLES};
 
-pub const MIN_WAVELENGTH: Float = 360.0;
-pub const MAX_WAVELENGTH: Float = 830.0;
-pub const WAVELENGTH_RANGE: Float = MAX_WAVELENGTH - MIN_WAVELENGTH;
+pub const MIN_WAVELENGTH: ScalarFloat = 360.0;
+pub const MAX_WAVELENGTH: ScalarFloat = 830.0;
+pub const WAVELENGTH_RANGE: ScalarFloat = MAX_WAVELENGTH - MIN_WAVELENGTH;
 pub const SAMPLE_RGB_WAVELENGTHS: bool = MIN_WAVELENGTH == 360.0 && MAX_WAVELENGTH == 830.0;
 
 #[derive(Clone, Debug)]
-pub struct Wavelengths<const N: usize>(GenericSpectrum<N>);
+pub struct Wavelengths<T, const N: usize>(GenericSpectrum<T, N>);
 
-pub type SampledWavelengths = Wavelengths<SPECTRUM_SAMPLES>;
+pub type SampledWavelengths = Wavelengths<Float, SPECTRUM_SAMPLES>;
 
-impl<const N: usize> From<Wavelengths<N>> for GenericSpectrum<N> {
-    fn from(wavelengths: Wavelengths<N>) -> Self {
+impl<T, const N: usize> From<Wavelengths<T, N>> for GenericSpectrum<T, N> {
+    fn from(wavelengths: Wavelengths<T, N>) -> Self {
         wavelengths.0
     }
 }
 
-impl<const N: usize> From<&Wavelengths<N>> for GenericSpectrum<N> {
-    fn from(wavelengths: &Wavelengths<N>) -> Self {
-        wavelengths.0
+impl<T: Clone, const N: usize> From<&Wavelengths<T, N>> for GenericSpectrum<T, N> {
+    fn from(wavelengths: &Wavelengths<T, N>) -> Self {
+        wavelengths.0.clone()
     }
 }
 
-impl<const N: usize> From<Float> for Wavelengths<N> {
+impl<const N: usize> From<Float> for Wavelengths<Float, N> {
     fn from(value: Float) -> Self {
-        Wavelengths::repeat(value)
+        Wavelengths(GenericSpectrum::from(value))
     }
 }
 
-impl<'a, const N: usize> IntoIterator for &'a Wavelengths<N> {
-    type Item = <&'a GenericSpectrum<N> as IntoIterator>::Item;
-    type IntoIter = <&'a GenericSpectrum<N> as IntoIterator>::IntoIter;
+#[cfg(feature = "forward_autodiff")]
+impl<const N: usize> From<ScalarFloat> for Wavelengths<Float, N> {
+    fn from(value: ScalarFloat) -> Self {
+        Wavelengths(GenericSpectrum::from(value))
+    }
+}
+
+impl<'a, T: na::Scalar + num_traits::Float, const N: usize> IntoIterator for &'a Wavelengths<T, N> {
+    type Item = <&'a GenericSpectrum<T, N> as IntoIterator>::Item;
+    type IntoIter = <&'a GenericSpectrum<T, N> as IntoIterator>::IntoIter;
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
     }
 }
 
-impl<const N: usize> Index<usize> for Wavelengths<N> {
-    type Output = Float;
+impl<T, const N: usize> Index<usize> for Wavelengths<T, N> {
+    type Output = T;
 
     #[inline]
     fn index(&self, index: usize) -> &Self::Output {
@@ -49,7 +58,7 @@ impl<const N: usize> Index<usize> for Wavelengths<N> {
     }
 }
 
-impl<const N: usize> IndexMut<usize> for Wavelengths<N> {
+impl<T, const N: usize> IndexMut<usize> for Wavelengths<T, N> {
     #[inline]
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         &mut self.0[index]
@@ -57,29 +66,29 @@ impl<const N: usize> IndexMut<usize> for Wavelengths<N> {
 }
 
 // Constructors for wavelenghts
-impl<const N: usize> Wavelengths<N> {
-    pub fn from_slice(slice: &[Float]) -> Wavelengths<N> {
+impl<T: Scalar + Copy, const N: usize> Wavelengths<T, N> {
+    pub fn from_slice<F: Copy + Into<T>>(slice: &[F]) -> Wavelengths<T, N> {
         Wavelengths(GenericSpectrum::from_slice(slice))
     }
 
-    pub fn from_data(data: na::ArrayStorage<Float, N, 1>) -> Wavelengths<N> {
+    pub fn from_data(data: na::ArrayStorage<T, N, 1>) -> Wavelengths<T, N> {
         Wavelengths(GenericSpectrum::from_data(data))
     }
 
-    pub fn repeat(value: Float) -> Wavelengths<N> {
+    pub fn repeat<F: Into<T>>(value: F) -> Wavelengths<T, N> {
         Wavelengths(GenericSpectrum::repeat(value))
     }
 }
 
-impl<const N: usize> Wavelengths<N> {
+impl<T, const N: usize> Wavelengths<T, N> {
     /// Samples a wavelength packet with it's associated pdf and weight (1/pdf)
     /// The pdf is chosen to improve rgb data rendering
     /// for more info see "An Improved Technique for Full Spectral Rendering,"
-    pub fn sample_spectrum(sample: Float) -> (Wavelengths<SPECTRUM_SAMPLES>, Spectrum, Spectrum) {
+    pub fn sample_spectrum(sample: ScalarFloat) -> (SampledWavelengths, Spectrum, Spectrum) {
         let mut samples = Spectrum::from(sample);
         for i in 1..SPECTRUM_SAMPLES {
             // Rotated samples
-            samples[i] = (sample + (i as Float * INV_SPECTRUM_SAMPLES)) % 1.0;
+            samples[i] = Float::from((sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % 1.0);
         }
 
         if SAMPLE_RGB_WAVELENGTHS {
@@ -106,7 +115,7 @@ impl<const N: usize> Wavelengths<N> {
     }
 
     /// Probability distribution of sampling the given wavelength (assuming sample_spectrum was used to generate the wavelength packet)
-    pub fn pdf_spectrum(wavelength: Float) -> Float {
+    pub fn pdf_spectrum(wavelength: ScalarFloat) -> ScalarFloat {
         if SAMPLE_RGB_WAVELENGTHS {
             if (MIN_WAVELENGTH..=MAX_WAVELENGTH).contains(&wavelength) {
                 let tmp = (0.0072 * (wavelength - 538.0)).cosh().recip();

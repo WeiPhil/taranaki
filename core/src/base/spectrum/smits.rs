@@ -1,6 +1,6 @@
 use crate::base::{
     spectrum::{Spectrum, SpectrumType, Wavelengths},
-    Float,
+    Float, ScalarFloat,
 };
 use num_traits::Zero;
 
@@ -22,8 +22,8 @@ use num_traits::Zero;
 */
 
 const SMITS_SAMPLES: usize = 32;
-const SMITS_MIN_WAVELENGTH: f64 = 380.0;
-const SMITS_MAX_WAVELENGTH: f64 = 720.0;
+const SMITS_MIN_WAVELENGTH: ScalarFloat = 380.0;
+const SMITS_MAX_WAVELENGTH: ScalarFloat = 720.0;
 
 // #[rustfmt::skip]
 // pub const SMITS_SAMPLE_WAVELENGHTS : [f64;SMITS_SAMPLES] = [
@@ -230,105 +230,85 @@ const SMITS_ILLUM_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     1.4878477178237029e-01,  1.6624255403475907e-01,  1.6997613960634927e-01,
     1.5769743995852967e-01,  1.9069090525482305e-01];
 
-pub fn smits_lerp(smits_data: &[f64], mut wavelength: f64) -> Float {
+pub fn smits_lerp(smits_data: &[f64], mut wavelength: Float) -> Float {
     wavelength -= SMITS_MIN_WAVELENGTH;
-    wavelength *= (SMITS_SAMPLES - 1) as f64 / (SMITS_MAX_WAVELENGTH - SMITS_MIN_WAVELENGTH);
-    let offset = (wavelength as i32).clamp(0, (SMITS_SAMPLES - 2) as i32);
-    let weight = wavelength - offset as f64;
+    wavelength *=
+        (SMITS_SAMPLES - 1) as ScalarFloat / (SMITS_MAX_WAVELENGTH - SMITS_MIN_WAVELENGTH);
+    let offset = (ScalarFloat::from(wavelength) as i32).clamp(0, (SMITS_SAMPLES - 2) as i32);
+    let weight = wavelength - offset as ScalarFloat;
     let offset = offset as usize;
-    ((1.0 - weight) * smits_data[offset] + weight * smits_data[offset + 1]) as Float
+
+    (1.0 - weight) * (smits_data[offset] as ScalarFloat)
+        + weight * (smits_data[offset + 1] as ScalarFloat)
 }
 
 /// Implementation of the Smits uplifting as described in "An RGB to Spectrum Conversion for Reflectances, 2000"
-pub fn smits_uplift<const N: usize>(
-    rgb: &[Float],
-    wavelengths: &Wavelengths<N>,
+pub fn smits_uplift<const N: usize, F: Copy + Into<Float>>(
+    rgb: &[F],
+    wavelengths: &Wavelengths<Float, N>,
     spectrum_type: SpectrumType,
 ) -> Spectrum {
     let mut uplifted = Spectrum::zero();
+    let (r, g, b) = (rgb[0].into(), rgb[1].into(), rgb[2].into());
 
     for (i, &wavelength) in wavelengths.into_iter().enumerate() {
         if let SpectrumType::Reflectance = spectrum_type {
-            if rgb[0] <= rgb[1] && rgb[0] <= rgb[2] {
-                uplifted[i] += rgb[0] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
-                if rgb[1] <= rgb[2] {
-                    uplifted[i] +=
-                        (rgb[1] - rgb[0]) * smits_lerp(&SMITS_REFL_SPECTRA_CYAN, wavelength as f64);
-                    uplifted[i] +=
-                        (rgb[2] - rgb[1]) * smits_lerp(&SMITS_REFL_SPECTRA_BLUE, wavelength as f64);
+            if r <= g && r <= b {
+                uplifted[i] += r * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength);
+                if g <= b {
+                    uplifted[i] += (g - r) * smits_lerp(&SMITS_REFL_SPECTRA_CYAN, wavelength);
+                    uplifted[i] += (b - g) * smits_lerp(&SMITS_REFL_SPECTRA_BLUE, wavelength);
                 } else {
-                    uplifted[i] +=
-                        (rgb[2] - rgb[0]) * smits_lerp(&SMITS_REFL_SPECTRA_CYAN, wavelength as f64);
-                    uplifted[i] += (rgb[1] - rgb[2])
-                        * smits_lerp(&SMITS_REFL_SPECTRA_GREEN, wavelength as f64);
+                    uplifted[i] += (b - r) * smits_lerp(&SMITS_REFL_SPECTRA_CYAN, wavelength);
+                    uplifted[i] += (g - b) * smits_lerp(&SMITS_REFL_SPECTRA_GREEN, wavelength);
                 }
-            } else if rgb[1] <= rgb[0] && rgb[1] <= rgb[2] {
-                uplifted[i] += rgb[1] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
-                if rgb[0] <= rgb[2] {
-                    uplifted[i] += (rgb[0] - rgb[1])
-                        * smits_lerp(&SMITS_REFL_SPECTRA_MAGENTA, wavelength as f64);
-                    uplifted[i] +=
-                        (rgb[2] - rgb[0]) * smits_lerp(&SMITS_REFL_SPECTRA_BLUE, wavelength as f64);
+            } else if g <= r && g <= b {
+                uplifted[i] += g * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength);
+                if r <= b {
+                    uplifted[i] += (r - g) * smits_lerp(&SMITS_REFL_SPECTRA_MAGENTA, wavelength);
+                    uplifted[i] += (b - r) * smits_lerp(&SMITS_REFL_SPECTRA_BLUE, wavelength);
                 } else {
-                    uplifted[i] += (rgb[2] - rgb[1])
-                        * smits_lerp(&SMITS_REFL_SPECTRA_MAGENTA, wavelength as f64);
-                    uplifted[i] +=
-                        (rgb[0] - rgb[2]) * smits_lerp(&SMITS_REFL_SPECTRA_RED, wavelength as f64);
+                    uplifted[i] += (b - g) * smits_lerp(&SMITS_REFL_SPECTRA_MAGENTA, wavelength);
+                    uplifted[i] += (r - b) * smits_lerp(&SMITS_REFL_SPECTRA_RED, wavelength);
                 }
             } else {
-                uplifted[i] += rgb[2] * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength as f64);
-                if rgb[0] <= rgb[1] {
-                    uplifted[i] += (rgb[0] - rgb[2])
-                        * smits_lerp(&SMITS_REFL_SPECTRA_YELLOW, wavelength as f64);
-                    uplifted[i] += (rgb[1] - rgb[0])
-                        * smits_lerp(&SMITS_REFL_SPECTRA_GREEN, wavelength as f64);
+                uplifted[i] += b * smits_lerp(&SMITS_REFL_SPECTRA_WHITE, wavelength);
+                if r <= g {
+                    uplifted[i] += (r - b) * smits_lerp(&SMITS_REFL_SPECTRA_YELLOW, wavelength);
+                    uplifted[i] += (g - r) * smits_lerp(&SMITS_REFL_SPECTRA_GREEN, wavelength);
                 } else {
-                    uplifted[i] += (rgb[1] - rgb[2])
-                        * smits_lerp(&SMITS_REFL_SPECTRA_YELLOW, wavelength as f64);
-                    uplifted[i] +=
-                        (rgb[0] - rgb[1]) * smits_lerp(&SMITS_REFL_SPECTRA_RED, wavelength as f64);
+                    uplifted[i] += (g - b) * smits_lerp(&SMITS_REFL_SPECTRA_YELLOW, wavelength);
+                    uplifted[i] += (r - g) * smits_lerp(&SMITS_REFL_SPECTRA_RED, wavelength);
                 }
             }
             uplifted[i] *= 0.94;
         } else {
-            if rgb[0] <= rgb[1] && rgb[0] <= rgb[2] {
-                uplifted[i] += rgb[0] * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength as f64);
-                if rgb[1] <= rgb[2] {
-                    uplifted[i] += (rgb[1] - rgb[0])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_CYAN, wavelength as f64);
-                    uplifted[i] += (rgb[2] - rgb[1])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_BLUE, wavelength as f64);
+            if r <= g && r <= b {
+                uplifted[i] += r * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength);
+                if g <= b {
+                    uplifted[i] += (g - r) * smits_lerp(&SMITS_ILLUM_SPECTRA_CYAN, wavelength);
+                    uplifted[i] += (b - g) * smits_lerp(&SMITS_ILLUM_SPECTRA_BLUE, wavelength);
                 } else {
-                    uplifted[i] += (rgb[2] - rgb[0])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_CYAN, wavelength as f64);
-                    uplifted[i] += (rgb[1] - rgb[2])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_GREEN, wavelength as f64);
+                    uplifted[i] += (b - r) * smits_lerp(&SMITS_ILLUM_SPECTRA_CYAN, wavelength);
+                    uplifted[i] += (g - b) * smits_lerp(&SMITS_ILLUM_SPECTRA_GREEN, wavelength);
                 }
-            } else if rgb[1] <= rgb[0] && rgb[1] <= rgb[2] {
-                uplifted[i] += rgb[1] * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength as f64);
-                if rgb[0] <= rgb[2] {
-                    uplifted[i] += (rgb[0] - rgb[1])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_MAGENTA, wavelength as f64);
-                    uplifted[i] += (rgb[2] - rgb[0])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_BLUE, wavelength as f64);
+            } else if g <= r && g <= b {
+                uplifted[i] += g * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength);
+                if r <= b {
+                    uplifted[i] += (r - g) * smits_lerp(&SMITS_ILLUM_SPECTRA_MAGENTA, wavelength);
+                    uplifted[i] += (b - r) * smits_lerp(&SMITS_ILLUM_SPECTRA_BLUE, wavelength);
                 } else {
-                    uplifted[i] += (rgb[2] - rgb[1])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_MAGENTA, wavelength as f64);
-                    uplifted[i] +=
-                        (rgb[0] - rgb[2]) * smits_lerp(&SMITS_ILLUM_SPECTRA_RED, wavelength as f64);
+                    uplifted[i] += (b - g) * smits_lerp(&SMITS_ILLUM_SPECTRA_MAGENTA, wavelength);
+                    uplifted[i] += (r - b) * smits_lerp(&SMITS_ILLUM_SPECTRA_RED, wavelength);
                 }
             } else {
-                uplifted[i] += rgb[2] * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength as f64);
-                if rgb[0] <= rgb[1] {
-                    uplifted[i] += (rgb[0] - rgb[2])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_YELLOW, wavelength as f64);
-                    uplifted[i] += (rgb[1] - rgb[0])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_GREEN, wavelength as f64);
+                uplifted[i] += b * smits_lerp(&SMITS_ILLUM_SPECTRA_WHITE, wavelength);
+                if r <= g {
+                    uplifted[i] += (r - b) * smits_lerp(&SMITS_ILLUM_SPECTRA_YELLOW, wavelength);
+                    uplifted[i] += (g - r) * smits_lerp(&SMITS_ILLUM_SPECTRA_GREEN, wavelength);
                 } else {
-                    uplifted[i] += (rgb[1] - rgb[2])
-                        * smits_lerp(&SMITS_ILLUM_SPECTRA_YELLOW, wavelength as f64);
-                    uplifted[i] +=
-                        (rgb[0] - rgb[1]) * smits_lerp(&SMITS_ILLUM_SPECTRA_RED, wavelength as f64);
+                    uplifted[i] += (g - b) * smits_lerp(&SMITS_ILLUM_SPECTRA_YELLOW, wavelength);
+                    uplifted[i] += (r - g) * smits_lerp(&SMITS_ILLUM_SPECTRA_RED, wavelength);
                 }
             }
             uplifted[i] *= 0.86445;

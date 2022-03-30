@@ -29,8 +29,8 @@ gen_struct_config_with_attributes!(Bbox3iConfig for Bbox3i, {
 });
 
 gen_struct_config_with_attributes!(Bbox3uConfig for Bbox3u, {
-    min : Point3u = Point3u::new(0,0,0),
-    max : Point3u = Point3u::new(0,0,0)
+    min : Point3u = Point3u::new(0u32,0,0),
+    max : Point3u = Point3u::new(0u32,0,0)
 });
 
 gen_struct_config_with_attributes!(Bbox2fConfig for Bbox2f, {
@@ -44,15 +44,16 @@ gen_struct_config_with_attributes!(Bbox2iConfig for Bbox2i, {
 });
 
 gen_struct_config_with_attributes!(Bbox2uConfig for Bbox2u, {
-    min : Point2u = Point2u::new(0,0),
-    max : Point2u = Point2u::new(0,0)
+    min : Point2u = Point2u::new(0u32,0),
+    max : Point2u = Point2u::new(0u32,0)
 });
 
 //// A generic axis aligned bounding box defined by two R-dimensional min and a max points
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bbox<T, const R: usize>
 where
-    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<T>, {
+    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<T>,
+{
     pub min: Point<T, R>,
     pub max: Point<T, R>,
 }

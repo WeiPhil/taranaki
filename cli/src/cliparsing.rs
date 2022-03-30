@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
-use clap::{App, Arg};
+use clap::{Arg, Command};
 
 use taranaki_core::renderjob::RenderJob;
 
 pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
-    let matches = App::new("Taranaki")
+    let matches = Command::new("Taranaki")
         .version("0.1.0")
         .about("A physically-based raytracer in Rust")
         .arg(Arg::new("scene_filename").required(scene_required).help("Input scene filename"))
