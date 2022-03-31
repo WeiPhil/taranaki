@@ -7,6 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Vector2f,
+        FloatTrait,
     },
     bsdfs::{BsdfInterface, ThinFilmLayer, ThinFilmLayerConfig},
     gen_struct_config,

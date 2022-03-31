@@ -1,10 +1,10 @@
-use na::{Complex, ComplexField};
+use na::ComplexField;
 
 use crate::{
     base::{
         spectrum::{SampledWavelengths, Spectrum, SPECTRUM_SAMPLES},
         vector::{ComplexMatrix2f, Vector3f},
-        ScalarFloat, PI,
+        ComplexFloat, FloatTrait, ScalarFloat, PI,
     },
     bsdfs::iridescent::ThinFilmLayer,
 };
@@ -443,9 +443,9 @@ fn characteristic_matrix(
 
     let mut characteristic_matrices = Vec::new();
     for inner in inners.into_iter() {
-        let m11 = Complex::new(inner.cos(), 0.0);
-        let m12 = Complex::new(0.0, -1.0 / p * inner.sin());
-        let m21 = Complex::new(0.0, -p * inner.sin());
+        let m11 = ComplexFloat::new(inner.cos(), 0.0);
+        let m12 = ComplexFloat::new(0.0, -1.0 / p * inner.sin());
+        let m21 = ComplexFloat::new(0.0, -p * inner.sin());
         let m22 = m11;
         characteristic_matrices.push(ComplexMatrix2f::new(m11, m12, m21, m22))
     }

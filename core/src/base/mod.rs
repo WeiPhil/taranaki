@@ -20,6 +20,7 @@ pub mod transform;
 pub mod vector;
 pub mod warp;
 
+use na::Complex;
 pub use num_traits::Float as FloatTrait;
 
 #[cfg(feature = "backward_autodiff")]
@@ -39,6 +40,8 @@ pub type Float = Dual<ScalarFloat, 1>;
 pub type Float = Diff<ScalarFloat>;
 #[cfg(not(any(feature = "forward_autodiff", feature = "backward_autodiff")))]
 pub type Float = ScalarFloat;
+
+pub type ComplexFloat = Complex<ScalarFloat>;
 
 #[cfg(not(feature = "double_precision"))]
 use std::f32;

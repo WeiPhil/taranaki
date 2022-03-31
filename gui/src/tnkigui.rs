@@ -514,7 +514,7 @@ impl TnkiGui {
                         texture_data,
                         (film.resolution.x as u32, film.resolution.y as u32),
                     ),
-                    glium::texture::UncompressedScalarFloatFormat::F32F32F32F32,
+                    glium::texture::UncompressedFloatFormat::F32F32F32F32,
                     glium::texture::MipmapsOption::NoMipmap,
                 )
                 .unwrap();

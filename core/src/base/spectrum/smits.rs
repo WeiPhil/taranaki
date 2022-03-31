@@ -1,6 +1,6 @@
 use crate::base::{
     spectrum::{Spectrum, SpectrumType, Wavelengths},
-    ScalarFloat, ScalarFloat,
+    Float, ScalarFloat,
 };
 use num_traits::Zero;
 
@@ -243,13 +243,17 @@ pub fn smits_lerp(smits_data: &[f64], mut wavelength: ScalarFloat) -> ScalarFloa
 }
 
 /// Implementation of the Smits uplifting as described in "An RGB to Spectrum Conversion for Reflectances, 2000"
-pub fn smits_uplift<const N: usize, F: Copy + Into<ScalarFloat>>(
+pub fn smits_uplift<const N: usize, F: Clone + Into<Float>>(
     rgb: &[F],
     wavelengths: &Wavelengths<ScalarFloat, N>,
     spectrum_type: SpectrumType,
 ) -> Spectrum {
     let mut uplifted = Spectrum::zero();
-    let (r, g, b) = (rgb[0].into(), rgb[1].into(), rgb[2].into());
+    let (r, g, b) = (
+        rgb[0].clone().into(),
+        rgb[1].clone().into(),
+        rgb[2].clone().into(),
+    );
 
     for (i, &wavelength) in wavelengths.into_iter().enumerate() {
         if let SpectrumType::Reflectance = spectrum_type {

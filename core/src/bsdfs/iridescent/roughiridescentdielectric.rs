@@ -7,7 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Vector2f,
-        ScalarFloat,
+        FloatTrait, ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,

@@ -14,7 +14,7 @@ pub const SAMPLE_RGB_WAVELENGTHS: bool = MIN_WAVELENGTH == 360.0 && MAX_WAVELENG
 #[derive(Clone, Debug)]
 pub struct Wavelengths<T, const N: usize>(GenericSpectrum<T, N>);
 
-pub type SampledWavelengths = Wavelengths<ScalarFloat, SPECTRUM_SAMPLES>;
+pub type SampledWavelengths = Wavelengths<Float, SPECTRUM_SAMPLES>;
 
 impl<T, const N: usize> From<Wavelengths<T, N>> for GenericSpectrum<T, N> {
     fn from(wavelengths: Wavelengths<T, N>) -> Self {
@@ -28,14 +28,14 @@ impl<T: Clone, const N: usize> From<&Wavelengths<T, N>> for GenericSpectrum<T, N
     }
 }
 
-impl<const N: usize> From<ScalarFloat> for Wavelengths<ScalarFloat, N> {
-    fn from(value: ScalarFloat) -> Self {
+impl<const N: usize> From<Float> for Wavelengths<Float, N> {
+    fn from(value: Float) -> Self {
         Wavelengths(GenericSpectrum::from(value))
     }
 }
 
 #[cfg(feature = "forward_autodiff")]
-impl<const N: usize> From<ScalarFloat> for Wavelengths<ScalarFloat, N> {
+impl<const N: usize> From<ScalarFloat> for Wavelengths<Float, N> {
     fn from(value: ScalarFloat) -> Self {
         Wavelengths(GenericSpectrum::from(value))
     }
@@ -66,8 +66,8 @@ impl<T, const N: usize> IndexMut<usize> for Wavelengths<T, N> {
 }
 
 // Constructors for wavelenghts
-impl<T: Scalar + Copy, const N: usize> Wavelengths<T, N> {
-    pub fn from_slice<F: Copy + Into<T>>(slice: &[F]) -> Wavelengths<T, N> {
+impl<T: Scalar + Clone, const N: usize> Wavelengths<T, N> {
+    pub fn from_slice<F: Clone + Into<T>>(slice: &[F]) -> Wavelengths<T, N> {
         Wavelengths(GenericSpectrum::from_slice(slice))
     }
 
