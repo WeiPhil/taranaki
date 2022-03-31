@@ -1,7 +1,7 @@
-use super::{vector::Color3f, ScalarFloat};
+use super::{vector::Color3f, Float};
 
 /// Converts from linear rgb to luminance
-pub fn rgb_to_lum(rgb: &Color3f) -> ScalarFloat {
+pub fn rgb_to_lum(rgb: &Color3f) -> Float {
     0.2126 * rgb.x + 0.7152 * rgb.y + 0.0722 * rgb.z
 }
 
@@ -9,7 +9,7 @@ pub fn rgb_to_lum(rgb: &Color3f) -> ScalarFloat {
 /// by applying the correct gamma correction and clamping
 /// to any srgb color. See (https://en.wikipedia.org/wiki/SRGB)
 pub fn linear_to_srgb(linear_color: &Color3f) -> Color3f {
-    let gamma_function = |u: ScalarFloat| -> ScalarFloat {
+    let gamma_function = |u: Float| -> Float {
         if u <= 0.0031308 {
             12.92 * u
         } else {
@@ -23,8 +23,8 @@ pub fn linear_to_srgb(linear_color: &Color3f) -> Color3f {
 /// Converts a a linear sRGB color into a gamma compressed sRGB color
 /// by applying the correct gamma correction and clamping
 /// to any srgb color. See (https://en.wikipedia.org/wiki/SRGB)
-pub fn linear_slice_to_srgb(linear_color: &[ScalarFloat]) -> Color3f {
-    let gamma_function = |u: ScalarFloat| -> ScalarFloat {
+pub fn linear_slice_to_srgb(linear_color: &[Float]) -> Color3f {
+    let gamma_function = |u: Float| -> Float {
         if u <= 0.0031308 {
             12.92 * u
         } else {
@@ -38,7 +38,7 @@ pub fn linear_slice_to_srgb(linear_color: &[ScalarFloat]) -> Color3f {
 /// Converts a gamma compressed sRGB color to a linear sRGB applying inverse gamma correction.
 /// See (https://en.wikipedia.org/wiki/SRGB)
 pub fn srgb_to_linear(srbg: &Color3f) -> Color3f {
-    let inv_gamma_function = |u: ScalarFloat| -> ScalarFloat {
+    let inv_gamma_function = |u: Float| -> Float {
         // Return uncorrected gamma
         if u <= 0.04045 {
             u / 12.92
@@ -51,8 +51,8 @@ pub fn srgb_to_linear(srbg: &Color3f) -> Color3f {
 
 /// Converts a gamma compressed sRGB color to a linear sRGB applying inverse gamma correction.
 /// See (https://en.wikipedia.org/wiki/SRGB)
-pub fn srgb_slice_to_linear(srbg: &[ScalarFloat]) -> Color3f {
-    let inv_gamma_function = |u: ScalarFloat| -> ScalarFloat {
+pub fn srgb_slice_to_linear(srbg: &[Float]) -> Color3f {
+    let inv_gamma_function = |u: Float| -> Float {
         // Return uncorrected gamma
         if u <= 0.04045 {
             u / 12.92
@@ -73,7 +73,7 @@ pub fn xyz_to_rgb(xyz: &Color3f) -> Color3f {
 }
 
 /// Converts from the CIE XYZ tristimulus values to a linear sRGB color
-pub fn xyz_slice_to_rgb(xyz: &[ScalarFloat]) -> Color3f {
+pub fn xyz_slice_to_rgb(xyz: &[Float]) -> Color3f {
     Color3f::new(
         3.240479 * xyz[0] - 1.537150 * xyz[1] - 0.498535 * xyz[2],
         -0.969256 * xyz[0] + 1.875991 * xyz[1] + 0.041556 * xyz[2],
@@ -91,7 +91,7 @@ pub fn rgb_to_xyz(rgb: &Color3f) -> Color3f {
 }
 
 /// Converts from a linear sRGB color to the CIE XYZ tristimulus values
-pub fn rgb_slice_to_xyz(rgb: &[ScalarFloat]) -> Color3f {
+pub fn rgb_slice_to_xyz(rgb: &[Float]) -> Color3f {
     Color3f::new(
         0.412453 * rgb[0] + 0.357580 * rgb[1] + 0.180423 * rgb[2],
         0.212671 * rgb[0] + 0.715160 * rgb[1] + 0.072169 * rgb[2],

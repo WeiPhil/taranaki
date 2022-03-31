@@ -88,8 +88,7 @@ impl<T, const N: usize> Wavelengths<T, N> {
         let mut samples = Spectrum::from(sample);
         for i in 1..SPECTRUM_SAMPLES {
             // Rotated samples
-            samples[i] =
-                ScalarFloat::from((sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % 1.0);
+            samples[i] = Float::from((sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % 1.0);
         }
 
         if SAMPLE_RGB_WAVELENGTHS {

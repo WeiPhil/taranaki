@@ -3,7 +3,7 @@ use crate::{
     base::{
         spectrum::SpectrumType,
         transform::Matrix4f,
-        vector::{Color3f, Vector2f, Vector3f},
+        vector::{Color3f, Vector2f, Vector3f, Vector3fs},
         ScalarFloat,
     },
     shapes::ShapeConfig,
@@ -248,10 +248,10 @@ pub fn array2f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ve
 }
 
 /// Deserialize from an array of 3 float or a single float
-pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector3f, D::Error> {
+pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector3fs, D::Error> {
     Ok(match toml::Value::deserialize(deserializer)? {
-        toml::Value::Float(float) => Vector3f::repeat(float as ScalarFloat),
-        toml::Value::Integer(int) => Vector3f::repeat(int as ScalarFloat),
+        toml::Value::Float(float) => Vector3fs::repeat(float as ScalarFloat),
+        toml::Value::Integer(int) => Vector3fs::repeat(int as ScalarFloat),
         toml::Value::Array(vec) => {
             if let (Ok(val0), Ok(val1), Ok(val2)) = (
                 vec[0].clone().try_into::<ScalarFloat>(),

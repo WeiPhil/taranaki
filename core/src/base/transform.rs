@@ -126,7 +126,7 @@ mod transform3 {
             }
         }
 
-        pub fn translation(translation: Vector3f) -> Transform3 {
+        pub fn translation(translation: Vector3fs) -> Transform3 {
             Transform3 {
                 matrix: Matrix4f::from_rows(&[
                     [1.0, 0.0, 0.0, translation.x].into(),
@@ -143,7 +143,7 @@ mod transform3 {
             }
         }
 
-        pub fn scale(scale: Vector3f) -> Transform3 {
+        pub fn scale(scale: Vector3fs) -> Transform3 {
             let mut matrix = Matrix4f::from_rows(&[
                 [scale.x, 0.0, 0.0, 0.0].into(),
                 [0.0, scale.y, 0.0, 0.0].into(),
@@ -168,10 +168,10 @@ mod transform3 {
                 debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;
             }
-            Transform3::scale(Vector3f::new(scale, scale, scale))
+            Transform3::scale(Vector3fs::new(scale, scale, scale))
         }
 
-        pub fn axis_rotation(axis: Unit<Vector3f>, angle: ScalarFloat) -> Transform3 {
+        pub fn axis_rotation(axis: Unit<Vector3fs>, angle: ScalarFloat) -> Transform3 {
             let transform = Transform3f::from_matrix_unchecked(
                 Rotation3f::from_axis_angle(&axis, angle.to_radians()).to_homogeneous(),
             );
@@ -205,11 +205,11 @@ mod transform3 {
             }
         }
 
-        pub fn lookat(origin: Point3f, target: Point3f, up: Vector3f) -> Transform3 {
+        pub fn lookat(origin: Point3fs, target: Point3fs, up: Vector3fs) -> Transform3 {
             // Camera direction looking at z
-            let z_axis: Vector3f = (target - origin).normalize();
-            let x_axis: Vector3f = up.normalize().cross(&z_axis).normalize();
-            let y_axis: Vector3f = z_axis.cross(&x_axis);
+            let z_axis: Vector3fs = (target - origin).normalize();
+            let x_axis: Vector3fs = up.normalize().cross(&z_axis).normalize();
+            let y_axis: Vector3fs = z_axis.cross(&x_axis);
 
             #[rustfmt::skip]
             let lookat: Matrix4f = Matrix4f::new(x_axis.x,y_axis.x,z_axis.x,origin.x,
@@ -281,14 +281,14 @@ mod transform3 {
         }
     });
 
-    impl_transform_mul_variant!(self, vec; Vector3f => {
+    impl_transform_mul_variant!(self, vec; Vector3fs => {
         let homogeneous = vec.to_homogeneous();
         (self.matrix * homogeneous).xyz()
     });
 
-    impl_transform_mul_variant!(self, point; Point3f => {
+    impl_transform_mul_variant!(self, point; Point3fs => {
         let homogeneous = point.to_homogeneous();
-        Point3f::from((self.matrix * homogeneous).xyz())
+        Point3fs::from((self.matrix * homogeneous).xyz())
     });
 
     impl_transform_mul_variant!(self, ray; Ray => {
@@ -339,23 +339,23 @@ mod transform3 {
     // A lookat transform interpreted as a left handed lookat transform but
     // internally converted to a right handed lookat for the renderer
     gen_struct_config!(LookatConfig, {
-        origin: Point3f = Point3f::new(0.0,5.0,-5.0),
-        target: Point3f = Point3f::origin(),
-        up: Vector3f = Vector3f::new(0.0,1.0,0.0)
+        origin: Point3fs = Point3fs::new(0.0,5.0,-5.0),
+        target: Point3fs = Point3fs::origin(),
+        up: Vector3fs = Vector3fs::new(0.0,1.0,0.0)
     });
 
     // A translation transform from a vector
     gen_struct_config!(TranslationConfig, {
-        translate: Vector3f = Vector3f::new(0.0, 0.0, 0.0)
+        translate: Vector3fs = Vector3fs::new(0.0, 0.0, 0.0)
     });
     // A scaling transform from a vector
     gen_struct_config!(ScalingConfig, {
         #[serde(deserialize_with = "array3f_or_float")]
-        scale: Vector3f = Vector3f::new(1.0, 1.0, 1.0)
+        scale: Vector3fs = Vector3fs::new(1.0, 1.0, 1.0)
     });
     // A rotation transform from an angle and an axis
     gen_struct_config!(RotationConfig, {
-        axis : Vector3f = Vector3f::new(0.0,0.0,1.0),
+        axis : Vector3fs = Vector3fs::new(0.0,0.0,1.0),
         angle : ScalarFloat = 0.0
     });
 }

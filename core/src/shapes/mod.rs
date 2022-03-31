@@ -165,215 +165,143 @@ pub trait ShapeInterface {
     }
 }
 
-/** Shape **/
-
 /// Manual dispatching of ShapeRefs to avoid the reimplementation of all the reference variants of the shapes
-impl ShapeInterface for ShapeRef<'_> {
-    fn stored_prim_num(&self) -> usize {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.stored_prim_num(),
-            ShapeRef::Sphere(shape) => shape.stored_prim_num(),
-            ShapeRef::Rectangle(shape) => shape.stored_prim_num(),
-            ShapeRef::Cube(shape) => shape.stored_prim_num(),
-            ShapeRef::Instance(shape) => shape.stored_prim_num(),
-            ShapeRef::Aggregate(shape) => shape.stored_prim_num(),
+
+macro_rules! impl_shape_interface_for_shape_ref_variants {
+    ( $($shape_variant : ident),* $(,)*) => {
+
+        impl ShapeInterface for ShapeRef<'_> {
+            fn stored_prim_num(&self) -> usize {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.stored_prim_num(),)*
+                }
+            }
+
+            fn effective_prim_num(&self, scene: &Scene) -> usize {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.effective_prim_num(scene),)*
+                }
+            }
+
+            fn ray_intersect<'a, 'b>(
+                &'a self,
+                idx: PrimIdx,
+                ray: &'b Ray,
+                scene: &'a Scene,
+            ) -> Option<ItsRecord> {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.ray_intersect(idx, ray, scene),)*
+                }
+            }
+
+            fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.shadow_ray_intersect(idx, ray, scene),)*
+                }
+            }
+
+            fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.bbox(idx, time_start, time_end),)*
+                }
+            }
+
+            fn is_emitter(&self) -> bool {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.is_emitter(),)*
+                }
+            }
+
+            fn emitter_key(&self) -> Option<EmitterKey> {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.emitter_key(),)*
+                }
+            }
+
+            fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.emitter(scene),)*
+                }
+            }
+
+            fn set_emitter(&mut self, _emitter: Option<EmitterKey>) {
+                panic!("Emitters can't be associated through a ShapeRef")
+            }
+
+            fn bsdf_key(&self) -> BsdfKey {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.bsdf_key(),)*
+                }
+            }
+
+            fn set_bsdf(&mut self, _bsdf: BsdfKey) {
+                panic!("Bsdfs can't be associated through a ShapeRef")
+            }
+
+            fn inverse_area(&self) -> ScalarFloat {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.inverse_area(),)*
+                }
+            }
+
+            fn area(&self) -> ScalarFloat {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.area(),)*
+                }
+            }
+
+            fn medium(&self) -> Option<&Medium> {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.medium(),)*
+                }
+            }
+
+            fn medium_mut(&mut self) -> Option<&mut Medium> {
+                panic!("No mutable access from a ShapeRef");
+            }
+
+            fn sample_position(&self, sample: Vector2f) -> PositionRecord {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.sample_position(sample),)*
+                }
+            }
+
+            fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.pdf_position(pos_sample),)*
+                }
+            }
+
+            fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.sample_direct(direct_light_rec, sample),)*
+                }
+            }
+
+            fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> ScalarFloat {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.pdf_direct(direct_light_rec),)*
+                }
+            }
+
+            /// Returns the unique id of the configuration used to create the bsdf
+            fn config_id(&self) -> TnkiConfigId {
+                match self {
+                    $(ShapeRef::$shape_variant(shape) => shape.config_id(),)*
+                }
+            }
         }
-    }
-
-    fn effective_prim_num(&self, scene: &Scene) -> usize {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.effective_prim_num(scene),
-            ShapeRef::Sphere(shape) => shape.effective_prim_num(scene),
-            ShapeRef::Rectangle(shape) => shape.effective_prim_num(scene),
-            ShapeRef::Cube(shape) => shape.effective_prim_num(scene),
-            ShapeRef::Instance(shape) => shape.effective_prim_num(scene),
-            ShapeRef::Aggregate(shape) => shape.effective_prim_num(scene),
-        }
-    }
-
-    fn ray_intersect<'a, 'b>(
-        &'a self,
-        idx: PrimIdx,
-        ray: &'b Ray,
-        scene: &'a Scene,
-    ) -> Option<ItsRecord> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.ray_intersect(idx, ray, scene),
-            ShapeRef::Sphere(shape) => shape.ray_intersect(idx, ray, scene),
-            ShapeRef::Rectangle(shape) => shape.ray_intersect(idx, ray, scene),
-            ShapeRef::Cube(shape) => shape.ray_intersect(idx, ray, scene),
-            ShapeRef::Instance(shape) => shape.ray_intersect(idx, ray, scene),
-            ShapeRef::Aggregate(shape) => shape.ray_intersect(idx, ray, scene),
-        }
-    }
-
-    fn shadow_ray_intersect(&self, idx: PrimIdx, ray: &ShadowRay, scene: &Scene) -> bool {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-            ShapeRef::Sphere(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-            ShapeRef::Rectangle(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-            ShapeRef::Cube(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-            ShapeRef::Instance(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-            ShapeRef::Aggregate(shape) => shape.shadow_ray_intersect(idx, ray, scene),
-        }
-    }
-
-    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Sphere(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Rectangle(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Cube(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Instance(shape) => shape.bbox(idx, time_start, time_end),
-            ShapeRef::Aggregate(shape) => shape.bbox(idx, time_start, time_end),
-        }
-    }
-
-    fn is_emitter(&self) -> bool {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.is_emitter(),
-            ShapeRef::Sphere(shape) => shape.is_emitter(),
-            ShapeRef::Rectangle(shape) => shape.is_emitter(),
-            ShapeRef::Cube(shape) => shape.is_emitter(),
-            ShapeRef::Instance(shape) => shape.is_emitter(),
-            ShapeRef::Aggregate(shape) => shape.is_emitter(),
-        }
-    }
-
-    fn emitter_key(&self) -> Option<EmitterKey> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.emitter_key(),
-            ShapeRef::Sphere(shape) => shape.emitter_key(),
-            ShapeRef::Rectangle(shape) => shape.emitter_key(),
-            ShapeRef::Cube(shape) => shape.emitter_key(),
-            ShapeRef::Instance(shape) => shape.emitter_key(),
-            ShapeRef::Aggregate(shape) => shape.emitter_key(),
-        }
-    }
-
-    fn emitter<'a, 'b>(&'a self, scene: &'b Scene) -> Option<&'b Emitter> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.emitter(scene),
-            ShapeRef::Sphere(shape) => shape.emitter(scene),
-            ShapeRef::Rectangle(shape) => shape.emitter(scene),
-            ShapeRef::Cube(shape) => shape.emitter(scene),
-            ShapeRef::Instance(shape) => shape.emitter(scene),
-            ShapeRef::Aggregate(shape) => shape.emitter(scene),
-        }
-    }
-
-    fn set_emitter(&mut self, _emitter: Option<EmitterKey>) {
-        panic!("Emitters can't be associated through a ShapeRef")
-    }
-
-    fn bsdf_key(&self) -> BsdfKey {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.bsdf_key(),
-            ShapeRef::Sphere(shape) => shape.bsdf_key(),
-            ShapeRef::Rectangle(shape) => shape.bsdf_key(),
-            ShapeRef::Cube(shape) => shape.bsdf_key(),
-            ShapeRef::Instance(shape) => shape.bsdf_key(),
-            ShapeRef::Aggregate(_) => unimplemented!(),
-        }
-    }
-
-    fn set_bsdf(&mut self, _bsdf: BsdfKey) {
-        panic!("Bsdfs can't be associated through a ShapeRef")
-    }
-
-    fn inverse_area(&self) -> ScalarFloat {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
-            ShapeRef::Sphere(shape) => shape.inverse_area(),
-            ShapeRef::Rectangle(shape) => shape.inverse_area(),
-            ShapeRef::Cube(shape) => shape.inverse_area(),
-            ShapeRef::Instance(shape) => shape.inverse_area(),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn area(&self) -> ScalarFloat {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.area(),
-            ShapeRef::Sphere(shape) => shape.area(),
-            ShapeRef::Rectangle(shape) => shape.area(),
-            ShapeRef::Cube(shape) => shape.area(),
-            ShapeRef::Instance(shape) => shape.area(),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn medium(&self) -> Option<&Medium> {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.medium(),
-            ShapeRef::Sphere(shape) => shape.medium(),
-            ShapeRef::Rectangle(shape) => shape.medium(),
-            ShapeRef::Cube(shape) => shape.medium(),
-            ShapeRef::Instance(shape) => shape.medium(),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn medium_mut(&mut self) -> Option<&mut Medium> {
-        panic!("No mutable access from a ShapeRef");
-    }
-
-    fn sample_position(&self, sample: Vector2f) -> PositionRecord {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.sample_position(sample),
-            ShapeRef::Sphere(shape) => shape.sample_position(sample),
-            ShapeRef::Rectangle(shape) => shape.sample_position(sample),
-            ShapeRef::Cube(shape) => shape.sample_position(sample),
-            ShapeRef::Instance(shape) => shape.sample_position(sample),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Sphere(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Rectangle(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Cube(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Instance(shape) => shape.pdf_position(pos_sample),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn sample_direct(&self, direct_light_rec: &mut DirectLightRecord, sample: Vector2f) {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::Sphere(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::Rectangle(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::Cube(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::Instance(shape) => shape.sample_direct(direct_light_rec, sample),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> ScalarFloat {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::Sphere(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::Rectangle(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::Cube(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::Instance(shape) => shape.pdf_direct(direct_light_rec),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
-
-    /// Returns the unique id of the configuration used to create the bsdf
-    fn config_id(&self) -> TnkiConfigId {
-        match self {
-            ShapeRef::TriangleMesh(shape) => shape.config_id(),
-            ShapeRef::Sphere(shape) => shape.config_id(),
-            ShapeRef::Rectangle(shape) => shape.config_id(),
-            ShapeRef::Cube(shape) => shape.config_id(),
-            ShapeRef::Instance(shape) => shape.config_id(),
-            ShapeRef::Aggregate(_) => todo!(),
-        }
-    }
+    };
 }
+
+impl_shape_interface_for_shape_ref_variants!(
+    TriangleMesh,
+    Sphere,
+    Rectangle,
+    Cube,
+    Instance,
+    Aggregate,
+);
 
 #[cfg(feature = "gui")]
 mod gui {

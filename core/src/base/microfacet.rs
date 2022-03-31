@@ -1,8 +1,11 @@
 use super::{
     frame::Frame,
     vector::{Normal3f, Vector2f, Vector3f},
-    ScalarFloat, INV_SQRT_PI, PI,
+    Float, ScalarFloat, INV_SQRT_PI, PI,
 };
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 use statrs::function::erf::*;
 
@@ -69,9 +72,9 @@ pub trait MicrofacetDistInterface {
     fn sample_naive(&self, sample: Vector2f) -> Normal3f;
 
     /// Returns the probability of sampling the visible microfacet normal m
-    fn pdf(&self, wi: &Vector3f, m: &Normal3f) -> ScalarFloat {
+    fn pdf(&self, wi: &Vector3f, m: &Normal3f) -> Float {
         if Frame::cos_theta(wi) == 0.0 {
-            0.0
+            Float::from(0.0)
         } else {
             self.smith_g1(wi, m) * wi.dot(m).abs() * self.eval(m) / Frame::cos_theta(wi).abs()
         }

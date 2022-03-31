@@ -18,13 +18,15 @@ use crate::{
     lighthierarchy::EmitterKey,
     mediums::{Medium, MediumConfig},
     scene::Scene,
+    shapes::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef},
 };
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 use core::panic;
 use slotmap::Key;
 use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};
-
-use super::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef};
 
 /// A Mesh composed of triangle shapes   
 #[derive(Clone)]
@@ -809,7 +811,7 @@ impl Triangle {
         }
     }
 
-    pub fn area(&self, vertex_positions: &[Point3f]) -> ScalarFloat {
+    pub fn area(&self, vertex_positions: &[Point3fs]) -> ScalarFloat {
         let p0 = vertex_positions[self.indexes[0]];
         let p1 = vertex_positions[self.indexes[1]];
         let p2 = vertex_positions[self.indexes[2]];

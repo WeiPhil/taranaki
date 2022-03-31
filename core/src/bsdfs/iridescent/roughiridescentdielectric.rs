@@ -7,13 +7,16 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Vector2f,
-        FloatTrait, ScalarFloat,
+        ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 #[cfg(feature = "rgb")]
 use crate::base::spectrum::SampledWavelengths;

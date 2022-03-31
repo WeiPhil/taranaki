@@ -1,3 +1,5 @@
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
@@ -7,7 +9,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::{Vector2f, Vector3f},
-        FloatTrait, ScalarFloat,
+        ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,

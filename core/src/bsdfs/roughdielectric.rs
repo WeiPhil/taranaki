@@ -16,6 +16,10 @@ use crate::{
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 use std::fmt::Debug;
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[derive(Debug, Clone)]
 pub struct RoughDielectric {
     /// The relative index of refraction

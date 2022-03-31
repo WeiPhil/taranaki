@@ -41,7 +41,7 @@ pub type Float = Diff<ScalarFloat>;
 #[cfg(not(any(feature = "forward_autodiff", feature = "backward_autodiff")))]
 pub type Float = ScalarFloat;
 
-pub type ComplexFloat = Complex<ScalarFloat>;
+pub type ComplexFloat = Complex<Float>;
 
 #[cfg(not(feature = "double_precision"))]
 use std::f32;

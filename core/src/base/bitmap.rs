@@ -1,13 +1,15 @@
-use super::{
+use crate::base::{
     color,
     configparsing::{Configurable, TnkiConfigId},
-    spectrum::Spectrum,
-};
-use crate::base::{
     filemanager::{FileManager, FileManagerError},
+    spectrum::Spectrum,
     vector::*,
-    ScalarFloat,
+    Float, ScalarFloat,
 };
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 use core::panic;
 use exr::{
     image::{RgbaChannels, SpecificChannels},
@@ -111,7 +113,7 @@ impl Configurable for DataFormat {
 #[derive(Clone)]
 pub struct BitmapStorage {
     /// Raw floating point data stored in row-major order
-    data: Vec<ScalarFloat>,
+    data: Vec<Float>,
     /// x and y resolution, respectively width and height of the underlying data
     resolution: Vector2s,
     /// The format in which the data is stored
@@ -126,11 +128,7 @@ impl BitmapStorage {
     /// For exemple a 2 by 3 image in DataFormat::Rgb would be given as the vector
     /// [r11,g11,b11,r12,g12,b12,r13,g13,b13,r21,g21,b21,...]
     /// No guarantee is made on the passed data correctness (e.g. gamma-compressed values between 0 and 1 or negative values)
-    pub fn new(
-        data: Vec<ScalarFloat>,
-        resolution: Vector2s,
-        data_format: DataFormat,
-    ) -> BitmapStorage {
+    pub fn new(data: Vec<Float>, resolution: Vector2s, data_format: DataFormat) -> BitmapStorage {
         if data_format == DataFormat::Auto {
             panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
         }
@@ -144,8 +142,8 @@ impl BitmapStorage {
 
     /// Create a new bitmap from a vector of spectrum with the given resolution and pixel format
     pub fn from_spectrum_samples(
-        wavelengths: Vec<ScalarFloat>,
-        values: Vec<ScalarFloat>,
+        wavelengths: Vec<Float>,
+        values: Vec<Float>,
         resolution: Vector2s,
     ) -> BitmapStorage {
         // TODO: For now only one SPD can be stored
@@ -236,7 +234,7 @@ impl BitmapStorage {
 
     /// Create a new luminance bitmap with the given resolution
     /// No guarantee is made on the passed data correctness (e.g. negative values)
-    pub fn from_luminance(data: Vec<ScalarFloat>, resolution: Vector2s) -> BitmapStorage {
+    pub fn from_luminance(data: Vec<Float>, resolution: Vector2s) -> BitmapStorage {
         BitmapStorage {
             data,
             resolution,
@@ -311,19 +309,14 @@ impl BitmapStorage {
     }
 
     /// Returns a reference to the data stored
-    pub fn data(&self) -> &[ScalarFloat] {
-        &self.data
-    }
-
-    /// Returns a reference to the data stored
-    pub fn num_(&self) -> &[ScalarFloat] {
+    pub fn data(&self) -> &[Float] {
         &self.data
     }
 
     /// Returns a slice from the underlying data at position (x,y)
     /// The size of the slice is directly determined by the underlying
     /// pixel format.
-    pub fn data_at(&self, x: usize, y: usize) -> &[ScalarFloat] {
+    pub fn data_at(&self, x: usize, y: usize) -> &[Float] {
         let offset = (self.resolution.x * y + x) * self.element_size;
         &self.data[offset..(offset + self.element_size)]
     }
@@ -331,7 +324,7 @@ impl BitmapStorage {
     /// Returns the float at position (x,y). Note there is no extra check
     /// on the pixel format to match the output type to avoid extra runtime costs.
     /// It is the callers responsability to call this function accordingly.
-    pub fn float_at(&self, x: usize, y: usize) -> ScalarFloat {
+    pub fn float_at(&self, x: usize, y: usize) -> Float {
         self.data[(self.resolution.x * y + x) * self.element_size]
     }
 
@@ -587,7 +580,7 @@ impl BitmapStorage {
     pub fn convert_into_with(
         &mut self,
         _data_format: DataFormat,
-        _extra_channel_data: &[&[ScalarFloat]],
+        _extra_channel_data: &[&[Float]],
         _convert_after: bool,
     ) {
         todo!()
@@ -875,7 +868,11 @@ impl BitmapStorage {
             3 => {
                 let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
                     let pixel = self.float3_at(position.x(), position.y());
-                    (pixel[0] as f32, pixel[1] as f32, pixel[2] as f32)
+                    (
+                        f32::from(pixel[0]),
+                        f32::from(pixel[1]),
+                        f32::from(pixel[2]),
+                    )
                 };
 
                 let mut layer = exrs::Layer::new(
@@ -897,10 +894,10 @@ impl BitmapStorage {
                 let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32, f32) {
                     let pixel = self.float4_at(position.x(), position.y());
                     (
-                        pixel[0] as f32,
-                        pixel[1] as f32,
-                        pixel[2] as f32,
-                        pixel[3] as f32,
+                        f32::from(pixel[0]),
+                        f32::from(pixel[1]),
+                        f32::from(pixel[2]),
+                        f32::from(pixel[3]),
                     )
                 };
 
@@ -990,7 +987,7 @@ impl BitmapStorage {
             3 => {
                 self.data.chunks_exact(3).for_each(|rgb| {
                     data.push(image::Rgb {
-                        0: [rgb[0] as f32, rgb[1] as f32, rgb[2] as f32],
+                        0: [f32::from(rgb[0]), f32::from(rgb[1]), f32::from(rgb[2])],
                     })
                 });
             }
@@ -999,7 +996,7 @@ impl BitmapStorage {
 
                 self.data.chunks_exact(4).for_each(|rgba| {
                     data.push(image::Rgb {
-                        0: [rgba[0] as f32, rgba[1] as f32, rgba[2] as f32],
+                        0: [f32::from(rgba[0]), f32::from(rgba[1]), f32::from(rgba[2])],
                     })
                 });
             }

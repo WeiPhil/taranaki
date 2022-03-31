@@ -1,15 +1,17 @@
-use na::ComplexField;
-
-use crate::{
-    base::{
-        spectrum::{SampledWavelengths, Spectrum, SPECTRUM_SAMPLES},
-        vector::{ComplexMatrix2f, Vector3f},
-        ComplexFloat, FloatTrait, ScalarFloat, PI,
-    },
-    bsdfs::iridescent::ThinFilmLayer,
+use crate::base::{
+    spectrum::{SampledWavelengths, Spectrum, SPECTRUM_SAMPLES},
+    vector::{ComplexMatrix2f, Vector3f},
+    ComplexFloat, ScalarFloat, PI,
 };
 
-use super::vector::Color3f;
+use crate::bsdfs::iridescent::ThinFilmLayer;
+
+use na::ComplexField;
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
+use super::{vector::Color3f, Float};
 
 /// Reflects a vector arround the normal assuming w is in local coordinates
 pub fn reflect(w: &Vector3f) -> Vector3f {
@@ -443,9 +445,9 @@ fn characteristic_matrix(
 
     let mut characteristic_matrices = Vec::new();
     for inner in inners.into_iter() {
-        let m11 = ComplexFloat::new(inner.cos(), 0.0);
-        let m12 = ComplexFloat::new(0.0, -1.0 / p * inner.sin());
-        let m21 = ComplexFloat::new(0.0, -p * inner.sin());
+        let m11 = ComplexFloat::new(inner.cos(), Float::from(0.0));
+        let m12 = ComplexFloat::new(Float::from(0.0), -1.0 / p * inner.sin());
+        let m21 = ComplexFloat::new(Float::from(0.0), -p * inner.sin());
         let m22 = m11;
         characteristic_matrices.push(ComplexMatrix2f::new(m11, m12, m21, m22))
     }
