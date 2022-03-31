@@ -6,7 +6,7 @@ use super::{
 use crate::base::{
     filemanager::{FileManager, FileManagerError},
     vector::*,
-    Float,
+    ScalarFloat,
 };
 use core::panic;
 use exr::{
@@ -111,7 +111,7 @@ impl Configurable for DataFormat {
 #[derive(Clone)]
 pub struct BitmapStorage {
     /// Raw floating point data stored in row-major order
-    data: Vec<Float>,
+    data: Vec<ScalarFloat>,
     /// x and y resolution, respectively width and height of the underlying data
     resolution: Vector2s,
     /// The format in which the data is stored
@@ -126,7 +126,11 @@ impl BitmapStorage {
     /// For exemple a 2 by 3 image in DataFormat::Rgb would be given as the vector
     /// [r11,g11,b11,r12,g12,b12,r13,g13,b13,r21,g21,b21,...]
     /// No guarantee is made on the passed data correctness (e.g. gamma-compressed values between 0 and 1 or negative values)
-    pub fn new(data: Vec<Float>, resolution: Vector2s, data_format: DataFormat) -> BitmapStorage {
+    pub fn new(
+        data: Vec<ScalarFloat>,
+        resolution: Vector2s,
+        data_format: DataFormat,
+    ) -> BitmapStorage {
         if data_format == DataFormat::Auto {
             panic!("Please specify an explicit DataFormat! Only bitmaps read from disk can use the DataFormat::Auto type")
         }
@@ -140,8 +144,8 @@ impl BitmapStorage {
 
     /// Create a new bitmap from a vector of spectrum with the given resolution and pixel format
     pub fn from_spectrum_samples(
-        wavelengths: Vec<Float>,
-        values: Vec<Float>,
+        wavelengths: Vec<ScalarFloat>,
+        values: Vec<ScalarFloat>,
         resolution: Vector2s,
     ) -> BitmapStorage {
         // TODO: For now only one SPD can be stored
@@ -232,7 +236,7 @@ impl BitmapStorage {
 
     /// Create a new luminance bitmap with the given resolution
     /// No guarantee is made on the passed data correctness (e.g. negative values)
-    pub fn from_luminance(data: Vec<Float>, resolution: Vector2s) -> BitmapStorage {
+    pub fn from_luminance(data: Vec<ScalarFloat>, resolution: Vector2s) -> BitmapStorage {
         BitmapStorage {
             data,
             resolution,
@@ -307,19 +311,19 @@ impl BitmapStorage {
     }
 
     /// Returns a reference to the data stored
-    pub fn data(&self) -> &[Float] {
+    pub fn data(&self) -> &[ScalarFloat] {
         &self.data
     }
 
     /// Returns a reference to the data stored
-    pub fn num_(&self) -> &[Float] {
+    pub fn num_(&self) -> &[ScalarFloat] {
         &self.data
     }
 
     /// Returns a slice from the underlying data at position (x,y)
     /// The size of the slice is directly determined by the underlying
     /// pixel format.
-    pub fn data_at(&self, x: usize, y: usize) -> &[Float] {
+    pub fn data_at(&self, x: usize, y: usize) -> &[ScalarFloat] {
         let offset = (self.resolution.x * y + x) * self.element_size;
         &self.data[offset..(offset + self.element_size)]
     }
@@ -327,7 +331,7 @@ impl BitmapStorage {
     /// Returns the float at position (x,y). Note there is no extra check
     /// on the pixel format to match the output type to avoid extra runtime costs.
     /// It is the callers responsability to call this function accordingly.
-    pub fn float_at(&self, x: usize, y: usize) -> Float {
+    pub fn float_at(&self, x: usize, y: usize) -> ScalarFloat {
         self.data[(self.resolution.x * y + x) * self.element_size]
     }
 
@@ -583,7 +587,7 @@ impl BitmapStorage {
     pub fn convert_into_with(
         &mut self,
         _data_format: DataFormat,
-        _extra_channel_data: &[&[Float]],
+        _extra_channel_data: &[&[ScalarFloat]],
         _convert_after: bool,
     ) {
         todo!()
@@ -731,26 +735,26 @@ impl BitmapStorage {
                         if uncompress_gamma {
                             let linear_rgb = color::srgb_to_linear(
                                 &(Color3f::new(
-                                    rgba[0] as Float,
-                                    rgba[1] as Float,
-                                    rgba[2] as Float,
+                                    rgba[0] as ScalarFloat,
+                                    rgba[1] as ScalarFloat,
+                                    rgba[2] as ScalarFloat,
                                 ) * normalization),
                             );
                             vec![linear_rgb[0], linear_rgb[1], linear_rgb[2]].into_iter()
                         } else {
                             vec![
-                                rgba[0] as Float * normalization,
-                                rgba[1] as Float * normalization,
-                                rgba[2] as Float * normalization,
+                                rgba[0] as ScalarFloat * normalization,
+                                rgba[1] as ScalarFloat * normalization,
+                                rgba[2] as ScalarFloat * normalization,
                             ]
                             .into_iter()
                         }
                     }
                     4 => vec![
-                        rgba[0] as Float * normalization,
-                        rgba[1] as Float * normalization,
-                        rgba[2] as Float * normalization,
-                        rgba[3] as Float * normalization,
+                        rgba[0] as ScalarFloat * normalization,
+                        rgba[1] as ScalarFloat * normalization,
+                        rgba[2] as ScalarFloat * normalization,
+                        rgba[3] as ScalarFloat * normalization,
                     ]
                     .into_iter(),
                     _ => panic!("Unsupported data_format {:?}", data_format),
@@ -828,25 +832,25 @@ impl BitmapStorage {
                     );
                 }
                 (
-                    vec![0.0 as Float; resolution.0 * resolution.1 * element_size],
+                    vec![0.0 as ScalarFloat; resolution.0 * resolution.1 * element_size],
                     resolution,
                 )
             },
-            move |(pixel_vector, resolution): &mut (Vec<Float>, Vec2<usize>),
+            move |(pixel_vector, resolution): &mut (Vec<ScalarFloat>, Vec2<usize>),
                   pos: Vec2<usize>,
                   (r, g, b, a): (f32, f32, f32, f32)| {
                 let offset = (resolution.0 * pos.1 + pos.0) * element_size;
                 match element_size {
                     3 => {
-                        pixel_vector[offset] = r as Float;
-                        pixel_vector[offset + 1] = g as Float;
-                        pixel_vector[offset + 2] = b as Float;
+                        pixel_vector[offset] = r as ScalarFloat;
+                        pixel_vector[offset + 1] = g as ScalarFloat;
+                        pixel_vector[offset + 2] = b as ScalarFloat;
                     }
                     4 => {
-                        pixel_vector[offset] = r as Float;
-                        pixel_vector[offset + 1] = g as Float;
-                        pixel_vector[offset + 2] = b as Float;
-                        pixel_vector[offset + 3] = a as Float;
+                        pixel_vector[offset] = r as ScalarFloat;
+                        pixel_vector[offset + 1] = g as ScalarFloat;
+                        pixel_vector[offset + 2] = b as ScalarFloat;
+                        pixel_vector[offset + 3] = a as ScalarFloat;
                     }
                     _ => panic!("Unsupported data_format {:?}", data_format),
                 }
@@ -951,13 +955,17 @@ impl BitmapStorage {
 
         for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
             match element_size {
-                3 => data.extend_from_slice(&[rgb[0] as Float, rgb[1] as Float, rgb[2] as Float]),
+                3 => data.extend_from_slice(&[
+                    rgb[0] as ScalarFloat,
+                    rgb[1] as ScalarFloat,
+                    rgb[2] as ScalarFloat,
+                ]),
                 4 => {
                     warn!("The hdr loader doesn't support alpha channels, using a default value of 1.0");
                     data.extend_from_slice(&[
-                        rgb[0] as Float,
-                        rgb[1] as Float,
-                        rgb[2] as Float,
+                        rgb[0] as ScalarFloat,
+                        rgb[1] as ScalarFloat,
+                        rgb[2] as ScalarFloat,
                         1.0,
                     ])
                 }

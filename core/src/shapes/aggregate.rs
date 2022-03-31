@@ -5,7 +5,7 @@ use crate::{
         configparsing::{Configurable, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::ItsRecord,
-        Float,
+        ScalarFloat,
     },
     gen_struct_config,
     lighthierarchy::EmitterKey,
@@ -79,7 +79,7 @@ impl ShapeInterface for Aggregate {
         self.accel.shadow_ray_intersect(ray, scene)
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         self.accel.bbox().clone()
     }
 

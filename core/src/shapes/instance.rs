@@ -7,7 +7,7 @@ use crate::{
         ray::{Ray, ShadowRay},
         records::ItsRecord,
         transform::{Transform3, Transform3Config},
-        Float,
+        ScalarFloat,
     },
     bsdfs::{BsdfConfig, BsdfKey},
     gen_struct_config,
@@ -65,8 +65,8 @@ impl Instance {
 
     pub fn bbox_instance(
         &self,
-        time_start: Float,
-        time_end: Float,
+        time_start: ScalarFloat,
+        time_end: ScalarFloat,
         shape_map: &ShapeMap,
     ) -> Bbox3f {
         let instance_bbox =

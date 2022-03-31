@@ -4,7 +4,7 @@ use crate::{
     base::{
         spectrum::{SampledWavelengths, Spectrum, SPECTRUM_SAMPLES},
         vector::{ComplexMatrix2f, Vector3f},
-        Float, PI,
+        ScalarFloat, PI,
     },
     bsdfs::iridescent::ThinFilmLayer,
 };
@@ -24,7 +24,12 @@ pub fn reflect_around(w: &Vector3f, n: &Vector3f) -> Vector3f {
  * Refracts a direction w in local coordinates given the transmitted cos(theta)
  * the eta and inv_eta (to avoid an expensive inversion)
 */
-pub fn refract(w: &Vector3f, cos_theta_t: Float, eta: Float, inv_eta: Float) -> Vector3f {
+pub fn refract(
+    w: &Vector3f,
+    cos_theta_t: ScalarFloat,
+    eta: ScalarFloat,
+    inv_eta: ScalarFloat,
+) -> Vector3f {
     let factor = if cos_theta_t < 0.0 { inv_eta } else { eta };
     Vector3f::new(factor * -w.x, factor * -w.y, cos_theta_t)
 }
@@ -33,16 +38,16 @@ pub fn refract(w: &Vector3f, cos_theta_t: Float, eta: Float, inv_eta: Float) -> 
 pub fn refract_around(
     w: &Vector3f,
     n: &Vector3f,
-    cos_theta_t: Float,
-    eta: Float,
-    inv_eta: Float,
+    cos_theta_t: ScalarFloat,
+    eta: ScalarFloat,
+    inv_eta: ScalarFloat,
 ) -> Vector3f {
     let factor = if cos_theta_t < 0.0 { inv_eta } else { eta };
     n * (w.dot(n) * factor + cos_theta_t) - w * factor
 }
 
 /// Schlick's approximation of the fresnel for dielectric
-pub fn fresnel_schlick(cos_theta: Float, eta: Float) -> Float {
+pub fn fresnel_schlick(cos_theta: ScalarFloat, eta: ScalarFloat) -> ScalarFloat {
     let r0 = (1.0 - eta) / (1.0 + eta);
     let r0 = r0 * r0;
     r0 + (1.0 - r0) * (1.0 - cos_theta).powi(5)
@@ -53,8 +58,12 @@ pub fn fresnel_schlick(cos_theta: Float, eta: Float) -> Float {
  *  direction's cos_theta and the relative index of refraction assuming eta = int_ior/ext_ior.
  *  The function will swap the eta with inv_eta if cos_theta_i > 0.
  */
-pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float) {
-    if (eta - 1.0).abs() < Float::EPSILON {
+pub fn fresnel(
+    cos_theta_i: ScalarFloat,
+    eta: ScalarFloat,
+    inv_eta: ScalarFloat,
+) -> (ScalarFloat, ScalarFloat) {
+    if (eta - 1.0).abs() < ScalarFloat::EPSILON {
         return (0.0, -cos_theta_i);
     }
 
@@ -100,7 +109,11 @@ pub fn fresnel(cos_theta_i: Float, eta: Float, inv_eta: Float) -> (Float, Float)
  *  of the conductor is n_complex = n_t + i * k_t.
  *  More info in https://seblagarde.wordpress.com/2013/04/29/memo-on-fresnel-equations/
  */
-pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Spectrum, kappa: &Spectrum) -> Spectrum {
+pub fn fresnel_complex_exact(
+    cos_theta_i: ScalarFloat,
+    eta: &Spectrum,
+    kappa: &Spectrum,
+) -> Spectrum {
     let cos_theta_i_sqr = cos_theta_i * cos_theta_i;
     let sin_theta_i_sqr = 1.0 - cos_theta_i_sqr;
     let eta_sqr = eta * eta;
@@ -124,10 +137,10 @@ pub fn fresnel_complex_exact(cos_theta_i: Float, eta: &Spectrum, kappa: &Spectru
     0.5 * (rp + rs)
 }
 
-fn gulbrandsen_eta(r: Float, g: Float) -> Float {
+fn gulbrandsen_eta(r: ScalarFloat, g: ScalarFloat) -> ScalarFloat {
     g * (1.0 - r) / (1.0 + r) + (1.0 - g) * (1.0 + r.sqrt()) / (1.0 - r.sqrt())
 }
-fn gulbrandsen_kappa(eta: Float, r: Float) -> Float {
+fn gulbrandsen_kappa(eta: ScalarFloat, r: ScalarFloat) -> ScalarFloat {
     (1.0 / (1.0 - r) * ((r * (eta + 1.0) * (eta + 1.0)) - (eta - 1.0) * (eta - 1.0))).sqrt()
 }
 
@@ -148,7 +161,7 @@ pub fn gulbrandsen_mapping(r: Color3f, g: Color3f) -> (Color3f, Color3f) {
 //  *  This is a faster approximation of fresnel_complex_exact assuming only an air-conductor interface
 //  *  with ior_air = 1.0 instead of 1.000293.
 //  */
-// pub fn fresnel_complex_approx(cos_theta_i: Float, eta: Color3f, kappa: Color3f) -> Float {
+// pub fn fresnel_complex_approx(cos_theta_i: ScalarFloat, eta: Color3f, kappa: Color3f) -> ScalarFloat {
 //     let cos_theta_i_sqr = cos_theta_i * cos_theta_i;
 //     let sin_theta_i_sqr = 1.0 - cos_theta_i_sqr;
 //     let eta_sqr = eta * eta;
@@ -177,7 +190,12 @@ macro_rules! sqr {
 }
 
 /// Helper function for computing the exact complex fresnel
-fn ub_vb(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Float, Float) {
+fn ub_vb(
+    eta_a: ScalarFloat,
+    eta_b: ScalarFloat,
+    kappa_b: ScalarFloat,
+    cos_theta_a: ScalarFloat,
+) -> (ScalarFloat, ScalarFloat) {
     let sin_theta_a_sqr = 1.0 - sqr!(cos_theta_a);
     let u = sqr!(eta_b) - sqr!(kappa_b) - sqr!(eta_a) * sin_theta_a_sqr;
     let v = (sqr!(u) + 4.0 * sqr!(eta_b) * sqr!(kappa_b)).sqrt();
@@ -189,11 +207,11 @@ fn ub_vb(eta_a: Float, eta_b: Float, kappa_b: Float, cos_theta_a: Float) -> (Flo
 /// Compute the amplitude of the reflectance due to a dielectic on top of a conductor
 /// for perpendicular and parrallel polarisation. (See Principle of Optics 7ed, Born and Wolf, pp.753-754)
 pub fn fresnel_amplitude_exact(
-    eta_a: Float,
-    eta_b: Float,
-    kappa_b: Float,
-    cos_theta_a: Float,
-) -> (Float, Float) {
+    eta_a: ScalarFloat,
+    eta_b: ScalarFloat,
+    kappa_b: ScalarFloat,
+    cos_theta_a: ScalarFloat,
+) -> (ScalarFloat, ScalarFloat) {
     let (u_b, v_b) = ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
 
     let r_s_num = sqr!(eta_a * cos_theta_a - u_b) + sqr!(v_b);
@@ -214,11 +232,11 @@ pub fn fresnel_amplitude_exact(
 /// Compute the phase of the reflectance due to a dielectic on top of a conductor
 /// for perpendicular and parrallel polarisation. (See Principle of Optics 7ed, Born and Wolf, pp.753-754)
 pub fn fresnel_phase_exact(
-    eta_a: Float,
-    eta_b: Float,
-    kappa_b: Float,
-    cos_theta_a: Float,
-) -> (Float, Float) {
+    eta_a: ScalarFloat,
+    eta_b: ScalarFloat,
+    kappa_b: ScalarFloat,
+    cos_theta_a: ScalarFloat,
+) -> (ScalarFloat, ScalarFloat) {
     let (u_b, v_b) = ub_vb(eta_a, eta_b, kappa_b, cos_theta_a);
 
     let phi_s = (2.0 * v_b * eta_a * cos_theta_a)
@@ -240,12 +258,12 @@ pub fn fresnel_phase_exact(
 /// Compute the reflectance of a thin film on top of a conductor
 /// accounting for diffraction due to wavelength
 pub fn thin_film_conductor_reflectance(
-    eta_ext: Float,
-    eta_film: Float,
-    eta_base: Float,
-    kappa_base: Float,
-    film_thickness: Float,
-    cos_theta_i: Float,
+    eta_ext: ScalarFloat,
+    eta_film: ScalarFloat,
+    eta_base: ScalarFloat,
+    kappa_base: ScalarFloat,
+    film_thickness: ScalarFloat,
+    cos_theta_i: ScalarFloat,
     sampled_wavelengths: &SampledWavelengths,
 ) -> Spectrum {
     // Reference model for spectral rendering
@@ -319,13 +337,13 @@ pub fn thin_film_conductor_reflectance(
 /// Compute the reflectance of a thin film on top of a conductor
 /// accounting for diffraction due to wavelength
 pub fn thin_film_dielectric_reflectance(
-    eta_ext: Float,
-    eta_film: Float,
-    eta_base: Float,
-    film_thickness: Float,
-    cos_theta_i: Float,
+    eta_ext: ScalarFloat,
+    eta_film: ScalarFloat,
+    eta_base: ScalarFloat,
+    film_thickness: ScalarFloat,
+    cos_theta_i: ScalarFloat,
     sampled_wavelengths: &SampledWavelengths,
-) -> (Spectrum, Float) {
+) -> (Spectrum, ScalarFloat) {
     // Reference model for spectral rendering
     let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
 
@@ -409,9 +427,9 @@ pub fn thin_film_dielectric_reflectance(
 }
 
 fn characteristic_matrix(
-    n: Float,
-    z: Float,
-    cos_theta_i: Float,
+    n: ScalarFloat,
+    z: ScalarFloat,
+    cos_theta_i: ScalarFloat,
     sampled_wavelengths: &Spectrum,
     parallel: bool,
 ) -> Vec<ComplexMatrix2f> {
@@ -434,7 +452,11 @@ fn characteristic_matrix(
     characteristic_matrices
 }
 
-fn cos_theta_transmitted(cos_theta_1: Float, n1: Float, n2: Float) -> (Float, bool) {
+fn cos_theta_transmitted(
+    cos_theta_1: ScalarFloat,
+    n1: ScalarFloat,
+    n2: ScalarFloat,
+) -> (ScalarFloat, bool) {
     debug_assert!(cos_theta_1 >= 0.0);
     //Scale depending on incident direction
     let scale = n1 / n2;
@@ -451,9 +473,9 @@ fn cos_theta_transmitted(cos_theta_1: Float, n1: Float, n2: Float) -> (Float, bo
 
 pub fn multilayered_thin_film_reflectance(
     layers: &Vec<ThinFilmLayer>,
-    mut cos_theta_i: Float,
+    mut cos_theta_i: ScalarFloat,
     sampled_wavelengths: &SampledWavelengths,
-) -> (Spectrum, Float) {
+) -> (Spectrum, ScalarFloat) {
     let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
 
     let num_layers = layers.len();
@@ -554,9 +576,9 @@ pub fn multilayered_thin_film_reflectance(
 fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
     use approx::abs_diff_eq;
 
-    let cos_theta_i_pos = (0.5 as Float).cos();
-    let cos_theta_i_neg = (-0.5 as Float).cos();
-    let cos_theta_i_small = (0.001 as Float).cos();
+    let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
+    let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
+    let cos_theta_i_small = (0.001 as ScalarFloat).cos();
 
     let configurations = [
         (cos_theta_i_pos, 1.0, 1.0, 2.0),
@@ -602,8 +624,8 @@ fn multi_thin_film_dielectric_equals_thin_film_dielectric() {
     use crate::bsdfs::iridescent::ThinFilmLayerConfig;
     use approx::abs_diff_eq;
 
-    let cos_theta_i_pos = (0.5 as Float).cos();
-    let cos_theta_i_neg = (-0.5 as Float).cos();
+    let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
+    let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
 
     // (cos_theta,ior_ext,ior_film,ior_base,film_thickness)
     let configurations = [

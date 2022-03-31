@@ -2,7 +2,7 @@ use crate::{
     base::{
         ray::{Ray, ShadowRay},
         vector::*,
-        Float, Int, UInt,
+        Int, ScalarFloat, UInt,
     },
     gen_struct_config_with_attributes,
 };
@@ -10,10 +10,10 @@ use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd
 use num_traits::Bounded;
 use std::{fmt::Display, iter::Product};
 
-pub type Bbox3f = Bbox<Float, 3>;
+pub type Bbox3f = Bbox<ScalarFloat, 3>;
 pub type Bbox3i = Bbox<Int, 3>;
 pub type Bbox3u = Bbox<UInt, 3>;
-pub type Bbox2f = Bbox<Float, 2>;
+pub type Bbox2f = Bbox<ScalarFloat, 2>;
 pub type Bbox2f32 = Bbox<f32, 2>;
 pub type Bbox2i = Bbox<Int, 2>;
 pub type Bbox2u = Bbox<UInt, 2>;
@@ -187,7 +187,7 @@ where
 
 impl Bbox3f {
     /// Intersect a ray with a bounding box and returns the max and min t if an intersection was found
-    pub fn ray_intersect(&self, ray: &Ray) -> Option<(Float, Float)> {
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<(ScalarFloat, ScalarFloat)> {
         let mut min_t = ray.min_t;
         let mut max_t = ray.max_t;
 
@@ -209,7 +209,7 @@ impl Bbox3f {
     }
 
     /// Intersect a shadow ray with a bounding box and returns the max and min t if an intersection was found
-    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> Option<(Float, Float)> {
+    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> Option<(ScalarFloat, ScalarFloat)> {
         let mut min_t = ray.min_t;
         let mut max_t = ray.max_t;
 
@@ -253,7 +253,7 @@ impl Bbox3f {
     }
 
     /// Compute the surface area of the bounding box
-    pub fn surface_area(&self) -> Float {
+    pub fn surface_area(&self) -> ScalarFloat {
         let extent = self.extent();
         2.0 * (extent.x * extent.y + extent.x * extent.z + extent.y * extent.z)
     }

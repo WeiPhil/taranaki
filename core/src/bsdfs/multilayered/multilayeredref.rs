@@ -8,7 +8,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::{Vector2f, Vector3f},
-        Float, Int, EPSILON,
+        Int, ScalarFloat, EPSILON,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
@@ -26,7 +26,7 @@ use super::{BsdfLayer, BsdfLayerConfig};
 pub struct MultiLayeredRef {
     dist_type: MicrofacetDistType,
     /// External IoR
-    eta_ext: Float,
+    eta_ext: ScalarFloat,
     /// Layers with different thickness and iors
     layers: Vec<BsdfLayer>,
     /// Maximum number of bounces for the internal random walk
@@ -36,7 +36,7 @@ pub struct MultiLayeredRef {
 }
 
 gen_struct_config!(MultiLayeredRefConfig for MultiLayeredRef, {
-    eta_ext: Float = 1.0,
+    eta_ext: ScalarFloat = 1.0,
     max_bounces : Int = 100,
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     layers: Vec<BsdfLayerConfig> = vec![BsdfLayerConfig::default()],
@@ -46,7 +46,7 @@ impl MultiLayeredRef {
     fn sample_rough_dielectric(
         &self,
         wi: &Vector3f,
-        eta: Float,
+        eta: ScalarFloat,
         micro_dist: &MicrofacetDist,
         sample: &Vector3f,
         wo_sampled: &mut Vector3f,
@@ -167,7 +167,7 @@ impl MultiLayeredRef {
         &self,
         wi: &Vector3f,
         wo: &Vector3f,
-        eta: Float,
+        eta: ScalarFloat,
         micro_dist: &MicrofacetDist,
     ) -> Spectrum {
         let inv_eta = 1.0 / eta;
@@ -250,7 +250,7 @@ impl MultiLayeredRef {
         &self,
         wi: Vector3f,
         wo: Vector3f,
-        eta: Float,
+        eta: ScalarFloat,
         micro_dist: MicrofacetDist,
     ) -> SpectralPdf {
         let inv_eta = 1.0 / eta;
@@ -377,7 +377,7 @@ impl BsdfInterface for MultiLayeredRef {
                 // Dielectric
                 let mut is_reflected = true;
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector3f::new(rand.gen::<Float>(), rand.gen(), rand.gen());
+                let sample = Vector3f::new(rand.gen::<ScalarFloat>(), rand.gen(), rand.gen());
 
                 // the sampling takes care of inverting eta given cosTheta(wi)'s sign
                 e *= self.sample_rough_dielectric(
@@ -394,7 +394,7 @@ impl BsdfInterface for MultiLayeredRef {
             } else {
                 // Conductor
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector2f::new(rand.gen::<Float>(), rand.gen());
+                let sample = Vector2f::new(rand.gen::<ScalarFloat>(), rand.gen());
                 e *= self.sample_rough_conductor(&wi, &eta, &kappa, &micro_dist, &sample, &mut wo);
 
                 is_going_up = !is_going_up;
@@ -486,7 +486,7 @@ impl BsdfInterface for MultiLayeredRef {
             let mut wo_sampled = Vector3f::zero();
             if kappa.is_zero() {
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector3f::new(rand.gen::<Float>(), rand.gen(), rand.gen());
+                let sample = Vector3f::new(rand.gen::<ScalarFloat>(), rand.gen(), rand.gen());
                 let mut is_reflected = true;
 
                 // the sampling takes care of inverting eta given cosTheta(wi)'s sign
@@ -504,7 +504,7 @@ impl BsdfInterface for MultiLayeredRef {
                 }
             } else {
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector2f::new(rand.gen::<Float>(), rand.gen());
+                let sample = Vector2f::new(rand.gen::<ScalarFloat>(), rand.gen());
                 e *= self.sample_rough_conductor(
                     &wi,
                     &eta,
@@ -619,7 +619,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.eta_ext)
-                                .clamp_range(0.0..=Float::MAX)
+                                .clamp_range(0.0..=ScalarFloat::MAX)
                                 .speed(0.05),
                         ),
                         &mut update_parent,

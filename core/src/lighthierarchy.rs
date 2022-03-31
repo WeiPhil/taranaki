@@ -5,7 +5,7 @@ use crate::{
         records::{DirectLightRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Point3f,
-        Float,
+        ScalarFloat,
     },
     emitters::{Emitter, EmitterInterface},
     samplers::{Sampler, SamplerInterface},
@@ -132,11 +132,11 @@ impl LightHierarchy {
      *  Samples an emitter in the scene uniformly at random and returns the
      *  associated pdf of sampling that emitter
      */
-    fn uniform_emitter_pdf(&self, sampler: &mut Sampler) -> (&Emitter, Float) {
+    fn uniform_emitter_pdf(&self, sampler: &mut Sampler) -> (&Emitter, ScalarFloat) {
         let idx = sampler.in_range(0..self.emitters.len());
         (
             unsafe { self.emitters.get_unchecked(self.emitter_keys[idx]) },
-            1.0 / self.emitters.len() as Float,
+            1.0 / self.emitters.len() as ScalarFloat,
         )
     }
 
@@ -206,7 +206,7 @@ impl LightHierarchy {
 
         assert!(sampled_emitter_pdf.is_finite());
 
-        let uniform_emitter_pdf = 1.0 / self.emitters.len() as Float;
+        let uniform_emitter_pdf = 1.0 / self.emitters.len() as ScalarFloat;
 
         sampled_emitter_pdf * uniform_emitter_pdf
     }

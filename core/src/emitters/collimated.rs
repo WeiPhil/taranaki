@@ -9,7 +9,7 @@ use crate::{
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -26,13 +26,13 @@ use slotmap::Key;
 #[derive(Clone, Debug)]
 pub struct CollimatedEmitter {
     radiance: Texture,
-    exponent: Float,
+    exponent: ScalarFloat,
     shape: ShapeKey,
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(CollimatedEmitterConfig for CollimatedEmitter, {
-    exponent: Float = 2.0,
+    exponent: ScalarFloat = 2.0,
     #[serde(skip)]
     shape: ShapeKey = ShapeKey::null(),
     #[serde(deserialize_with = "texture_or_illuminant_spectrum")]

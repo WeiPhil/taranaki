@@ -11,7 +11,7 @@ use crate::{
         spectrum::{SpectralPdf, Spectrum, Zero},
         transform::{Transform2Config, Transform3, Transform3Config},
         vector::*,
-        warp, Float, INV_2PI, INV_PI, PI,
+        warp, ScalarFloat, INV_2PI, INV_PI, PI,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -31,7 +31,7 @@ pub struct EnvironmentEmitter {
     /// A texture representing the environment map
     env_map: BitmapTexture,
     scene_center: Option<Point3f>,
-    scene_radius: Option<Float>,
+    scene_radius: Option<ScalarFloat>,
     hierarchical: HierarchicalWarp,
     env_to_world: Transform3,
     world_to_env: Transform3,
@@ -39,7 +39,7 @@ pub struct EnvironmentEmitter {
 }
 
 gen_struct_config!(EnvironmentEmitterConfig for EnvironmentEmitter, {
-    rescale : Float = 1.0,
+    rescale : ScalarFloat = 1.0,
     filename: PathBuf = PathBuf::new(),
     format : DataFormat = DataFormat::IlluminantRgb,
     to_world: Transform3Config = Transform3Config::default(),
@@ -162,7 +162,7 @@ impl EmitterInterface for EnvironmentEmitter {
         rec.dir = Some(
             self.env_to_world * Vector3f::new(sin_theta * sin_phi, cos_theta, -sin_theta * cos_phi),
         );
-        rec.dist = Some(Float::MAX);
+        rec.dist = Some(ScalarFloat::MAX);
 
         // Apply the jacobian of the transformation from the envmap pdf to solid angle measure
         // g(u,v)  = (PI * sampled_pos.y, 2*PI * sampled_pos.x) = (theta,phi) -> det|J| = 2*PI^2
@@ -317,7 +317,7 @@ mod gui {
                             ui.add(
                                 egui::DragValue::new(&mut self.rescale)
                                     .speed(0.01)
-                                    .clamp_range(0.0..=Float::MAX)
+                                    .clamp_range(0.0..=ScalarFloat::MAX)
                                     .prefix("x: "),
                             ),
                             &mut should_update,

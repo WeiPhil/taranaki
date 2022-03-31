@@ -2,16 +2,16 @@ use statrs::function::erf::erf_inv;
 
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{random::Pcg32, vector::*, Float, Int, SQRT_2},
+    base::{random::Pcg32, vector::*, Int, ScalarFloat, SQRT_2},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
 
 #[derive(Clone, Debug)]
 struct PrimarySample {
-    pub value: Float,
+    pub value: ScalarFloat,
     last_modif_iter: Int,
-    value_backup: Float,
+    value_backup: ScalarFloat,
     last_modif_iter_backup: Int,
 }
 
@@ -41,8 +41,8 @@ impl PrimarySample {
 pub struct PssmltSampler {
     rng: Pcg32,
     seed: u64,
-    sigma: Float,
-    large_step_prob: Float,
+    sigma: ScalarFloat,
+    large_step_prob: ScalarFloat,
     // An infinite dimensional space of random numbers X in [0,1)^inf
     primary_sample_space: Vec<PrimarySample>,
     /// A running counter of the current Metropolis-Hastings iteration index.
@@ -56,8 +56,8 @@ pub struct PssmltSampler {
 
 gen_struct_config!(PssmltSamplerConfig for PssmltSampler, {
     seed: u64 = 0,
-    sigma : Float = 0.1,
-    large_step_prob : Float = 0.1,
+    sigma : ScalarFloat = 0.1,
+    large_step_prob : ScalarFloat = 0.1,
 });
 
 impl From<PssmltSamplerConfig> for PssmltSampler {
@@ -82,7 +82,7 @@ impl PssmltSampler {
     pub fn next_iteration(&mut self) {
         self.sample_idx = 0;
         self.current_iter += 1;
-        self.large_step = self.rng.gen::<Float>() < self.large_step_prob;
+        self.large_step = self.rng.gen::<ScalarFloat>() < self.large_step_prob;
     }
 
     pub fn accept(&mut self) {
@@ -100,7 +100,7 @@ impl PssmltSampler {
         self.current_iter -= 1;
     }
 
-    fn primary_sample_at(&mut self, idx: usize) -> Float {
+    fn primary_sample_at(&mut self, idx: usize) -> ScalarFloat {
         // Enlarge the primary_samples vector if necessary and get the primary sample at the queried index
         // Reset the primary sample if a large step took place in the meantime
         // And apply any mutations since the last large step took place
@@ -111,19 +111,19 @@ impl PssmltSampler {
         let primary_sample = &mut self.primary_sample_space[idx];
 
         if primary_sample.last_modif_iter < self.last_large_step_iter {
-            primary_sample.value = self.rng.gen::<Float>();
+            primary_sample.value = self.rng.gen::<ScalarFloat>();
             primary_sample.last_modif_iter = self.last_large_step_iter;
         }
         // Backup sample in case the mutation is rejected and apply a large step
         // or the necesary amount of small step mutations
         primary_sample.backup();
         if self.large_step {
-            primary_sample.value = self.rng.gen::<Float>();
+            primary_sample.value = self.rng.gen::<ScalarFloat>();
         } else {
             let small_steps = self.current_iter - primary_sample.last_modif_iter;
             // Generates a normal sample with variance n*sigma^2 (i.e sigma_eff = sqrt(n) * sigma)
-            let normal_sample = SQRT_2 * erf_inv(2.0 * self.rng.gen::<f64>() - 1.0) as Float;
-            let sigma_eff = self.sigma * (small_steps as Float).sqrt();
+            let normal_sample = SQRT_2 * erf_inv(2.0 * self.rng.gen::<f64>() - 1.0) as ScalarFloat;
+            let sigma_eff = self.sigma * (small_steps as ScalarFloat).sqrt();
             primary_sample.value += normal_sample * sigma_eff;
 
             // Wrap value in [0,1) to ensure symmetric transition probabilities
@@ -142,7 +142,7 @@ impl PssmltSampler {
 }
 
 impl SamplerInterface for PssmltSampler {
-    fn next(&mut self) -> Float {
+    fn next(&mut self) -> ScalarFloat {
         let next_sample = self.primary_sample_at(self.sample_idx);
         self.sample_idx += 1;
         next_sample
@@ -182,7 +182,7 @@ impl SamplerInterface for PssmltSampler {
 
     fn in_range(&mut self, range: Range<usize>) -> usize {
         let sample =
-            range.start + (self.next() * (range.end - range.start) as Float).floor() as usize;
+            range.start + (self.next() * (range.end - range.start) as ScalarFloat).floor() as usize;
 
         assert!(sample < range.end);
         assert!(sample >= range.start);

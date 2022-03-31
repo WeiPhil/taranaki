@@ -6,7 +6,7 @@ use crate::{
         records::{ItsRecord, MediumRecord},
         spectrum::Spectrum,
         vector::Point3f,
-        Float,
+        ScalarFloat,
     },
     gen_enum_config,
     phases::PhaseFunction,
@@ -41,7 +41,7 @@ pub enum SampledDistance<'a> {
     InMedium(MediumRecord<'a>),
     // If we did not sample the medium we return the probability of sampling the surface
     // and the transmittance
-    OnSurface((Float, Spectrum)),
+    OnSurface((ScalarFloat, Spectrum)),
 }
 
 #[enum_dispatch]

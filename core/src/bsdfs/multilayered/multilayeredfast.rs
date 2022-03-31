@@ -7,7 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::{Vector2f, Vector3f},
-        Float,
+        ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
@@ -22,7 +22,7 @@ use super::{BsdfLayer, BsdfLayerConfig};
 #[derive(Debug, Clone)]
 pub struct MultiLayeredFast {
     /// External IoR
-    eta_ext: Float,
+    eta_ext: ScalarFloat,
     /// Layers with different thickness and iors
     layers: Vec<BsdfLayer>,
     /// A unique id in sync with the associated configuration
@@ -30,20 +30,20 @@ pub struct MultiLayeredFast {
 }
 
 gen_struct_config!(MultiLayeredFastConfig for MultiLayeredFast, {
-    eta_ext: Float = 1.0,
+    eta_ext: ScalarFloat = 1.0,
     layers: Vec<BsdfLayerConfig> = vec![BsdfLayerConfig::default()],
 });
 
-const CONST_A: Float = 1.28809776;
-const CONST_B: Float = 1.31699416;
+const CONST_A: ScalarFloat = 1.28809776;
+const CONST_B: ScalarFloat = 1.31699416;
 
-fn roughness_to_variance(a: Float) -> Float {
+fn roughness_to_variance(a: ScalarFloat) -> ScalarFloat {
     let a = a.clamp(0.0, 0.9999);
     let a_pow = a.powf(CONST_A);
     (1.0 + (CONST_B * a_pow) / (1.0 - a_pow)).ln()
 }
 
-fn variance_to_roughness(v: Float) -> Float {
+fn variance_to_roughness(v: ScalarFloat) -> ScalarFloat {
     let c = v.exp() - 1.0;
     if c.is_infinite() {
         1.0
@@ -492,7 +492,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.eta_ext)
-                                .clamp_range(0.0..=Float::MAX)
+                                .clamp_range(0.0..=ScalarFloat::MAX)
                                 .speed(0.05),
                         ),
                         &mut update_parent,

@@ -16,7 +16,7 @@ use crate::{
         ray::Ray,
         spectrum::Spectrum,
         vector::{Point2f, Vector2f},
-        Float, Int, UInt, UInt64,
+        Int, ScalarFloat, UInt, UInt64,
     },
     film::{Film, FilmBlock},
     gen_struct_config,
@@ -35,16 +35,16 @@ pub struct PssmltIntegrator {
     nested_integrator: SamplingIntegrator,
     luminance_samples: UInt,
     parallel_chains: usize,
-    large_step_probability: Float,
-    sigma: Float,
+    large_step_probability: ScalarFloat,
+    sigma: ScalarFloat,
 }
 
 gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
     max_depth : Int = -1,
     luminance_samples : UInt = 100000,
     parallel_chains : usize = 1000,
-    large_step_probability : Float = 0.3,
-    sigma : Float = 0.01,
+    large_step_probability : ScalarFloat = 0.3,
+    sigma : ScalarFloat = 0.01,
     nested_integrator: SamplingIntegratorConfig = SamplingIntegratorConfig::PathIntegrator(PathIntegratorConfig::default()),
 });
 
@@ -62,8 +62,8 @@ impl From<PssmltIntegratorConfig> for PssmltIntegrator {
 
 impl PssmltIntegrator {
     fn sample_path_splat(&self, scene: &Scene, sampler: &mut Sampler, film: &Film) -> PathSplat {
-        let min_xy = film.sampling_bounds().min.cast::<Float>();
-        let max_xy = film.sampling_bounds().max.cast::<Float>();
+        let min_xy = film.sampling_bounds().min.cast::<ScalarFloat>();
+        let max_xy = film.sampling_bounds().max.cast::<ScalarFloat>();
 
         let sample_xy = sampler.next_2d();
 
@@ -146,7 +146,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                     self.sample_path_splat(scene, &mut sampler, film).1.y
                 })
-                .collect::<Vec<Float>>(),
+                .collect::<Vec<ScalarFloat>>(),
         );
 
         let mut luminance_dist = Pmf::new(self.luminance_samples as usize);
@@ -156,7 +156,7 @@ impl IntegratorInterface for PssmltIntegrator {
             mean_seed_path_luminance += luminance;
         }
         luminance_dist.normalize();
-        mean_seed_path_luminance /= self.luminance_samples as Float;
+        mean_seed_path_luminance /= self.luminance_samples as ScalarFloat;
 
         let num_total_mutations =
             samples_per_pixel as UInt64 * film.sampling_bounds().volume() as UInt64;
@@ -193,7 +193,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                 let mut rng = Pcg32::from(base_seed + self.luminance_samples as u64 + chain_idx);
 
-                let seed = luminance_dist.sample(rng.gen::<Float>());
+                let seed = luminance_dist.sample(rng.gen::<ScalarFloat>());
 
                 let mut sampler = Sampler::PssmltSampler(
                     PssmltSamplerConfig::new(
@@ -239,7 +239,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                     cumulative_weight += current_weight;
 
-                    if rng.gen::<Float>() < accept {
+                    if rng.gen::<ScalarFloat>() < accept {
                         for current_splat in current.iter() {
                             let value = current_splat.xyz() * cumulative_weight;
                             if !cumulative_weight.is_zero() {
@@ -356,7 +356,7 @@ mod gui {
                 update_on_drag_or_lost_focus(
                     ui.add(
                         egui::DragValue::new(&mut self.sigma)
-                            .clamp_range(0.0..=Float::MAX)
+                            .clamp_range(0.0..=ScalarFloat::MAX)
                             .speed(0.05),
                     ),
                     &mut update_parent,

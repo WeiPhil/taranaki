@@ -22,10 +22,10 @@ pub mod warp;
 
 pub use num_traits::Float as FloatTrait;
 
-// #[cfg(feature = "backward_autodiff")]
-// use na::autodiff::backward::Diff;
-// #[cfg(feature = "forward_autodiff")]
-// use na::autodiff::forward::Dual;
+#[cfg(feature = "backward_autodiff")]
+use na::autodiff::backward::Diff;
+#[cfg(feature = "forward_autodiff")]
+use na::autodiff::forward::Dual;
 
 // Defining the ScalarFloat,Int and Uint type that will later be made compilation dependent
 #[cfg(not(feature = "double_precision"))]
@@ -33,11 +33,11 @@ pub type ScalarFloat = f32;
 #[cfg(feature = "double_precision")]
 pub type ScalarFloat = f64;
 
-// #[cfg(feature = "forward_autodiff")]
-// pub type Float = Dual<ScalarFloat, 1>;
-// #[cfg(feature = "backward_autodiff")]
-// pub type Float = Diff<ScalarFloat>;
-// #[cfg(not(any(feature = "forward_autodiff", feature = "backward_autodiff")))]
+#[cfg(feature = "forward_autodiff")]
+pub type Float = Dual<ScalarFloat, 1>;
+#[cfg(feature = "backward_autodiff")]
+pub type Float = Diff<ScalarFloat>;
+#[cfg(not(any(feature = "forward_autodiff", feature = "backward_autodiff")))]
 pub type Float = ScalarFloat;
 
 #[cfg(not(feature = "double_precision"))]

@@ -8,7 +8,7 @@ use crate::{
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -28,7 +28,7 @@ pub struct DirectionalEmitter {
     radiance: ConstantSpectrum,
     direction: Vector3f,
     scene_center: Option<Point3f>,
-    scene_radius: Option<Float>,
+    scene_radius: Option<ScalarFloat>,
     config_id: TnkiConfigId,
 }
 
@@ -74,7 +74,7 @@ impl EmitterInterface for DirectionalEmitter {
         _scene: &Scene,
     ) -> Spectrum {
         rec.dir = Some(self.direction.normalize());
-        rec.dist = Some(Float::MAX);
+        rec.dist = Some(ScalarFloat::MAX);
 
         rec.pdf = SpectralPdf::from(1.0);
         rec.measure = Measure::Dirac;

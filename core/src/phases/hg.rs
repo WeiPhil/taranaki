@@ -5,7 +5,7 @@ use crate::{
         frame::Frame,
         records::{Measure, PhaseRecord},
         vector::Vector3f,
-        Float, INV_4PI, PI,
+        ScalarFloat, INV_4PI, PI,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -19,13 +19,13 @@ use std::fmt::Debug;
 #[derive(Clone, Debug)]
 pub struct HenyeyGreenstein {
     /// The mean cosine use
-    g: Float,
+    g: ScalarFloat,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(HenyeyGreensteinConfig for HenyeyGreenstein, {
-    g:Float = 0.0,
+    g:ScalarFloat = 0.0,
 });
 
 impl From<HenyeyGreensteinConfig> for HenyeyGreenstein {
@@ -39,7 +39,7 @@ impl From<HenyeyGreensteinConfig> for HenyeyGreenstein {
 }
 
 impl PhaseFunctionInterface for HenyeyGreenstein {
-    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
+    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> ScalarFloat {
         let sample = sampler.next_2d();
 
         let cos_theta = if self.g.abs() < 1e-3 {
@@ -66,7 +66,7 @@ impl PhaseFunctionInterface for HenyeyGreenstein {
         1.0
     }
 
-    fn eval(&self, phase_rec: &PhaseRecord) -> Float {
+    fn eval(&self, phase_rec: &PhaseRecord) -> ScalarFloat {
         if phase_rec.measure != Measure::SolidAngle {
             return 0.0;
         }
@@ -77,11 +77,15 @@ impl PhaseFunctionInterface for HenyeyGreenstein {
         INV_4PI * (1.0 - self.g * self.g) / (denom * denom.sqrt())
     }
 
-    fn pdf(&self, phase_rec: &PhaseRecord) -> Float {
+    fn pdf(&self, phase_rec: &PhaseRecord) -> ScalarFloat {
         self.eval(phase_rec)
     }
 
-    fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float) {
+    fn sample_and_pdf(
+        &self,
+        phase_rec: &mut PhaseRecord,
+        sampler: &mut Sampler,
+    ) -> (ScalarFloat, ScalarFloat) {
         // Note that the phase rec is guaranteed to be filled by the call the sample
         (self.sample(phase_rec, sampler), self.eval(phase_rec))
     }

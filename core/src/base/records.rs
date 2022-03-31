@@ -1,5 +1,5 @@
 use crate::{
-    base::{frame::Frame, vector::*, Float},
+    base::{frame::Frame, vector::*, ScalarFloat},
     bsdfs::{Bsdf, BsdfInterface},
     emitters::Emitter,
     mediums::MediumRef,
@@ -60,7 +60,7 @@ pub struct BsdfRecord<'its> {
      *  The relative index of refraction to account for the solid angle
      *  compression at refractive interfaces.
      */
-    pub eta: Float,
+    pub eta: ScalarFloat,
 
     /// The sambled bsdf lobe
     pub sampled_lobe: BsdfLobe,
@@ -125,13 +125,13 @@ pub struct MediumRecord<'medium> {
     pub mu_s: Spectrum,
 
     /// The probability of sampling distance t in the volume
-    pub dist_pdf: Float,
+    pub dist_pdf: ScalarFloat,
 
     /// The sampled position along the ray (in world coordinates)
     pub pos: Point3f,
 
     /// The sampled distance t
-    pub t: Float,
+    pub t: ScalarFloat,
 
     /// The sampled transmittance
     pub transmittance: Spectrum,
@@ -207,7 +207,7 @@ pub struct ItsRecord<'its> {
     pub wi: Vector3f,
 
     /// The distance travelled along a ray
-    pub t: Float,
+    pub t: ScalarFloat,
 
     /// The position in world coordinates of the intersection
     pub pos: Point3f,
@@ -246,7 +246,7 @@ impl<'its> ItsRecord<'its> {
     #[cfg(feature = "rgb")]
     pub fn new(
         wi: Vector3f,
-        t: Float,
+        t: ScalarFloat,
         pos: Point3f,
         geo_frame: Frame,
         sh_frame: Frame,
@@ -275,7 +275,7 @@ impl<'its> ItsRecord<'its> {
     #[cfg(feature = "spectral")]
     pub fn new(
         wi: Vector3f,
-        t: Float,
+        t: ScalarFloat,
         pos: Point3f,
         geo_frame: Frame,
         sh_frame: Frame,
@@ -328,7 +328,7 @@ pub struct PositionRecord {
     pub n: Normal3f,
     /// Probability of sampling the returned position (invalid if measure = Measure::Unknown)
     /// TODO : Allow spectrally varying
-    pub pdf: Float,
+    pub pdf: ScalarFloat,
     /// The associated pdf measure
     pub measure: Measure,
 }
@@ -366,7 +366,7 @@ impl PositionRecord {
     }
 
     /// Sets the probability of sampling that position
-    pub fn with_pdf(mut self, pdf: Float) -> Self {
+    pub fn with_pdf(mut self, pdf: ScalarFloat) -> Self {
         self.pdf = pdf;
         self
     }
@@ -399,7 +399,7 @@ pub struct DirectLightRecord<'its> {
     pub dir: Option<Vector3f>,
 
     /// Distance between the emitter and the reference point
-    pub dist: Option<Float>,
+    pub dist: Option<ScalarFloat>,
 
     /// Probability of sampling that direct light contribution (0 by default)
     pub pdf: SpectralPdf,

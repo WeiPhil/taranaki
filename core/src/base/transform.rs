@@ -1,9 +1,9 @@
 pub use transform2::*;
 pub use transform3::*;
 
-use crate::base::Float;
+use crate::base::ScalarFloat;
 
-const REGUL_EPSILON: Float = 1e-6;
+const REGUL_EPSILON: ScalarFloat = 1e-6;
 
 // We separate the transform definition into two submodule to avoid name collision in the macros
 mod transform3 {
@@ -18,7 +18,7 @@ mod transform3 {
             configparsing::variants::{array3f_or_float, matrix_4x4},
             ray::{Ray, ShadowRay},
             vector::*,
-            Float,
+            ScalarFloat,
         },
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
@@ -28,9 +28,9 @@ mod transform3 {
     use super::REGUL_EPSILON;
 
     // Typedefs for 3D Transforms
-    pub type Matrix4f = Matrix4<Float>;
-    type Transform3f = Projective3<Float>;
-    type Rotation3f = Rotation3<Float>;
+    pub type Matrix4f = Matrix4<ScalarFloat>;
+    type Transform3f = Projective3<ScalarFloat>;
+    type Rotation3f = Rotation3<ScalarFloat>;
 
     #[derive(Debug, Clone, Copy)]
     pub struct Transform3 {
@@ -163,7 +163,7 @@ mod transform3 {
             }
         }
 
-        pub fn uniform_scale(mut scale: Float) -> Transform3 {
+        pub fn uniform_scale(mut scale: ScalarFloat) -> Transform3 {
             if scale == 0.0 {
                 debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;
@@ -171,7 +171,7 @@ mod transform3 {
             Transform3::scale(Vector3f::new(scale, scale, scale))
         }
 
-        pub fn axis_rotation(axis: Unit<Vector3f>, angle: Float) -> Transform3 {
+        pub fn axis_rotation(axis: Unit<Vector3f>, angle: ScalarFloat) -> Transform3 {
             let transform = Transform3f::from_matrix_unchecked(
                 Rotation3f::from_axis_angle(&axis, angle.to_radians()).to_homogeneous(),
             );
@@ -181,7 +181,12 @@ mod transform3 {
             }
         }
 
-        pub fn perspective(aspect: Float, fovy: Float, znear: Float, zfar: Float) -> Transform3 {
+        pub fn perspective(
+            aspect: ScalarFloat,
+            fovy: ScalarFloat,
+            znear: ScalarFloat,
+            zfar: ScalarFloat,
+        ) -> Transform3 {
             let tan_half_fov = 1.0 / (fovy * 0.5).tan();
 
             let mut matrix = Matrix4f::zeros();
@@ -351,16 +356,16 @@ mod transform3 {
     // A rotation transform from an angle and an axis
     gen_struct_config!(RotationConfig, {
         axis : Vector3f = Vector3f::new(0.0,0.0,1.0),
-        angle : Float = 0.0
+        angle : ScalarFloat = 0.0
     });
 }
 
 mod transform2 {
 
     // Typedefs for 2D Transforms
-    pub type Matrix3f = Matrix3<Float>;
-    type Transform2f = Projective2<Float>;
-    type Rotation2f = Rotation2<Float>;
+    pub type Matrix3f = Matrix3<ScalarFloat>;
+    type Transform2f = Projective2<ScalarFloat>;
+    type Rotation2f = Rotation2<ScalarFloat>;
 
     use std::{
         fmt::Display,
@@ -368,7 +373,7 @@ mod transform2 {
     };
 
     use crate::{
-        base::{vector::*, Float},
+        base::{vector::*, ScalarFloat},
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
@@ -486,7 +491,7 @@ mod transform2 {
             }
         }
 
-        pub fn uniform_scale(mut scale: Float) -> Transform2 {
+        pub fn uniform_scale(mut scale: ScalarFloat) -> Transform2 {
             if scale == 0.0 {
                 debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;
@@ -494,7 +499,7 @@ mod transform2 {
             Transform2::scale(Vector2f::new(scale, scale))
         }
 
-        pub fn rotation(angle: Float) -> Transform2 {
+        pub fn rotation(angle: ScalarFloat) -> Transform2 {
             let transform = Transform2f::from_matrix_unchecked(
                 Rotation2f::new(angle.to_radians()).to_homogeneous(),
             );
@@ -586,7 +591,7 @@ mod transform2 {
         scale: Vector2f = Vector2f::new(1.0, 1.0)
     });
     // A rotation transform from an angle and an axis
-    gen_struct_config!(Rotation2Config, { angle: Float = 0.0 });
+    gen_struct_config!(Rotation2Config, { angle: ScalarFloat = 0.0 });
 }
 
 #[cfg(feature = "gui")]

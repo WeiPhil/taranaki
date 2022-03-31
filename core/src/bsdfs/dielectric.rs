@@ -6,7 +6,7 @@ use crate::{
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
-        Float,
+        ScalarFloat,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -17,18 +17,18 @@ use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct Dielectric {
     /// The relative index of refraction
-    eta: Float,
+    eta: ScalarFloat,
     /// Inverse of the relative index of refraction
-    inv_eta: Float,
+    inv_eta: ScalarFloat,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(DielectricConfig for Dielectric, {
     // Extorior medium index of refraction, default = air
-    ext_ior : Float = 1.000277 ,
+    ext_ior : ScalarFloat = 1.000277 ,
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : Float = 1.5046 ,
+    int_ior : ScalarFloat = 1.5046 ,
 });
 
 impl From<DielectricConfig> for Dielectric {
@@ -196,7 +196,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.ext_ior)
-                                .clamp_range(1.0..=Float::MAX)
+                                .clamp_range(1.0..=ScalarFloat::MAX)
                                 .speed(0.001),
                         ),
                         &mut update_parent,
@@ -208,7 +208,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.int_ior)
-                                .clamp_range(1.0..=Float::MAX)
+                                .clamp_range(1.0..=ScalarFloat::MAX)
                                 .speed(0.001),
                         ),
                         &mut update_parent,

@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use crate::base::{
     vector::{Color3f, Point2f},
-    Float,
+    ScalarFloat,
 };
 
 /// Contains a path contribution from a sampling strategy and the screen-space coordinate it corresponds to.
@@ -10,7 +10,7 @@ use crate::base::{
 pub struct PathSplat(pub Point2f, pub Color3f);
 
 impl PathSplat {
-    pub fn luminance(&self) -> Float {
+    pub fn luminance(&self) -> ScalarFloat {
         self.1.y
     }
 
@@ -28,7 +28,7 @@ pub struct PathSplatVec {
     // The splats associated with that sample
     splats: Vec<PathSplat>,
     // Combined luminance of all the splats in that sample
-    luminance: Float,
+    luminance: ScalarFloat,
     // Number of samples in the vector of splats
     num_samples: usize,
 }
@@ -59,7 +59,7 @@ impl PathSplatVec {
     }
 
     /// Return the total luminance of the path splats
-    pub fn luminance(&self) -> Float {
+    pub fn luminance(&self) -> ScalarFloat {
         self.luminance
     }
 

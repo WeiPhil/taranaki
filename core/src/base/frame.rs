@@ -1,6 +1,6 @@
 use super::{
     vector::{Normal3f, Vector3f},
-    Float,
+    ScalarFloat,
 };
 /**
  *  A structure for 3 dimmensional orhtonormal basis representation
@@ -52,17 +52,17 @@ impl Frame {
     }
 
     /// If v is in local coordinates returns the cos(theta)
-    pub fn cos_theta(v: &Vector3f) -> Float {
+    pub fn cos_theta(v: &Vector3f) -> ScalarFloat {
         v.z
     }
 
     /// If v is in local coordinates returns the cos(theta)^2
-    pub fn cos_theta_sqr(v: &Vector3f) -> Float {
+    pub fn cos_theta_sqr(v: &Vector3f) -> ScalarFloat {
         v.z * v.z
     }
 
     /// If v is in local coordinates returns the tan(theta)
-    pub fn tan_theta(v: &Vector3f) -> Float {
+    pub fn tan_theta(v: &Vector3f) -> ScalarFloat {
         let sin_theta_sqr = 1.0 - v.z * v.z;
         if sin_theta_sqr <= 0.0 {
             0.0
@@ -72,12 +72,12 @@ impl Frame {
     }
 
     /// If v is in local coordinates returns the sin^2(theta)    
-    pub fn sin_theta_sqr(v: &Vector3f) -> Float {
+    pub fn sin_theta_sqr(v: &Vector3f) -> ScalarFloat {
         1.0 - v.z * v.z
     }
 
     /// If v is in local coordinates returns the sin(theta)
-    pub fn sin_theta(v: &Vector3f) -> Float {
+    pub fn sin_theta(v: &Vector3f) -> ScalarFloat {
         let sin_theta_sqr = 1.0 - v.z * v.z;
         if sin_theta_sqr <= 0.0 {
             0.0

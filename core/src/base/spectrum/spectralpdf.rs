@@ -1,4 +1,4 @@
-use crate::base::Float;
+use crate::base::ScalarFloat;
 
 use std::ops::{Mul, MulAssign};
 
@@ -15,8 +15,8 @@ pub type SpectralPdf = Spectrum;
 
 #[cfg(feature = "rgb")]
 /// For rgb rendering the spectral pdf is always the same for every channel
-/// and can therefore be represented solely as a Float  
-pub type SpectralPdf = Float;
+/// and can therefore be represented solely as a ScalarFloat  
+pub type SpectralPdf = ScalarFloat;
 
 /// When tracking spectral pdf accumulations along a path
 /// product of very small pdfs often lead to incorrect floating point
@@ -28,7 +28,7 @@ pub type SpectralPdf = Float;
 /// the path.
 #[cfg(feature = "spectral")]
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SpectralPdfAccumulator(SVector<Float, SPECTRUM_SAMPLES>);
+pub struct SpectralPdfAccumulator(SVector<ScalarFloat, SPECTRUM_SAMPLES>);
 
 /// When tracking spectral pdf accumulations along a path
 /// product of very small pdfs often lead to incorrect floating point
@@ -40,17 +40,17 @@ pub struct SpectralPdfAccumulator(SVector<Float, SPECTRUM_SAMPLES>);
 /// the path.
 #[cfg(feature = "rgb")]
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SpectralPdfAccumulator(Float);
+pub struct SpectralPdfAccumulator(ScalarFloat);
 
 impl SpectralPdfAccumulator {
     pub fn new() -> Self {
         #[cfg(feature = "spectral")]
         {
-            SpectralPdfAccumulator(SVector::<Float, SPECTRUM_SAMPLES>::repeat(1.0))
+            SpectralPdfAccumulator(SVector::<ScalarFloat, SPECTRUM_SAMPLES>::repeat(1.0))
         }
         #[cfg(feature = "rgb")]
         {
-            SpectralPdfAccumulator(Float::from(1.0))
+            SpectralPdfAccumulator(ScalarFloat::from(1.0))
         }
     }
 
@@ -59,8 +59,8 @@ impl SpectralPdfAccumulator {
     /// For rgb renderers this trivially simplifies to 1 as path are
     /// independent of the chosen wavelength.
     #[cfg(feature = "spectral")]
-    pub fn mis_weight(&self) -> Float {
-        Float::from(1.0) / self.0.sum()
+    pub fn mis_weight(&self) -> ScalarFloat {
+        ScalarFloat::from(1.0) / self.0.sum()
     }
 
     /// Compute the mis weight due to wavelenght dependencies as described in
@@ -69,10 +69,10 @@ impl SpectralPdfAccumulator {
     /// independent of the chosen wavelength.
     #[cfg(feature = "rgb")]
     #[inline(always)]
-    pub fn mis_weight(&self) -> Float {
+    pub fn mis_weight(&self) -> ScalarFloat {
         // For rgb renderers this trivially simplifies to 1 as path are
         // independent of the chosen wavelength
-        Float::from(1.0)
+        ScalarFloat::from(1.0)
     }
 }
 

@@ -4,7 +4,7 @@ use crate::{
         spectrum::SpectrumType,
         transform::Matrix4f,
         vector::{Color3f, Vector2f, Vector3f},
-        Float,
+        ScalarFloat,
     },
     shapes::ShapeConfig,
     textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, TextureConfig},
@@ -37,7 +37,7 @@ where
             E: de::Error,
         {
             Ok(ConstantSpectrumConfig::new(
-                Color3f::repeat(v as Float),
+                Color3f::repeat(v as ScalarFloat),
                 SpectrumType::Reflectance,
                 SpectrumDisplayMode::Wheel,
             )
@@ -49,7 +49,7 @@ where
             E: de::Error,
         {
             Ok(ConstantSpectrumConfig::new(
-                Color3f::repeat(v as Float),
+                Color3f::repeat(v as ScalarFloat),
                 SpectrumType::Reflectance,
                 SpectrumDisplayMode::Wheel,
             )
@@ -109,7 +109,7 @@ where
             E: de::Error,
         {
             Ok(ConstantSpectrumConfig::new(
-                Color3f::repeat(v as Float),
+                Color3f::repeat(v as ScalarFloat),
                 SpectrumType::Reflectance,
                 SpectrumDisplayMode::Wheel,
             )
@@ -121,7 +121,7 @@ where
             E: de::Error,
         {
             Ok(ConstantSpectrumConfig::new(
-                Color3f::repeat(v as Float),
+                Color3f::repeat(v as ScalarFloat),
                 SpectrumType::Reflectance,
                 SpectrumDisplayMode::Wheel,
             )
@@ -225,12 +225,12 @@ where
 /// Deserialize from an array of 2 float or a single float
 pub fn array2f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector2f, D::Error> {
     Ok(match toml::Value::deserialize(deserializer)? {
-        toml::Value::Float(float) => Vector2f::repeat(float as Float),
-        toml::Value::Integer(int) => Vector2f::repeat(int as Float),
+        toml::Value::Float(float) => Vector2f::repeat(float as ScalarFloat),
+        toml::Value::Integer(int) => Vector2f::repeat(int as ScalarFloat),
         toml::Value::Array(vec) => {
             if let (Ok(val0), Ok(val1)) = (
-                vec[0].clone().try_into::<Float>(),
-                vec[1].clone().try_into::<Float>(),
+                vec[0].clone().try_into::<ScalarFloat>(),
+                vec[1].clone().try_into::<ScalarFloat>(),
             ) {
                 return Ok(Vector2f::new(val0, val1));
             } else {
@@ -250,13 +250,13 @@ pub fn array2f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ve
 /// Deserialize from an array of 3 float or a single float
 pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector3f, D::Error> {
     Ok(match toml::Value::deserialize(deserializer)? {
-        toml::Value::Float(float) => Vector3f::repeat(float as Float),
-        toml::Value::Integer(int) => Vector3f::repeat(int as Float),
+        toml::Value::Float(float) => Vector3f::repeat(float as ScalarFloat),
+        toml::Value::Integer(int) => Vector3f::repeat(int as ScalarFloat),
         toml::Value::Array(vec) => {
             if let (Ok(val0), Ok(val1), Ok(val2)) = (
-                vec[0].clone().try_into::<Float>(),
-                vec[1].clone().try_into::<Float>(),
-                vec[2].clone().try_into::<Float>(),
+                vec[0].clone().try_into::<ScalarFloat>(),
+                vec[1].clone().try_into::<ScalarFloat>(),
+                vec[2].clone().try_into::<ScalarFloat>(),
             ) {
                 return Ok(Vector3f::new(val0, val1, val2));
             } else {
@@ -281,8 +281,8 @@ where
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Matrix4x4 {
-        ArrayOfArray([[Float; 4]; 4]),
-        Array([Float; 16]),
+        ArrayOfArray([[ScalarFloat; 4]; 4]),
+        Array([ScalarFloat; 16]),
     }
 
     let res: Result<Matrix4x4, _> = Deserialize::deserialize(deserializer);

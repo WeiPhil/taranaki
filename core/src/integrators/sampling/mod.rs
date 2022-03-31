@@ -6,7 +6,7 @@ pub mod pathnee;
 pub mod pathvol;
 
 use crate::{
-    base::{ray::Ray, spectrum::Spectrum, vector::Point2f, Float, UInt},
+    base::{ray::Ray, spectrum::Spectrum, vector::Point2f, ScalarFloat, UInt},
     film::{FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     gen_enum_config,
     integrators::IntegratorInterface,
@@ -76,7 +76,8 @@ impl SamplingIntegrator {
         for y in y_positions {
             for x in x_positions.clone() {
                 for _ in 0..spp {
-                    let pixel_pos = Point2f::new(x as Float, y as Float) + sampler.next_2d();
+                    let pixel_pos =
+                        Point2f::new(x as ScalarFloat, y as ScalarFloat) + sampler.next_2d();
 
                     let (mut ray, ray_weight) = scene.sensor.sample_ray(pixel_pos, &mut sampler);
 

@@ -7,7 +7,7 @@ use crate::{
         bbox::Bbox3f,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
-        Float, Int,
+        Int, ScalarFloat,
     },
     gen_struct_config,
     shapes::{PrimIdx as InternalPrimIdx, Shape, ShapeConfig, ShapeInterface},
@@ -15,9 +15,9 @@ use crate::{
 
 use std::{fmt::Debug, time::Instant};
 
-const ITS_COST: Float = 80.0;
-const TRAVERSAL_COST: Float = 1.0;
-const EMPTY_BONUS: Float = 0.5;
+const ITS_COST: ScalarFloat = 80.0;
+const TRAVERSAL_COST: ScalarFloat = 1.0;
+const EMPTY_BONUS: ScalarFloat = 0.5;
 const MAX_DEPTH: Int = -1;
 const MAX_PRIMS: usize = 1;
 
@@ -79,7 +79,7 @@ impl Debug for KdTree {
 #[repr(C)]
 union KdNodeUnionA {
     /// In case this is an interior node, we store the split position
-    split_pos: Float, // Interior
+    split_pos: ScalarFloat, // Interior
     /// In case this is a leaf node and KdNodeUnionB::num_prims is 1
     /// Indexes the one primitive in KdTree::primitives
     one_prim: Int, // Leaf
@@ -110,7 +110,7 @@ pub enum EdgeType {
 
 #[derive(Debug, Clone)]
 pub struct BboxEdge {
-    pub t: Float,
+    pub t: ScalarFloat,
     pub prim_num: usize,
     pub edge_type: EdgeType,
 }
@@ -141,7 +141,7 @@ impl Ord for BboxEdge {
 }
 
 impl BboxEdge {
-    pub fn new(t: Float, prim_num: usize, edge_type: EdgeType) -> Self {
+    pub fn new(t: ScalarFloat, prim_num: usize, edge_type: EdgeType) -> Self {
         BboxEdge {
             t,
             prim_num,
@@ -233,7 +233,7 @@ impl KdNode {
         }
     }
 
-    pub fn init_interior(&mut self, axis: Int, above_child: Int, split_pos: Float) {
+    pub fn init_interior(&mut self, axis: Int, above_child: Int, split_pos: ScalarFloat) {
         // axis into 2 lower bits
         debug_assert!((0..3).contains(&axis));
         self.union_b.axis_or_leaf = axis;
@@ -263,7 +263,7 @@ impl KdNode {
     }
 
     /** Interior node access methods **/
-    pub fn split_pos(&self) -> Float {
+    pub fn split_pos(&self) -> ScalarFloat {
         unsafe { self.union_a.split_pos }
     }
 
@@ -279,8 +279,8 @@ impl KdNode {
 struct QueuedNode<'kdtree> {
     node: &'kdtree KdNode,
     node_idx: usize,
-    min_t: Float,
-    max_t: Float,
+    min_t: ScalarFloat,
+    max_t: ScalarFloat,
 }
 
 impl From<KdTreeConfig> for KdTree {
@@ -355,8 +355,8 @@ impl KdTree {
         // Choose split axis position for interior node
         let mut best_axis = None;
         let mut best_offset = None;
-        let mut best_cost = Float::MAX;
-        let old_cost = ITS_COST * num_primitives as Float;
+        let mut best_cost = ScalarFloat::MAX;
+        let old_cost = ITS_COST * num_primitives as ScalarFloat;
         let total_area = node_bbox.surface_area();
         let inv_total_area = 1.0 / total_area;
         let node_extent = node_bbox.extent();
@@ -421,7 +421,8 @@ impl KdTree {
                     let cost = TRAVERSAL_COST
                         + ITS_COST
                             * (1.0 - empty_bonus)
-                            * (p_below * prims_below as Float + p_above * prims_above as Float);
+                            * (p_below * prims_below as ScalarFloat
+                                + p_above * prims_above as ScalarFloat);
                     // Update best choice
                     if cost < best_cost {
                         best_cost = cost;
@@ -616,7 +617,7 @@ impl ShapeAccelInterface for KdTree {
         self.primitive_indices.reserve(num_primitives);
 
         max_depth = if MAX_DEPTH < 0 {
-            (8.0 + 1.3 * (num_primitives as Float).log2()).round() as Int
+            (8.0 + 1.3 * (num_primitives as ScalarFloat).log2()).round() as Int
         } else {
             MAX_DEPTH
         };
@@ -690,7 +691,7 @@ impl ShapeAccelInterface for KdTree {
                     // Compute the parametric distance t of the split plane
                     let node_split_pos = node.split_pos();
                     let axis = node.split_axis() as usize;
-                    let split_plane_t: Float =
+                    let split_plane_t: ScalarFloat =
                         (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
 
                     // Check which node to intersect first
@@ -789,7 +790,7 @@ impl ShapeAccelInterface for KdTree {
                     // Compute the parametric distance t of the split plane
                     let node_split_pos = node.split_pos();
                     let axis = node.split_axis() as usize;
-                    let split_plane_t: Float =
+                    let split_plane_t: ScalarFloat =
                         (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
 
                     // Check which node to intersect first

@@ -3,7 +3,7 @@ use crate::{
         bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
         bitmap::{BitmapStorage, DataFormat},
         vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u},
-        Float, Int, UInt,
+        Int, ScalarFloat, UInt,
     },
     filters::{gaussian::GaussianConfig, RecFilter, RecFilterConfig, RecFilterInterface},
     gen_struct_config,
@@ -31,11 +31,11 @@ pub struct Pixel {
     pub radiance_estimate: Color3f,
     /// Sumed filter weights (sums to number of contributions for a box filter)
     /// In preview mode we use negative weights to indicate temporary values that need to be overwritten
-    pub filter_weights: Float,
+    pub filter_weights: ScalarFloat,
 }
 
 pub struct Film {
-    pub aspect_ratio: Float,
+    pub aspect_ratio: ScalarFloat,
     pub resolution: Vector2u,
     pub cropped_res: Vector2u,
     pub inv_resolution: Vector2f,
@@ -48,7 +48,7 @@ pub struct Film {
     pixels: Vec<RwLock<Pixel>>,
     pub filter: RecFilter,
     /// A precomputed table of filter values for fast lookup
-    filter_table: Vec<Float>,
+    filter_table: Vec<ScalarFloat>,
     /// How the stored film should be written to disk
     pub output_format: DataFormat,
     /// Pixel filter extent of the underlying filter
@@ -132,16 +132,16 @@ impl From<FilmConfig> for Film {
 
         let sampling_bounds = Film::compute_sampling_bounds(&bounds, filter.radius());
 
-        let aspect_ratio = resolution.x as Float / resolution.y as Float;
+        let aspect_ratio = resolution.x as ScalarFloat / resolution.y as ScalarFloat;
 
         let pixels = std::iter::repeat_with(|| RwLock::new(Pixel::default()))
             .take((resolution.x * resolution.y) as usize)
             .collect();
 
         // Precompute the filter weights table asumming separable and radially symetric filters
-        let filter_table: Vec<Float> = (0..=FILTER_RES)
+        let filter_table: Vec<ScalarFloat> = (0..=FILTER_RES)
             .map(|i| {
-                let pos = ((i as Float) * filter.radius()) / FILTER_RES as Float;
+                let pos = ((i as ScalarFloat) * filter.radius()) / FILTER_RES as ScalarFloat;
                 if i == FILTER_RES {
                     0.0
                 } else {
@@ -153,7 +153,10 @@ impl From<FilmConfig> for Film {
         Film {
             aspect_ratio,
             resolution,
-            inv_resolution: Vector2f::new(1.0 / resolution.x as Float, 1.0 / resolution.y as Float),
+            inv_resolution: Vector2f::new(
+                1.0 / resolution.x as ScalarFloat,
+                1.0 / resolution.y as ScalarFloat,
+            ),
             cropped_res,
             bounds,
             sampling_bounds,
@@ -208,11 +211,11 @@ impl Film {
      *  and a negative shift for the maximum (x,y)). We then account for the filter radius (continuous)
      *  and finally convert back to discrete boundaries by rounding outward.
      */
-    fn compute_sampling_bounds(film_bounds: &Bbox2i, filter_radius: Float) -> Bbox2i {
+    fn compute_sampling_bounds(film_bounds: &Bbox2i, filter_radius: ScalarFloat) -> Bbox2i {
         let half_pixel = Vector2f::repeat(0.5);
         let filter_radius = Vector2f::repeat(filter_radius);
-        let min_bound = film_bounds.min.cast::<Float>() + half_pixel - filter_radius;
-        let max_bound = film_bounds.max.cast::<Float>() - half_pixel + filter_radius;
+        let min_bound = film_bounds.min.cast::<ScalarFloat>() + half_pixel - filter_radius;
+        let max_bound = film_bounds.max.cast::<ScalarFloat>() - half_pixel + filter_radius;
 
         Bbox2i::new(
             Point2i::new(min_bound.x.floor() as Int, min_bound.y.floor() as Int),
@@ -259,13 +262,17 @@ impl Film {
     /// that corresponds to the seeded path's mean luminance over the average computed
     /// luminance in the film block.
     /// This is used by techniques that rely on the metropolis-hasting sampling algorithm only.
-    pub fn merge_mlt_film_block(&self, mut film_block: FilmBlock, mean_seed_path_luminance: Float) {
+    pub fn merge_mlt_film_block(
+        &self,
+        mut film_block: FilmBlock,
+        mean_seed_path_luminance: ScalarFloat,
+    ) {
         let mut avg_luminance = film_block
             .data
             .iter()
             .map(|pixel| pixel.radiance_estimate.y)
-            .sum::<Float>();
-        avg_luminance /= film_block.data.len() as Float;
+            .sum::<ScalarFloat>();
+        avg_luminance /= film_block.data.len() as ScalarFloat;
         let luminance_weight = avg_luminance / mean_seed_path_luminance;
 
         // We set the filter weight to the appropriate correction factor.
@@ -340,7 +347,7 @@ impl Film {
 
     /// Returns the image in the film after dividing by the filter weights
     pub fn create_bitmap_from_film(&self) -> BitmapStorage {
-        let flattened_data: Vec<Float> = self
+        let flattened_data: Vec<ScalarFloat> = self
             .pixels
             .iter()
             .flat_map(|p| {
@@ -348,9 +355,9 @@ impl Film {
                 if pixel_read.filter_weights != 0.0 {
                     let inv_filter_weight = 1.0 / pixel_read.filter_weights;
                     vec![
-                        (pixel_read.radiance_estimate.x * inv_filter_weight) as Float,
-                        (pixel_read.radiance_estimate.y * inv_filter_weight) as Float,
-                        (pixel_read.radiance_estimate.z * inv_filter_weight) as Float,
+                        (pixel_read.radiance_estimate.x * inv_filter_weight) as ScalarFloat,
+                        (pixel_read.radiance_estimate.y * inv_filter_weight) as ScalarFloat,
+                        (pixel_read.radiance_estimate.z * inv_filter_weight) as ScalarFloat,
                     ]
                 } else {
                     vec![0.0, 0.0, 0.0]
@@ -398,10 +405,10 @@ pub struct FilmBlock<'film> {
     /// The entire pixel area handled by this block (with filtering)
     pixel_area: Bbox2i,
     /// Pre-allocated vector of weights used for pixel filtering
-    filter_weights_x: Vec<Float>,
+    filter_weights_x: Vec<ScalarFloat>,
     /// Pre-allocated vector of weights used for pixel filtering
-    filter_weights_y: Vec<Float>,
-    filter_lookup_rescale: Float,
+    filter_weights_y: Vec<ScalarFloat>,
+    filter_lookup_rescale: ScalarFloat,
     preview_mode_config: Option<PreviewModeConfig>,
 }
 
@@ -446,7 +453,7 @@ impl<'film> FilmBlock<'film> {
             pixel_area,
             filter_weights_x: vec![0.0; pixel_filter_extent],
             filter_weights_y: vec![0.0; pixel_filter_extent],
-            filter_lookup_rescale: FILTER_RES as Float / film.filter.radius(),
+            filter_lookup_rescale: FILTER_RES as ScalarFloat / film.filter.radius(),
             preview_mode_config,
         }
     }
@@ -481,7 +488,7 @@ impl<'film> FilmBlock<'film> {
         &mut self,
         pos: Point2i,
         weighted_radiance_estimate: Color3f,
-        filter_weight: Float,
+        filter_weight: ScalarFloat,
     ) {
         // TODO: do this before and work in each tile's local coordinate system
         let width = self.bounds.max.x - self.bounds.min.x;
@@ -493,7 +500,12 @@ impl<'film> FilmBlock<'film> {
 
     /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras
     /// (1.0 for thinlens/perspective camera) multiplied by the spectral weight associated to the selected wavelength (for rgb this is simply 1)
-    pub fn add_sample(&mut self, pos: Point2f, radiance_estimate: Color3f, sample_weight: Float) {
+    pub fn add_sample(
+        &mut self,
+        pos: Point2f,
+        radiance_estimate: Color3f,
+        sample_weight: ScalarFloat,
+    ) {
         let weighted_radiance_estimate = radiance_estimate * sample_weight;
 
         if !weighted_radiance_estimate.x.is_finite()
@@ -554,7 +566,7 @@ impl<'film> FilmBlock<'film> {
             // Pre-lookup needed filter weights values for the block
             self.filter_weights_x = (pos_bbox.min.x..pos_bbox.max.x)
                 .map(|x| {
-                    self.film.filter_table[((x as Float - discrete_pos.x).abs()
+                    self.film.filter_table[((x as ScalarFloat - discrete_pos.x).abs()
                         * self.filter_lookup_rescale)
                         as usize]
                 })
@@ -562,7 +574,7 @@ impl<'film> FilmBlock<'film> {
 
             self.filter_weights_y = (pos_bbox.min.y..pos_bbox.max.y)
                 .map(|y| {
-                    self.film.filter_table[((y as Float - discrete_pos.y).abs()
+                    self.film.filter_table[((y as ScalarFloat - discrete_pos.y).abs()
                         * self.filter_lookup_rescale)
                         as usize]
                 })
@@ -783,8 +795,8 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             Vector2f::new(self.film.filter.radius(), self.film.filter.radius())
         };
 
-        let min_bound = pixel_bounds.min.cast::<Float>() - half_pixel - filter_radius;
-        let max_bound = pixel_bounds.max.cast::<Float>() - half_pixel + filter_radius;
+        let min_bound = pixel_bounds.min.cast::<ScalarFloat>() - half_pixel - filter_radius;
+        let max_bound = pixel_bounds.max.cast::<ScalarFloat>() - half_pixel + filter_radius;
 
         let block_bounds = Bbox2i::new(
             Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),

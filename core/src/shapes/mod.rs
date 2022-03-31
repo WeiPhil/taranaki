@@ -14,7 +14,7 @@ use crate::{
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         vector::Vector2f,
-        Float,
+        ScalarFloat,
     },
     bsdfs::BsdfKey,
     emitters::Emitter,
@@ -87,7 +87,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the enclosing bbox of the hittable between time_start and time_end
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         unimplemented!()
     }
 
@@ -118,12 +118,12 @@ pub trait ShapeInterface {
     }
 
     /// Returns the inverse of the total surface area of the shape
-    fn inverse_area(&self) -> Float {
+    fn inverse_area(&self) -> ScalarFloat {
         unimplemented!()
     }
 
     /// Returns the total surface area of the shape
-    fn area(&self) -> Float {
+    fn area(&self) -> ScalarFloat {
         unimplemented!()
     }
 
@@ -150,7 +150,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the probability of sampling the position given by the PositionRecord, fills it and returns the pdf
-    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> ScalarFloat {
         unimplemented!()
     }
 
@@ -160,7 +160,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the probability of sampling the direct illumination on emitter shapes
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> ScalarFloat {
         unimplemented!()
     }
 }
@@ -218,7 +218,7 @@ impl ShapeInterface for ShapeRef<'_> {
         }
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Bbox3f {
+    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.bbox(idx, time_start, time_end),
             ShapeRef::Sphere(shape) => shape.bbox(idx, time_start, time_end),
@@ -281,7 +281,7 @@ impl ShapeInterface for ShapeRef<'_> {
         panic!("Bsdfs can't be associated through a ShapeRef")
     }
 
-    fn inverse_area(&self) -> Float {
+    fn inverse_area(&self) -> ScalarFloat {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.inverse_area(),
             ShapeRef::Sphere(shape) => shape.inverse_area(),
@@ -292,7 +292,7 @@ impl ShapeInterface for ShapeRef<'_> {
         }
     }
 
-    fn area(&self) -> Float {
+    fn area(&self) -> ScalarFloat {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.area(),
             ShapeRef::Sphere(shape) => shape.area(),
@@ -329,7 +329,7 @@ impl ShapeInterface for ShapeRef<'_> {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_position(pos_sample),
             ShapeRef::Sphere(shape) => shape.pdf_position(pos_sample),
@@ -351,7 +351,7 @@ impl ShapeInterface for ShapeRef<'_> {
         }
     }
 
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> ScalarFloat {
         match self {
             ShapeRef::TriangleMesh(shape) => shape.pdf_direct(direct_light_rec),
             ShapeRef::Sphere(shape) => shape.pdf_direct(direct_light_rec),

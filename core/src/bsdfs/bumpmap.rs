@@ -8,7 +8,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     gen_struct_config,
     samplers::Sampler,
@@ -27,15 +27,15 @@ pub struct BumpMap {
     /// The nested bsdf that will be evaluated
     bsdf: BsdfKey,
     /// The displacement delta used TODO: use screen-space displacement and filtering
-    epsilon: Float,
+    epsilon: ScalarFloat,
     /// The inverse of the displacement delta used TODO: use screen-space displacement
-    inv_epsilon: Float,
+    inv_epsilon: ScalarFloat,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
-    epsilon : Float = 0.001,
+    epsilon : ScalarFloat = 0.001,
     bitmap: BitmapTextureConfig = BitmapTextureConfig::default(),
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
 });
@@ -243,7 +243,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.epsilon)
-                                .clamp_range(1e-6..=Float::MAX)
+                                .clamp_range(1e-6..=ScalarFloat::MAX)
                                 .speed(0.001),
                         ),
                         &mut update_parent,

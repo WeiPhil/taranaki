@@ -5,7 +5,7 @@ use crate::{
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -29,7 +29,7 @@ pub struct Perspective {
 }
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
-    fov : Float = 30.0,
+    fov : ScalarFloat = 30.0,
     film : FilmConfig = FilmConfig::default(),
     to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
@@ -177,7 +177,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.fov)
-                                .clamp_range(0.0001..=Float::MAX)
+                                .clamp_range(0.0001..=ScalarFloat::MAX)
                                 .speed(0.05),
                         ),
                         &mut update_sensor_except_film,

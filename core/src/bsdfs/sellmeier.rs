@@ -7,7 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
@@ -24,7 +24,7 @@ pub struct Sellmeier {
     /// The relative index of refraction
     coeffs: SellmeierCoeffs,
     // Extorior medium index of refraction, default = air
-    ext_ior: Float,
+    ext_ior: ScalarFloat,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -38,7 +38,7 @@ gen_struct_config!(SellmeierConfig for Sellmeier, {
     material : Option<Material> = Some(Material::Bk7),
     b: Option<Vector3f> = None,
     c: Option<Vector3f> = None,
-    ext_ior : Float = 1.000277 ,
+    ext_ior : ScalarFloat = 1.000277 ,
 });
 
 impl From<SellmeierConfig> for Sellmeier {
@@ -72,7 +72,7 @@ impl From<SellmeierConfig> for Sellmeier {
 
 impl Sellmeier {
     #[allow(unused_variables)]
-    fn sellmeier_ior(&self, its: &ItsRecord) -> Float {
+    fn sellmeier_ior(&self, its: &ItsRecord) -> ScalarFloat {
         let lambda;
         #[cfg(feature = "spectral")]
         {
@@ -312,7 +312,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.ext_ior)
-                                .clamp_range(1.0..=Float::MAX)
+                                .clamp_range(1.0..=ScalarFloat::MAX)
                                 .speed(0.001),
                         ),
                         &mut update_parent,
@@ -381,7 +381,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[0])
                                             .speed(0.0005)
-                                            .clamp_range(0.0..=Float::MAX),
+                                            .clamp_range(0.0..=ScalarFloat::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -389,7 +389,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[1])
                                             .speed(0.0005)
-                                            .clamp_range(0.0..=Float::MAX),
+                                            .clamp_range(0.0..=ScalarFloat::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -397,7 +397,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut b[2])
                                             .speed(0.0005)
-                                            .clamp_range(0.0..=Float::MAX),
+                                            .clamp_range(0.0..=ScalarFloat::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -408,7 +408,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[0])
                                             .speed(0.0005)
-                                            .clamp_range(0.0..=Float::MAX),
+                                            .clamp_range(0.0..=ScalarFloat::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -416,7 +416,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[1])
                                             .speed(0.0005)
-                                            .clamp_range(0.0..=Float::MAX),
+                                            .clamp_range(0.0..=ScalarFloat::MAX),
                                     ),
                                     &mut update_parent,
                                 );
@@ -424,7 +424,7 @@ mod gui {
                                     ui.add(
                                         egui::DragValue::new(&mut c[2])
                                             .speed(0.0005)
-                                            .clamp_range(0.0..=Float::MAX),
+                                            .clamp_range(0.0..=ScalarFloat::MAX),
                                     ),
                                     &mut update_parent,
                                 );

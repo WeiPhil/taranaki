@@ -2,7 +2,7 @@ use std::ops::{Index, IndexMut};
 
 use na::Scalar;
 
-use crate::base::{spectrum::INV_SPECTRUM_SAMPLES, Float, ScalarFloat};
+use crate::base::{spectrum::INV_SPECTRUM_SAMPLES, Float, FloatTrait, ScalarFloat};
 
 use super::{GenericSpectrum, Spectrum, SPECTRUM_SAMPLES};
 
@@ -14,7 +14,7 @@ pub const SAMPLE_RGB_WAVELENGTHS: bool = MIN_WAVELENGTH == 360.0 && MAX_WAVELENG
 #[derive(Clone, Debug)]
 pub struct Wavelengths<T, const N: usize>(GenericSpectrum<T, N>);
 
-pub type SampledWavelengths = Wavelengths<Float, SPECTRUM_SAMPLES>;
+pub type SampledWavelengths = Wavelengths<ScalarFloat, SPECTRUM_SAMPLES>;
 
 impl<T, const N: usize> From<Wavelengths<T, N>> for GenericSpectrum<T, N> {
     fn from(wavelengths: Wavelengths<T, N>) -> Self {
@@ -28,20 +28,20 @@ impl<T: Clone, const N: usize> From<&Wavelengths<T, N>> for GenericSpectrum<T, N
     }
 }
 
-impl<const N: usize> From<Float> for Wavelengths<Float, N> {
-    fn from(value: Float) -> Self {
-        Wavelengths(GenericSpectrum::from(value))
-    }
-}
-
-#[cfg(feature = "forward_autodiff")]
-impl<const N: usize> From<ScalarFloat> for Wavelengths<Float, N> {
+impl<const N: usize> From<ScalarFloat> for Wavelengths<ScalarFloat, N> {
     fn from(value: ScalarFloat) -> Self {
         Wavelengths(GenericSpectrum::from(value))
     }
 }
 
-impl<'a, T: na::Scalar + num_traits::Float, const N: usize> IntoIterator for &'a Wavelengths<T, N> {
+#[cfg(feature = "forward_autodiff")]
+impl<const N: usize> From<ScalarFloat> for Wavelengths<ScalarFloat, N> {
+    fn from(value: ScalarFloat) -> Self {
+        Wavelengths(GenericSpectrum::from(value))
+    }
+}
+
+impl<'a, T: na::Scalar + FloatTrait, const N: usize> IntoIterator for &'a Wavelengths<T, N> {
     type Item = <&'a GenericSpectrum<T, N> as IntoIterator>::Item;
     type IntoIter = <&'a GenericSpectrum<T, N> as IntoIterator>::IntoIter;
     fn into_iter(self) -> Self::IntoIter {
@@ -88,7 +88,8 @@ impl<T, const N: usize> Wavelengths<T, N> {
         let mut samples = Spectrum::from(sample);
         for i in 1..SPECTRUM_SAMPLES {
             // Rotated samples
-            samples[i] = Float::from((sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % 1.0);
+            samples[i] =
+                ScalarFloat::from((sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % 1.0);
         }
 
         if SAMPLE_RGB_WAVELENGTHS {

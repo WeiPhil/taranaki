@@ -3,7 +3,7 @@ use crate::{
         ray::Ray,
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
-        Float, Int,
+        Int, ScalarFloat,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
@@ -53,7 +53,7 @@ const MIS_WEIGHTING: MisWeighting = MisWeighting::PowerHeuristic;
  *  pdf of the sampled technique while the second argument is the pdf
  *  with which the other technique would hypothetically sampled that event
 */
-fn mis_weight(pdf_sampled: SpectralPdf, pdf_other: SpectralPdf) -> Float {
+fn mis_weight(pdf_sampled: SpectralPdf, pdf_other: SpectralPdf) -> ScalarFloat {
     #[cfg(feature = "spectral")]
     {
         let pdf_sampled = pdf_sampled[0];

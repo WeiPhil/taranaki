@@ -5,7 +5,7 @@ use crate::{
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
-        warp, Float,
+        warp, ScalarFloat,
     },
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -21,9 +21,9 @@ pub struct Thinlens {
     /// The film on which the image will be displayed
     film: Film,
     /// The lens radius, i.e. half of its aperture
-    lens_radius: Float,
+    lens_radius: ScalarFloat,
     /// The distance (z) at which the focus plane is located
-    focus_dist: Float,
+    focus_dist: ScalarFloat,
     /// Transformation to be applied to any ray sent by the camera
     camera_to_world: Transform3,
     /// Transformation from normalized image plane coordinates to camera space.
@@ -31,17 +31,17 @@ pub struct Thinlens {
     /// Transformation from camera space to normalized image plane coordinates.
     camera_to_sample: Transform3,
     /// Shutter open time for motion blur
-    shutter_start: Float,
+    shutter_start: ScalarFloat,
     /// Shutter close time for motion blur
-    shutter_end: Float,
+    shutter_end: ScalarFloat,
 }
 
 gen_struct_config!(ThinlensConfig for Thinlens, {
-    fov : Float = 30.0,
-    aperture: Float = 0.01,
-    focus_dist: Float = 1.0,
-    shutter_start: Float = 0.0,
-    shutter_end: Float = 1.0,
+    fov : ScalarFloat = 30.0,
+    aperture: ScalarFloat = 0.01,
+    focus_dist: ScalarFloat = 1.0,
+    shutter_start: ScalarFloat = 0.0,
+    shutter_end: ScalarFloat = 1.0,
     film: FilmConfig = FilmConfig::default(),
     to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
@@ -224,7 +224,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.fov)
-                                .clamp_range(0.0001..=Float::MAX)
+                                .clamp_range(0.0001..=ScalarFloat::MAX)
                                 .speed(0.05),
                         ),
                         &mut update_sensor_except_film,
@@ -236,7 +236,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.aperture)
-                                .clamp_range(0.0001..=Float::MAX)
+                                .clamp_range(0.0001..=ScalarFloat::MAX)
                                 .speed(0.005),
                         ),
                         &mut update_sensor_except_film,
@@ -248,7 +248,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.focus_dist)
-                                .clamp_range(0.0001..=Float::MAX)
+                                .clamp_range(0.0001..=ScalarFloat::MAX)
                                 .speed(0.005),
                         ),
                         &mut update_sensor_except_film,
@@ -260,7 +260,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.shutter_start)
-                                .clamp_range(0.0001..=Float::MAX)
+                                .clamp_range(0.0001..=ScalarFloat::MAX)
                                 .speed(0.005)
                                 .prefix("start:"),
                         ),
@@ -269,7 +269,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.shutter_end)
-                                .clamp_range(self.shutter_start..=Float::MAX)
+                                .clamp_range(self.shutter_start..=ScalarFloat::MAX)
                                 .speed(0.005)
                                 .prefix("end:"),
                         ),

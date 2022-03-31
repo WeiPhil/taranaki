@@ -102,7 +102,7 @@ pub const CIE_Z: [f64;CIE_SAMPLES] = [
     0.000000000000, 0.000000000000, 0.000000000000
 ];
 
-pub fn cie_lerp(data: &[f64], mut x: Float) -> Float {
+pub fn cie_lerp(data: &[f64], mut x: ScalarFloat) -> ScalarFloat {
     x -= CIE_WAVELENGTH_MIN as ScalarFloat;
     x *= (CIE_SAMPLES - 1) as ScalarFloat * CIE_WAVELENGTH_RANGE_INV as ScalarFloat;
     #[cfg(feature = "forward_autodiff")]

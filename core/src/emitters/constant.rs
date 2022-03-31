@@ -6,7 +6,7 @@ use crate::{
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
-        warp, Float,
+        warp, ScalarFloat,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -23,7 +23,7 @@ use std::fmt::Debug;
 pub struct ConstantEmitter {
     intensity: ConstantSpectrum,
     scene_center: Option<Point3f>,
-    scene_radius: Option<Float>,
+    scene_radius: Option<ScalarFloat>,
     config_id: TnkiConfigId,
 }
 
@@ -73,7 +73,7 @@ impl EmitterInterface for ConstantEmitter {
         _scene: &Scene,
     ) -> Spectrum {
         rec.dir = Some(warp::square_to_uniform_sphere(sample));
-        rec.dist = Some(Float::MAX);
+        rec.dist = Some(ScalarFloat::MAX);
         rec.measure = Measure::SolidAngle;
         rec.pdf = SpectralPdf::from(warp::square_to_uniform_sphere_pdf());
 

@@ -1,18 +1,18 @@
 use na::UniformNorm;
 
-use crate::base::{vector::*, Float};
+use crate::base::{vector::*, ScalarFloat};
 use std::fmt::Debug;
 
 /// Epsilon to not self-intersect the geometry at the origin
 #[cfg(not(feature = "double_precision"))]
-pub const RAY_EPSILON: Float = 1e-4;
+pub const RAY_EPSILON: ScalarFloat = 1e-4;
 #[cfg(feature = "double_precision")]
-pub const RAY_EPSILON: Float = 1e-7;
+pub const RAY_EPSILON: ScalarFloat = 1e-7;
 /// Epsilon to not intersect the geometry for which we are testing visibility
 #[cfg(not(feature = "double_precision"))]
-pub const SHADOW_RAY_EPSILON: Float = 1e-3;
+pub const SHADOW_RAY_EPSILON: ScalarFloat = 1e-3;
 #[cfg(feature = "double_precision")]
-pub const SHADOW_RAY_EPSILON: Float = 1e-5;
+pub const SHADOW_RAY_EPSILON: ScalarFloat = 1e-5;
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::{SampledWavelengths, SpectralPdf};
@@ -29,11 +29,11 @@ pub struct Ray {
     /// Ray reciprocal direction
     pub inv_dir: Vector3f,
     /// Minimum position along the ray
-    pub min_t: Float,
+    pub min_t: ScalarFloat,
     /// Maximum position along the ray
-    pub max_t: Float,
+    pub max_t: ScalarFloat,
     /// Ray time
-    pub time: Float,
+    pub time: ScalarFloat,
     #[cfg(feature = "spectral")]
     /// Wavelengths associated with the sampled ray
     pub wavelengths: SampledWavelengths,
@@ -53,9 +53,9 @@ pub struct ShadowRay {
     /// Ray reciprocal direction
     pub inv_dir: Vector3f,
     /// Minimum position along the ray
-    pub min_t: Float,
+    pub min_t: ScalarFloat,
     /// Maximum position along the ray
-    pub max_t: Float,
+    pub max_t: ScalarFloat,
 }
 
 impl From<Ray> for ShadowRay {
@@ -73,7 +73,7 @@ impl From<Ray> for ShadowRay {
 impl Ray {
     /// Creates a new ray with default minimum and maximum t
     #[cfg(not(feature = "spectral"))]
-    pub fn new(origin: Point3f, dir: Vector3f, time: Float) -> Ray {
+    pub fn new(origin: Point3f, dir: Vector3f, time: ScalarFloat) -> Ray {
         // In large scenes, the epsilon needs to be scaled to avoid self-intersections or so-called (shadow-acne)
         Ray {
             origin,
@@ -81,7 +81,7 @@ impl Ray {
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             time,
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
-            max_t: Float::MAX,
+            max_t: ScalarFloat::MAX,
         }
     }
 
@@ -90,7 +90,7 @@ impl Ray {
     pub fn new(
         origin: Point3f,
         dir: Vector3f,
-        time: Float,
+        time: ScalarFloat,
         wavelengths: SampledWavelengths,
         wavelength_pdf: SpectralPdf,
     ) -> Ray {
@@ -101,14 +101,14 @@ impl Ray {
             inv_dir: Vector3f::new(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z),
             time,
             min_t: RAY_EPSILON * (1.0 + origin.coords.apply_norm(&UniformNorm)),
-            max_t: Float::MAX,
+            max_t: ScalarFloat::MAX,
             wavelengths,
             wavelength_pdf,
         }
     }
 
     /// Evalute the ray at position t as ray.origin + t * ray.dir
-    pub fn at(&self, t: Float) -> Point3f {
+    pub fn at(&self, t: ScalarFloat) -> Point3f {
         self.origin + t * self.dir
     }
 
@@ -130,7 +130,7 @@ impl ShadowRay {
      *  Creates a new shadow ray given the desired unocluded distance.
      *  The ray also accounts for the scene's size setting appropriate minimum and maximum t.
      */
-    pub fn new(origin: Point3f, dir: Vector3f, dist: Float) -> ShadowRay {
+    pub fn new(origin: Point3f, dir: Vector3f, dist: ScalarFloat) -> ShadowRay {
         // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
         ShadowRay {
             origin,
@@ -142,7 +142,7 @@ impl ShadowRay {
     }
 
     /// Evalute the ray's position at t
-    pub fn at(&self, t: Float) -> Point3f {
+    pub fn at(&self, t: ScalarFloat) -> Point3f {
         self.origin + t * self.dir
     }
 

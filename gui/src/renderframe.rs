@@ -5,7 +5,7 @@ use glium::{
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
-use taranaki_core::base::{bbox::Bbox2f32, vector::Point2f32, Float};
+use taranaki_core::base::{bbox::Bbox2f32, vector::Point2f32, ScalarFloat};
 
 #[derive(Copy, Clone)]
 pub struct VertexGl {
@@ -59,7 +59,7 @@ impl RenderFrame {
         &mut self,
         window: &Window,
         frame: &mut glium::Frame,
-        film_aspect_ratio: Option<Float>,
+        film_aspect_ratio: Option<ScalarFloat>,
     ) {
         let clear_color = egui::Rgba::from_gray(0.1);
         frame.clear_color(

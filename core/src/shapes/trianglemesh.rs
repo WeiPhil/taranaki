@@ -10,7 +10,7 @@ use crate::{
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float, EPSILON,
+        ScalarFloat, EPSILON,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -69,10 +69,10 @@ pub struct TriangleMesh {
     bbox: Bbox3f,
 
     /// The surface area of the mesh
-    area: Float,
+    area: ScalarFloat,
 
     /// The inverse of the surface area of the mesh
-    inv_area: Float,
+    inv_area: ScalarFloat,
 
     /// The discrete probability distribution to sample a triangle proportional to its area on the mesh
     area_dist: Pmf,
@@ -157,7 +157,12 @@ impl From<TriangleMeshConfig> for TriangleMesh {
                     .positions
                     .chunks_exact(3)
                     .map(|val| {
-                        to_world * Point3f::new(val[0] as Float, val[1] as Float, val[2] as Float)
+                        to_world
+                            * Point3f::new(
+                                val[0] as ScalarFloat,
+                                val[1] as ScalarFloat,
+                                val[2] as ScalarFloat,
+                            )
                     })
                     .collect::<Vec<Point3f>>(),
             );
@@ -183,7 +188,7 @@ impl From<TriangleMeshConfig> for TriangleMesh {
                     &mut mesh
                         .texcoords
                         .chunks_exact(2)
-                        .map(|val| Point2f::new(val[0] as Float, val[1] as Float))
+                        .map(|val| Point2f::new(val[0] as ScalarFloat, val[1] as ScalarFloat))
                         .collect::<Vec<Point2f>>(),
                 );
             }
@@ -195,9 +200,9 @@ impl From<TriangleMeshConfig> for TriangleMesh {
                         .chunks_exact(3)
                         .map(|val| {
                             to_world.transform_normal(&Normal3f::new(
-                                val[0] as Float,
-                                val[1] as Float,
-                                val[2] as Float,
+                                val[0] as ScalarFloat,
+                                val[1] as ScalarFloat,
+                                val[2] as ScalarFloat,
                             ))
                         })
                         .collect::<Vec<Normal3f>>(),
@@ -412,7 +417,7 @@ impl ShapeInterface for TriangleMesh {
         self.triangles[idx].shadow_ray_intersect(self, ray)
     }
 
-    fn bbox(&self, idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+    fn bbox(&self, idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         debug_assert!(idx < self.triangles.len());
 
         let triangle = &self.triangles[idx];
@@ -457,11 +462,11 @@ impl ShapeInterface for TriangleMesh {
         self.bsdf
     }
 
-    fn inverse_area(&self) -> Float {
+    fn inverse_area(&self) -> ScalarFloat {
         self.inv_area
     }
 
-    fn area(&self) -> Float {
+    fn area(&self) -> ScalarFloat {
         self.area
     }
 
@@ -514,7 +519,7 @@ impl ShapeInterface for TriangleMesh {
             .with_measure(Measure::Area)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
         pos_sample.pdf = self.inv_area;
         pos_sample.measure = Measure::Area;
         self.inv_area
@@ -547,7 +552,7 @@ impl ShapeInterface for TriangleMesh {
         rec.measure = Measure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> ScalarFloat {
         let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
 
         let pdf = self.pdf_position(&mut emit_pos_rec);
@@ -783,7 +788,7 @@ impl Triangle {
         let dp2: Vector3f = p2 - p0;
         let h: Vector3f = ray.dir.cross(&dp2);
         let a = dp1.dot(&h);
-        if a > -Float::EPSILON && a < Float::EPSILON {
+        if a > -ScalarFloat::EPSILON && a < ScalarFloat::EPSILON {
             return false; // This ray is parallel to this triangle.
         }
         let f = 1.0 / a;
@@ -804,7 +809,7 @@ impl Triangle {
         }
     }
 
-    pub fn area(&self, vertex_positions: &[Point3f]) -> Float {
+    pub fn area(&self, vertex_positions: &[Point3f]) -> ScalarFloat {
         let p0 = vertex_positions[self.indexes[0]];
         let p1 = vertex_positions[self.indexes[1]];
         let p2 = vertex_positions[self.indexes[2]];

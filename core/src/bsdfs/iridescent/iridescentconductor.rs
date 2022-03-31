@@ -7,7 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::Color3f,
-        Float,
+        ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
@@ -26,11 +26,11 @@ use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct IridescentConductor {
     /// External index of refraction
-    eta_ext: Float,
+    eta_ext: ScalarFloat,
     /// Index of refraction of the thin-film (real only)
-    eta_film: Float,
+    eta_film: ScalarFloat,
     /// Thin-film thickness (in nanometer)
-    film_thickness: Float,
+    film_thickness: ScalarFloat,
     /// Index of refraction of the base layer (real part)
     eta_base: Texture,
     /// Index of refraction of the base layer (imaginary part)
@@ -40,9 +40,9 @@ pub struct IridescentConductor {
 }
 
 gen_struct_config!(IridescentConductorConfig for IridescentConductor, {
-    eta_ext: Float = 1.000277,
-    eta_film: Float = 1.5046,
-    film_thickness: Float = 400.0,
+    eta_ext: ScalarFloat = 1.000277,
+    eta_film: ScalarFloat = 1.5046,
+    film_thickness: ScalarFloat = 400.0,
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     eta_base: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]

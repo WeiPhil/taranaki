@@ -1,7 +1,7 @@
 use super::{
     frame::Frame,
     vector::{Normal3f, Vector2f, Vector3f},
-    Float, INV_SQRT_PI, PI,
+    ScalarFloat, INV_SQRT_PI, PI,
 };
 
 use statrs::function::erf::*;
@@ -20,7 +20,11 @@ pub enum MicrofacetDistType {
 }
 
 impl MicrofacetDist {
-    pub fn new(alpha_x: Float, alpha_y: Float, dist_type: MicrofacetDistType) -> MicrofacetDist {
+    pub fn new(
+        alpha_x: ScalarFloat,
+        alpha_y: ScalarFloat,
+        dist_type: MicrofacetDistType,
+    ) -> MicrofacetDist {
         match dist_type {
             MicrofacetDistType::Beckmann => BeckmannDistribtion::new(alpha_x, alpha_y).into(),
             MicrofacetDistType::Ggx => GgxDistribution::new(alpha_x, alpha_y).into(),
@@ -33,10 +37,10 @@ impl MicrofacetDist {
  * from an anisotropic roughness (alpha_x,alpha_y) alphaas described in
  * "Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs, Eric Heitz JCGT 2014"
 */
-fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
+fn projected_roughness(w: &Vector3f, alpha_x: ScalarFloat, alpha_y: ScalarFloat) -> ScalarFloat {
     let inv_sin_theta_sqr = 1.0 / Frame::sin_theta_sqr(w);
 
-    if (alpha_x - alpha_y).abs() < Float::EPSILON || inv_sin_theta_sqr <= 0.0 {
+    if (alpha_x - alpha_y).abs() < ScalarFloat::EPSILON || inv_sin_theta_sqr <= 0.0 {
         return alpha_x;
     }
 
@@ -56,7 +60,7 @@ fn projected_roughness(w: &Vector3f, alpha_x: Float, alpha_y: Float) -> Float {
 #[enum_dispatch]
 pub trait MicrofacetDistInterface {
     /// Evaluates the microfacet distribution for the given microfacet normal
-    fn eval(&self, m: &Normal3f) -> Float;
+    fn eval(&self, m: &Normal3f) -> ScalarFloat;
 
     /// Samples the visible distribution of microfacet normals
     fn sample(&self, wi: &Vector3f, sample: Vector2f) -> Normal3f;
@@ -65,7 +69,7 @@ pub trait MicrofacetDistInterface {
     fn sample_naive(&self, sample: Vector2f) -> Normal3f;
 
     /// Returns the probability of sampling the visible microfacet normal m
-    fn pdf(&self, wi: &Vector3f, m: &Normal3f) -> Float {
+    fn pdf(&self, wi: &Vector3f, m: &Normal3f) -> ScalarFloat {
         if Frame::cos_theta(wi) == 0.0 {
             0.0
         } else {
@@ -74,15 +78,15 @@ pub trait MicrofacetDistInterface {
     }
 
     /// Returns the probability of sampling a microfacet normal m
-    fn pdf_naive(&self, m: &Normal3f) -> Float {
+    fn pdf_naive(&self, m: &Normal3f) -> ScalarFloat {
         self.eval(m) * Frame::cos_theta(m)
     }
 
     /// Computes the Smith function for a vector w and microfacet normal m
-    fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float;
+    fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> ScalarFloat;
 
     /// Returns the shadow-masking function for given incident, outgoing directions and microfact normal
-    fn shadow_masking(&self, wi: &Vector3f, wo: &Vector3f, m: &Vector3f) -> Float {
+    fn shadow_masking(&self, wi: &Vector3f, wo: &Vector3f, m: &Vector3f) -> ScalarFloat {
         self.smith_g1(wi, m) * self.smith_g1(wo, m)
     }
 
@@ -98,18 +102,18 @@ pub trait MicrofacetDistInterface {
 
 #[derive(Debug, Clone)]
 pub struct BeckmannDistribtion {
-    alpha_x: Float,
-    alpha_y: Float,
+    alpha_x: ScalarFloat,
+    alpha_y: ScalarFloat,
 }
 #[derive(Debug, Clone)]
 pub struct GgxDistribution {
-    alpha_x: Float,
-    alpha_y: Float,
+    alpha_x: ScalarFloat,
+    alpha_y: ScalarFloat,
 }
 
 impl BeckmannDistribtion {
     /// Creates a new microfacet model for a Beckmann distribution with roughness (alpha_x,alpha_y)
-    pub fn new(alpha_x: Float, alpha_y: Float) -> Self {
+    pub fn new(alpha_x: ScalarFloat, alpha_y: ScalarFloat) -> Self {
         BeckmannDistribtion { alpha_x, alpha_y }
     }
 
@@ -117,7 +121,7 @@ impl BeckmannDistribtion {
      *  Adapted from "Importance Sampling Microfacet-Based BSDFs using
      *  the Distribution of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
      */
-    fn sample_visible_11(theta_i: Float, sample: Vector2f) -> Vector2f {
+    fn sample_visible_11(theta_i: ScalarFloat, sample: Vector2f) -> Vector2f {
         let mut sample = sample;
         let mut slope = Vector2f::zeros();
 
@@ -132,7 +136,7 @@ impl BeckmannDistribtion {
         let (sin_theta_i, cos_theta_i) = theta_i.sin_cos();
         let tan_theta_i = sin_theta_i / cos_theta_i;
         let a = 1.0 / tan_theta_i;
-        let erf_a = erf(a as f64) as Float;
+        let erf_a = erf(a as f64) as ScalarFloat;
         let exp_a2 = (-a * a).exp();
 
         let lambda = 0.5 * (erf_a - 1.0) + 0.5 * INV_SQRT_PI * exp_a2 / a;
@@ -153,12 +157,12 @@ impl BeckmannDistribtion {
                 slope.x = -(-(sample.x * exp_a2).ln()).sqrt();
             } else {
                 sample.x = (sample.x - p) / (1.0 - p);
-                slope.x = erf_inv((sample.x - 1.0 - sample.x * erf_a) as f64) as Float;
+                slope.x = erf_inv((sample.x - 1.0 - sample.x * erf_a) as f64) as ScalarFloat;
             }
         } else {
             // rescale sample.x
             sample.x = (sample.x - c) / (1.0 - c);
-            slope.x = erf_inv(((-1.0 + 2.0 * sample.x) * erf_a) as f64) as Float;
+            slope.x = erf_inv(((-1.0 + 2.0 * sample.x) * erf_a) as f64) as ScalarFloat;
 
             let p = (-slope.x * sin_theta_i + cos_theta_i) / (2.0 * cos_theta_i);
 
@@ -170,7 +174,7 @@ impl BeckmannDistribtion {
             }
         }
         // sample slope Y
-        slope.y = erf_inv((2.0 * sample.y - 1.0) as f64) as Float;
+        slope.y = erf_inv((2.0 * sample.y - 1.0) as f64) as ScalarFloat;
 
         slope
     }
@@ -183,7 +187,7 @@ impl BeckmannDistribtion {
  *
 */
 impl MicrofacetDistInterface for BeckmannDistribtion {
-    fn eval(&self, m: &Normal3f) -> Float {
+    fn eval(&self, m: &Normal3f) -> ScalarFloat {
         if Frame::cos_theta(m) <= 0.0 {
             return 0.0;
         }
@@ -273,7 +277,7 @@ impl MicrofacetDistInterface for BeckmannDistribtion {
     }
 
     // Smith's accurate rational approximation from "Walter et al. , EGSR 2007"
-    fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
+    fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> ScalarFloat {
         let abs_tan_theta = Frame::tan_theta(w).abs();
 
         // we check the sign or if one is zero
@@ -298,11 +302,11 @@ impl MicrofacetDistInterface for BeckmannDistribtion {
     }
 
     fn isotropic(&self) -> bool {
-        (self.alpha_x - self.alpha_y).abs() < Float::EPSILON
+        (self.alpha_x - self.alpha_y).abs() < ScalarFloat::EPSILON
     }
 
     fn anisotropic(&self) -> bool {
-        (self.alpha_x - self.alpha_y).abs() > Float::EPSILON
+        (self.alpha_x - self.alpha_y).abs() > ScalarFloat::EPSILON
     }
 
     fn roughness(&self) -> Vector2f {
@@ -312,7 +316,7 @@ impl MicrofacetDistInterface for BeckmannDistribtion {
 
 impl GgxDistribution {
     /// Creates a new microfacet model for a GGX distribution with roughness (alpha_x,alpha_y)
-    pub fn new(alpha_x: Float, alpha_y: Float) -> Self {
+    pub fn new(alpha_x: ScalarFloat, alpha_y: ScalarFloat) -> Self {
         GgxDistribution { alpha_x, alpha_y }
     }
 }
@@ -324,7 +328,7 @@ impl GgxDistribution {
  *  "Sampling the GGX Distribution of Visible Normals, Eric Heitz, JCGT 2018"
 */
 impl MicrofacetDistInterface for GgxDistribution {
-    fn eval(&self, m: &Normal3f) -> Float {
+    fn eval(&self, m: &Normal3f) -> ScalarFloat {
         if Frame::cos_theta(m) <= 0.0 {
             return 0.0;
         }
@@ -395,7 +399,7 @@ impl MicrofacetDistInterface for GgxDistribution {
         Normal3f::new(self.alpha_x * n_h.x, self.alpha_y * n_h.y, (n_h.z).max(0.0)).normalize()
     }
 
-    fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> Float {
+    fn smith_g1(&self, w: &Vector3f, m: &Vector3f) -> ScalarFloat {
         let abs_tan_theta = Frame::tan_theta(w).abs();
 
         // we check the sign or if one is zero
@@ -410,15 +414,15 @@ impl MicrofacetDistInterface for GgxDistribution {
         let alpha = projected_roughness(w, self.alpha_x, self.alpha_y);
 
         let root = alpha * abs_tan_theta;
-        2.0 / (1.0 + (1.0 as Float).hypot(root))
+        2.0 / (1.0 + (1.0 as ScalarFloat).hypot(root))
     }
 
     fn isotropic(&self) -> bool {
-        (self.alpha_x - self.alpha_y).abs() < Float::EPSILON
+        (self.alpha_x - self.alpha_y).abs() < ScalarFloat::EPSILON
     }
 
     fn anisotropic(&self) -> bool {
-        (self.alpha_x - self.alpha_y).abs() > Float::EPSILON
+        (self.alpha_x - self.alpha_y).abs() > ScalarFloat::EPSILON
     }
 
     fn roughness(&self) -> Vector2f {

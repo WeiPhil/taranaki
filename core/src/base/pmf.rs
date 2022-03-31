@@ -1,6 +1,6 @@
 use crate::base::Int;
 
-use super::Float;
+use super::ScalarFloat;
 /**
  *  A probabilty mass function (pmf) defining a discrete probability distribution.
  *  Given a uniform 1D sample the Pmf can be sampled and give back a corresponding index and probability.
@@ -8,11 +8,11 @@ use super::Float;
 #[derive(Debug, Clone)]
 pub struct Pmf {
     /// The associated cumulative distribution function
-    cdf: Vec<Float>,
+    cdf: Vec<ScalarFloat>,
     /// The unormalized sum of the probability values
-    sum: Float,
+    sum: ScalarFloat,
     /// The normalization factor used (1.0/sum)
-    normalization: Float,
+    normalization: ScalarFloat,
     // Wether the pmf and cdf are correctly initialized
     is_valid: bool,
 }
@@ -32,12 +32,12 @@ impl Pmf {
     }
 
     /// Adds an unormalized probability value to the cdf
-    pub fn add_value(&mut self, value: Float) {
+    pub fn add_value(&mut self, value: ScalarFloat) {
         self.cdf.push(self.cdf[self.cdf.len() - 1] + value)
     }
 
     /// Returns the probability for the given index in [0,space_size)
-    pub fn probability(&self, index: usize) -> Float {
+    pub fn probability(&self, index: usize) -> ScalarFloat {
         self.cdf[index + 1] - self.cdf[index]
     }
 
@@ -63,7 +63,7 @@ impl Pmf {
     }
 
     /// Returns the unormalized sum of the added probabilities
-    pub fn sum(&self) -> Float {
+    pub fn sum(&self) -> ScalarFloat {
         self.sum
     }
 
@@ -73,7 +73,7 @@ impl Pmf {
     }
 
     /// Returns the index associated with the uniformly distributed sample
-    pub fn sample(&self, sample: Float) -> usize {
+    pub fn sample(&self, sample: ScalarFloat) -> usize {
         debug_assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
         // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
@@ -87,7 +87,7 @@ impl Pmf {
      *  Returns the index associated with the uniformly distributed sample
      *  and renormalizes the sample value for subsequent re-use
      */
-    pub fn sample_reuse(&self, sample: &mut Float) -> usize {
+    pub fn sample_reuse(&self, sample: &mut ScalarFloat) -> usize {
         debug_assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
         // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
@@ -100,7 +100,7 @@ impl Pmf {
      *  Returns the index associated with the uniformly distributed sample
      *  and renormalizes the sample value for subsequent re-use
      */
-    pub fn sample_reuse_pdf(&self, sample: &mut Float) -> (usize, Float) {
+    pub fn sample_reuse_pdf(&self, sample: &mut ScalarFloat) -> (usize, ScalarFloat) {
         debug_assert!(self.cdf.len() > 1);
         // This panics if any NaN is encountered in the cdf
         // Note that we shift by 1 the index to get it to be in [0,sample_space_size)
@@ -114,7 +114,7 @@ impl Pmf {
      *  Returns the index associated with the uniformly distributed sample
      *  aswell as the probability associated with it.
      */
-    pub fn sample_pdf(&self, sample: Float) -> (usize, Float) {
+    pub fn sample_pdf(&self, sample: ScalarFloat) -> (usize, ScalarFloat) {
         // This panics if any NaN is encountered
         let index = self.sample(sample);
         (index, self.probability(index))

@@ -1,6 +1,6 @@
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{random::Pcg32, vector::*, Float},
+    base::{random::Pcg32, vector::*, ScalarFloat},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -43,12 +43,12 @@ impl From<IndependentSamplerConfig> for IndependentSampler {
 }
 
 impl SamplerInterface for IndependentSampler {
-    fn next(&mut self) -> Float {
-        self.rng.gen::<Float>()
+    fn next(&mut self) -> ScalarFloat {
+        self.rng.gen::<ScalarFloat>()
     }
 
     fn next_2d(&mut self) -> Vector2f {
-        Vector2f::new(self.rng.gen::<Float>(), self.rng.gen::<Float>())
+        Vector2f::new(self.rng.gen::<ScalarFloat>(), self.rng.gen::<ScalarFloat>())
     }
 
     fn seed(&self) -> u64 {

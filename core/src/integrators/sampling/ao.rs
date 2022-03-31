@@ -3,7 +3,7 @@ use crate::{
     base::{
         ray::{Ray, ShadowRay},
         spectrum::{Spectrum, Zero},
-        warp, Float,
+        warp, ScalarFloat,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -36,7 +36,7 @@ impl SamplingIntegratorInterface for AoIntegrator {
                 its.pos,
                 its.sh_frame
                     .to_world(&warp::square_to_cosine_hemisphere(sampler.next_2d())),
-                Float::MAX,
+                ScalarFloat::MAX,
             );
             if !scene.shadow_ray_intersect(&shadow_ray) {
                 return self.albedo.eval(&its);

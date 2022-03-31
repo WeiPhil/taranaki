@@ -6,7 +6,7 @@ use crate::{
         spectrum::{Spectrum, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     gen_struct_config,
 };
@@ -25,12 +25,12 @@ pub struct BitmapTexture {
     /// The mean value of the texture assuming elements of the texture to be vector of three floats
     mean: Vector3f,
     /// A rescaling factor applied to the output of the texture
-    rescale: Float,
+    rescale: ScalarFloat,
 }
 
 gen_struct_config!(BitmapTextureConfig for BitmapTexture, {
     filename: PathBuf = PathBuf::new(),
-    rescale: Float = 1.0,
+    rescale: ScalarFloat = 1.0,
     format : DataFormat = DataFormat::Auto,
     transform: Transform2Config = Transform2Config::default(),
     #[serde(skip)]
@@ -65,7 +65,7 @@ impl From<BitmapTextureConfig> for BitmapTexture {
             .fold(Vector3f::zero(), |res, vec| {
                 res + Vector3f::from_fn(|i, _| vec[i])
             })
-            / (bitmap.data().len() / 3) as Float;
+            / (bitmap.data().len() / 3) as ScalarFloat;
 
         BitmapTexture {
             bitmap,
@@ -81,7 +81,7 @@ impl BitmapTexture {
         &self.bitmap
     }
 
-    pub fn set_rescale(&mut self, rescale: Float) {
+    pub fn set_rescale(&mut self, rescale: ScalarFloat) {
         self.rescale = rescale;
     }
 }
@@ -103,14 +103,14 @@ impl TextureInterface for BitmapTexture {
     fn eval_at(&self, uv: &Point2f) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(ScalarFloat::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
         let mut pos = Vector2s::new(
-            (uv.x * width as Float) as usize,
-            ((1.0 - uv.y) * height as Float) as usize,
+            (uv.x * width as ScalarFloat) as usize,
+            ((1.0 - uv.y) * height as ScalarFloat) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {
@@ -127,14 +127,14 @@ impl TextureInterface for BitmapTexture {
     fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(ScalarFloat::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
         let mut pos = Vector2s::new(
-            (uv.x * width as Float) as usize,
-            ((1.0 - uv.y) * height as Float) as usize,
+            (uv.x * width as ScalarFloat) as usize,
+            ((1.0 - uv.y) * height as ScalarFloat) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {
@@ -149,14 +149,14 @@ impl TextureInterface for BitmapTexture {
     fn eval_float3(&self, uv: &Point2f) -> Vector3f {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(ScalarFloat::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
         let mut pos = Vector2s::new(
-            (uv.x * width as Float) as usize,
-            ((1.0 - uv.y) * height as Float) as usize,
+            (uv.x * width as ScalarFloat) as usize,
+            ((1.0 - uv.y) * height as ScalarFloat) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {
@@ -220,7 +220,7 @@ mod gui {
                     .fold(Vector3f::zero(), |res, vec| {
                         res + Vector3f::from_fn(|i, _| vec[i])
                     })
-                    / (bitmap.data().len() / 3) as Float;
+                    / (bitmap.data().len() / 3) as ScalarFloat;
                 self.bitmap = bitmap;
                 self.mean = mean;
             }
@@ -265,7 +265,7 @@ mod gui {
                         ui.add(
                             egui::DragValue::new(&mut self.rescale)
                                 .speed(0.01)
-                                .clamp_range(0.0..=Float::MAX)
+                                .clamp_range(0.0..=ScalarFloat::MAX)
                                 .prefix("x: "),
                         ),
                         &mut update_parent,

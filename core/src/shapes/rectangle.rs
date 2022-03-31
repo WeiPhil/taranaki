@@ -8,7 +8,7 @@ use crate::{
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -31,9 +31,9 @@ pub struct Rectangle {
     object_to_world: Transform3,
     world_to_object: Transform3,
     /// The surface area of the rectangle
-    area: Float,
+    area: ScalarFloat,
     /// The inverse of the surface area of the rectangle
-    inv_area: Float,
+    inv_area: ScalarFloat,
     /// The frame for the rectangle
     frame: Frame,
     /// Partial derivative of the intersection point with respect to the u-parameterization of the surface
@@ -170,7 +170,7 @@ impl ShapeInterface for Rectangle {
         local_p.x.abs() <= 1.0 && local_p.z.abs() <= 1.0
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, 1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, -1.0)));
@@ -205,11 +205,11 @@ impl ShapeInterface for Rectangle {
         self.bsdf
     }
 
-    fn inverse_area(&self) -> Float {
+    fn inverse_area(&self) -> ScalarFloat {
         self.inv_area
     }
 
-    fn area(&self) -> Float {
+    fn area(&self) -> ScalarFloat {
         self.area
     }
 
@@ -234,7 +234,7 @@ impl ShapeInterface for Rectangle {
             .with_pdf(self.inv_area)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
         pos_sample.pdf = self.inv_area;
         pos_sample.measure = Measure::Area;
         self.inv_area
@@ -268,7 +268,7 @@ impl ShapeInterface for Rectangle {
         rec.measure = Measure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> ScalarFloat {
         // This is identical to the trianglemesh pdf_direct for now
         let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
 

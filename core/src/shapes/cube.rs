@@ -6,7 +6,7 @@ use crate::{
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float,
+        ScalarFloat,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -50,11 +50,11 @@ gen_struct_config!(CubeConfig for Cube, {
 });
 
 #[rustfmt::skip]
-static CUBE_VERTEX_POSITIONS: [[Float; 3]; 24] = [[-1.0, 1.0, -1.0],[1.0, 1.0, 1.0],[1.0, 1.0, -1.0],[1.0, 1.0, 1.0],[-1.0, -1.0, 1.0],[1.0, -1.0, 1.0],[-1.0, 1.0, 1.0],[-1.0, -1.0, -1.0],[-1.0, -1.0, 1.0],[1.0, -1.0, -1.0],[-1.0, -1.0, 1.0],[-1.0, -1.0, -1.0],[1.0, 1.0, -1.0],[1.0, -1.0, 1.0],[1.0, -1.0, -1.0],[-1.0, 1.0, -1.0],[1.0, -1.0, -1.0],[-1.0, -1.0, -1.0],[-1.0, 1.0, 1.0],[-1.0, 1.0, 1.0],[-1.0, 1.0, -1.0],[1.0, -1.0, 1.0],[1.0, 1.0, 1.0],[1.0, 1.0, -1.0]];
+static CUBE_VERTEX_POSITIONS: [[ScalarFloat; 3]; 24] = [[-1.0, 1.0, -1.0],[1.0, 1.0, 1.0],[1.0, 1.0, -1.0],[1.0, 1.0, 1.0],[-1.0, -1.0, 1.0],[1.0, -1.0, 1.0],[-1.0, 1.0, 1.0],[-1.0, -1.0, -1.0],[-1.0, -1.0, 1.0],[1.0, -1.0, -1.0],[-1.0, -1.0, 1.0],[-1.0, -1.0, -1.0],[1.0, 1.0, -1.0],[1.0, -1.0, 1.0],[1.0, -1.0, -1.0],[-1.0, 1.0, -1.0],[1.0, -1.0, -1.0],[-1.0, -1.0, -1.0],[-1.0, 1.0, 1.0],[-1.0, 1.0, 1.0],[-1.0, 1.0, -1.0],[1.0, -1.0, 1.0],[1.0, 1.0, 1.0],[1.0, 1.0, -1.0]];
 #[rustfmt::skip]
-static CUBE_VERTEX_NORMALS: [[Float; 3]; 24] = [[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0],[0.0, 1.0, 0.0],[0.0, 0.0, 1.0],[-1.0, 0.0, 0.0],[0.0, -1.0, 0.0],[1.0, 0.0, 0.0],[0.0, 0.0, -1.0]];
+static CUBE_VERTEX_NORMALS: [[ScalarFloat; 3]; 24] = [[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 1.0, 0.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[0.0, 0.0, 1.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[-1.0, 0.0, 0.0],[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[0.0, -1.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[1.0, 0.0, 0.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0],[0.0, 0.0, -1.0],[0.0, 1.0, 0.0],[0.0, 0.0, 1.0],[-1.0, 0.0, 0.0],[0.0, -1.0, 0.0],[1.0, 0.0, 0.0],[0.0, 0.0, -1.0]];
 #[rustfmt::skip]
-static CUBE_TEXT_COORDS: [[Float; 2]; 24] = [[0.0, 1.0],[1.0, 0.0],[1.0, 1.0],[1.0, 1.0],[0.0, 0.0],[1.0, 0.0],[0.0, 1.0],[1.0, 0.0],[0.0, 0.0],[1.0, 1.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[0.0, 0.0],[1.0, 0.0],[0.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 1.0],[1.0, 1.0]];
+static CUBE_TEXT_COORDS: [[ScalarFloat; 2]; 24] = [[0.0, 1.0],[1.0, 0.0],[1.0, 1.0],[1.0, 1.0],[0.0, 0.0],[1.0, 0.0],[0.0, 1.0],[1.0, 0.0],[0.0, 0.0],[1.0, 1.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[0.0, 0.0],[1.0, 0.0],[0.0, 1.0],[1.0, 0.0],[0.0, 0.0],[0.0, 0.0],[0.0, 1.0],[1.0, 1.0],[1.0, 0.0],[0.0, 1.0],[1.0, 1.0]];
 #[rustfmt::skip]
 static CUBE_FACES: [[usize; 3]; 12] = [[0, 1, 2],[3, 4, 5],[6, 7, 8],[9, 10, 11],[12, 13, 14],[15, 16, 17],[0, 18, 1],[3, 19, 4],[6, 20, 7],[9, 21, 10],[12, 22, 13],[15, 23, 16]];
 
@@ -135,7 +135,7 @@ impl ShapeInterface for Cube {
         self.0.shadow_ray_intersect(idx, ray, scene)
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: Float, time_end: Float) -> Bbox3f {
+    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
         self.0.bbox(idx, time_start, time_end)
     }
 
@@ -163,11 +163,11 @@ impl ShapeInterface for Cube {
         self.0.bsdf_key()
     }
 
-    fn inverse_area(&self) -> Float {
+    fn inverse_area(&self) -> ScalarFloat {
         self.0.inverse_area()
     }
 
-    fn area(&self) -> Float {
+    fn area(&self) -> ScalarFloat {
         self.0.area()
     }
 
@@ -187,7 +187,7 @@ impl ShapeInterface for Cube {
         self.0.sample_position(sample)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
         self.0.pdf_position(pos_sample)
     }
 
@@ -195,7 +195,7 @@ impl ShapeInterface for Cube {
         self.0.sample_direct(direct_light_rec, sample)
     }
 
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> ScalarFloat {
         self.0.pdf_direct(direct_light_rec)
     }
 }

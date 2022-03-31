@@ -10,7 +10,7 @@ use crate::{
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
-        Float, *,
+        ScalarFloat, *,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -27,7 +27,7 @@ pub struct Sphere {
     /// Center of the sphere after applying transformations
     center: Point3f,
     /// Radius of the sphere after applying transformations
-    radius: Float,
+    radius: ScalarFloat,
     /// Bsdf used by the shape
     bsdf: BsdfKey,
     /// Optional associated emitter
@@ -37,9 +37,9 @@ pub struct Sphere {
     /// Object to world transform
     object_to_world: Transform3,
     /// The surface area of the sphere
-    area: Float,
+    area: ScalarFloat,
     /// The inverse of the surface area of the sphere
-    inv_area: Float,
+    inv_area: ScalarFloat,
     /// An interior medium associated with the sphere
     medium: Option<Medium>,
     config_id: TnkiConfigId,
@@ -47,7 +47,7 @@ pub struct Sphere {
 
 gen_struct_config!(SphereConfig for Sphere, {
     center: Point3f = Point3f::origin(),
-    radius: Float = 1.0,
+    radius: ScalarFloat = 1.0,
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
     emitter : Option<EmitterConfig> = None,
     to_world: Transform3Config = Transform3Config::default(),
@@ -243,7 +243,7 @@ impl ShapeInterface for Sphere {
         false
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: Float, _time_end: Float) -> Bbox3f {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         Bbox3f::new(
             self.center - Vector3f::new(self.radius, self.radius, self.radius),
             self.center + Vector3f::new(self.radius, self.radius, self.radius),
@@ -274,11 +274,11 @@ impl ShapeInterface for Sphere {
         self.bsdf
     }
 
-    fn inverse_area(&self) -> Float {
+    fn inverse_area(&self) -> ScalarFloat {
         self.inv_area
     }
 
-    fn area(&self) -> Float {
+    fn area(&self) -> ScalarFloat {
         self.area
     }
 
@@ -304,7 +304,7 @@ impl ShapeInterface for Sphere {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
         pos_sample.pdf = self.inv_area;
         pos_sample.measure = Measure::Area;
         self.inv_area
@@ -345,7 +345,7 @@ impl ShapeInterface for Sphere {
         rec.measure = Measure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> ScalarFloat {
         // This is identical to the trianglemesh pdf_direct
         let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
 

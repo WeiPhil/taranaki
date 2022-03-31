@@ -10,7 +10,7 @@ pub use crate::base::vector::Zero;
 pub use self::{spectralpdf::*, wavelengths::*};
 
 use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
-use crate::base::{color, vector::Color3f, Float, ScalarFloat};
+use crate::base::{color, vector::Color3f, Float, FloatTrait, ScalarFloat};
 use approx::AbsDiffEq;
 use na::{
     ArrayStorage, ClosedAdd, ClosedDiv, ClosedMul, ClosedSub, SVector, Scalar, SimdPartialOrd,
@@ -25,7 +25,7 @@ use self::smits::smits_uplift;
 pub const SPECTRUM_SAMPLES: usize = if cfg!(feature = "rgb") { 3 } else { 4 };
 pub const INV_SPECTRUM_SAMPLES: ScalarFloat = 1.0 / SPECTRUM_SAMPLES as ScalarFloat;
 
-pub type Spectrum = GenericSpectrum<Float, SPECTRUM_SAMPLES>;
+pub type Spectrum = GenericSpectrum<ScalarFloat, SPECTRUM_SAMPLES>;
 
 #[derive(Clone, Debug, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -71,7 +71,7 @@ impl Spectrum {
         Self::from_data(rgb.data)
     }
 
-    pub fn from_rgb_slice<F: Copy + Into<Float>>(rgb: &[F]) -> Self {
+    pub fn from_rgb_slice<F: Copy + Into<ScalarFloat>>(rgb: &[F]) -> Self {
         Self::from_slice(rgb)
     }
 
@@ -83,7 +83,7 @@ impl Spectrum {
         todo!()
     }
 
-    pub fn to_luminance(self) -> Float {
+    pub fn to_luminance(self) -> ScalarFloat {
         self.to_xyz().y
     }
 }
@@ -99,7 +99,7 @@ impl Spectrum {
     }
 
     pub fn from_xyz_slice(
-        xyz: &[Float],
+        xyz: &[ScalarFloat],
         wavelengths: &SampledWavelengths,
         spectrum_type: SpectrumType,
     ) -> Self {
@@ -114,7 +114,7 @@ impl Spectrum {
         Self::from_rgb_slice(rgb.as_slice(), wavelengths, spectrum_type)
     }
 
-    pub fn from_rgb_slice<F: Copy + Into<Float>>(
+    pub fn from_rgb_slice<F: Copy + Into<ScalarFloat>>(
         rgb: &[F],
         wavelengths: &SampledWavelengths,
         spectrum_type: SpectrumType,
@@ -142,8 +142,8 @@ impl Spectrum {
         color::xyz_to_rgb(&self.to_xyz(wavelengths))
     }
 
-    pub fn to_luminance(self, wavelengths: &SampledWavelengths) -> Float {
-        let mut y = Float::from(0.0);
+    pub fn to_luminance(self, wavelengths: &SampledWavelengths) -> ScalarFloat {
+        let mut y = ScalarFloat::from(0.0);
         for i in 0..SPECTRUM_SAMPLES {
             y += self[i] * cie_lerp(&CIE_Y, wavelengths[i]);
         }
@@ -156,14 +156,14 @@ impl Spectrum {
 #[derive(Debug, Clone, Copy)]
 pub struct GenericSpectrum<T, const N: usize>(SVector<T, N>);
 
-impl<const N: usize> From<Float> for GenericSpectrum<Float, N> {
-    fn from(value: Float) -> Self {
+impl<const N: usize> From<ScalarFloat> for GenericSpectrum<ScalarFloat, N> {
+    fn from(value: ScalarFloat) -> Self {
         GenericSpectrum::repeat(value)
     }
 }
 
 #[cfg(feature = "forward_autodiff")]
-impl<const N: usize> From<ScalarFloat> for GenericSpectrum<Float, N> {
+impl<const N: usize> From<ScalarFloat> for GenericSpectrum<ScalarFloat, N> {
     fn from(value: ScalarFloat) -> Self {
         GenericSpectrum::repeat(value)
     }
@@ -245,7 +245,7 @@ impl<T: Scalar, const N: usize> GenericSpectrum<T, N> {
 
 impl<T, const N: usize> GenericSpectrum<T, N>
 where
-    T: Div<ScalarFloat, Output = T> + na::ClosedAdd + Zero + Scalar + num_traits::Float,
+    T: Div<ScalarFloat, Output = T> + na::ClosedAdd + Zero + Scalar + FloatTrait,
 {
     pub fn mean(&self) -> T {
         self.0.sum() / (N as ScalarFloat)
@@ -256,49 +256,49 @@ where
     }
 }
 
-impl<T: Scalar + num_traits::Float, const N: usize> GenericSpectrum<T, N> {
+impl<T: Scalar + FloatTrait, const N: usize> GenericSpectrum<T, N> {
     pub fn sqrt(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::sqrt))
+        GenericSpectrum(self.0.map(FloatTrait::sqrt))
     }
 
     pub fn exp(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::exp))
+        GenericSpectrum(self.0.map(FloatTrait::exp))
     }
 
     pub fn sin(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::sin))
+        GenericSpectrum(self.0.map(FloatTrait::sin))
     }
 
     pub fn cos(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::cos))
+        GenericSpectrum(self.0.map(FloatTrait::cos))
     }
 
     pub fn tan(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::tan))
+        GenericSpectrum(self.0.map(FloatTrait::tan))
     }
 
     pub fn cosh(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::cosh))
+        GenericSpectrum(self.0.map(FloatTrait::cosh))
     }
 
     pub fn tanh(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::tanh))
+        GenericSpectrum(self.0.map(FloatTrait::tanh))
     }
 
     pub fn sinh(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::sinh))
+        GenericSpectrum(self.0.map(FloatTrait::sinh))
     }
 
     pub fn atanh(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::atanh))
+        GenericSpectrum(self.0.map(FloatTrait::atanh))
     }
 
     pub fn recip(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::recip))
+        GenericSpectrum(self.0.map(FloatTrait::recip))
     }
 
     pub fn abs(&self) -> GenericSpectrum<T, N> {
-        GenericSpectrum(self.0.map(num_traits::Float::abs))
+        GenericSpectrum(self.0.map(FloatTrait::abs))
     }
 
     pub fn clamp(&self, min: T, max: T) -> GenericSpectrum<T, N> {
@@ -306,20 +306,18 @@ impl<T: Scalar + num_traits::Float, const N: usize> GenericSpectrum<T, N> {
     }
 
     pub fn is_finite(&self) -> bool {
-        self.0.fold(true, |res, value| {
-            res && num_traits::Float::is_finite(value)
-        })
+        self.0
+            .fold(true, |res, value| res && FloatTrait::is_finite(value))
     }
 
     pub fn is_nan(&self) -> bool {
         self.0
-            .fold(true, |res, value| res && num_traits::Float::is_nan(value))
+            .fold(true, |res, value| res && FloatTrait::is_nan(value))
     }
 
     pub fn is_infinite(&self) -> bool {
-        self.0.fold(true, |res, value| {
-            res && num_traits::Float::is_infinite(value)
-        })
+        self.0
+            .fold(true, |res, value| res && FloatTrait::is_infinite(value))
     }
 
     pub fn data(&self) -> &ArrayStorage<T, N, 1> {
@@ -455,50 +453,50 @@ macro_rules! impl_generic_spectrum_assign_ops {
 
 macro_rules! impl_generic_spectrum_ops_for_scalar {
     ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $result_ref:block, $result:block) => {
-        impl<const N:usize> $operatortrait<&Float> for GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: &Float) -> Self {
+            fn $operatorfunc($self, $other: &ScalarFloat) -> Self {
                 $result_ref
             }
         }
 
-        impl<const N:usize> $operatortrait<Float> for GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: Float) -> Self {
+            fn $operatorfunc($self, $other: ScalarFloat) -> Self {
                 $result
             }
         }
 
-        impl<const N:usize> $operatortrait<Float> for &GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<ScalarFloat> for &GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: Float) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: ScalarFloat) -> GenericSpectrum<ScalarFloat,N> {
                 $result
             }
         }
 
-        impl<const N:usize> $operatortrait<&Float> for &GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<&ScalarFloat> for &GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: &Float) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: &ScalarFloat) -> GenericSpectrum<ScalarFloat,N> {
                 $result_ref
             }
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
             fn $operatorfunc($self, $other: &ScalarFloat) -> Self {
@@ -507,9 +505,9 @@ macro_rules! impl_generic_spectrum_ops_for_scalar {
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
             fn $operatorfunc($self, $other: ScalarFloat) -> Self {
@@ -518,23 +516,23 @@ macro_rules! impl_generic_spectrum_ops_for_scalar {
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<ScalarFloat> for &GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<ScalarFloat> for &GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: ScalarFloat) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: ScalarFloat) -> GenericSpectrum<ScalarFloat,N> {
                 $result
             }
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&ScalarFloat> for &GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<&ScalarFloat> for &GenericSpectrum<ScalarFloat,N>
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: &ScalarFloat) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: &ScalarFloat) -> GenericSpectrum<ScalarFloat,N> {
                 $result_ref
             }
         }
@@ -564,7 +562,7 @@ macro_rules! impl_generic_spectrum_assign_ops_for_scalar {
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<ScalarFloat,N>
         {
             #[inline(always)]
             fn $operatorfunc(&mut $self, $other: &ScalarFloat) {
@@ -573,7 +571,7 @@ macro_rules! impl_generic_spectrum_assign_ops_for_scalar {
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<Float,N>
+        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<ScalarFloat,N>
 
         {
             #[inline(always)]
@@ -673,44 +671,44 @@ impl_generic_spectrum_assign_ops_for_scalar!(SubAssign, sub_assign; self, other 
 
 macro_rules! impl_generic_spectrum_lhs_float {
     ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $result:block) => {
-        impl<const N:usize> $operatortrait<&GenericSpectrum<Float,N>> for Float
+        impl<const N:usize> $operatortrait<&GenericSpectrum<ScalarFloat,N>> for ScalarFloat
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: &GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: &GenericSpectrum<ScalarFloat,N>) -> GenericSpectrum<ScalarFloat,N> {
                 $result
             }
         }
 
-        impl<const N:usize> $operatortrait<GenericSpectrum<Float,N>> for Float
+        impl<const N:usize> $operatortrait<GenericSpectrum<ScalarFloat,N>> for ScalarFloat
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
-                $result
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&GenericSpectrum<Float,N>> for ScalarFloat
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc($self, $other: &GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: GenericSpectrum<ScalarFloat,N>) -> GenericSpectrum<ScalarFloat,N> {
                 $result
             }
         }
 
         #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<GenericSpectrum<Float,N>> for ScalarFloat
+        impl<const N:usize> $operatortrait<&GenericSpectrum<ScalarFloat,N>> for ScalarFloat
         {
-            type Output = GenericSpectrum<Float,N>;
+            type Output = GenericSpectrum<ScalarFloat,N>;
 
             #[inline(always)]
-            fn $operatorfunc($self, $other: GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
+            fn $operatorfunc($self, $other: &GenericSpectrum<ScalarFloat,N>) -> GenericSpectrum<ScalarFloat,N> {
+                $result
+            }
+        }
+
+        #[cfg(feature = "forward_autodiff")]
+        impl<const N:usize> $operatortrait<GenericSpectrum<ScalarFloat,N>> for ScalarFloat
+        {
+            type Output = GenericSpectrum<ScalarFloat,N>;
+
+            #[inline(always)]
+            fn $operatorfunc($self, $other: GenericSpectrum<ScalarFloat,N>) -> GenericSpectrum<ScalarFloat,N> {
                 $result
             }
         }
@@ -729,11 +727,11 @@ impl_generic_spectrum_lhs_float!(Div, div; self, other =>
 fn spectrum_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let a = GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.3, 0.1]);
-    let b = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.1),
-        Float::from(0.2),
-        Float::from(0.4),
+    let a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.0, -0.3, 0.1]);
+    let b = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.1),
+        ScalarFloat::from(0.2),
+        ScalarFloat::from(0.4),
     ]);
 
     assert!(abs_diff_eq!(
@@ -746,18 +744,18 @@ fn spectrum_add_sub_mul_div() {
     ));
     assert!(abs_diff_eq!(
         a / b,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(0.0),
-            Float::from(-1.5),
-            Float::from(0.25)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(0.0),
+            ScalarFloat::from(-1.5),
+            ScalarFloat::from(0.25)
         ])
     ));
     assert!(abs_diff_eq!(
         a * b,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(0.0),
-            Float::from(-0.06),
-            Float::from(0.04)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(0.0),
+            ScalarFloat::from(-0.06),
+            ScalarFloat::from(0.04)
         ])
     ));
 }
@@ -766,71 +764,71 @@ fn spectrum_add_sub_mul_div() {
 fn spectrum_assign_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.0),
-        Float::from(-0.3),
-        Float::from(0.1),
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.0),
+        ScalarFloat::from(-0.3),
+        ScalarFloat::from(0.1),
     ]);
-    a += GenericSpectrum::<Float, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
+    a += GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(0.1),
-            Float::from(-0.1),
-            Float::from(0.5)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(0.1),
+            ScalarFloat::from(-0.1),
+            ScalarFloat::from(0.5)
         ])
     ));
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.0),
-        Float::from(-0.3),
-        Float::from(0.1),
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.0),
+        ScalarFloat::from(-0.3),
+        ScalarFloat::from(0.1),
     ]);
-    a -= GenericSpectrum::<Float, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
+    a -= GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(-0.1),
-            Float::from(-0.5),
-            Float::from(-0.3)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(-0.1),
+            ScalarFloat::from(-0.5),
+            ScalarFloat::from(-0.3)
         ])
     ));
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.0),
-        Float::from(-0.3),
-        Float::from(0.1),
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.0),
+        ScalarFloat::from(-0.3),
+        ScalarFloat::from(0.1),
     ]);
-    a /= GenericSpectrum::<Float, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
+    a /= GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(0.0),
-            Float::from(-1.5),
-            Float::from(0.25)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(0.0),
+            ScalarFloat::from(-1.5),
+            ScalarFloat::from(0.25)
         ])
     ));
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.0),
-        Float::from(-0.3),
-        Float::from(0.1),
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.0),
+        ScalarFloat::from(-0.3),
+        ScalarFloat::from(0.1),
     ]);
-    a *= GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.1),
-        Float::from(0.2),
-        Float::from(0.4),
+    a *= GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.1),
+        ScalarFloat::from(0.2),
+        ScalarFloat::from(0.4),
     ]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(0.0),
-            Float::from(-0.06),
-            Float::from(0.04)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(0.0),
+            ScalarFloat::from(-0.06),
+            ScalarFloat::from(0.04)
         ])
     ));
 }
@@ -839,26 +837,26 @@ fn spectrum_assign_add_sub_mul_div() {
 fn spectrum_lhs_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.2),
-        Float::from(-0.4),
-        Float::from(0.1),
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.2),
+        ScalarFloat::from(-0.4),
+        ScalarFloat::from(0.1),
     ]);
-    a = Float::from(1.0) / a;
+    a = ScalarFloat::from(1.0) / a;
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<Float, 3>::from_slice(&[
-            Float::from(5.0),
-            Float::from(-2.5),
-            Float::from(10.0)
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+            ScalarFloat::from(5.0),
+            ScalarFloat::from(-2.5),
+            ScalarFloat::from(10.0)
         ])
     ));
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[
-        Float::from(0.2),
-        Float::from(-0.4),
-        Float::from(0.1),
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
+        ScalarFloat::from(0.2),
+        ScalarFloat::from(-0.4),
+        ScalarFloat::from(0.1),
     ]);
     a = 2.0 * a;
 
@@ -872,7 +870,7 @@ fn spectrum_lhs_mul_div() {
 fn spectrum_rhs_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.2, -0.4, 0.1]);
     a = a / 2.0;
 
     assert!(abs_diff_eq!(
@@ -880,11 +878,11 @@ fn spectrum_rhs_mul_div() {
         GenericSpectrum::<3>::from_slice(&[0.1, -0.2, 0.05])
     ));
 
-    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.2, -0.4, 0.1]);
     a = a * 2.0;
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<Float, 3>::from_slice(&[0.4, -0.8, 0.2])
+        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.4, -0.8, 0.2])
     ));
 }

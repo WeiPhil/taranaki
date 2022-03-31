@@ -7,7 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::Vector2f,
-        Float,
+        ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
@@ -22,13 +22,13 @@ use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct RoughIridescentDielectric {
     /// External index of refraction
-    eta_ext: Float,
+    eta_ext: ScalarFloat,
     /// Index of refraction of the thin-film (real only)
-    eta_film: Float,
+    eta_film: ScalarFloat,
     /// Thin-film thickness (in nanometer)
-    film_thickness: Float,
+    film_thickness: ScalarFloat,
     /// Index of refraction of the base layer (real only)
-    eta_base: Float,
+    eta_base: ScalarFloat,
     /// Microfacet distribution model used
     micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
@@ -36,10 +36,10 @@ pub struct RoughIridescentDielectric {
 }
 
 gen_struct_config!(RoughIridescentDielectricConfig for RoughIridescentDielectric, {
-    eta_ext: Float = 1.000277,
-    eta_film: Float = 1.5046,
-    film_thickness: Float = 400.0,
-    eta_base: Float = 1.000277,
+    eta_ext: ScalarFloat = 1.000277,
+    eta_film: ScalarFloat = 1.5046,
+    film_thickness: ScalarFloat = 400.0,
+    eta_base: ScalarFloat = 1.000277,
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
@@ -426,7 +426,7 @@ mod gui {
                     ui.add(
                         egui::DragValue::new(&mut self.eta_ext)
                             .speed(0.1)
-                            .clamp_range(0.0..=Float::MAX),
+                            .clamp_range(0.0..=ScalarFloat::MAX),
                     ),
                     &mut update_parent,
                 );
@@ -439,7 +439,7 @@ mod gui {
                     ui.add(
                         egui::DragValue::new(&mut self.eta_film)
                             .speed(0.1)
-                            .clamp_range(0.0..=Float::MAX),
+                            .clamp_range(0.0..=ScalarFloat::MAX),
                     ),
                     &mut update_parent,
                 );
@@ -450,7 +450,7 @@ mod gui {
                     ui.add(
                         egui::DragValue::new(&mut self.film_thickness)
                             .speed(0.1)
-                            .clamp_range(0.0..=Float::MAX),
+                            .clamp_range(0.0..=ScalarFloat::MAX),
                     ),
                     &mut update_parent,
                 );
@@ -462,7 +462,7 @@ mod gui {
                     ui.add(
                         egui::DragValue::new(&mut self.eta_base)
                             .speed(0.1)
-                            .clamp_range(0.0..=Float::MAX),
+                            .clamp_range(0.0..=ScalarFloat::MAX),
                     ),
                     &mut update_parent,
                 );

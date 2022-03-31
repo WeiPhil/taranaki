@@ -5,7 +5,7 @@ pub mod roughiridescentconductor;
 pub mod roughiridescentdielectric;
 pub mod roughmultiiridescentdielectric;
 
-use crate::{base::Float, gen_struct_config};
+use crate::{base::ScalarFloat, gen_struct_config};
 
 pub use self::{
     iridescentconductor::*, iridescentdielectric::*, multiiridescentdielectric::*,
@@ -16,15 +16,15 @@ pub use self::{
 /// A structure to hold a thin film layer
 pub struct ThinFilmLayer {
     /// Index of refraction
-    pub eta: Float,
+    pub eta: ScalarFloat,
     /// Thickness of the thin film layer (in nanometers)
-    pub thickness: Float,
+    pub thickness: ScalarFloat,
 }
 
 gen_struct_config!(ThinFilmLayerConfig for ThinFilmLayer, {
     // Index of refraction of air
-    eta: Float = 1.000277,
-    thickness: Float = 0.0,
+    eta: ScalarFloat = 1.000277,
+    thickness: ScalarFloat = 0.0,
 });
 
 impl From<ThinFilmLayerConfig> for ThinFilmLayer {

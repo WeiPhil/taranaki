@@ -3,7 +3,7 @@ use crate::{
     base::{
         configparsing::TnkiConfigId,
         records::{Measure, PhaseRecord},
-        warp, Float,
+        warp, ScalarFloat,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -31,24 +31,28 @@ impl From<IsotropicConfig> for Isotropic {
 }
 
 impl PhaseFunctionInterface for Isotropic {
-    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
+    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> ScalarFloat {
         phase_rec.wo = Some(warp::square_to_uniform_sphere(sampler.next_2d()));
         // eval/pdf
         1.0
     }
 
-    fn eval(&self, phase_rec: &PhaseRecord) -> Float {
+    fn eval(&self, phase_rec: &PhaseRecord) -> ScalarFloat {
         if phase_rec.measure != Measure::SolidAngle {
             return 0.0;
         }
         warp::square_to_uniform_sphere_pdf()
     }
 
-    fn pdf(&self, phase_rec: &PhaseRecord) -> Float {
+    fn pdf(&self, phase_rec: &PhaseRecord) -> ScalarFloat {
         self.eval(phase_rec)
     }
 
-    fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float) {
+    fn sample_and_pdf(
+        &self,
+        phase_rec: &mut PhaseRecord,
+        sampler: &mut Sampler,
+    ) -> (ScalarFloat, ScalarFloat) {
         phase_rec.wo = Some(warp::square_to_uniform_sphere(sampler.next_2d()));
 
         (1.0, warp::square_to_uniform_sphere_pdf())
