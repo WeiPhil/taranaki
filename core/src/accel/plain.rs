@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
     },
@@ -12,7 +12,7 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct Plain {
     shapes: Vec<ShapeKey>,
-    bbox: Bbox3f,
+    bbox: Bbox3fs,
 
     /// Whether the acceleration data-structure is built and valid
     valid: bool,
@@ -35,7 +35,7 @@ impl From<PlainConfig> for Plain {
 
         Plain {
             shapes: Vec::new(),
-            bbox: Bbox3f::empty(),
+            bbox: Bbox3fs::empty(),
             valid: false,
             config_id,
         }
@@ -66,7 +66,7 @@ impl ShapeAccelInterface for Plain {
         &self.shapes
     }
 
-    fn bbox(&self) -> &Bbox3f {
+    fn bbox(&self) -> &Bbox3fs {
         &self.bbox
     }
 

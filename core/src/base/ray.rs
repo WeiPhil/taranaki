@@ -113,7 +113,7 @@ impl Ray {
     }
 
     /// Update the position, the direction and the reciprocal of the direction
-    pub fn update_with(&mut self, origin: Point3f, dir: Vector3f, rescale_min_t: bool) {
+    pub fn update_with(&mut self, origin: Point3fs, dir: Vector3fs, rescale_min_t: bool) {
         self.origin = origin;
         // In large scenes, the epsilon needs to be scaled to avoid significant self-intersections or so-called (shadow-acne)
         self.dir = dir;

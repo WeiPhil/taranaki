@@ -1,7 +1,7 @@
 use crate::{
     accel::*,
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::variants::default_accel_or_shape_vec,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -214,7 +214,7 @@ impl Scene {
         self.accel.shadow_ray_intersect(ray, self)
     }
 
-    pub fn bbox(&self) -> &Bbox3f {
+    pub fn bbox(&self) -> &Bbox3fs {
         self.accel.bbox()
     }
 

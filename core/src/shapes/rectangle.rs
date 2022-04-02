@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
@@ -170,8 +170,8 @@ impl ShapeInterface for Rectangle {
         local_p.x.abs() <= 1.0 && local_p.z.abs() <= 1.0
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
-        let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
+        let mut bbox = Bbox3fs::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, 1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, -1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 0.0, 1.0)));

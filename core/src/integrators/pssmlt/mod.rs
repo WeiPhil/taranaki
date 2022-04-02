@@ -16,7 +16,7 @@ use crate::{
         ray::Ray,
         spectrum::Spectrum,
         vector::{Point2f, Vector2f},
-        Int, ScalarFloat, UInt, UInt64,
+        Float, Int, ScalarFloat, UInt, UInt64,
     },
     film::{Film, FilmBlock},
     gen_struct_config,
@@ -146,11 +146,11 @@ impl IntegratorInterface for PssmltIntegrator {
 
                     self.sample_path_splat(scene, &mut sampler, film).1.y
                 })
-                .collect::<Vec<ScalarFloat>>(),
+                .collect::<Vec<Float>>(),
         );
 
         let mut luminance_dist = Pmf::new(self.luminance_samples as usize);
-        let mut mean_seed_path_luminance = 0.0;
+        let mut mean_seed_path_luminance = Float::from(0.0);
         for luminance in luminance_values.iter().copied() {
             luminance_dist.add_value(luminance);
             mean_seed_path_luminance += luminance;

@@ -2,7 +2,7 @@ use std::{fmt::Debug, path::PathBuf};
 
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         bitmap::{BitmapStorage, DataFormat},
         configparsing::{Configurable, TnkiConfigId},
         mipmap::Mipmap,
@@ -101,7 +101,7 @@ impl From<EnvironmentEmitterConfig> for EnvironmentEmitter {
 
 impl EnvironmentEmitter {
     /// Configures an environment emitter for the given scene bbox and center
-    pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
+    pub fn configure(&mut self, scene_bbox: &Bbox3fs, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
         self.scene_radius = Some((scene_bbox.max - scene_center).norm());
     }

@@ -1,7 +1,7 @@
 use crate::{
     accel::{ShapeKey, ShapeMap},
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
@@ -68,12 +68,12 @@ impl Instance {
         time_start: ScalarFloat,
         time_end: ScalarFloat,
         shape_map: &ShapeMap,
-    ) -> Bbox3f {
+    ) -> Bbox3fs {
         let instance_bbox =
             unsafe { shape_map.get_unchecked(self.shape) }.bbox(0, time_start, time_end);
         // To compute the transformed bounding box we need to transform each point of the bbox
         let mut transformed_bbox =
-            Bbox3f::new_collapsed(self.object_to_world * instance_bbox.corner(0));
+            Bbox3fs::new_collapsed(self.object_to_world * instance_bbox.corner(0));
         for i in 1..8 {
             transformed_bbox.expand_with(&(self.object_to_world * instance_bbox.corner(i)));
         }

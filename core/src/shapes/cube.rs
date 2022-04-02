@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::{Configurable, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
@@ -108,7 +108,7 @@ impl From<CubeConfig> for Cube {
 
 impl Cube {
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
-    pub fn mesh_bbox(&self) -> Bbox3f {
+    pub fn mesh_bbox(&self) -> Bbox3fs {
         self.0.mesh_bbox()
     }
 }
@@ -135,7 +135,7 @@ impl ShapeInterface for Cube {
         self.0.shadow_ray_intersect(idx, ray, scene)
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
+    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3fs {
         self.0.bbox(idx, time_start, time_end)
     }
 

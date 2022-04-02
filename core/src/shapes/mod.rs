@@ -9,7 +9,7 @@ pub use self::{aggregate::*, cube::*, instance::*, rectangle::*, sphere::*, tria
 
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::TnkiConfigId,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
@@ -87,7 +87,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the enclosing bbox of the hittable between time_start and time_end
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
         unimplemented!()
     }
 
@@ -200,7 +200,7 @@ macro_rules! impl_shape_interface_for_shape_ref_variants {
                 }
             }
 
-            fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
+            fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3fs  {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.bbox(idx, time_start, time_end),)*
                 }

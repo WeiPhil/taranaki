@@ -4,7 +4,7 @@ use super::*;
 use crate::{
     accel::ShapeAccelInterface,
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
         Int, ScalarFloat,
@@ -41,7 +41,7 @@ pub struct KdTree {
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
     /// The bounding box of the entire kdtree
-    bbox: Bbox3f,
+    bbox: Bbox3fs,
     /// Whether the acceleration data-structure is built and valid
     valid: bool,
     /// Configuration id associated with this entity
@@ -294,7 +294,7 @@ impl From<KdTreeConfig> for KdTree {
             primitive_indices: Vec::new(),
             shapes: Vec::new(),
             shape_offsets: vec![0],
-            bbox: Bbox3f::empty(),
+            bbox: Bbox3fs::empty(),
             valid: false,
             config_id,
         }
@@ -303,7 +303,7 @@ impl From<KdTreeConfig> for KdTree {
 
 impl KdTree {
     /// Returns the bbox of the queried primitive id
-    fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3f {
+    fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3fs {
         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
         let shape = &shape_map[self.shapes[shape_idx]];
         match shape {
@@ -323,8 +323,8 @@ impl KdTree {
     fn build_recursive(
         &mut self,
         node_num: usize,
-        node_bbox: &Bbox3f,
-        prim_bboxes: &[Bbox3f],
+        node_bbox: &Bbox3fs,
+        prim_bboxes: &[Bbox3fs],
         prim_nums: &mut [usize],
         num_primitives: usize,
         depth: Int,
@@ -577,7 +577,7 @@ impl ShapeAccelInterface for KdTree {
         self.valid = false;
     }
 
-    fn bbox(&self) -> &Bbox3f {
+    fn bbox(&self) -> &Bbox3fs {
         &self.bbox
     }
 
@@ -586,7 +586,7 @@ impl ShapeAccelInterface for KdTree {
         self.nodes = vec![Default::default(); 512];
         self.next_free_node = 0;
         self.primitive_indices.clear();
-        self.bbox = Bbox3f::empty();
+        self.bbox = Bbox3fs::empty();
         self.shape_offsets.clear();
 
         self.shape_offsets.push(0);

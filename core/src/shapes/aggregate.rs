@@ -1,7 +1,7 @@
 use crate::{
     accel::{ShapeAccelInterface, *},
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::{Configurable, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -79,7 +79,7 @@ impl ShapeInterface for Aggregate {
         self.accel.shadow_ray_intersect(ray, scene)
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
         self.accel.bbox().clone()
     }
 

@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::{Configurable, TnkiConfigId},
         filemanager::FileManager,
         frame::Frame,
@@ -10,7 +10,7 @@ use crate::{
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
-        ScalarFloat, EPSILON,
+        Float, ScalarFloat, EPSILON,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -68,7 +68,7 @@ pub struct TriangleMesh {
     bsdf: BsdfKey,
 
     /// The bounding box of the entire mesh
-    bbox: Bbox3f,
+    bbox: Bbox3fs,
 
     /// The surface area of the mesh
     area: ScalarFloat,
@@ -378,13 +378,13 @@ impl TriangleMesh {
     }
 
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
-    pub fn mesh_bbox(&self) -> Bbox3f {
+    pub fn mesh_bbox(&self) -> Bbox3fs {
         self.bbox.clone()
     }
 
     /// Computes the bounding box of the triangle mesh
-    fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox3f {
-        let mut bbox = Bbox3f::empty();
+    fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox3fs {
+        let mut bbox = Bbox3fs::empty();
         for vertex_position in vertex_positions {
             bbox.expand_with(vertex_position);
         }
@@ -419,7 +419,7 @@ impl ShapeInterface for TriangleMesh {
         self.triangles[idx].shadow_ray_intersect(self, ray)
     }
 
-    fn bbox(&self, idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
+    fn bbox(&self, idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
         debug_assert!(idx < self.triangles.len());
 
         let triangle = &self.triangles[idx];
@@ -428,10 +428,10 @@ impl ShapeInterface for TriangleMesh {
         let p1: Point3f = self.vertex_positions[triangle.indexes[1]];
         let p2: Point3f = self.vertex_positions[triangle.indexes[2]];
 
-        let mut bbox = Bbox3f::new_collapsed(p0);
+        let mut bbox = Bbox3fs::new_collapsed(p0);
         bbox.expand_with(&p1);
         bbox.expand_with(&p2);
-        bbox.expand_with(&Point3f::new(
+        bbox.expand_with(&Point3fs::new(
             p1.x + RAY_EPSILON,
             p1.y + RAY_EPSILON,
             p1.z + RAY_EPSILON,
@@ -545,7 +545,7 @@ impl ShapeInterface for TriangleMesh {
         let measure_factor = if abs_cos_theta != 0.0 {
             norm_squared / abs_cos_theta
         } else {
-            0.0
+            Float::from(0.0)
         };
         emit_pos_rec.pdf *= measure_factor;
 

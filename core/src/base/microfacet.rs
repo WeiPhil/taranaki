@@ -216,8 +216,8 @@ impl MicrofacetDistInterface for BeckmannDistribtion {
         let wi = Vector3f::new(self.alpha_x * wi.x, self.alpha_y * wi.y, wi.z).normalize();
 
         /* Get polar coordinates */
-        let mut theta = 0.0;
-        let mut phi = 0.0;
+        let mut theta = Float::from(0.0);
+        let mut phi = Float::from(0.0);
         if wi.z < 0.99999 {
             theta = wi.z.acos();
             phi = wi.y.atan2(wi.x);

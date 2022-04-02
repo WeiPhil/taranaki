@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -115,7 +115,7 @@ impl LightHierarchy {
     }
 
     /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
-    pub fn build(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
+    pub fn build(&mut self, scene_bbox: &Bbox3fs, scene_center: Point3f) {
         if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
             match env_emitter {
                 Emitter::EnvironmentEmitter(env) => env.configure(scene_bbox, scene_center),

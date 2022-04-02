@@ -2,7 +2,7 @@ use slotmap::Key;
 
 use crate::{
     base::{
-        bbox::Bbox3f,
+        bbox::Bbox3fs,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
@@ -243,8 +243,8 @@ impl ShapeInterface for Sphere {
         false
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
-        Bbox3f::new(
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
+        Bbox3fs::new(
             self.center - Vector3f::new(self.radius, self.radius, self.radius),
             self.center + Vector3f::new(self.radius, self.radius, self.radius),
         )

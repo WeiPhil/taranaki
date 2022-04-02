@@ -17,7 +17,7 @@ required-features = ["spectral"]
 
 [dependencies]
 taranaki-core = { path = "../core", default-features = false }
-clap = "3.0.6"
+clap = "3.1.7"
 ctrlc = "3.2.1"
 indicatif = "0.16.2"
 
