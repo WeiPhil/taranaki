@@ -14,7 +14,7 @@ use crate::{
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         vector::Vector2f,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     bsdfs::BsdfKey,
     emitters::Emitter,
@@ -118,12 +118,12 @@ pub trait ShapeInterface {
     }
 
     /// Returns the inverse of the total surface area of the shape
-    fn inverse_area(&self) -> ScalarFloat {
+    fn inverse_area(&self) -> Float {
         unimplemented!()
     }
 
     /// Returns the total surface area of the shape
-    fn area(&self) -> ScalarFloat {
+    fn area(&self) -> Float {
         unimplemented!()
     }
 
@@ -150,7 +150,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the probability of sampling the position given by the PositionRecord, fills it and returns the pdf
-    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> ScalarFloat {
+    fn pdf_position(&self, _pos_sample: &mut PositionRecord) -> Float {
         unimplemented!()
     }
 
@@ -160,7 +160,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the probability of sampling the direct illumination on emitter shapes
-    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> ScalarFloat {
+    fn pdf_direct(&self, _direct_light_rec: &DirectLightRecord) -> Float {
         unimplemented!()
     }
 }

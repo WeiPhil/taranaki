@@ -83,7 +83,7 @@ impl Spectrum {
         todo!()
     }
 
-    pub fn to_luminance(self) -> ScalarFloat {
+    pub fn to_luminance(self) -> Float {
         self.to_xyz().y
     }
 }

@@ -1,6 +1,6 @@
 use super::{
     vector::{Normal3f, Vector3f},
-    ScalarFloat,
+    Float,
 };
 
 #[cfg(feature = "forward_autodiff")]
@@ -25,10 +25,10 @@ impl Frame {
         let s;
         if n.x.abs() > n.y.abs() {
             let inv_len = 1.0 / (n.x * n.x + n.z * n.z).sqrt();
-            s = Vector3f::new(n.z * inv_len, 0.0, -n.x * inv_len);
+            s = Vector3f::new(n.z * inv_len, 0.0.into(), -n.x * inv_len);
         } else {
             let inv_len = 1.0 / (n.y * n.y + n.z * n.z).sqrt();
-            s = Vector3f::new(0.0, n.z * inv_len, -n.y * inv_len);
+            s = Vector3f::new(0.0.into(), n.z * inv_len, -n.y * inv_len);
         }
         let t = n.cross(&s);
         Frame { s, t, n }
@@ -56,35 +56,35 @@ impl Frame {
     }
 
     /// If v is in local coordinates returns the cos(theta)
-    pub fn cos_theta(v: &Vector3f) -> ScalarFloat {
+    pub fn cos_theta(v: &Vector3f) -> Float {
         v.z
     }
 
     /// If v is in local coordinates returns the cos(theta)^2
-    pub fn cos_theta_sqr(v: &Vector3f) -> ScalarFloat {
+    pub fn cos_theta_sqr(v: &Vector3f) -> Float {
         v.z * v.z
     }
 
     /// If v is in local coordinates returns the tan(theta)
-    pub fn tan_theta(v: &Vector3f) -> ScalarFloat {
+    pub fn tan_theta(v: &Vector3f) -> Float {
         let sin_theta_sqr = 1.0 - v.z * v.z;
         if sin_theta_sqr <= 0.0 {
-            0.0
+            0.0.into()
         } else {
             sin_theta_sqr.sqrt() / v.z
         }
     }
 
     /// If v is in local coordinates returns the sin^2(theta)    
-    pub fn sin_theta_sqr(v: &Vector3f) -> ScalarFloat {
+    pub fn sin_theta_sqr(v: &Vector3f) -> Float {
         1.0 - v.z * v.z
     }
 
     /// If v is in local coordinates returns the sin(theta)
-    pub fn sin_theta(v: &Vector3f) -> ScalarFloat {
+    pub fn sin_theta(v: &Vector3f) -> Float {
         let sin_theta_sqr = 1.0 - v.z * v.z;
         if sin_theta_sqr <= 0.0 {
-            0.0
+            0.0.into()
         } else {
             sin_theta_sqr.sqrt()
         }

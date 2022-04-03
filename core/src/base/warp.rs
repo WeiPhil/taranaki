@@ -1,6 +1,11 @@
 #![allow(dead_code)]
 
-use super::{frame::Frame, mipmap::Mipmap, pmf::Pmf, ScalarFloat, INV_2PI, INV_4PI, INV_PI, PI};
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
+use super::{
+    frame::Frame, mipmap::Mipmap, pmf::Pmf, Float, ScalarFloat, INV_2PI, INV_4PI, INV_PI, PI,
+};
 use crate::base::vector::*;
 
 /// Returns the cartesian coordinates corresponding to theta, phi and r in spherical coordinates
@@ -29,7 +34,7 @@ pub fn square_to_cosine_hemisphere(sample: Vector2f) -> Vector3f {
     Vector3f::new(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta)
 }
 
-pub fn square_to_cosine_hemisphere_pdf(v: &Vector3f) -> ScalarFloat {
+pub fn square_to_cosine_hemisphere_pdf(v: &Vector3f) -> Float {
     Frame::cos_theta(v) * INV_PI
 }
 
@@ -45,7 +50,7 @@ pub fn square_to_uniform_sphere_pdf() -> ScalarFloat {
     INV_4PI
 }
 
-pub fn square_to_uniform_hemisphere_pdf(v: &Vector3f) -> ScalarFloat {
+pub fn square_to_uniform_hemisphere_pdf(v: &Vector3f) -> Float {
     if Frame::cos_theta(v) < 0.0 {
         0.0
     } else {

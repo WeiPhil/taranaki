@@ -6,11 +6,13 @@ use crate::{
         spectrum::{Spectrum, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     gen_struct_config,
 };
 use std::{fmt::Debug, path::PathBuf};
+
+use crate::base::FloatTrait;
 
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::SampledWavelengths;
@@ -103,14 +105,14 @@ impl TextureInterface for BitmapTexture {
     fn eval_at(&self, uv: &Point2f) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(ScalarFloat::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(FloatTrait::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
         let mut pos = Vector2s::new(
-            (uv.x * width as ScalarFloat) as usize,
-            ((1.0 - uv.y) * height as ScalarFloat) as usize,
+            ScalarFloat::from(uv.x * width as ScalarFloat) as usize,
+            ScalarFloat::from((1.0 - uv.y) * height as ScalarFloat) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {
@@ -149,14 +151,14 @@ impl TextureInterface for BitmapTexture {
     fn eval_float3(&self, uv: &Point2f) -> Vector3f {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(ScalarFloat::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(FloatTrait::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
         let mut pos = Vector2s::new(
-            (uv.x * width as ScalarFloat) as usize,
-            ((1.0 - uv.y) * height as ScalarFloat) as usize,
+            ScalarFloat::from(uv.x * (width as ScalarFloat)) as usize,
+            ScalarFloat::from((1.0 - uv.y) * (height as ScalarFloat)) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {

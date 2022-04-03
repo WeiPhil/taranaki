@@ -18,6 +18,10 @@ use crate::{
     },
 };
 use std::fmt::Debug;
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[derive(Debug, Clone)]
 pub struct Conductor {
     /// Relative index of refraction eta = n_t / n_i

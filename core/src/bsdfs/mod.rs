@@ -3,8 +3,8 @@ pub mod conductor;
 pub mod dielectric;
 pub mod diffuse;
 pub mod doublesided;
-pub mod iridescent;
-pub mod multilayered;
+// pub mod iridescent;
+// pub mod multilayered;
 pub mod normalmap;
 pub mod null;
 pub mod roughconductor;
@@ -14,10 +14,15 @@ pub mod sellmeier;
 
 use slotmap::{new_key_type, HopSlotMap};
 
+// pub use self::{
+//     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
+//     multilayered::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*,
+//     sellmeier::*,
+// };
+
 pub use self::{
-    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
-    multilayered::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*,
-    sellmeier::*,
+    bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, normalmap::*, null::*,
+    roughconductor::*, roughdielectric::*, roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -52,14 +57,14 @@ pub enum Bsdf {
     NormalMap,
     DoubleSided,
     Sellmeier,
-    IridescentConductor,
-    RoughIridescentConductor,
-    IridescentDielectric,
-    RoughIridescentDielectric,
-    MultiIridescentDielectric,
-    RoughMultiIridescentDielectric,
-    MultiLayeredRef,
-    MultiLayeredFast,
+    // IridescentConductor,
+    // RoughIridescentConductor,
+    // IridescentDielectric,
+    // RoughIridescentDielectric,
+    // MultiIridescentDielectric,
+    // RoughMultiIridescentDielectric,
+    // MultiLayeredRef,
+    // MultiLayeredFast,
 }
 
 gen_enum_config!(BsdfConfig for Bsdf, {
@@ -74,14 +79,14 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     NormalMap as "normalmap" : NormalMapConfig,
     DoubleSided as "doublesided" : DoubleSidedConfig,
     Sellmeier as "sellmeier" : SellmeierConfig,
-    IridescentConductor as "iridescentconductor" : IridescentConductorConfig,
-    RoughIridescentConductor as "roughiridescentconductor" : RoughIridescentConductorConfig,
-    IridescentDielectric as "iridescentdielectric" : IridescentDielectricConfig,
-    RoughIridescentDielectric as "roughiridescentdielectric" : RoughIridescentDielectricConfig,
-    MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
-    RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
-    MultiLayeredRef as "multilayeredref" : MultiLayeredRefConfig,
-    MultiLayeredFast as "multilayeredfast" : MultiLayeredFastConfig,
+    // IridescentConductor as "iridescentconductor" : IridescentConductorConfig,
+    // RoughIridescentConductor as "roughiridescentconductor" : RoughIridescentConductorConfig,
+    // IridescentDielectric as "iridescentdielectric" : IridescentDielectricConfig,
+    // RoughIridescentDielectric as "roughiridescentdielectric" : RoughIridescentDielectricConfig,
+    // MultiIridescentDielectric as "multiiridescentdielectric" : MultiIridescentDielectricConfig,
+    // RoughMultiIridescentDielectric as "roughmultiiridescentdielectric" : RoughMultiIridescentDielectricConfig,
+    // MultiLayeredRef as "multilayeredref" : MultiLayeredRefConfig,
+    // MultiLayeredFast as "multilayeredfast" : MultiLayeredFastConfig,
 });
 
 impl Default for BsdfConfig {
@@ -180,14 +185,14 @@ mod gui {
                         NormalMap,
                         DoubleSided,
                         Sellmeier,
-                        IridescentConductor,
-                        RoughIridescentConductor,
-                        IridescentDielectric,
-                        RoughIridescentDielectric,
-                        MultiIridescentDielectric,
-                        RoughMultiIridescentDielectric,
-                        MultiLayeredRef,
-                        MultiLayeredFast,
+                        // IridescentConductor,
+                        // RoughIridescentConductor,
+                        // IridescentDielectric,
+                        // RoughIridescentDielectric,
+                        // MultiIridescentDielectric,
+                        // RoughMultiIridescentDielectric,
+                        // MultiLayeredRef,
+                        // MultiLayeredFast,
                     ]
                 );
 
@@ -213,14 +218,14 @@ mod gui {
                                 NormalMap,
                                 DoubleSided,
                                 Sellmeier,
-                                IridescentConductor,
-                                RoughIridescentConductor,
-                                IridescentDielectric,
-                                RoughIridescentDielectric,
-                                MultiIridescentDielectric,
-                                RoughMultiIridescentDielectric,
-                                MultiLayeredRef,
-                                MultiLayeredFast,
+                                // IridescentConductor,
+                                // RoughIridescentConductor,
+                                // IridescentDielectric,
+                                // RoughIridescentDielectric,
+                                // MultiIridescentDielectric,
+                                // RoughMultiIridescentDielectric,
+                                // MultiLayeredRef,
+                                // MultiLayeredFast,
                             ]
                         );
                     });

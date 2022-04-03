@@ -12,6 +12,9 @@ use crate::{
 };
 use std::fmt::Debug;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 /// A phase function that scatters lights based on the given parameter g,
 /// the mean cosine. g takes value bettween -1 and 1, where -1 indicate strong
 /// backscattering and 1 strong forward scattering. A value of 0 corresponds to an

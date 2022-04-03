@@ -2,7 +2,7 @@ use crate::{
     base::{
         ray::{Ray, ShadowRay},
         vector::*,
-        Int, ScalarFloat, UInt,
+        Float, Int, ScalarFloat, UInt,
     },
     gen_struct_config_with_attributes,
 };
@@ -10,15 +10,17 @@ use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd
 use num_traits::Bounded;
 use std::{fmt::Display, iter::Product};
 
+pub type Bbox3f = Bbox<Float, 3>;
 pub type Bbox3fs = Bbox<ScalarFloat, 3>;
 pub type Bbox3i = Bbox<Int, 3>;
 pub type Bbox3u = Bbox<UInt, 3>;
+pub type Bbox2f = Bbox<Float, 2>;
 pub type Bbox2fs = Bbox<ScalarFloat, 2>;
 pub type Bbox2f32 = Bbox<f32, 2>;
 pub type Bbox2i = Bbox<Int, 2>;
 pub type Bbox2u = Bbox<UInt, 2>;
 
-gen_struct_config_with_attributes!(Bbox3fConfig for Bbox3fs , {
+gen_struct_config_with_attributes!(Bbox3fConfig for Bbox3f , {
     min : Point3f = Point3f::new(0.0,0.0,0.0),
     max : Point3f = Point3f::new(0.0,0.0,0.0)
 });
@@ -33,7 +35,7 @@ gen_struct_config_with_attributes!(Bbox3uConfig for Bbox3u, {
     max : Point3u = Point3u::new(0u32,0,0)
 });
 
-gen_struct_config_with_attributes!(Bbox2fConfig for Bbox2fs, {
+gen_struct_config_with_attributes!(Bbox2fConfig for Bbox2f, {
     min : Point2f = Point2f::new(0.0,0.0),
     max : Point2f = Point2f::new(0.0,0.0)
 });

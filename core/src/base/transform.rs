@@ -281,14 +281,14 @@ mod transform3 {
         }
     });
 
-    impl_transform_mul_variant!(self, vec; Vector3fs => {
-        let homogeneous = vec.to_homogeneous();
-        (self.matrix * homogeneous).xyz()
+    impl_transform_mul_variant!(self, vec; Vector3f => {
+        let homogeneous = Vector4fs::from(vec.to_homogeneous());
+        Vector3f::from((self.matrix * homogeneous).xyz())
     });
 
-    impl_transform_mul_variant!(self, point; Point3fs => {
-        let homogeneous = point.to_homogeneous();
-        Point3fs::from((self.matrix * homogeneous).xyz())
+    impl_transform_mul_variant!(self, point; Point3f => {
+        let homogeneous = Point4fs::from(point.to_homogeneous());
+        Point3f::from((self.matrix * homogeneous).xyz())
     });
 
     impl_transform_mul_variant!(self, ray; Ray => {
@@ -458,7 +458,7 @@ mod transform2 {
             }
         }
 
-        pub fn translation(translation: Vector2f) -> Transform2 {
+        pub fn translation(translation: Vector2fs) -> Transform2 {
             Transform2 {
                 matrix: Matrix3f::from_rows(&[
                     [1.0, 0.0, translation.x].into(),
@@ -473,7 +473,7 @@ mod transform2 {
             }
         }
 
-        pub fn scale(scale: Vector2f) -> Transform2 {
+        pub fn scale(scale: Vector2fs) -> Transform2 {
             let mut matrix = Matrix3f::from_rows(&[
                 [scale.x, 0.0, 0.0].into(),
                 [0.0, scale.y, 0.0].into(),
@@ -554,12 +554,12 @@ mod transform2 {
     });
 
     impl_transform_mul_variant!(self, vec; Vector2f => {
-        let homogeneous = vec.to_homogeneous();
-        (self.matrix * homogeneous).xy()
+        let homogeneous = Vector3fs::from(vec.to_homogeneous());
+        Vector2f::from((self.matrix * homogeneous).xy())
     });
 
     impl_transform_mul_variant!(self, point; Point2f => {
-        let homogeneous = point.to_homogeneous();
+        let homogeneous = Point3fs::from(point.to_homogeneous());
         Point2f::from((self.matrix * homogeneous).xy())
     });
 

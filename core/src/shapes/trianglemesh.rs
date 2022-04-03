@@ -41,13 +41,13 @@ pub struct TriangleMesh {
     vertex_count: usize,
 
     /// Positions of the vertices stored as [(vertex_0.x,vertex_0.y,vertex_0.z),...,(vertex_n.x,vertex_n.y,vertex_n.z)]
-    vertex_positions: Vec<Point3f>,
+    vertex_positions: Vec<Point3fs>,
 
     /**
      *   Normals of the vertices stored as [(vertex_0.x),vertex_0.y,vertex_0.z),..., (vertex_n.x,vertex_n.y,vertex_n.z)]
      *   If not available returns None and will use the triangle's face normal
      */
-    vertex_normals: Option<Vec<Normal3f>>,
+    vertex_normals: Option<Vec<Normal3fs>>,
 
     /**
      *   Texture coordinates of the vertices stored as [(vertex_0.s,vertex_0.t),..., (vertex_n.s,vertex_n.t)]
@@ -59,7 +59,7 @@ pub struct TriangleMesh {
      *   Tangents dpdu and dpdv for every triangle
      *   If not available returns None
      */
-    vertex_tangents: Option<Vec<(Vector3f, Vector3f)>>,
+    vertex_tangents: Option<Vec<(Vector3fs, Vector3fs)>>,
 
     /// Set if the mesh should behave as an emitter
     emitter: Option<EmitterKey>,
@@ -71,10 +71,10 @@ pub struct TriangleMesh {
     bbox: Bbox3fs,
 
     /// The surface area of the mesh
-    area: ScalarFloat,
+    area: Float,
 
     /// The inverse of the surface area of the mesh
-    inv_area: ScalarFloat,
+    inv_area: Float,
 
     /// The discrete probability distribution to sample a triangle proportional to its area on the mesh
     area_dist: Pmf,
@@ -160,13 +160,13 @@ impl From<TriangleMeshConfig> for TriangleMesh {
                     .chunks_exact(3)
                     .map(|val| {
                         to_world
-                            * Point3f::new(
+                            * Point3fs::new(
                                 val[0] as ScalarFloat,
                                 val[1] as ScalarFloat,
                                 val[2] as ScalarFloat,
                             )
                     })
-                    .collect::<Vec<Point3f>>(),
+                    .collect::<Vec<Point3fs>>(),
             );
 
             triangles.append(
@@ -383,7 +383,7 @@ impl TriangleMesh {
     }
 
     /// Computes the bounding box of the triangle mesh
-    fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox3fs {
+    fn compute_bbox(vertex_positions: &[Point3fs]) -> Bbox3fs {
         let mut bbox = Bbox3fs::empty();
         for vertex_position in vertex_positions {
             bbox.expand_with(vertex_position);
@@ -464,11 +464,11 @@ impl ShapeInterface for TriangleMesh {
         self.bsdf
     }
 
-    fn inverse_area(&self) -> ScalarFloat {
+    fn inverse_area(&self) -> Float {
         self.inv_area
     }
 
-    fn area(&self) -> ScalarFloat {
+    fn area(&self) -> Float {
         self.area
     }
 
@@ -521,7 +521,7 @@ impl ShapeInterface for TriangleMesh {
             .with_measure(Measure::Area)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
         pos_sample.measure = Measure::Area;
         self.inv_area
@@ -554,7 +554,7 @@ impl ShapeInterface for TriangleMesh {
         rec.measure = Measure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> ScalarFloat {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
 
         let pdf = self.pdf_position(&mut emit_pos_rec);
@@ -568,7 +568,7 @@ impl ShapeInterface for TriangleMesh {
             let measure_factor = if abs_cos_theta != 0.0 {
                 (dist * dist) / abs_cos_theta
             } else {
-                0.0
+                Float::from(0.0)
             };
             pdf * measure_factor
         } else if rec.measure == Measure::Area {
@@ -651,13 +651,13 @@ impl Triangle {
         prim_idx: PrimIdx,
         scene: &'its Scene,
     ) -> Option<ItsRecord<'its>> {
-        let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
-        let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
-        let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
+        let p0 = trimesh.vertex_positions()[self.indexes[0]];
+        let p1 = trimesh.vertex_positions()[self.indexes[1]];
+        let p2 = trimesh.vertex_positions()[self.indexes[2]];
 
-        let edge1: Vector3f = p1 - p0;
-        let edge2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir.cross(&edge2);
+        let edge1 = p1 - p0;
+        let edge2 = p2 - p0;
+        let h = ray.dir.cross(&edge2);
 
         let det = edge1.dot(&h);
         if det.abs() < EPSILON {
@@ -782,19 +782,19 @@ impl Triangle {
 
     #[allow(clippy::many_single_char_names)]
     pub fn shadow_ray_intersect<'a>(&self, trimesh: &'a TriangleMesh, ray: &ShadowRay) -> bool {
-        let p0: Point3f = trimesh.vertex_positions()[self.indexes[0]];
-        let p1: Point3f = trimesh.vertex_positions()[self.indexes[1]];
-        let p2: Point3f = trimesh.vertex_positions()[self.indexes[2]];
+        let p0 = trimesh.vertex_positions()[self.indexes[0]];
+        let p1 = trimesh.vertex_positions()[self.indexes[1]];
+        let p2 = trimesh.vertex_positions()[self.indexes[2]];
 
-        let dp1: Vector3f = p1 - p0;
-        let dp2: Vector3f = p2 - p0;
-        let h: Vector3f = ray.dir.cross(&dp2);
+        let dp1 = p1 - p0;
+        let dp2 = p2 - p0;
+        let h = ray.dir.cross(&dp2);
         let a = dp1.dot(&h);
-        if a > -ScalarFloat::EPSILON && a < ScalarFloat::EPSILON {
+        if a > -EPSILON && a < EPSILON {
             return false; // This ray is parallel to this triangle.
         }
         let f = 1.0 / a;
-        let s: Vector3f = ray.origin - p0;
+        let s = ray.origin - p0;
         let u = f * s.dot(&h);
         if !(0.0..=1.0).contains(&u) {
             return false;

@@ -736,18 +736,18 @@ impl BitmapStorage {
                             vec![linear_rgb[0], linear_rgb[1], linear_rgb[2]].into_iter()
                         } else {
                             vec![
-                                rgba[0] as ScalarFloat * normalization,
-                                rgba[1] as ScalarFloat * normalization,
-                                rgba[2] as ScalarFloat * normalization,
+                                Float::from(rgba[0] as ScalarFloat * normalization),
+                                Float::from(rgba[1] as ScalarFloat * normalization),
+                                Float::from(rgba[2] as ScalarFloat * normalization),
                             ]
                             .into_iter()
                         }
                     }
                     4 => vec![
-                        rgba[0] as ScalarFloat * normalization,
-                        rgba[1] as ScalarFloat * normalization,
-                        rgba[2] as ScalarFloat * normalization,
-                        rgba[3] as ScalarFloat * normalization,
+                        Float::from(rgba[0] as ScalarFloat * normalization),
+                        Float::from(rgba[1] as ScalarFloat * normalization),
+                        Float::from(rgba[2] as ScalarFloat * normalization),
+                        Float::from(rgba[3] as ScalarFloat * normalization),
                     ]
                     .into_iter(),
                     _ => panic!("Unsupported data_format {:?}", data_format),
@@ -782,7 +782,7 @@ impl BitmapStorage {
                     if *value >= 1.0 {
                         255
                     } else {
-                        (*value * 256.0).floor() as u8
+                        ScalarFloat::from((*value * 256.0).floor()) as u8
                     }
                 })
                 .collect::<Vec<u8>>(),
@@ -825,25 +825,25 @@ impl BitmapStorage {
                     );
                 }
                 (
-                    vec![0.0 as ScalarFloat; resolution.0 * resolution.1 * element_size],
+                    vec![Float::from(0.0); resolution.0 * resolution.1 * element_size],
                     resolution,
                 )
             },
-            move |(pixel_vector, resolution): &mut (Vec<ScalarFloat>, Vec2<usize>),
+            move |(pixel_vector, resolution): &mut (Vec<Float>, Vec2<usize>),
                   pos: Vec2<usize>,
                   (r, g, b, a): (f32, f32, f32, f32)| {
                 let offset = (resolution.0 * pos.1 + pos.0) * element_size;
                 match element_size {
                     3 => {
-                        pixel_vector[offset] = r as ScalarFloat;
-                        pixel_vector[offset + 1] = g as ScalarFloat;
-                        pixel_vector[offset + 2] = b as ScalarFloat;
+                        pixel_vector[offset] = Float::from(r as ScalarFloat);
+                        pixel_vector[offset + 1] = Float::from(g as ScalarFloat);
+                        pixel_vector[offset + 2] = Float::from(b as ScalarFloat);
                     }
                     4 => {
-                        pixel_vector[offset] = r as ScalarFloat;
-                        pixel_vector[offset + 1] = g as ScalarFloat;
-                        pixel_vector[offset + 2] = b as ScalarFloat;
-                        pixel_vector[offset + 3] = a as ScalarFloat;
+                        pixel_vector[offset] = Float::from(r as ScalarFloat);
+                        pixel_vector[offset + 1] = Float::from(g as ScalarFloat);
+                        pixel_vector[offset + 2] = Float::from(b as ScalarFloat);
+                        pixel_vector[offset + 3] = Float::from(a as ScalarFloat);
                     }
                     _ => panic!("Unsupported data_format {:?}", data_format),
                 }
@@ -953,17 +953,17 @@ impl BitmapStorage {
         for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
             match element_size {
                 3 => data.extend_from_slice(&[
-                    rgb[0] as ScalarFloat,
-                    rgb[1] as ScalarFloat,
-                    rgb[2] as ScalarFloat,
+                    Float::from(rgb[0] as ScalarFloat),
+                    Float::from(rgb[1] as ScalarFloat),
+                    Float::from(rgb[2] as ScalarFloat),
                 ]),
                 4 => {
                     warn!("The hdr loader doesn't support alpha channels, using a default value of 1.0");
                     data.extend_from_slice(&[
-                        rgb[0] as ScalarFloat,
-                        rgb[1] as ScalarFloat,
-                        rgb[2] as ScalarFloat,
-                        1.0,
+                        Float::from(rgb[0] as ScalarFloat),
+                        Float::from(rgb[1] as ScalarFloat),
+                        Float::from(rgb[2] as ScalarFloat),
+                        Float::from(1.0),
                     ])
                 }
                 _ => return Err(format!("Unsupported data_format {:?}", data_format).into()),

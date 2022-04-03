@@ -258,7 +258,7 @@ pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ve
                 vec[1].clone().try_into::<ScalarFloat>(),
                 vec[2].clone().try_into::<ScalarFloat>(),
             ) {
-                return Ok(Vector3f::new(val0, val1, val2));
+                return Ok(Vector3fs::new(val0, val1, val2));
             } else {
                 return Err(de::Error::custom(
                     "Expected an array of three float or a single float",

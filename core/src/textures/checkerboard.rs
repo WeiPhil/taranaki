@@ -14,6 +14,9 @@ use crate::{
 };
 use std::fmt::Debug;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::SampledWavelengths;
 

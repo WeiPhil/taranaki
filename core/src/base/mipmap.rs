@@ -3,14 +3,14 @@ use std::vec;
 
 use crate::base::ScalarFloat;
 
-use super::{bitmap::BitmapStorage, color, PI};
+use super::{bitmap::BitmapStorage, color, Float, PI};
 
 pub enum MipMapFilter {
     Nearest,
     Bilinear,
 }
 
-type MipLevel = Vec<Vec<ScalarFloat>>;
+type MipLevel = Vec<Vec<Float>>;
 
 #[derive(Debug, Clone)]
 pub struct Mipmap {

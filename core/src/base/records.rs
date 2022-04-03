@@ -10,7 +10,10 @@ use std::fmt::Debug;
 
 #[cfg(feature = "spectral")]
 use super::spectrum::SampledWavelengths;
-use super::spectrum::{SpectralPdf, Spectrum};
+use super::{
+    spectrum::{SpectralPdf, Spectrum},
+    Float,
+};
 
 /// The different type of sampling measures used for query records
 #[derive(Copy, Debug, Clone, PartialEq)]
@@ -125,13 +128,13 @@ pub struct MediumRecord<'medium> {
     pub mu_s: Spectrum,
 
     /// The probability of sampling distance t in the volume
-    pub dist_pdf: ScalarFloat,
+    pub dist_pdf: Float,
 
     /// The sampled position along the ray (in world coordinates)
     pub pos: Point3f,
 
     /// The sampled distance t
-    pub t: ScalarFloat,
+    pub t: Float,
 
     /// The sampled transmittance
     pub transmittance: Spectrum,
@@ -207,7 +210,7 @@ pub struct ItsRecord<'its> {
     pub wi: Vector3f,
 
     /// The distance travelled along a ray
-    pub t: ScalarFloat,
+    pub t: Float,
 
     /// The position in world coordinates of the intersection
     pub pos: Point3f,
@@ -246,7 +249,7 @@ impl<'its> ItsRecord<'its> {
     #[cfg(feature = "rgb")]
     pub fn new(
         wi: Vector3f,
-        t: ScalarFloat,
+        t: Float,
         pos: Point3f,
         geo_frame: Frame,
         sh_frame: Frame,
@@ -328,7 +331,7 @@ pub struct PositionRecord {
     pub n: Normal3f,
     /// Probability of sampling the returned position (invalid if measure = Measure::Unknown)
     /// TODO : Allow spectrally varying
-    pub pdf: ScalarFloat,
+    pub pdf: Float,
     /// The associated pdf measure
     pub measure: Measure,
 }
@@ -366,7 +369,7 @@ impl PositionRecord {
     }
 
     /// Sets the probability of sampling that position
-    pub fn with_pdf(mut self, pdf: ScalarFloat) -> Self {
+    pub fn with_pdf(mut self, pdf: Float) -> Self {
         self.pdf = pdf;
         self
     }
@@ -399,7 +402,7 @@ pub struct DirectLightRecord<'its> {
     pub dir: Option<Vector3f>,
 
     /// Distance between the emitter and the reference point
-    pub dist: Option<ScalarFloat>,
+    pub dist: Option<Float>,
 
     /// Probability of sampling that direct light contribution (0 by default)
     pub pdf: SpectralPdf,

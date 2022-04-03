@@ -14,6 +14,9 @@ use crate::{
 };
 use std::fmt::Debug;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[derive(Debug, Clone)]
 pub struct Dielectric {
     /// The relative index of refraction

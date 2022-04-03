@@ -36,7 +36,7 @@ impl SamplingIntegratorInterface for AoIntegrator {
                 its.pos,
                 its.sh_frame
                     .to_world(&warp::square_to_cosine_hemisphere(sampler.next_2d())),
-                ScalarFloat::MAX,
+                ScalarFloat::MAX.into(),
             );
             if !scene.shadow_ray_intersect(&shadow_ray) {
                 return self.albedo.eval(&its);

@@ -22,6 +22,9 @@ use crate::{
 };
 use std::fmt::Debug;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[derive(Clone, Debug)]
 pub struct Sphere {
     /// Center of the sphere after applying transformations

@@ -15,6 +15,9 @@ use crate::{
 };
 use core::fmt::Debug;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 /// A lambertian diffuse BSDF with a given reflectance albedo
 /// If created with a color sets a constant texture
 #[derive(Debug, Clone)]

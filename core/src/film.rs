@@ -20,6 +20,9 @@ use std::{
     sync::atomic::{AtomicBool, Ordering as AtomicOrdering},
 };
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 /// Film block size
 pub const BLOCK_SIZE: UInt = 32;
 /// Filter resolution used for the pre-calculated table
