@@ -559,97 +559,97 @@ fn cos_theta_transmitted(
 //     )
 // }
 
-#[test]
-fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
-    use approx::abs_diff_eq;
+// #[test]
+// fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
+//     use approx::abs_diff_eq;
 
-    let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
-    let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
-    let cos_theta_i_small = (0.001 as ScalarFloat).cos();
+//     let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
+//     let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
+//     let cos_theta_i_small = (0.001 as ScalarFloat).cos();
 
-    let configurations = [
-        (cos_theta_i_pos, 1.0, 1.0, 2.0),
-        (cos_theta_i_neg, 1.0, 1.0, 2.0),
-        (cos_theta_i_pos, 1.5, 1.5, 2.0),
-        (cos_theta_i_neg, 1.5, 1.5, 2.0),
-        (cos_theta_i_pos, 1.0, 1.0, 1.5),
-        (cos_theta_i_neg, 1.0, 1.0, 1.5),
-        (cos_theta_i_pos, 1.0, 1.5, 1.5),
-        (cos_theta_i_neg, 1.0, 1.5, 1.5),
-        (cos_theta_i_pos, 1.5, 2.0, 2.0),
-        (cos_theta_i_neg, 1.5, 2.0, 2.0),
-        (cos_theta_i_small, 1.0, 1.0, 2.0),
-        (cos_theta_i_small, 1.0, 1.0, 2.0),
-        (cos_theta_i_small, 1.5, 1.5, 2.0),
-        (cos_theta_i_small, 1.5, 1.5, 2.0),
-        (cos_theta_i_small, 1.0, 1.0, 1.5),
-        (cos_theta_i_small, 1.0, 1.0, 1.5),
-        (cos_theta_i_small, 1.0, 1.5, 1.5),
-        (cos_theta_i_small, 1.0, 1.5, 1.5),
-        (cos_theta_i_small, 1.5, 2.0, 2.0),
-        (cos_theta_i_small, 1.5, 2.0, 2.0),
-    ];
+//     let configurations = [
+//         (cos_theta_i_pos, 1.0, 1.0, 2.0),
+//         (cos_theta_i_neg, 1.0, 1.0, 2.0),
+//         (cos_theta_i_pos, 1.5, 1.5, 2.0),
+//         (cos_theta_i_neg, 1.5, 1.5, 2.0),
+//         (cos_theta_i_pos, 1.0, 1.0, 1.5),
+//         (cos_theta_i_neg, 1.0, 1.0, 1.5),
+//         (cos_theta_i_pos, 1.0, 1.5, 1.5),
+//         (cos_theta_i_neg, 1.0, 1.5, 1.5),
+//         (cos_theta_i_pos, 1.5, 2.0, 2.0),
+//         (cos_theta_i_neg, 1.5, 2.0, 2.0),
+//         (cos_theta_i_small, 1.0, 1.0, 2.0),
+//         (cos_theta_i_small, 1.0, 1.0, 2.0),
+//         (cos_theta_i_small, 1.5, 1.5, 2.0),
+//         (cos_theta_i_small, 1.5, 1.5, 2.0),
+//         (cos_theta_i_small, 1.0, 1.0, 1.5),
+//         (cos_theta_i_small, 1.0, 1.0, 1.5),
+//         (cos_theta_i_small, 1.0, 1.5, 1.5),
+//         (cos_theta_i_small, 1.0, 1.5, 1.5),
+//         (cos_theta_i_small, 1.5, 2.0, 2.0),
+//         (cos_theta_i_small, 1.5, 2.0, 2.0),
+//     ];
 
-    for (cos_theta_i, ior_ext, ior_film, ior_base) in configurations {
-        let (reflectance, cos_theta_t_1) = thin_film_dielectric_reflectance(
-            ior_ext,
-            ior_film,
-            ior_base,
-            30.0, // should be film thickness independent
-            cos_theta_i,
-            &SampledWavelengths::from(580.0),
-        );
+//     for (cos_theta_i, ior_ext, ior_film, ior_base) in configurations {
+//         let (reflectance, cos_theta_t_1) = thin_film_dielectric_reflectance(
+//             ior_ext,
+//             ior_film,
+//             ior_base,
+//             30.0, // should be film thickness independent
+//             cos_theta_i,
+//             &SampledWavelengths::from(580.0),
+//         );
 
-        let (f, cos_theta_t_2) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
-        assert!(abs_diff_eq!(reflectance[0], f));
-        assert!(abs_diff_eq!(cos_theta_t_1, cos_theta_t_2));
-    }
-}
+//         let (f, cos_theta_t_2) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
+//         assert!(abs_diff_eq!(reflectance[0], f));
+//         assert!(abs_diff_eq!(cos_theta_t_1, cos_theta_t_2));
+//     }
+// }
 
-#[test]
-fn multi_thin_film_dielectric_equals_thin_film_dielectric() {
-    use crate::bsdfs::iridescent::ThinFilmLayerConfig;
-    use approx::abs_diff_eq;
+// #[test]
+// fn multi_thin_film_dielectric_equals_thin_film_dielectric() {
+//     use crate::bsdfs::iridescent::ThinFilmLayerConfig;
+//     use approx::abs_diff_eq;
 
-    let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
-    let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
+//     let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
+//     let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
 
-    // (cos_theta,ior_ext,ior_film,ior_base,film_thickness)
-    let configurations = [
-        (cos_theta_i_pos, 1.0, 1.2, 1.2, 400.0),
-        (cos_theta_i_neg, 1.0, 1.2, 1.2, 200.0),
-        (cos_theta_i_pos, 1.0, 1.2, 2.0, 400.0),
-        (cos_theta_i_neg, 1.0, 1.2, 2.0, 200.0),
-        (cos_theta_i_pos, 1.5, 1.2, 2.0, 100.0),
-        (cos_theta_i_neg, 1.5, 1.2, 2.0, 400.0),
-        (cos_theta_i_pos, 1.0, 1.4, 1.5, 200.0),
-        (cos_theta_i_neg, 1.0, 1.4, 1.5, 100.0),
-        (cos_theta_i_pos, 1.0, 1.5, 1.0, 300.0),
-        (cos_theta_i_neg, 1.0, 1.5, 1.0, 50.0),
-    ];
+//     // (cos_theta,ior_ext,ior_film,ior_base,film_thickness)
+//     let configurations = [
+//         (cos_theta_i_pos, 1.0, 1.2, 1.2, 400.0),
+//         (cos_theta_i_neg, 1.0, 1.2, 1.2, 200.0),
+//         (cos_theta_i_pos, 1.0, 1.2, 2.0, 400.0),
+//         (cos_theta_i_neg, 1.0, 1.2, 2.0, 200.0),
+//         (cos_theta_i_pos, 1.5, 1.2, 2.0, 100.0),
+//         (cos_theta_i_neg, 1.5, 1.2, 2.0, 400.0),
+//         (cos_theta_i_pos, 1.0, 1.4, 1.5, 200.0),
+//         (cos_theta_i_neg, 1.0, 1.4, 1.5, 100.0),
+//         (cos_theta_i_pos, 1.0, 1.5, 1.0, 300.0),
+//         (cos_theta_i_neg, 1.0, 1.5, 1.0, 50.0),
+//     ];
 
-    for (cos_theta_i, ior_ext, ior_film, ior_base, film_thickness) in configurations {
-        let layer_ext = ThinFilmLayerConfig::new(ior_ext, 20.0).into();
-        let layer_film = ThinFilmLayerConfig::new(ior_film, film_thickness).into();
-        let layer_base = ThinFilmLayerConfig::new(ior_base, 200.0).into();
-        let layers = vec![layer_ext, layer_film, layer_base];
+//     for (cos_theta_i, ior_ext, ior_film, ior_base, film_thickness) in configurations {
+//         let layer_ext = ThinFilmLayerConfig::new(ior_ext, 20.0).into();
+//         let layer_film = ThinFilmLayerConfig::new(ior_film, film_thickness).into();
+//         let layer_base = ThinFilmLayerConfig::new(ior_base, 200.0).into();
+//         let layers = vec![layer_ext, layer_film, layer_base];
 
-        let (reflectance_a, cos_theta_t_a) = multilayered_thin_film_reflectance(
-            &layers,
-            cos_theta_i,
-            &SampledWavelengths::from(580.0),
-        );
+//         let (reflectance_a, cos_theta_t_a) = multilayered_thin_film_reflectance(
+//             &layers,
+//             cos_theta_i,
+//             &SampledWavelengths::from(580.0),
+//         );
 
-        let (reflectance_b, cos_theta_t_b) = thin_film_dielectric_reflectance(
-            ior_ext,
-            ior_film,
-            ior_base,
-            film_thickness,
-            cos_theta_i,
-            &SampledWavelengths::from(580.0),
-        );
+//         let (reflectance_b, cos_theta_t_b) = thin_film_dielectric_reflectance(
+//             ior_ext,
+//             ior_film,
+//             ior_base,
+//             film_thickness,
+//             cos_theta_i,
+//             &SampledWavelengths::from(580.0),
+//         );
 
-        assert!(abs_diff_eq!(reflectance_a, reflectance_b));
-        assert!(abs_diff_eq!(cos_theta_t_a, cos_theta_t_b));
-    }
-}
+//         assert!(abs_diff_eq!(reflectance_a, reflectance_b));
+//         assert!(abs_diff_eq!(cos_theta_t_a, cos_theta_t_b));
+//     }
+// }

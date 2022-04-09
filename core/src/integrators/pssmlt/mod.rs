@@ -8,6 +8,9 @@ use std::sync::Arc;
 use crossbeam_channel::Sender;
 use rayon::prelude::*;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 use crate::{
     base::{
         pathsampling::{pathsplat::PathSplat, PathSplatVec},
@@ -62,8 +65,8 @@ impl From<PssmltIntegratorConfig> for PssmltIntegrator {
 
 impl PssmltIntegrator {
     fn sample_path_splat(&self, scene: &Scene, sampler: &mut Sampler, film: &Film) -> PathSplat {
-        let min_xy = film.sampling_bounds().min.cast::<ScalarFloat>();
-        let max_xy = film.sampling_bounds().max.cast::<ScalarFloat>();
+        let min_xy = film.sampling_bounds().min.cast::<Float>();
+        let max_xy = film.sampling_bounds().max.cast::<Float>();
 
         let sample_xy = sampler.next_2d();
 
@@ -193,7 +196,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                 let mut rng = Pcg32::from(base_seed + self.luminance_samples as u64 + chain_idx);
 
-                let seed = luminance_dist.sample(rng.gen::<ScalarFloat>());
+                let seed = luminance_dist.sample(rng.gen::<Float>());
 
                 let mut sampler = Sampler::PssmltSampler(
                     PssmltSamplerConfig::new(
@@ -211,7 +214,7 @@ impl IntegratorInterface for PssmltIntegrator {
 
                 let mut current_weight;
                 let mut proposed_weight;
-                let mut cumulative_weight = 0.0;
+                let mut cumulative_weight = Float::from(0.0);
 
                 for _ in 0..num_chain_mutations {
                     as_pssmlt_sampler_call!(sampler, next_iteration());
@@ -225,7 +228,7 @@ impl IntegratorInterface for PssmltIntegrator {
                             "Got invalid radiance value : {:?}, discarding sample",
                             proposed.luminance()
                         );
-                        accept = 0.0;
+                        accept = Float::from(0.0);
                     }
 
                     if accept > 0.0 {
@@ -233,8 +236,8 @@ impl IntegratorInterface for PssmltIntegrator {
                         current_weight = 1.0 - accept;
                         proposed_weight = accept;
                     } else {
-                        current_weight = 1.0;
-                        proposed_weight = 0.0;
+                        current_weight = Float::from(1.0);
+                        proposed_weight = Float::from(0.0);
                     }
 
                     cumulative_weight += current_weight;

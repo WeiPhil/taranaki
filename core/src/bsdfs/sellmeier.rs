@@ -7,7 +7,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
@@ -27,7 +27,7 @@ pub struct Sellmeier {
     /// The relative index of refraction
     coeffs: SellmeierCoeffs,
     // Extorior medium index of refraction, default = air
-    ext_ior: ScalarFloat,
+    ext_ior: Float,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -41,7 +41,7 @@ gen_struct_config!(SellmeierConfig for Sellmeier, {
     material : Option<Material> = Some(Material::Bk7),
     b: Option<Vector3f> = None,
     c: Option<Vector3f> = None,
-    ext_ior : ScalarFloat = 1.000277 ,
+    ext_ior : Float = Float::from(1.000277),
 });
 
 impl From<SellmeierConfig> for Sellmeier {
@@ -119,7 +119,7 @@ impl BsdfInterface for Sellmeier {
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
+            bsdf_rec.eta = Float::from(1.0);
             bsdf_rec.measure = Measure::Dirac;
 
             // Only the first wavelength is non-zero in the spectral case

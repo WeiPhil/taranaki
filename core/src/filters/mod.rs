@@ -1,7 +1,10 @@
 pub mod gaussian;
 pub mod mean;
 
-use crate::{base::ScalarFloat, gen_enum_config};
+use crate::{
+    base::{Float, ScalarFloat},
+    gen_enum_config,
+};
 
 use self::{gaussian::*, mean::*};
 
@@ -29,10 +32,10 @@ pub trait RecFilterInterface {
      * Assuming separable and radially symmetric filters evaluate
      * the filter at a distance d from a pixel's coordinate (x or y)
      */
-    fn eval(&self, d: ScalarFloat) -> ScalarFloat;
+    fn eval(&self, d: Float) -> Float;
 
     /// Returns the radius of the underlying filter
-    fn radius(&self) -> ScalarFloat;
+    fn radius(&self) -> Float;
 }
 
 #[cfg(feature = "gui")]

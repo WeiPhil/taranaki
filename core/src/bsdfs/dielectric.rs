@@ -6,7 +6,7 @@ use crate::{
         optics::*,
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -20,18 +20,18 @@ use crate::base::FloatTrait;
 #[derive(Debug, Clone)]
 pub struct Dielectric {
     /// The relative index of refraction
-    eta: ScalarFloat,
+    eta: Float,
     /// Inverse of the relative index of refraction
-    inv_eta: ScalarFloat,
+    inv_eta: Float,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
 
 gen_struct_config!(DielectricConfig for Dielectric, {
     // Extorior medium index of refraction, default = air
-    ext_ior : ScalarFloat = 1.000277 ,
+    ext_ior : Float = Float::from(1.000277),
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : ScalarFloat = 1.5046 ,
+    int_ior : Float = Float::from(1.5046),
 });
 
 impl From<DielectricConfig> for Dielectric {
@@ -61,7 +61,7 @@ impl BsdfInterface for Dielectric {
 
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
+            bsdf_rec.eta = Float::from(1.0);
             bsdf_rec.measure = Measure::Dirac;
             (Spectrum::from(1.0), SpectralPdf::from(fresnel))
         } else {

@@ -7,6 +7,7 @@ use crate::{
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType},
         vector::*,
+        Float,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -58,7 +59,7 @@ impl EmitterInterface for PointEmitter {
         rec.emit_pos_rec = Some(
             PositionRecord::new(self.position, Normal3f::zeros())
                 .with_measure(Measure::Dirac)
-                .with_pdf(1.0),
+                .with_pdf(Float::from(1.0)),
         );
         rec.pdf = SpectralPdf::from(1.0);
         rec.measure = Measure::Dirac;
@@ -95,11 +96,11 @@ impl EmitterInterface for PointEmitter {
     fn sample_position(&self, _sample: Vector2f, _scene: &Scene) -> PositionRecord {
         PositionRecord::new(self.position, Normal3f::zeros())
             .with_measure(Measure::Dirac)
-            .with_pdf(1.0)
+            .with_pdf(Float::from(1.0))
     }
 
     fn pdf_position(&self, pos_sample: &mut PositionRecord, _scene: &Scene) -> SpectralPdf {
-        pos_sample.pdf = 1.0;
+        pos_sample.pdf = Float::from(1.0);
         pos_sample.measure = Measure::Dirac;
         SpectralPdf::from(1.0)
     }

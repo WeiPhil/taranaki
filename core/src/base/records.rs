@@ -63,7 +63,7 @@ pub struct BsdfRecord<'its> {
      *  The relative index of refraction to account for the solid angle
      *  compression at refractive interfaces.
      */
-    pub eta: ScalarFloat,
+    pub eta: Float,
 
     /// The sambled bsdf lobe
     pub sampled_lobe: BsdfLobe,
@@ -87,7 +87,7 @@ impl<'its> BsdfRecord<'its> {
                 its,
                 wi: its.wi,
                 wo: None,
-                eta: 1.0,
+                eta: Float::from(1.0),
                 sampled_lobe: BsdfLobe::empty(),
                 measure: Measure::SolidAngle,
             }
@@ -98,7 +98,7 @@ impl<'its> BsdfRecord<'its> {
                 its,
                 wi: its.wi,
                 wo: None,
-                eta: 1.0,
+                eta: Float::from(1.0),
                 sampled_lobe: BsdfLobe::empty(),
                 measure: Measure::SolidAngle,
                 wavelengths: its.wavelengths.clone(),
@@ -278,7 +278,7 @@ impl<'its> ItsRecord<'its> {
     #[cfg(feature = "spectral")]
     pub fn new(
         wi: Vector3f,
-        t: ScalarFloat,
+        t: Float,
         pos: Point3f,
         geo_frame: Frame,
         sh_frame: Frame,
@@ -345,7 +345,7 @@ impl PositionRecord {
             pos,
             n,
             measure: Measure::Unknown,
-            pdf: 0.0,
+            pdf: Float::from(0.0),
         }
     }
 
@@ -358,7 +358,7 @@ impl PositionRecord {
             pos: its.pos,
             n: its.sh_frame.n,
             measure: Measure::Unknown,
-            pdf: 0.0,
+            pdf: Float::from(0.0),
         }
     }
 

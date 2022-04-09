@@ -266,6 +266,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
             use crate::base::records::*;
             use crate::base::warp;
             use crate::base::frame::*;
+            use crate::base::*;
             use crate::bsdfs::*;
             use crate::samplers::*;
             use crate::shapes::*;
@@ -310,7 +311,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
 
                 let its = ItsRecord::new(
                     wi,
-                    0.0,
+                    Float::from(0.0),
                     Point3f::origin(),
                     frame.clone(),
                     frame.clone(),
@@ -339,7 +340,7 @@ macro_rules! test_sample_equal_eval_over_pdf {
                 #[cfg(feature="rgb")]
                 {
                     if pdf != 0.0 {
-                        assert!(abs_diff_eq!(sampled, eval / pdf $(,epsilon = $epsilon)*))
+                        assert!(abs_diff_eq!(sampled, eval / pdf $(,epsilon = Float::from($epsilon))*))
                     } else {
                         assert_eq!(sampled, Spectrum::from(0.0))
                     }
@@ -348,9 +349,9 @@ macro_rules! test_sample_equal_eval_over_pdf {
                 {
                     for channel in 0..SPECTRUM_SAMPLES{
                         if pdf[channel] != 0.0 {
-                            assert!(abs_diff_eq!(sampled[channel], eval[channel] / pdf[channel] $(,epsilon = $epsilon)*))
+                            assert!(abs_diff_eq!(sampled[channel], eval[channel] / pdf[channel] $(,epsilon = Float::from($epsilon))*))
                         } else {
-                            assert_eq!(sampled[channel], 0.0)
+                            assert_eq!(sampled[channel], Float::from(0.0))
                         }
                     }
                 }
@@ -368,6 +369,7 @@ macro_rules! test_sample_and_pdf_consistent {
             use crate::base::records::*;
             use crate::base::warp;
             use crate::base::frame::*;
+            use crate::base::*;
             use crate::bsdfs::*;
             use crate::samplers::*;
             use crate::shapes::*;
@@ -413,7 +415,7 @@ macro_rules! test_sample_and_pdf_consistent {
 
                 let its = ItsRecord::new(
                     wi_a,
-                    0.0,
+                    Float::from(0.0),
                     Point3f::origin(),
                     frame.clone(),
                     frame.clone(),
@@ -442,8 +444,8 @@ macro_rules! test_sample_and_pdf_consistent {
                 // println!("pdf_a : {:?}", pdf_a);
                 // println!("pdf_b : {:?}", pdf_b);
 
-                assert!(abs_diff_eq!(sample_a, sample_b $(,epsilon = $epsilon)*));
-                assert!(abs_diff_eq!(pdf_a, pdf_b $(,epsilon = $epsilon)*));
+                assert!(abs_diff_eq!(sample_a, sample_b $(,epsilon = Float::from($epsilon))*));
+                assert!(abs_diff_eq!(pdf_a, pdf_b $(,epsilon = Float::from($epsilon))*));
             }
         }
     }

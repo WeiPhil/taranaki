@@ -4,7 +4,7 @@ use crate::{
         spectrum::SpectrumType,
         transform::Matrix4f,
         vector::{Color3f, Vector2f, Vector3f, Vector3fs},
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     shapes::ShapeConfig,
     textures::{constantspectrum::SpectrumDisplayMode, ConstantSpectrumConfig, TextureConfig},
@@ -248,17 +248,17 @@ pub fn array2f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Ve
 }
 
 /// Deserialize from an array of 3 float or a single float
-pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector3fs, D::Error> {
+pub fn array3f_or_float<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vector3f, D::Error> {
     Ok(match toml::Value::deserialize(deserializer)? {
-        toml::Value::Float(float) => Vector3fs::repeat(float as ScalarFloat),
-        toml::Value::Integer(int) => Vector3fs::repeat(int as ScalarFloat),
+        toml::Value::Float(float) => Vector3f::repeat(float as ScalarFloat),
+        toml::Value::Integer(int) => Vector3f::repeat(int as ScalarFloat),
         toml::Value::Array(vec) => {
             if let (Ok(val0), Ok(val1), Ok(val2)) = (
-                vec[0].clone().try_into::<ScalarFloat>(),
-                vec[1].clone().try_into::<ScalarFloat>(),
-                vec[2].clone().try_into::<ScalarFloat>(),
+                vec[0].clone().try_into::<Float>(),
+                vec[1].clone().try_into::<Float>(),
+                vec[2].clone().try_into::<Float>(),
             ) {
-                return Ok(Vector3fs::new(val0, val1, val2));
+                return Ok(Vector3f::new(val0, val1, val2));
             } else {
                 return Err(de::Error::custom(
                     "Expected an array of three float or a single float",

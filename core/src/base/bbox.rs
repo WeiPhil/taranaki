@@ -187,9 +187,9 @@ where
     }
 }
 
-impl Bbox3fs {
+impl Bbox3f {
     /// Intersect a ray with a bounding box and returns the max and min t if an intersection was found
-    pub fn ray_intersect(&self, ray: &Ray) -> Option<(ScalarFloat, ScalarFloat)> {
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<(Float, Float)> {
         let mut min_t = ray.min_t;
         let mut max_t = ray.max_t;
 
@@ -211,7 +211,7 @@ impl Bbox3fs {
     }
 
     /// Intersect a shadow ray with a bounding box and returns the max and min t if an intersection was found
-    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> Option<(ScalarFloat, ScalarFloat)> {
+    pub fn shadow_ray_intersect(&self, ray: &ShadowRay) -> Option<(Float, Float)> {
         let mut min_t = ray.min_t;
         let mut max_t = ray.max_t;
 
@@ -255,7 +255,7 @@ impl Bbox3fs {
     }
 
     /// Compute the surface area of the bounding box
-    pub fn surface_area(&self) -> ScalarFloat {
+    pub fn surface_area(&self) -> Float {
         let extent = self.extent();
         2.0 * (extent.x * extent.y + extent.x * extent.z + extent.y * extent.z)
     }

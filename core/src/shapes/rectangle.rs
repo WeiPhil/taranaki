@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
@@ -8,7 +8,7 @@ use crate::{
         spectrum::SpectralPdf,
         transform::{Transform3, Transform3Config},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -34,9 +34,9 @@ pub struct Rectangle {
     object_to_world: Transform3,
     world_to_object: Transform3,
     /// The surface area of the rectangle
-    area: ScalarFloat,
+    area: Float,
     /// The inverse of the surface area of the rectangle
-    inv_area: ScalarFloat,
+    inv_area: Float,
     /// The frame for the rectangle
     frame: Frame,
     /// Partial derivative of the intersection point with respect to the u-parameterization of the surface
@@ -173,8 +173,8 @@ impl ShapeInterface for Rectangle {
         local_p.x.abs() <= 1.0 && local_p.z.abs() <= 1.0
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
-        let mut bbox = Bbox3fs::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
+        let mut bbox = Bbox3f::new_collapsed(self.object_to_world * Point3f::new(-1.0, 0.0, -1.0));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, 1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(1.0, 0.0, -1.0)));
         bbox.expand_with(&(self.object_to_world * Point3f::new(-1.0, 0.0, 1.0)));
@@ -208,11 +208,11 @@ impl ShapeInterface for Rectangle {
         self.bsdf
     }
 
-    fn inverse_area(&self) -> ScalarFloat {
+    fn inverse_area(&self) -> Float {
         self.inv_area
     }
 
-    fn area(&self) -> ScalarFloat {
+    fn area(&self) -> Float {
         self.area
     }
 
@@ -230,14 +230,14 @@ impl ShapeInterface for Rectangle {
 
     fn sample_position(&self, sample: Vector2f) -> PositionRecord {
         // Sample a position in [-1,1] x [-1,1] and apply the transformation to world
-        let pos =
-            self.object_to_world * Point3f::new(2.0 * sample.x - 1.0, 0.0, 2.0 * sample.y - 1.0);
+        let pos = self.object_to_world
+            * Point3f::new(2.0 * sample.x - 1.0, Float::from(0.0), 2.0 * sample.y - 1.0);
         PositionRecord::new(pos, self.frame.n)
             .with_measure(Measure::Area)
             .with_pdf(self.inv_area)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
         pos_sample.measure = Measure::Area;
         self.inv_area
@@ -262,7 +262,7 @@ impl ShapeInterface for Rectangle {
         let measure_factor = if abs_cos_theta != 0.0 {
             norm_squared / abs_cos_theta
         } else {
-            0.0
+            Float::from(0.0)
         };
         emit_pos_rec.pdf *= measure_factor;
 
@@ -271,7 +271,7 @@ impl ShapeInterface for Rectangle {
         rec.measure = Measure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> ScalarFloat {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         // This is identical to the trianglemesh pdf_direct for now
         let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
 
@@ -286,7 +286,7 @@ impl ShapeInterface for Rectangle {
             let measure_factor = if abs_cos_theta != 0.0 {
                 (dist * dist) / abs_cos_theta
             } else {
-                0.0
+                Float::from(0.0)
             };
             pdf * measure_factor
         } else if rec.measure == Measure::Area {

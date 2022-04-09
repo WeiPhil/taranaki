@@ -101,7 +101,7 @@ mod gui {
                 ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
                 TnkiConfigId,
             },
-            ScalarFloat,
+            Float,
         },
         scene::SceneEdit,
     };
@@ -143,7 +143,7 @@ mod gui {
                             .on_hover_text(spectrum_type_str)
                             .changed()
                         {
-                            self.rgb = rgb_f32.cast::<ScalarFloat>();
+                            self.rgb = rgb_f32.cast::<Float>();
                             update_parent = true
                         }
                     }

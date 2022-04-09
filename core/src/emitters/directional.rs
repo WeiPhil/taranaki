@@ -2,13 +2,13 @@ use std::fmt::Debug;
 
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         ray::Ray,
         records::{DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     emitters::EmitterInterface,
     gen_struct_config,
@@ -28,7 +28,7 @@ pub struct DirectionalEmitter {
     radiance: ConstantSpectrum,
     direction: Vector3f,
     scene_center: Option<Point3f>,
-    scene_radius: Option<ScalarFloat>,
+    scene_radius: Option<Float>,
     config_id: TnkiConfigId,
 }
 
@@ -54,7 +54,7 @@ impl From<DirectionalEmitterConfig> for DirectionalEmitter {
 
 impl DirectionalEmitter {
     /// Configures an environment emitter for the given scene bbox and center
-    pub fn configure(&mut self, scene_bbox: &Bbox3fs, scene_center: Point3f) {
+    pub fn configure(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         self.scene_center = Some(scene_center);
         self.scene_radius = Some((scene_bbox.max - scene_center).norm());
     }
@@ -74,7 +74,7 @@ impl EmitterInterface for DirectionalEmitter {
         _scene: &Scene,
     ) -> Spectrum {
         rec.dir = Some(self.direction.normalize());
-        rec.dist = Some(ScalarFloat::MAX);
+        rec.dist = Some(Float::from(ScalarFloat::MAX));
 
         rec.pdf = SpectralPdf::from(1.0);
         rec.measure = Measure::Dirac;
@@ -110,7 +110,7 @@ impl EmitterInterface for DirectionalEmitter {
         PositionRecord {
             pos: self.scene_center.unwrap() + dir * self.scene_radius.unwrap(),
             n: -dir,
-            pdf: 1.0,
+            pdf: Float::from(1.0),
             measure: Measure::Dirac,
         }
     }
@@ -120,7 +120,7 @@ impl EmitterInterface for DirectionalEmitter {
         // Not used yet for distant lights
         unreachable!();
 
-        _pos_sample.pdf = 1.0;
+        _pos_sample.pdf = Float::from(1.0);
         _pos_sample.measure = Measure::Dirac;
         SpectralPdf::from(1.0)
     }

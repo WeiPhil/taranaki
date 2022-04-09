@@ -5,7 +5,7 @@ use glium::{
     implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
 };
 
-use taranaki_core::base::{bbox::Bbox2f32, vector::Point2f32, ScalarFloat};
+use taranaki_core::base::{bbox::Bbox2f32, vector::Point2f32, Float, ScalarFloat};
 
 #[derive(Copy, Clone)]
 pub struct VertexGl {
@@ -59,7 +59,7 @@ impl RenderFrame {
         &mut self,
         window: &Window,
         frame: &mut glium::Frame,
-        film_aspect_ratio: Option<ScalarFloat>,
+        film_aspect_ratio: Option<Float>,
     ) {
         let clear_color = egui::Rgba::from_gray(0.1);
         frame.clear_color(
@@ -78,7 +78,7 @@ impl RenderFrame {
 
         // Draw the render texture and the progress quads
         if let Some(film_aspect_ratio) = film_aspect_ratio {
-            let film_aspect_ratio = film_aspect_ratio as f32;
+            let film_aspect_ratio = ScalarFloat::from(film_aspect_ratio) as f32;
             let total_padding_x =
                 (self.render_texture_padding.min.x + self.render_texture_padding.max.x) as f32;
             let (scale_x, scale_y) = (

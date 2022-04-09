@@ -9,7 +9,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -23,9 +23,9 @@ use crate::base::FloatTrait;
 #[derive(Debug, Clone)]
 pub struct RoughDielectric {
     /// The relative index of refraction
-    eta: ScalarFloat,
+    eta: Float,
     /// Inverse of the relative index of refraction
-    inv_eta: ScalarFloat,
+    inv_eta: Float,
     /// Microfacet distribution model used
     micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
@@ -36,9 +36,9 @@ gen_struct_config!(RoughDielectricConfig for RoughDielectric, {
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
     // Extorior medium index of refraction, default = air
-    ext_ior : ScalarFloat = 1.000277 ,
+    ext_ior : Float = Float::from(1.000277),
     // Interior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : ScalarFloat = 1.5046 ,
+    int_ior : Float = Float::from(1.5046) ,
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
 });
 
@@ -91,7 +91,7 @@ impl BsdfInterface for RoughDielectric {
             // Reflected incident direction about m
             let wo = reflect_around(&bsdf_rec.wi, &m);
 
-            bsdf_rec.eta = 1.0;
+            bsdf_rec.eta = Float::from(1.0);
             bsdf_rec.wo = Some(wo);
             bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
@@ -101,7 +101,7 @@ impl BsdfInterface for RoughDielectric {
 
             let jacobian = 1.0 / (4.0 * wo.dot(&m));
 
-            (wo, 1.0, jacobian * fresnel)
+            (wo, Float::from(1.0), jacobian * fresnel)
         } else {
             // Refracted direction with respect to the halfvector m
             let wo = refract_around(&bsdf_rec.wi, &m, cos_theta_t, self.eta, self.inv_eta);

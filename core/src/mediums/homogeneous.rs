@@ -7,6 +7,7 @@ use crate::{
         records::{ItsRecord, MediumRecord},
         spectrum::{Spectrum, SpectrumType, INV_SPECTRUM_SAMPLES, SPECTRUM_SAMPLES},
         vector::{Color3f, Point3f},
+        Float,
     },
     gen_struct_config,
     mediums::MediumRef,
@@ -18,6 +19,9 @@ use crate::{
     },
 };
 use std::fmt::Debug;
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 /**
  *  The particles of a homogeneous can be defined by their total density rho (m^-3) and their
@@ -102,7 +106,7 @@ impl MediumInterface for Homogeneous {
             // Computing the transmittance of the sampled distance
             let transmittance = (-sampled_distance * mu_t).exp();
             // Compute the probabality of the sampled distance p(t)
-            let mut dist_volume_pdf = 0.0;
+            let mut dist_volume_pdf = Float::from(0.0);
 
             for channel in 0..SPECTRUM_SAMPLES {
                 dist_volume_pdf += mu_t[channel] * transmittance[channel];

@@ -1,6 +1,12 @@
 use super::RecFilterInterface;
-use crate::{base::ScalarFloat, gen_struct_config};
+use crate::{
+    base::{Float, ScalarFloat},
+    gen_struct_config,
+};
 use std::fmt::Debug;
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 /**
  *  This implements a gaussian filter. This is a very commonly used filter as it is quite robust to aliasing.
@@ -9,14 +15,14 @@ use std::fmt::Debug;
 #[derive(Clone)]
 pub struct Gaussian {
     /// Radius (in pixels) of the gaussian filter
-    radius: ScalarFloat,
+    radius: Float,
     /// Standard deviation of the gaussian
-    std_dev: ScalarFloat,
+    std_dev: Float,
 }
 
 gen_struct_config!(GaussianConfig for Gaussian, {
-    radius: ScalarFloat = 2.0,
-    std_dev: ScalarFloat = 0.5
+    radius: Float = Float::from(2.0),
+    std_dev: Float = Float::from(0.5)
 });
 
 impl From<GaussianConfig> for Gaussian {
@@ -31,20 +37,20 @@ impl From<GaussianConfig> for Gaussian {
 
 impl Gaussian {
     /// Returns the standard deviation of the filter
-    pub fn std_dev(&self) -> ScalarFloat {
+    pub fn std_dev(&self) -> Float {
         self.std_dev
     }
 }
 
 impl RecFilterInterface for Gaussian {
     /// Evaluate a 1d gaussian filter centered at 0
-    fn eval(&self, d: ScalarFloat) -> ScalarFloat {
+    fn eval(&self, d: Float) -> Float {
         let alpha = -1.0 / (2.0 * self.std_dev * self.std_dev);
         (alpha * d * d).exp() - (alpha * self.radius * self.radius).exp().max(0.0)
     }
 
     /// Returns the radius of the filter
-    fn radius(&self) -> ScalarFloat {
+    fn radius(&self) -> Float {
         self.radius
     }
 }

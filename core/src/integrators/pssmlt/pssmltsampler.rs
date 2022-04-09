@@ -2,25 +2,28 @@ use statrs::function::erf::erf_inv;
 
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{random::Pcg32, vector::*, Int, ScalarFloat, SQRT_2},
+    base::{random::Pcg32, vector::*, Float, Int, ScalarFloat, SQRT_2},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[derive(Clone, Debug)]
 struct PrimarySample {
-    pub value: ScalarFloat,
+    pub value: Float,
     last_modif_iter: Int,
-    value_backup: ScalarFloat,
+    value_backup: Float,
     last_modif_iter_backup: Int,
 }
 
 impl Default for PrimarySample {
     fn default() -> Self {
         PrimarySample {
-            value: 0.0,
+            value: Float::from(0.0),
             last_modif_iter: 0,
-            value_backup: 0.0,
+            value_backup: Float::from(0.0),
             last_modif_iter_backup: 0,
         }
     }
@@ -100,7 +103,7 @@ impl PssmltSampler {
         self.current_iter -= 1;
     }
 
-    fn primary_sample_at(&mut self, idx: usize) -> ScalarFloat {
+    fn primary_sample_at(&mut self, idx: usize) -> Float {
         // Enlarge the primary_samples vector if necessary and get the primary sample at the queried index
         // Reset the primary sample if a large step took place in the meantime
         // And apply any mutations since the last large step took place
@@ -111,14 +114,14 @@ impl PssmltSampler {
         let primary_sample = &mut self.primary_sample_space[idx];
 
         if primary_sample.last_modif_iter < self.last_large_step_iter {
-            primary_sample.value = self.rng.gen::<ScalarFloat>();
+            primary_sample.value = self.rng.gen::<Float>();
             primary_sample.last_modif_iter = self.last_large_step_iter;
         }
         // Backup sample in case the mutation is rejected and apply a large step
         // or the necesary amount of small step mutations
         primary_sample.backup();
         if self.large_step {
-            primary_sample.value = self.rng.gen::<ScalarFloat>();
+            primary_sample.value = self.rng.gen::<Float>();
         } else {
             let small_steps = self.current_iter - primary_sample.last_modif_iter;
             // Generates a normal sample with variance n*sigma^2 (i.e sigma_eff = sqrt(n) * sigma)
@@ -142,7 +145,7 @@ impl PssmltSampler {
 }
 
 impl SamplerInterface for PssmltSampler {
-    fn next(&mut self) -> ScalarFloat {
+    fn next(&mut self) -> Float {
         let next_sample = self.primary_sample_at(self.sample_idx);
         self.sample_idx += 1;
         next_sample
@@ -181,8 +184,9 @@ impl SamplerInterface for PssmltSampler {
     }
 
     fn in_range(&mut self, range: Range<usize>) -> usize {
-        let sample =
-            range.start + (self.next() * (range.end - range.start) as ScalarFloat).floor() as usize;
+        let sample = range.start
+            + ScalarFloat::from((self.next() * (range.end - range.start) as ScalarFloat).floor())
+                as usize;
 
         assert!(sample < range.end);
         assert!(sample >= range.start);

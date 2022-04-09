@@ -4,10 +4,10 @@ use super::*;
 use crate::{
     accel::ShapeAccelInterface,
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         ray::{Ray, ShadowRay},
         records::ItsRecord,
-        Int, ScalarFloat,
+        Float, Int, ScalarFloat,
     },
     gen_struct_config,
     shapes::{PrimIdx as InternalPrimIdx, Shape, ShapeConfig, ShapeInterface},
@@ -41,7 +41,7 @@ pub struct KdTree {
     /// Shape offsets used to calculate the shapeidx and the shape's non-unique primitive index (e.g triangle_idx)
     shape_offsets: Vec<usize>,
     /// The bounding box of the entire kdtree
-    bbox: Bbox3fs,
+    bbox: Bbox3f,
     /// Whether the acceleration data-structure is built and valid
     valid: bool,
     /// Configuration id associated with this entity
@@ -279,8 +279,8 @@ impl KdNode {
 struct QueuedNode<'kdtree> {
     node: &'kdtree KdNode,
     node_idx: usize,
-    min_t: ScalarFloat,
-    max_t: ScalarFloat,
+    min_t: Float,
+    max_t: Float,
 }
 
 impl From<KdTreeConfig> for KdTree {
@@ -294,7 +294,7 @@ impl From<KdTreeConfig> for KdTree {
             primitive_indices: Vec::new(),
             shapes: Vec::new(),
             shape_offsets: vec![0],
-            bbox: Bbox3fs::empty(),
+            bbox: Bbox3f::empty(),
             valid: false,
             config_id,
         }
@@ -303,7 +303,7 @@ impl From<KdTreeConfig> for KdTree {
 
 impl KdTree {
     /// Returns the bbox of the queried primitive id
-    fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3fs {
+    fn bbox_prim_id(&self, prim_id: KdTreePrimId, shape_map: &ShapeMap) -> Bbox3f {
         let (shape_idx, prim_idx) = self.get_shape_idx(prim_id);
         let shape = &shape_map[self.shapes[shape_idx]];
         match shape {
@@ -323,8 +323,8 @@ impl KdTree {
     fn build_recursive(
         &mut self,
         node_num: usize,
-        node_bbox: &Bbox3fs,
-        prim_bboxes: &[Bbox3fs],
+        node_bbox: &Bbox3f,
+        prim_bboxes: &[Bbox3f],
         prim_nums: &mut [usize],
         num_primitives: usize,
         depth: Int,
@@ -355,7 +355,7 @@ impl KdTree {
         // Choose split axis position for interior node
         let mut best_axis = None;
         let mut best_offset = None;
-        let mut best_cost = ScalarFloat::MAX;
+        let mut best_cost = Float::from(ScalarFloat::MAX);
         let old_cost = ITS_COST * num_primitives as ScalarFloat;
         let total_area = node_bbox.surface_area();
         let inv_total_area = 1.0 / total_area;
@@ -372,12 +372,12 @@ impl KdTree {
                 let bbox = &prim_bboxes[prim_num];
                 edges[axis][2 * i] = BboxEdge {
                     prim_num,
-                    t: bbox.min[axis],
+                    t: ScalarFloat::from(bbox.min[axis]),
                     edge_type: EdgeType::Start,
                 };
                 edges[axis][2 * i + 1] = BboxEdge {
                     prim_num,
-                    t: bbox.max[axis],
+                    t: ScalarFloat::from(bbox.max[axis]),
                     edge_type: EdgeType::End,
                 };
             }
@@ -488,8 +488,8 @@ impl KdTree {
         let split_pos = edges[best_axis][best_offset].t;
         let mut bbox0 = node_bbox.clone();
         let mut bbox1 = node_bbox.clone();
-        bbox0.max[best_axis] = split_pos;
-        bbox1.min[best_axis] = split_pos;
+        bbox0.max[best_axis] = Float::from(split_pos);
+        bbox1.min[best_axis] = Float::from(split_pos);
 
         // Build recursively the primitives splitted below
         self.build_recursive(
@@ -577,7 +577,7 @@ impl ShapeAccelInterface for KdTree {
         self.valid = false;
     }
 
-    fn bbox(&self) -> &Bbox3fs {
+    fn bbox(&self) -> &Bbox3f {
         &self.bbox
     }
 
@@ -586,7 +586,7 @@ impl ShapeAccelInterface for KdTree {
         self.nodes = vec![Default::default(); 512];
         self.next_free_node = 0;
         self.primitive_indices.clear();
-        self.bbox = Bbox3fs::empty();
+        self.bbox = Bbox3f::empty();
         self.shape_offsets.clear();
 
         self.shape_offsets.push(0);
@@ -691,8 +691,7 @@ impl ShapeAccelInterface for KdTree {
                     // Compute the parametric distance t of the split plane
                     let node_split_pos = node.split_pos();
                     let axis = node.split_axis() as usize;
-                    let split_plane_t: ScalarFloat =
-                        (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
+                    let split_plane_t = (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
 
                     // Check which node to intersect first
                     let close_child;
@@ -790,8 +789,7 @@ impl ShapeAccelInterface for KdTree {
                     // Compute the parametric distance t of the split plane
                     let node_split_pos = node.split_pos();
                     let axis = node.split_axis() as usize;
-                    let split_plane_t: ScalarFloat =
-                        (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
+                    let split_plane_t = (node_split_pos - ray.origin[axis]) * ray.inv_dir[axis];
 
                     // Check which node to intersect first
                     let close_child;

@@ -5,6 +5,7 @@ use crate::{
         configparsing::{Configurable, TnkiConfigId},
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
+        Float,
     },
     gen_struct_config,
     samplers::Sampler,
@@ -39,7 +40,7 @@ impl BsdfInterface for Null {
         bsdf_rec.wo = Some(-bsdf_rec.its.wi);
         bsdf_rec.sampled_lobe = BsdfLobe::NULL;
         bsdf_rec.measure = Measure::Dirac;
-        bsdf_rec.eta = 1.0;
+        bsdf_rec.eta = Float::from(1.0);
         (Spectrum::from(1.0), SpectralPdf::from(1.0))
     }
 

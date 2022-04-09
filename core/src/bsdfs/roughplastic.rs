@@ -12,7 +12,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        warp, ScalarFloat, INV_PI,
+        warp, Float, ScalarFloat, INV_PI,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -27,15 +27,15 @@ use crate::base::FloatTrait;
 #[derive(Clone)]
 pub struct RoughPlastic {
     /// The relative index of refraction
-    eta: ScalarFloat,
+    eta: Float,
     /// Inverse of the relative index of refraction
-    inv_eta: ScalarFloat,
+    inv_eta: Float,
     /// Microfacet distribution
     micro_dist: MicrofacetDist,
     /// Albedo of the diffuse component
     albedo: Texture,
     /// Specular normalization factor for energy conservation
-    ks: ScalarFloat,
+    ks: Float,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -44,9 +44,9 @@ gen_struct_config!(RoughPlasticConfig for RoughPlastic, {
     #[serde(deserialize_with = "array2f_or_float")]
     alpha: Vector2f = Vector2f::new(0.1,0.1),
     /// Interior medium index of refraction, default = air
-    ext_ior : ScalarFloat = 1.000277 ,
+    ext_ior : Float = Float::from(1.000277),
     /// Extorior medium index of refraction, default = BK7 borosilicate optical glass
-    int_ior : ScalarFloat = 1.5046 ,
+    int_ior : Float = Float::from(1.5046),
     /// Microfacet distribution model used
     distribution : MicrofacetDistType = MicrofacetDistType::Ggx,
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
@@ -93,7 +93,7 @@ impl BsdfInterface for RoughPlastic {
         }
 
         // Relative index of refraction
-        bsdf_rec.eta = 1.0;
+        bsdf_rec.eta = Float::from(1.0);
 
         let mut sample = sampler.next_2d();
 

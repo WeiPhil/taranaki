@@ -6,7 +6,7 @@ mod directlight {
     use hypothesis::TTest;
     use std::path::PathBuf;
     use taranaki_core::{
-        base::{filemanager::FileManager, vector::Point2f},
+        base::{filemanager::FileManager, vector::Point2f, ScalarFloat},
         integrators::{Integrator, SamplingIntegratorInterface},
         samplers::SamplerInterface,
         sceneparser,
@@ -45,9 +45,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(radiance_estimate[0] as f64);
-                ttest.add_value(radiance_estimate[1] as f64);
-                ttest.add_value(radiance_estimate[2] as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -88,9 +88,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(radiance_estimate[0] as f64);
-                ttest.add_value(radiance_estimate[1] as f64);
-                ttest.add_value(radiance_estimate[2] as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -131,9 +131,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(radiance_estimate[0] as f64);
-                ttest.add_value(radiance_estimate[1] as f64);
-                ttest.add_value(radiance_estimate[2] as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -174,9 +174,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(radiance_estimate[0] as f64);
-                ttest.add_value(radiance_estimate[1] as f64);
-                ttest.add_value(radiance_estimate[2] as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -217,9 +217,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let radiance_estimate = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(radiance_estimate[0] as f64);
-                ttest.add_value(radiance_estimate[1] as f64);
-                ttest.add_value(radiance_estimate[2] as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
             }
             let result = ttest.one_sample_ttest(ref_value);
 

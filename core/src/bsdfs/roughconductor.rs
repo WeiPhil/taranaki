@@ -13,6 +13,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
+        Float,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -22,6 +23,9 @@ use crate::{
         TextureInterface,
     },
 };
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
@@ -85,7 +89,7 @@ impl BsdfInterface for RoughConductor {
             return (Spectrum::zero(), SpectralPdf::zero());
         }
 
-        bsdf_rec.eta = 1.0;
+        bsdf_rec.eta = Float::from(1.0);
 
         // Sample the distribution of visible microfacet normal
         let m = self.micro_dist.sample(&bsdf_rec.wi, sampler.next_2d());

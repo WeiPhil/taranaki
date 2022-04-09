@@ -1,5 +1,8 @@
 use super::RecFilterInterface;
-use crate::{base::ScalarFloat, gen_struct_config};
+use crate::{
+    base::{Float, ScalarFloat},
+    gen_struct_config,
+};
 use std::fmt::Debug;
 
 /**
@@ -11,11 +14,11 @@ use std::fmt::Debug;
  */
 #[derive(Clone)]
 pub struct Mean {
-    radius: ScalarFloat,
+    radius: Float,
 }
 
 gen_struct_config!(MeanConfig for Mean, {
-    radius: ScalarFloat = 0.5
+    radius: Float = Float::from(0.5)
 });
 
 impl From<MeanConfig> for Mean {
@@ -30,13 +33,13 @@ impl From<MeanConfig> for Mean {
 impl RecFilterInterface for Mean {
     /// Evaluate the mean filter (box filter). Every sample is equally weighted.
     #[inline(always)]
-    fn eval(&self, _d: ScalarFloat) -> ScalarFloat {
-        1.0
+    fn eval(&self, _d: Float) -> Float {
+        Float::from(1.0)
     }
 
     /// Returns the radius of the filter
     #[inline(always)]
-    fn radius(&self) -> ScalarFloat {
+    fn radius(&self) -> Float {
         self.radius
     }
 }

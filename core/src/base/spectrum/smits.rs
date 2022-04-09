@@ -230,7 +230,7 @@ const SMITS_ILLUM_SPECTRA_BLUE : [f64;SMITS_SAMPLES] = [
     1.4878477178237029e-01,  1.6624255403475907e-01,  1.6997613960634927e-01,
     1.5769743995852967e-01,  1.9069090525482305e-01];
 
-pub fn smits_lerp(smits_data: &[f64], mut wavelength: ScalarFloat) -> ScalarFloat {
+pub fn smits_lerp(smits_data: &[f64], mut wavelength: Float) -> Float {
     wavelength -= SMITS_MIN_WAVELENGTH;
     wavelength *=
         (SMITS_SAMPLES - 1) as ScalarFloat / (SMITS_MAX_WAVELENGTH - SMITS_MIN_WAVELENGTH);
@@ -245,7 +245,7 @@ pub fn smits_lerp(smits_data: &[f64], mut wavelength: ScalarFloat) -> ScalarFloa
 /// Implementation of the Smits uplifting as described in "An RGB to Spectrum Conversion for Reflectances, 2000"
 pub fn smits_uplift<const N: usize, F: Clone + Into<Float>>(
     rgb: &[F],
-    wavelengths: &Wavelengths<ScalarFloat, N>,
+    wavelengths: &Wavelengths<Float, N>,
     spectrum_type: SpectrumType,
 ) -> Spectrum {
     let mut uplifted = Spectrum::zero();

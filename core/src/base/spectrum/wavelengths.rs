@@ -84,11 +84,11 @@ impl<T, const N: usize> Wavelengths<T, N> {
     /// Samples a wavelength packet with it's associated pdf and weight (1/pdf)
     /// The pdf is chosen to improve rgb data rendering
     /// for more info see "An Improved Technique for Full Spectral Rendering,"
-    pub fn sample_spectrum(sample: ScalarFloat) -> (SampledWavelengths, Spectrum, Spectrum) {
+    pub fn sample_spectrum(sample: Float) -> (SampledWavelengths, Spectrum, Spectrum) {
         let mut samples = Spectrum::from(sample);
         for i in 1..SPECTRUM_SAMPLES {
             // Rotated samples
-            samples[i] = Float::from((sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % 1.0);
+            samples[i] = (sample + (i as ScalarFloat * INV_SPECTRUM_SAMPLES)) % Float::from(1.0);
         }
 
         if SAMPLE_RGB_WAVELENGTHS {

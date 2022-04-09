@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::base::{
-    bbox::Bbox3fs,
+    bbox::Bbox3f,
     vector::{Point3f, Vector2i, Vector3i},
     Int,
 };
@@ -89,7 +89,7 @@ impl ObjDebugger {
     }
 
     // Wireframe bbox for now, add option for faces
-    pub fn add_bbox(&mut self, bbox: &Bbox3fs) {
+    pub fn add_bbox(&mut self, bbox: &Bbox3f) {
         let min = bbox.min;
         let max = bbox.max;
 
@@ -184,7 +184,7 @@ impl ObjDebugger {
 fn write_simple_obj_non_static() {
     let mut obj_debugger = ObjDebugger::new();
 
-    obj_debugger.add_bbox(&Bbox3fs::new(
+    obj_debugger.add_bbox(&Bbox3f::new(
         Point3f::new(-1.0, -1.0, -1.0),
         Point3f::new(1.0, 1.0, 1.0),
     ));
@@ -197,7 +197,7 @@ fn write_simple_obj_non_static() {
 fn write_simple_obj_static() {
     {
         let mut obj_debugger = OBJ_DEBUGGER.write();
-        obj_debugger.add_bbox(&Bbox3fs::new(
+        obj_debugger.add_bbox(&Bbox3f::new(
             Point3f::new(-1.0, -1.0, -1.0),
             Point3f::new(1.0, 1.0, 1.0),
         ));
@@ -205,7 +205,7 @@ fn write_simple_obj_static() {
 
     let mut obj_debugger = OBJ_DEBUGGER.write();
 
-    obj_debugger.add_bbox(&Bbox3fs::new(
+    obj_debugger.add_bbox(&Bbox3f::new(
         Point3f::new(-0.5, -0.5, -0.5),
         Point3f::new(1.0, 1.0, 1.0),
     ));

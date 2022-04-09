@@ -8,6 +8,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, SpectrumType, Zero},
         vector::*,
+        Float,
     },
     gen_struct_config,
     samplers::Sampler,
@@ -62,7 +63,7 @@ impl BsdfInterface for Conductor {
         } else {
             bsdf_rec.wo = Some(reflect(&bsdf_rec.wi));
             bsdf_rec.sampled_lobe = BsdfLobe::DIRAC_REFLECTION;
-            bsdf_rec.eta = 1.0;
+            bsdf_rec.eta = Float::from(1.0);
             bsdf_rec.measure = Measure::Dirac;
             (
                 fresnel_complex_exact(

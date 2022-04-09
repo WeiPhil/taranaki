@@ -5,7 +5,7 @@ use crate::{
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
-        warp, ScalarFloat,
+        warp, Float, ScalarFloat,
     },
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -16,14 +16,17 @@ use std::fmt::Debug;
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::SampledWavelengths;
 
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
+
 #[derive(Clone)]
 pub struct Thinlens {
     /// The film on which the image will be displayed
     film: Film,
     /// The lens radius, i.e. half of its aperture
-    lens_radius: ScalarFloat,
+    lens_radius: Float,
     /// The distance (z) at which the focus plane is located
-    focus_dist: ScalarFloat,
+    focus_dist: Float,
     /// Transformation to be applied to any ray sent by the camera
     camera_to_world: Transform3,
     /// Transformation from normalized image plane coordinates to camera space.
@@ -31,17 +34,17 @@ pub struct Thinlens {
     /// Transformation from camera space to normalized image plane coordinates.
     camera_to_sample: Transform3,
     /// Shutter open time for motion blur
-    shutter_start: ScalarFloat,
+    shutter_start: Float,
     /// Shutter close time for motion blur
-    shutter_end: ScalarFloat,
+    shutter_end: Float,
 }
 
 gen_struct_config!(ThinlensConfig for Thinlens, {
-    fov : ScalarFloat = 30.0,
-    aperture: ScalarFloat = 0.01,
-    focus_dist: ScalarFloat = 1.0,
-    shutter_start: ScalarFloat = 0.0,
-    shutter_end: ScalarFloat = 1.0,
+    fov : Float = Float::from(30.0),
+    aperture: Float = Float::from(0.01),
+    focus_dist: Float = Float::from(1.0),
+    shutter_start: Float = Float::from(0.0),
+    shutter_end: Float = Float::from(1.0),
     film: FilmConfig = FilmConfig::default(),
     to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
@@ -51,8 +54,8 @@ impl From<ThinlensConfig> for Thinlens {
         // TODO: check that aperture is positive non zero when creating a thinlens
         let film: Film = config.film.into();
 
-        let z_near = 0.0001;
-        let z_far = 10000.0;
+        let z_near = Float::from(0.0001);
+        let z_far = Float::from(10000.0);
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective =
@@ -85,7 +88,8 @@ impl SensorInterface for Thinlens {
     fn sample_ray(&self, pixel_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum) {
         let sample_pos = pixel_pos.coords.component_mul(&self.film.inv_resolution);
         // Point on the near plane (at z=0)
-        let near_p: Point3f = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
+        let near_p: Point3f =
+            self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, Float::from(0.0));
 
         /*
          *  Two ingredients allow us to easilly model a thin-lens camera:
@@ -98,7 +102,7 @@ impl SensorInterface for Thinlens {
          */
         let point_lens: Vector2f =
             self.lens_radius * warp::square_to_uniform_disk(sampler.next_2d());
-        let point_lens = Point3f::new(point_lens.x, point_lens.y, 0.0);
+        let point_lens = Point3f::new(point_lens.x, point_lens.y, Float::from(0.0));
 
         // Get the intersection point on the focus plane using fact 1.
         // (i.e. ray_at( t = self.focus_dist / near_p.z) = o + dir * t = Point(0,0,0) + near_p * t)
@@ -174,14 +178,16 @@ mod gui {
             ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             Configurable, TnkiConfigId,
         },
+        base::Float,
         scene::SceneEdit,
     };
+    use egui::emath::Numeric;
     use std::collections::HashMap;
 
     impl UpdateWith<ThinlensConfig> for Thinlens {
         fn update_with(&mut self, config: ThinlensConfig) {
-            let z_near = 0.0001;
-            let z_far = 10000.0;
+            let z_near = Float::from(0.0001);
+            let z_far = Float::from(10000.0);
 
             // A perspective projection transform to transform the perspective frustum into a cube
             let perspective = Transform3::perspective(
@@ -248,7 +254,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.focus_dist)
-                                .clamp_range(0.0001..=ScalarFloat::MAX)
+                                .clamp_range(Float::from(0.0001)..=Float::MAX)
                                 .speed(0.005),
                         ),
                         &mut update_sensor_except_film,
@@ -260,7 +266,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.shutter_start)
-                                .clamp_range(0.0001..=ScalarFloat::MAX)
+                                .clamp_range(Float::from(0.0001)..=Float::MAX)
                                 .speed(0.005)
                                 .prefix("start:"),
                         ),
@@ -269,7 +275,7 @@ mod gui {
                     update_on_drag_or_lost_focus(
                         ui.add(
                             egui::DragValue::new(&mut self.shutter_end)
-                                .clamp_range(self.shutter_start..=ScalarFloat::MAX)
+                                .clamp_range(self.shutter_start..=Float::MAX)
                                 .speed(0.005)
                                 .prefix("end:"),
                         ),

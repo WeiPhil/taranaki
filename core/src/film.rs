@@ -3,7 +3,7 @@ use crate::{
         bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
         bitmap::{BitmapStorage, DataFormat},
         vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u},
-        Int, ScalarFloat, UInt,
+        Float, Int, ScalarFloat, UInt,
     },
     filters::{gaussian::GaussianConfig, RecFilter, RecFilterConfig, RecFilterInterface},
     gen_struct_config,
@@ -34,11 +34,11 @@ pub struct Pixel {
     pub radiance_estimate: Color3f,
     /// Sumed filter weights (sums to number of contributions for a box filter)
     /// In preview mode we use negative weights to indicate temporary values that need to be overwritten
-    pub filter_weights: ScalarFloat,
+    pub filter_weights: Float,
 }
 
 pub struct Film {
-    pub aspect_ratio: ScalarFloat,
+    pub aspect_ratio: Float,
     pub resolution: Vector2u,
     pub cropped_res: Vector2u,
     pub inv_resolution: Vector2f,
@@ -51,7 +51,7 @@ pub struct Film {
     pixels: Vec<RwLock<Pixel>>,
     pub filter: RecFilter,
     /// A precomputed table of filter values for fast lookup
-    filter_table: Vec<ScalarFloat>,
+    filter_table: Vec<Float>,
     /// How the stored film should be written to disk
     pub output_format: DataFormat,
     /// Pixel filter extent of the underlying filter
@@ -131,7 +131,7 @@ impl From<FilmConfig> for Film {
         let filter: RecFilter = config.filter.into();
 
         // Precompute the extent of the filter needed to lookup the filter table from the film blocks
-        let filter_extent = (2.0 * filter.radius()).ceil() as usize + 1;
+        let filter_extent = ScalarFloat::from((2.0 * filter.radius()).ceil()) as usize + 1;
 
         let sampling_bounds = Film::compute_sampling_bounds(&bounds, filter.radius());
 
@@ -142,11 +142,11 @@ impl From<FilmConfig> for Film {
             .collect();
 
         // Precompute the filter weights table asumming separable and radially symetric filters
-        let filter_table: Vec<ScalarFloat> = (0..=FILTER_RES)
+        let filter_table: Vec<Float> = (0..=FILTER_RES)
             .map(|i| {
                 let pos = ((i as ScalarFloat) * filter.radius()) / FILTER_RES as ScalarFloat;
                 if i == FILTER_RES {
-                    0.0
+                    Float::from(0.0)
                 } else {
                     filter.eval(pos)
                 }
@@ -154,7 +154,7 @@ impl From<FilmConfig> for Film {
             .collect();
 
         Film {
-            aspect_ratio,
+            aspect_ratio: Float::from(aspect_ratio),
             resolution,
             inv_resolution: Vector2f::new(
                 1.0 / resolution.x as ScalarFloat,
@@ -214,15 +214,21 @@ impl Film {
      *  and a negative shift for the maximum (x,y)). We then account for the filter radius (continuous)
      *  and finally convert back to discrete boundaries by rounding outward.
      */
-    fn compute_sampling_bounds(film_bounds: &Bbox2i, filter_radius: ScalarFloat) -> Bbox2i {
+    fn compute_sampling_bounds(film_bounds: &Bbox2i, filter_radius: Float) -> Bbox2i {
         let half_pixel = Vector2f::repeat(0.5);
         let filter_radius = Vector2f::repeat(filter_radius);
-        let min_bound = film_bounds.min.cast::<ScalarFloat>() + half_pixel - filter_radius;
-        let max_bound = film_bounds.max.cast::<ScalarFloat>() - half_pixel + filter_radius;
+        let min_bound = film_bounds.min.cast::<Float>() + half_pixel - filter_radius;
+        let max_bound = film_bounds.max.cast::<Float>() - half_pixel + filter_radius;
 
         Bbox2i::new(
-            Point2i::new(min_bound.x.floor() as Int, min_bound.y.floor() as Int),
-            Point2i::new(max_bound.x.ceil() as Int, max_bound.y.ceil() as Int),
+            Point2i::new(
+                ScalarFloat::from(min_bound.x.floor()) as Int,
+                ScalarFloat::from(min_bound.y.floor()) as Int,
+            ),
+            Point2i::new(
+                ScalarFloat::from(max_bound.x.ceil()) as Int,
+                ScalarFloat::from(max_bound.y.ceil()) as Int,
+            ),
         )
     }
 
@@ -265,16 +271,12 @@ impl Film {
     /// that corresponds to the seeded path's mean luminance over the average computed
     /// luminance in the film block.
     /// This is used by techniques that rely on the metropolis-hasting sampling algorithm only.
-    pub fn merge_mlt_film_block(
-        &self,
-        mut film_block: FilmBlock,
-        mean_seed_path_luminance: ScalarFloat,
-    ) {
+    pub fn merge_mlt_film_block(&self, mut film_block: FilmBlock, mean_seed_path_luminance: Float) {
         let mut avg_luminance = film_block
             .data
             .iter()
             .map(|pixel| pixel.radiance_estimate.y)
-            .sum::<ScalarFloat>();
+            .sum::<Float>();
         avg_luminance /= film_block.data.len() as ScalarFloat;
         let luminance_weight = avg_luminance / mean_seed_path_luminance;
 
@@ -297,10 +299,10 @@ impl Film {
             .flat_map(|pixel| {
                 let pixel = pixel.read();
                 vec![
-                    pixel.radiance_estimate.x as f32,
-                    pixel.radiance_estimate.y as f32,
-                    pixel.radiance_estimate.z as f32,
-                    pixel.filter_weights as f32,
+                    ScalarFloat::from(pixel.radiance_estimate.x) as f32,
+                    ScalarFloat::from(pixel.radiance_estimate.y) as f32,
+                    ScalarFloat::from(pixel.radiance_estimate.z) as f32,
+                    ScalarFloat::from(pixel.filter_weights) as f32,
                 ]
             })
             .collect::<Vec<f32>>()
@@ -317,10 +319,10 @@ impl Film {
                     .flat_map(|pixel| {
                         if let Some(pixel) = pixel.try_read() {
                             vec![
-                                pixel.radiance_estimate.x as f32,
-                                pixel.radiance_estimate.y as f32,
-                                pixel.radiance_estimate.z as f32,
-                                pixel.filter_weights as f32,
+                                ScalarFloat::from(pixel.radiance_estimate.x) as f32,
+                                ScalarFloat::from(pixel.radiance_estimate.y) as f32,
+                                ScalarFloat::from(pixel.radiance_estimate.z) as f32,
+                                ScalarFloat::from(pixel.filter_weights) as f32,
                             ]
                         } else {
                             vec![0.0; 4]
@@ -350,7 +352,7 @@ impl Film {
 
     /// Returns the image in the film after dividing by the filter weights
     pub fn create_bitmap_from_film(&self) -> BitmapStorage {
-        let flattened_data: Vec<ScalarFloat> = self
+        let flattened_data: Vec<Float> = self
             .pixels
             .iter()
             .flat_map(|p| {
@@ -358,12 +360,12 @@ impl Film {
                 if pixel_read.filter_weights != 0.0 {
                     let inv_filter_weight = 1.0 / pixel_read.filter_weights;
                     vec![
-                        (pixel_read.radiance_estimate.x * inv_filter_weight) as ScalarFloat,
-                        (pixel_read.radiance_estimate.y * inv_filter_weight) as ScalarFloat,
-                        (pixel_read.radiance_estimate.z * inv_filter_weight) as ScalarFloat,
+                        pixel_read.radiance_estimate.x * inv_filter_weight,
+                        pixel_read.radiance_estimate.y * inv_filter_weight,
+                        pixel_read.radiance_estimate.z * inv_filter_weight,
                     ]
                 } else {
-                    vec![0.0, 0.0, 0.0]
+                    vec![Float::from(0.0); 3]
                 }
             })
             .collect();
@@ -408,10 +410,10 @@ pub struct FilmBlock<'film> {
     /// The entire pixel area handled by this block (with filtering)
     pixel_area: Bbox2i,
     /// Pre-allocated vector of weights used for pixel filtering
-    filter_weights_x: Vec<ScalarFloat>,
+    filter_weights_x: Vec<Float>,
     /// Pre-allocated vector of weights used for pixel filtering
-    filter_weights_y: Vec<ScalarFloat>,
-    filter_lookup_rescale: ScalarFloat,
+    filter_weights_y: Vec<Float>,
+    filter_lookup_rescale: Float,
     preview_mode_config: Option<PreviewModeConfig>,
 }
 
@@ -454,8 +456,8 @@ impl<'film> FilmBlock<'film> {
             bounds_width,
             bounds_height,
             pixel_area,
-            filter_weights_x: vec![0.0; pixel_filter_extent],
-            filter_weights_y: vec![0.0; pixel_filter_extent],
+            filter_weights_x: vec![Float::from(0.0); pixel_filter_extent],
+            filter_weights_y: vec![Float::from(0.0); pixel_filter_extent],
             filter_lookup_rescale: FILTER_RES as ScalarFloat / film.filter.radius(),
             preview_mode_config,
         }
@@ -491,7 +493,7 @@ impl<'film> FilmBlock<'film> {
         &mut self,
         pos: Point2i,
         weighted_radiance_estimate: Color3f,
-        filter_weight: ScalarFloat,
+        filter_weight: Float,
     ) {
         // TODO: do this before and work in each tile's local coordinate system
         let width = self.bounds.max.x - self.bounds.min.x;
@@ -533,7 +535,10 @@ impl<'film> FilmBlock<'film> {
             let step_size =
                 (active_preview_mode.down_sampling_factor << active_preview_mode.steps_left) as i32;
 
-            let discrete_pixel = Point2i::new(pos.x as Int, pos.y as Int);
+            let discrete_pixel = Point2i::new(
+                ScalarFloat::from(pos.x) as Int,
+                ScalarFloat::from(pos.y) as Int,
+            );
 
             // Loop over pixel range of current preview step
             for y in discrete_pixel.y..(discrete_pixel.y + step_size) {
@@ -541,7 +546,11 @@ impl<'film> FilmBlock<'film> {
                     // We use NEGATIVE weights to indicate an invalid pixel buffer that needs to be overwritten
                     let discrete_pos = Point2i::new(x, y);
                     if self.bounds.contains_exclusive(&discrete_pos) {
-                        self.add_contribution(discrete_pos, weighted_radiance_estimate, -1.0);
+                        self.add_contribution(
+                            discrete_pos,
+                            weighted_radiance_estimate,
+                            Float::from(-1.0),
+                        );
                     }
                 }
             }
@@ -554,10 +563,13 @@ impl<'film> FilmBlock<'film> {
             let max_bound = pos - half_pixel + filter_radius;
 
             let block_bounds = Bbox2i::new(
-                Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),
                 Point2i::new(
-                    max_bound.x.floor() as Int + 1,
-                    max_bound.y.floor() as Int + 1,
+                    ScalarFloat::from(min_bound.x.ceil()) as Int,
+                    ScalarFloat::from(min_bound.y.ceil()) as Int,
+                ),
+                Point2i::new(
+                    ScalarFloat::from(max_bound.x.floor()) as Int + 1,
+                    ScalarFloat::from(max_bound.y.floor()) as Int + 1,
                 ),
             );
 
@@ -569,17 +581,17 @@ impl<'film> FilmBlock<'film> {
             // Pre-lookup needed filter weights values for the block
             self.filter_weights_x = (pos_bbox.min.x..pos_bbox.max.x)
                 .map(|x| {
-                    self.film.filter_table[((x as ScalarFloat - discrete_pos.x).abs()
-                        * self.filter_lookup_rescale)
-                        as usize]
+                    self.film.filter_table[ScalarFloat::from(
+                        (x as ScalarFloat - discrete_pos.x).abs() * self.filter_lookup_rescale,
+                    ) as usize]
                 })
                 .collect();
 
             self.filter_weights_y = (pos_bbox.min.y..pos_bbox.max.y)
                 .map(|y| {
-                    self.film.filter_table[((y as ScalarFloat - discrete_pos.y).abs()
-                        * self.filter_lookup_rescale)
-                        as usize]
+                    self.film.filter_table[ScalarFloat::from(
+                        (y as ScalarFloat - discrete_pos.y).abs() * self.filter_lookup_rescale,
+                    ) as usize]
                 })
                 .collect();
 
@@ -798,14 +810,17 @@ impl<'sampler> FilmBlockGenerator<'sampler> {
             Vector2f::new(self.film.filter.radius(), self.film.filter.radius())
         };
 
-        let min_bound = pixel_bounds.min.cast::<ScalarFloat>() - half_pixel - filter_radius;
-        let max_bound = pixel_bounds.max.cast::<ScalarFloat>() - half_pixel + filter_radius;
+        let min_bound = pixel_bounds.min.cast::<Float>() - half_pixel - filter_radius;
+        let max_bound = pixel_bounds.max.cast::<Float>() - half_pixel + filter_radius;
 
         let block_bounds = Bbox2i::new(
-            Point2i::new(min_bound.x.ceil() as Int, min_bound.y.ceil() as Int),
             Point2i::new(
-                max_bound.x.floor() as Int + 1,
-                max_bound.y.floor() as Int + 1,
+                ScalarFloat::from(min_bound.x.ceil()) as Int,
+                ScalarFloat::from(min_bound.y.ceil()) as Int,
+            ),
+            Point2i::new(
+                ScalarFloat::from(max_bound.x.floor()) as Int + 1,
+                ScalarFloat::from(max_bound.y.floor()) as Int + 1,
             ),
         );
 

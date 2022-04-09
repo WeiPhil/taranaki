@@ -9,11 +9,11 @@ pub use self::{aggregate::*, cube::*, instance::*, rectangle::*, sphere::*, tria
 
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::TnkiConfigId,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
-        vector::Vector2f,
+        vector::{Vector2f, Vector2fs},
         Float, ScalarFloat,
     },
     bsdfs::BsdfKey,
@@ -87,7 +87,7 @@ pub trait ShapeInterface {
     }
 
     /// Returns the enclosing bbox of the hittable between time_start and time_end
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         unimplemented!()
     }
 
@@ -200,7 +200,7 @@ macro_rules! impl_shape_interface_for_shape_ref_variants {
                 }
             }
 
-            fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3fs  {
+            fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f  {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.bbox(idx, time_start, time_end),)*
                 }
@@ -238,13 +238,13 @@ macro_rules! impl_shape_interface_for_shape_ref_variants {
                 panic!("Bsdfs can't be associated through a ShapeRef")
             }
 
-            fn inverse_area(&self) -> ScalarFloat {
+            fn inverse_area(&self) -> Float {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.inverse_area(),)*
                 }
             }
 
-            fn area(&self) -> ScalarFloat {
+            fn area(&self) -> Float {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.area(),)*
                 }
@@ -266,7 +266,7 @@ macro_rules! impl_shape_interface_for_shape_ref_variants {
                 }
             }
 
-            fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
+            fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.pdf_position(pos_sample),)*
                 }
@@ -278,7 +278,7 @@ macro_rules! impl_shape_interface_for_shape_ref_variants {
                 }
             }
 
-            fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> ScalarFloat {
+            fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.pdf_direct(direct_light_rec),)*
                 }

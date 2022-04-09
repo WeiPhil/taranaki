@@ -5,7 +5,7 @@ use crate::{
         frame::Frame,
         records::{Measure, PhaseRecord},
         vector::Vector3f,
-        ScalarFloat, INV_4PI, PI,
+        Float, ScalarFloat, INV_4PI, PI,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -42,7 +42,7 @@ impl From<HenyeyGreensteinConfig> for HenyeyGreenstein {
 }
 
 impl PhaseFunctionInterface for HenyeyGreenstein {
-    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> ScalarFloat {
+    fn sample(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> Float {
         let sample = sampler.next_2d();
 
         let cos_theta = if self.g.abs() < 1e-3 {
@@ -66,12 +66,12 @@ impl PhaseFunctionInterface for HenyeyGreenstein {
         )));
 
         // We always perform ideal importance sampling of the phase function
-        1.0
+        Float::from(1.0)
     }
 
-    fn eval(&self, phase_rec: &PhaseRecord) -> ScalarFloat {
+    fn eval(&self, phase_rec: &PhaseRecord) -> Float {
         if phase_rec.measure != Measure::SolidAngle {
-            return 0.0;
+            return Float::from(0.0);
         }
         let wo = phase_rec
             .wo
@@ -80,15 +80,11 @@ impl PhaseFunctionInterface for HenyeyGreenstein {
         INV_4PI * (1.0 - self.g * self.g) / (denom * denom.sqrt())
     }
 
-    fn pdf(&self, phase_rec: &PhaseRecord) -> ScalarFloat {
+    fn pdf(&self, phase_rec: &PhaseRecord) -> Float {
         self.eval(phase_rec)
     }
 
-    fn sample_and_pdf(
-        &self,
-        phase_rec: &mut PhaseRecord,
-        sampler: &mut Sampler,
-    ) -> (ScalarFloat, ScalarFloat) {
+    fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float) {
         // Note that the phase rec is guaranteed to be filled by the call the sample
         (self.sample(phase_rec, sampler), self.eval(phase_rec))
     }

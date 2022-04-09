@@ -90,7 +90,7 @@ impl Ray {
     pub fn new(
         origin: Point3f,
         dir: Vector3f,
-        time: ScalarFloat,
+        time: Float,
         wavelengths: SampledWavelengths,
         wavelength_pdf: SpectralPdf,
     ) -> Ray {
@@ -167,11 +167,11 @@ fn at_test() {
     let ray = Ray::new(
         Point3f::new(0.0, 0.0, -1.0),
         Vector3f::new(0.0, 0.0, -1.0),
-        0.0,
+        Float::from(0.0),
     );
 
     assert!(abs_diff_eq!(
-        ray.at(2.0).coords,
+        ray.at(Float::from(2.0)).coords,
         Vector3f::new(0.0, 0.0, -3.0)
     ));
 }

@@ -4,7 +4,7 @@ pub mod plain;
 
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::ItsRecord,
@@ -62,7 +62,7 @@ pub trait ShapeAccelInterface {
     fn shapes(&self) -> &Vec<ShapeKey>;
 
     /// Returns the bbox of the acceleration data-structure, i.e. the bbox that includes all the shapes contained
-    fn bbox(&self) -> &Bbox3fs;
+    fn bbox(&self) -> &Bbox3f;
 
     /// Builds the acceleration data-structure
     fn build(&mut self, shapes: &ShapeMap);

@@ -2,7 +2,7 @@ pub mod hg;
 pub mod isotropic;
 
 use crate::{
-    base::{configparsing::TnkiConfigId, records::PhaseRecord, ScalarFloat},
+    base::{configparsing::TnkiConfigId, records::PhaseRecord, Float, ScalarFloat},
     gen_enum_config,
     samplers::Sampler,
 };
@@ -30,23 +30,19 @@ impl Default for PhaseFunctionConfig {
 #[enum_dispatch]
 pub trait PhaseFunctionInterface {
     /// Samples a direction from the phase function.
-    fn sample(&self, phase_rec: &mut PhaseRecord, sample: &mut Sampler) -> ScalarFloat;
+    fn sample(&self, phase_rec: &mut PhaseRecord, sample: &mut Sampler) -> Float;
 
     /// Evaluates the phase function for the given incoming direction in the phase record.
-    fn eval(&self, phase_rec: &PhaseRecord) -> ScalarFloat;
+    fn eval(&self, phase_rec: &PhaseRecord) -> Float;
 
     /// Returns the probability density function value of the sampled outgoing direction.
-    fn pdf(&self, phase_rec: &PhaseRecord) -> ScalarFloat;
+    fn pdf(&self, phase_rec: &PhaseRecord) -> Float;
 
     /**     
      *  Samples a direction from the phase function and returns the pdf as a byproduct.
      *  This is usefull when doing multiple importance sampling
      */
-    fn sample_and_pdf(
-        &self,
-        phase_rec: &mut PhaseRecord,
-        sampler: &mut Sampler,
-    ) -> (ScalarFloat, ScalarFloat);
+    fn sample_and_pdf(&self, phase_rec: &mut PhaseRecord, sampler: &mut Sampler) -> (Float, Float);
 
     /// Returns the unique id of the configuration used to create the bsdf
     fn config_id(&self) -> TnkiConfigId;

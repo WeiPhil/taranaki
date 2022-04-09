@@ -18,7 +18,7 @@ mod transform3 {
             configparsing::variants::{array3f_or_float, matrix_4x4},
             ray::{Ray, ShadowRay},
             vector::*,
-            ScalarFloat,
+            Float, ScalarFloat,
         },
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
@@ -26,6 +26,9 @@ mod transform3 {
     use na::{Matrix4, Projective3, Rotation3, Unit};
 
     use super::REGUL_EPSILON;
+
+    #[cfg(feature = "forward_autodiff")]
+    use crate::base::FloatTrait;
 
     // Typedefs for 3D Transforms
     pub type Matrix4f = Matrix4<ScalarFloat>;
@@ -126,28 +129,28 @@ mod transform3 {
             }
         }
 
-        pub fn translation(translation: Vector3fs) -> Transform3 {
+        pub fn translation(translation: Vector3f) -> Transform3 {
             Transform3 {
                 matrix: Matrix4f::from_rows(&[
-                    [1.0, 0.0, 0.0, translation.x].into(),
-                    [0.0, 1.0, 0.0, translation.y].into(),
-                    [0.0, 0.0, 1.0, translation.z].into(),
+                    [1.0, 0.0, 0.0, ScalarFloat::from(translation.x)].into(),
+                    [0.0, 1.0, 0.0, ScalarFloat::from(translation.y)].into(),
+                    [0.0, 0.0, 1.0, ScalarFloat::from(translation.z)].into(),
                     [0.0, 0.0, 0.0, 1.0].into(),
                 ]),
                 inv_matrix: Matrix4f::from_rows(&[
-                    [1.0, 0.0, 0.0, -translation.x].into(),
-                    [0.0, 1.0, 0.0, -translation.y].into(),
-                    [0.0, 0.0, 1.0, -translation.z].into(),
+                    [1.0, 0.0, 0.0, ScalarFloat::from(-translation.x)].into(),
+                    [0.0, 1.0, 0.0, ScalarFloat::from(-translation.y)].into(),
+                    [0.0, 0.0, 1.0, ScalarFloat::from(-translation.z)].into(),
                     [0.0, 0.0, 0.0, 1.0].into(),
                 ]),
             }
         }
 
-        pub fn scale(scale: Vector3fs) -> Transform3 {
+        pub fn scale(scale: Vector3f) -> Transform3 {
             let mut matrix = Matrix4f::from_rows(&[
-                [scale.x, 0.0, 0.0, 0.0].into(),
-                [0.0, scale.y, 0.0, 0.0].into(),
-                [0.0, 0.0, scale.z, 0.0].into(),
+                [ScalarFloat::from(scale.x), 0.0, 0.0, 0.0].into(),
+                [0.0, ScalarFloat::from(scale.y), 0.0, 0.0].into(),
+                [0.0, 0.0, ScalarFloat::from(scale.z), 0.0].into(),
                 [0.0, 0.0, 0.0, 1.0].into(),
             ]);
             Transform3::regularise(&mut matrix, true);
@@ -163,12 +166,12 @@ mod transform3 {
             }
         }
 
-        pub fn uniform_scale(mut scale: ScalarFloat) -> Transform3 {
+        pub fn uniform_scale(mut scale: Float) -> Transform3 {
             if scale == 0.0 {
                 debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;
             }
-            Transform3::scale(Vector3fs::new(scale, scale, scale))
+            Transform3::scale(Vector3f::new(scale, scale, scale))
         }
 
         pub fn axis_rotation(axis: Unit<Vector3fs>, angle: ScalarFloat) -> Transform3 {
@@ -181,21 +184,16 @@ mod transform3 {
             }
         }
 
-        pub fn perspective(
-            aspect: ScalarFloat,
-            fovy: ScalarFloat,
-            znear: ScalarFloat,
-            zfar: ScalarFloat,
-        ) -> Transform3 {
+        pub fn perspective(aspect: Float, fovy: Float, znear: Float, zfar: Float) -> Transform3 {
             let tan_half_fov = 1.0 / (fovy * 0.5).tan();
 
             let mut matrix = Matrix4f::zeros();
 
-            matrix[(0, 0)] = tan_half_fov;
-            matrix[(1, 1)] = aspect * tan_half_fov;
-            matrix[(2, 2)] = -(zfar + znear) / (zfar - znear);
-            matrix[(2, 3)] = -(2.0 * zfar * znear) / (zfar - znear);
-            matrix[(3, 2)] = 1.0;
+            matrix[(0, 0)] = ScalarFloat::from(tan_half_fov);
+            matrix[(1, 1)] = ScalarFloat::from(aspect * tan_half_fov);
+            matrix[(2, 2)] = ScalarFloat::from(-(zfar + znear) / (zfar - znear));
+            matrix[(2, 3)] = ScalarFloat::from(-(2.0 * zfar * znear) / (zfar - znear));
+            matrix[(3, 2)] = ScalarFloat::from(1.0);
 
             let transform = Transform3f::from_matrix_unchecked(matrix);
 
@@ -346,12 +344,12 @@ mod transform3 {
 
     // A translation transform from a vector
     gen_struct_config!(TranslationConfig, {
-        translate: Vector3fs = Vector3fs::new(0.0, 0.0, 0.0)
+        translate: Vector3f = Vector3f::new(0.0, 0.0, 0.0)
     });
     // A scaling transform from a vector
     gen_struct_config!(ScalingConfig, {
         #[serde(deserialize_with = "array3f_or_float")]
-        scale: Vector3fs = Vector3fs::new(1.0, 1.0, 1.0)
+        scale: Vector3f = Vector3f::new(1.0, 1.0, 1.0)
     });
     // A rotation transform from an angle and an axis
     gen_struct_config!(RotationConfig, {
@@ -373,7 +371,7 @@ mod transform2 {
     };
 
     use crate::{
-        base::{vector::*, ScalarFloat},
+        base::{vector::*, Float, ScalarFloat},
         gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
     };
 
@@ -458,25 +456,25 @@ mod transform2 {
             }
         }
 
-        pub fn translation(translation: Vector2fs) -> Transform2 {
+        pub fn translation(translation: Vector2f) -> Transform2 {
             Transform2 {
                 matrix: Matrix3f::from_rows(&[
-                    [1.0, 0.0, translation.x].into(),
-                    [0.0, 1.0, translation.y].into(),
+                    [1.0, 0.0, ScalarFloat::from(translation.x)].into(),
+                    [0.0, 1.0, ScalarFloat::from(translation.y)].into(),
                     [0.0, 0.0, 1.0].into(),
                 ]),
                 inv_matrix: Matrix3f::from_rows(&[
-                    [1.0, 0.0, -translation.x].into(),
-                    [0.0, 1.0, -translation.y].into(),
+                    [1.0, 0.0, ScalarFloat::from(-translation.x)].into(),
+                    [0.0, 1.0, ScalarFloat::from(-translation.y)].into(),
                     [0.0, 0.0, 1.0].into(),
                 ]),
             }
         }
 
-        pub fn scale(scale: Vector2fs) -> Transform2 {
+        pub fn scale(scale: Vector2f) -> Transform2 {
             let mut matrix = Matrix3f::from_rows(&[
-                [scale.x, 0.0, 0.0].into(),
-                [0.0, scale.y, 0.0].into(),
+                [ScalarFloat::from(scale.x), 0.0, 0.0].into(),
+                [0.0, ScalarFloat::from(scale.y), 0.0].into(),
                 [0.0, 0.0, 1.0].into(),
             ]);
             Transform2::regularise(&mut matrix, true);
@@ -491,7 +489,7 @@ mod transform2 {
             }
         }
 
-        pub fn uniform_scale(mut scale: ScalarFloat) -> Transform2 {
+        pub fn uniform_scale(mut scale: Float) -> Transform2 {
             if scale == 0.0 {
                 debug!("Regularised non-invertible transform");
                 scale += REGUL_EPSILON;

@@ -25,5 +25,6 @@ indicatif = "0.16.2"
 [features]
 spectral = ["taranaki-core/spectral"]
 rgb = ["taranaki-core/rgb"]
+double_precision = ["taranaki-core/double_precision"]
 forward_autodiff = ["taranaki-core/forward_autodiff"]
 backward_autodiff = ["taranaki-core/backward_autodiff"]

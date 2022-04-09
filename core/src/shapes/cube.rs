@@ -1,12 +1,12 @@
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
         transform::{Transform3, Transform3Config},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     bsdfs::{BsdfConfig, BsdfKey, DiffuseConfig},
     emitters::{Emitter, EmitterConfig},
@@ -108,7 +108,7 @@ impl From<CubeConfig> for Cube {
 
 impl Cube {
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
-    pub fn mesh_bbox(&self) -> Bbox3fs {
+    pub fn mesh_bbox(&self) -> Bbox3f {
         self.0.mesh_bbox()
     }
 }
@@ -135,7 +135,7 @@ impl ShapeInterface for Cube {
         self.0.shadow_ray_intersect(idx, ray, scene)
     }
 
-    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3fs {
+    fn bbox(&self, idx: PrimIdx, time_start: ScalarFloat, time_end: ScalarFloat) -> Bbox3f {
         self.0.bbox(idx, time_start, time_end)
     }
 
@@ -163,11 +163,11 @@ impl ShapeInterface for Cube {
         self.0.bsdf_key()
     }
 
-    fn inverse_area(&self) -> ScalarFloat {
+    fn inverse_area(&self) -> Float {
         self.0.inverse_area()
     }
 
-    fn area(&self) -> ScalarFloat {
+    fn area(&self) -> Float {
         self.0.area()
     }
 
@@ -187,7 +187,7 @@ impl ShapeInterface for Cube {
         self.0.sample_position(sample)
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         self.0.pdf_position(pos_sample)
     }
 
@@ -195,7 +195,7 @@ impl ShapeInterface for Cube {
         self.0.sample_direct(direct_light_rec, sample)
     }
 
-    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> ScalarFloat {
+    fn pdf_direct(&self, direct_light_rec: &DirectLightRecord) -> Float {
         self.0.pdf_direct(direct_light_rec)
     }
 }

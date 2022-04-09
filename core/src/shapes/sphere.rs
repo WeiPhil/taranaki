@@ -2,7 +2,7 @@ use slotmap::Key;
 
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         frame::Frame,
         ray::{Ray, ShadowRay},
@@ -30,7 +30,7 @@ pub struct Sphere {
     /// Center of the sphere after applying transformations
     center: Point3f,
     /// Radius of the sphere after applying transformations
-    radius: ScalarFloat,
+    radius: Float,
     /// Bsdf used by the shape
     bsdf: BsdfKey,
     /// Optional associated emitter
@@ -40,9 +40,9 @@ pub struct Sphere {
     /// Object to world transform
     object_to_world: Transform3,
     /// The surface area of the sphere
-    area: ScalarFloat,
+    area: Float,
     /// The inverse of the surface area of the sphere
-    inv_area: ScalarFloat,
+    inv_area: Float,
     /// An interior medium associated with the sphere
     medium: Option<Medium>,
     config_id: TnkiConfigId,
@@ -50,7 +50,7 @@ pub struct Sphere {
 
 gen_struct_config!(SphereConfig for Sphere, {
     center: Point3f = Point3f::origin(),
-    radius: ScalarFloat = 1.0,
+    radius: Float = Float::from(1.0),
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
     emitter : Option<EmitterConfig> = None,
     to_world: Transform3Config = Transform3Config::default(),
@@ -146,7 +146,11 @@ impl ShapeInterface for Sphere {
 
                 // Compute partial derivatives with respect to the intersected position
                 let dpdu = self.object_to_world
-                    * Vector3f::new(2.0 * PI * local_pos.z, 0.0, -2.0 * PI * local_pos.x);
+                    * Vector3f::new(
+                        2.0 * PI * local_pos.z,
+                        Float::from(0.0),
+                        -2.0 * PI * local_pos.x,
+                    );
 
                 let r_sin_theta = (local_pos.x * local_pos.x + local_pos.z * local_pos.z).sqrt();
 
@@ -172,7 +176,11 @@ impl ShapeInterface for Sphere {
                 } else {
                     // sin(phi) = 1 , cos(phi) = 0
                     let dpdv = self.object_to_world
-                        * Vector3f::new(-local_pos.y * PI, theta.sin() * self.radius * PI, 0.0);
+                        * Vector3f::new(
+                            -local_pos.y * PI,
+                            theta.sin() * self.radius * PI,
+                            0.0.into(),
+                        );
                     (Frame::from_vector(n), dpdv)
                 };
 
@@ -246,8 +254,8 @@ impl ShapeInterface for Sphere {
         false
     }
 
-    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
-        Bbox3fs::new(
+    fn bbox(&self, _idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
+        Bbox3f::new(
             self.center - Vector3f::new(self.radius, self.radius, self.radius),
             self.center + Vector3f::new(self.radius, self.radius, self.radius),
         )
@@ -277,11 +285,11 @@ impl ShapeInterface for Sphere {
         self.bsdf
     }
 
-    fn inverse_area(&self) -> ScalarFloat {
+    fn inverse_area(&self) -> Float {
         self.inv_area
     }
 
-    fn area(&self) -> ScalarFloat {
+    fn area(&self) -> Float {
         self.area
     }
 
@@ -307,7 +315,7 @@ impl ShapeInterface for Sphere {
         }
     }
 
-    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> ScalarFloat {
+    fn pdf_position(&self, pos_sample: &mut PositionRecord) -> Float {
         pos_sample.pdf = self.inv_area;
         pos_sample.measure = Measure::Area;
         self.inv_area
@@ -339,7 +347,7 @@ impl ShapeInterface for Sphere {
         let measure_factor = if abs_cos_theta != 0.0 {
             norm_squared / abs_cos_theta
         } else {
-            0.0
+            Float::from(0.0)
         };
         emit_pos_rec.pdf *= measure_factor;
 
@@ -348,7 +356,7 @@ impl ShapeInterface for Sphere {
         rec.measure = Measure::SolidAngle;
     }
 
-    fn pdf_direct(&self, rec: &DirectLightRecord) -> ScalarFloat {
+    fn pdf_direct(&self, rec: &DirectLightRecord) -> Float {
         // This is identical to the trianglemesh pdf_direct
         let mut emit_pos_rec = rec.emit_pos_rec.clone().unwrap();
 
@@ -363,7 +371,7 @@ impl ShapeInterface for Sphere {
             let measure_factor = if abs_cos_theta != 0.0 {
                 (dist * dist) / abs_cos_theta
             } else {
-                0.0
+                Float::from(0.0)
             };
             pdf * measure_factor
         } else if rec.measure == Measure::Area {

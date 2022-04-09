@@ -99,7 +99,7 @@ impl Spectrum {
     }
 
     pub fn from_xyz_slice(
-        xyz: &[ScalarFloat],
+        xyz: &[Float],
         wavelengths: &SampledWavelengths,
         spectrum_type: SpectrumType,
     ) -> Self {
@@ -722,36 +722,24 @@ impl_generic_spectrum_lhs_float!(Div, div; self, other =>
 fn spectrum_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.0, -0.3, 0.1]);
-    let b = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.1),
-        ScalarFloat::from(0.2),
-        ScalarFloat::from(0.4),
-    ]);
+    let a = GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.3, 0.1]);
+    let b = GenericSpectrum::<Float, 3>::from_slice(&[0.1, 0.2, 0.4]);
 
     assert!(abs_diff_eq!(
         a + b,
-        GenericSpectrum::<3>::from_slice(&[0.1, -0.1, 0.5])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.1, -0.1, 0.5])
     ));
     assert!(abs_diff_eq!(
         a - b,
-        GenericSpectrum::<3>::from_slice(&[-0.1, -0.5, -0.3])
+        GenericSpectrum::<Float, 3>::from_slice(&[-0.1, -0.5, -0.3])
     ));
     assert!(abs_diff_eq!(
         a / b,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(0.0),
-            ScalarFloat::from(-1.5),
-            ScalarFloat::from(0.25)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.0, -1.5, 0.25])
     ));
     assert!(abs_diff_eq!(
         a * b,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(0.0),
-            ScalarFloat::from(-0.06),
-            ScalarFloat::from(0.04)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.06, 0.04])
     ));
 }
 
@@ -759,72 +747,36 @@ fn spectrum_add_sub_mul_div() {
 fn spectrum_assign_add_sub_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.0),
-        ScalarFloat::from(-0.3),
-        ScalarFloat::from(0.1),
-    ]);
-    a += GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.3, 0.1]);
+    a += GenericSpectrum::<Float, 3>::from_slice(&[0.1, 0.2, 0.4]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(0.1),
-            ScalarFloat::from(-0.1),
-            ScalarFloat::from(0.5)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.1, -0.1, 0.5])
     ));
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.0),
-        ScalarFloat::from(-0.3),
-        ScalarFloat::from(0.1),
-    ]);
-    a -= GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.3, 0.1]);
+    a -= GenericSpectrum::<Float, 3>::from_slice(&[0.1, 0.2, 0.4]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(-0.1),
-            ScalarFloat::from(-0.5),
-            ScalarFloat::from(-0.3)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[-0.1, -0.5, -0.3])
     ));
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.0),
-        ScalarFloat::from(-0.3),
-        ScalarFloat::from(0.1),
-    ]);
-    a /= GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.1.into(), 0.2.into(), 0.4.into()]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.3, 0.1]);
+    a /= GenericSpectrum::<Float, 3>::from_slice(&[0.1, 0.2, 0.4]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(0.0),
-            ScalarFloat::from(-1.5),
-            ScalarFloat::from(0.25)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.0, -1.5, 0.25])
     ));
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.0),
-        ScalarFloat::from(-0.3),
-        ScalarFloat::from(0.1),
-    ]);
-    a *= GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.1),
-        ScalarFloat::from(0.2),
-        ScalarFloat::from(0.4),
-    ]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.3, 0.1]);
+    a *= GenericSpectrum::<Float, 3>::from_slice(&[0.1, 0.2, 0.4]);
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(0.0),
-            ScalarFloat::from(-0.06),
-            ScalarFloat::from(0.04)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.0, -0.06, 0.04])
     ));
 }
 
@@ -832,32 +784,20 @@ fn spectrum_assign_add_sub_mul_div() {
 fn spectrum_lhs_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.2),
-        ScalarFloat::from(-0.4),
-        ScalarFloat::from(0.1),
-    ]);
-    a = ScalarFloat::from(1.0) / a;
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.2, -0.4, 0.1]);
+    a = 1.0 / a;
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-            ScalarFloat::from(5.0),
-            ScalarFloat::from(-2.5),
-            ScalarFloat::from(10.0)
-        ])
+        GenericSpectrum::<Float, 3>::from_slice(&[5.0, -2.5, 10.0])
     ));
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[
-        ScalarFloat::from(0.2),
-        ScalarFloat::from(-0.4),
-        ScalarFloat::from(0.1),
-    ]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.2, -0.4, 0.1]);
     a = 2.0 * a;
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<3>::from_slice(&[0.4, -0.8, 0.2])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.4, -0.8, 0.2])
     ));
 }
 
@@ -865,19 +805,19 @@ fn spectrum_lhs_mul_div() {
 fn spectrum_rhs_mul_div() {
     use approx::abs_diff_eq;
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.2, -0.4, 0.1]);
     a = a / 2.0;
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<3>::from_slice(&[0.1, -0.2, 0.05])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.1, -0.2, 0.05])
     ));
 
-    let mut a = GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.2, -0.4, 0.1]);
+    let mut a = GenericSpectrum::<Float, 3>::from_slice(&[0.2, -0.4, 0.1]);
     a = a * 2.0;
 
     assert!(abs_diff_eq!(
         a,
-        GenericSpectrum::<ScalarFloat, 3>::from_slice(&[0.4, -0.8, 0.2])
+        GenericSpectrum::<Float, 3>::from_slice(&[0.4, -0.8, 0.2])
     ));
 }

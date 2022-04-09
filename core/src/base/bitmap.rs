@@ -869,9 +869,9 @@ impl BitmapStorage {
                 let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32) {
                     let pixel = self.float3_at(position.x(), position.y());
                     (
-                        f32::from(pixel[0]),
-                        f32::from(pixel[1]),
-                        f32::from(pixel[2]),
+                        ScalarFloat::from(pixel[0]) as f32,
+                        ScalarFloat::from(pixel[1]) as f32,
+                        ScalarFloat::from(pixel[2]) as f32,
                     )
                 };
 
@@ -894,10 +894,10 @@ impl BitmapStorage {
                 let lookup_pixels = |position: Vec2<usize>| -> (f32, f32, f32, f32) {
                     let pixel = self.float4_at(position.x(), position.y());
                     (
-                        f32::from(pixel[0]),
-                        f32::from(pixel[1]),
-                        f32::from(pixel[2]),
-                        f32::from(pixel[3]),
+                        ScalarFloat::from(pixel[0]) as f32,
+                        ScalarFloat::from(pixel[1]) as f32,
+                        ScalarFloat::from(pixel[2]) as f32,
+                        ScalarFloat::from(pixel[3]) as f32,
                     )
                 };
 
@@ -987,7 +987,11 @@ impl BitmapStorage {
             3 => {
                 self.data.chunks_exact(3).for_each(|rgb| {
                     data.push(image::Rgb {
-                        0: [f32::from(rgb[0]), f32::from(rgb[1]), f32::from(rgb[2])],
+                        0: [
+                            ScalarFloat::from(rgb[0]) as f32,
+                            ScalarFloat::from(rgb[1]) as f32,
+                            ScalarFloat::from(rgb[2]) as f32,
+                        ],
                     })
                 });
             }
@@ -996,7 +1000,11 @@ impl BitmapStorage {
 
                 self.data.chunks_exact(4).for_each(|rgba| {
                     data.push(image::Rgb {
-                        0: [f32::from(rgba[0]), f32::from(rgba[1]), f32::from(rgba[2])],
+                        0: [
+                            ScalarFloat::from(rgba[0]) as f32,
+                            ScalarFloat::from(rgba[1]) as f32,
+                            ScalarFloat::from(rgba[2]) as f32,
+                        ],
                     })
                 });
             }

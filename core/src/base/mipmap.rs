@@ -31,7 +31,7 @@ impl Mipmap {
             panic!("Only power of two are supported for now");
         }
         // Initialize and fill level 0
-        let mut mipmaps: Vec<MipLevel> = vec![vec![vec![0.0; height]; width]];
+        let mut mipmaps: Vec<MipLevel> = vec![vec![vec![Float::from(0.0); height]; width]];
 
         // We store mipmaps in column major
         for y in 0..bitmap.height() {
@@ -57,7 +57,7 @@ impl Mipmap {
             width /= 2;
             height /= 2;
             // Reserve space for next level and compute new mipmap
-            let mut mipmap = vec![vec![0.0; height]; width];
+            let mut mipmap = vec![vec![Float::from(0.0); height]; width];
             for y in 0..height {
                 for x in 0..width {
                     mipmap[x][y] = 0.25
@@ -74,7 +74,7 @@ impl Mipmap {
         Mipmap { mipmaps }
     }
 
-    pub fn lookup(&self, x: usize, y: usize, level: usize) -> ScalarFloat {
+    pub fn lookup(&self, x: usize, y: usize, level: usize) -> Float {
         self.mipmaps[level][x][y]
     }
 
@@ -120,7 +120,7 @@ fn mipmap_construction() {
     for (level, mip) in mipmap.mipmaps.into_iter().enumerate() {
         let res = Vector2s::new(mip.len(), mip[0].len());
         // transform column major to row major
-        row_major_mip = vec![0.0; res.x * res.y];
+        row_major_mip = vec![Float::from(0.0); res.x * res.y];
         for x in 0..res.x {
             for y in 0..res.y {
                 row_major_mip[res.x * y + x] = mip[x][y];
@@ -134,7 +134,7 @@ fn mipmap_construction() {
 
         // We also write a normalized version of level 0 to disk
         if level == 0 {
-            let sum: ScalarFloat = row_major_mip.iter().sum();
+            let sum: Float = row_major_mip.iter().sum();
             let normalization = 1.0 / sum;
             row_major_mip
                 .iter_mut()
@@ -170,7 +170,7 @@ fn level_normalization() {
 
     let mut asserts = 0;
     for mip in mipmap.mipmaps.into_iter() {
-        let normalization = 1.0 / mip.iter().flatten().sum::<ScalarFloat>();
+        let normalization = 1.0 / mip.iter().flatten().sum::<Float>();
         let res = Vector2s::new(mip.len(), mip[0].len());
 
         // transform column major to row major

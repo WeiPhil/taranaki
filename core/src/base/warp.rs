@@ -9,7 +9,7 @@ use super::{
 use crate::base::vector::*;
 
 /// Returns the cartesian coordinates corresponding to theta, phi and r in spherical coordinates
-pub fn cartesian_from_spherical(theta: ScalarFloat, phi: ScalarFloat, r: ScalarFloat) -> Vector3f {
+pub fn cartesian_from_spherical(theta: Float, phi: Float, r: Float) -> Vector3f {
     let (sin_theta, cos_theta) = theta.sin_cos();
     let (sin_phi, cos_phi) = phi.sin_cos();
     Vector3f::new(
@@ -46,15 +46,15 @@ pub fn square_to_uniform_sphere(sample: Vector2f) -> Vector3f {
     Vector3f::new(r * cos_phi, r * sin_phi, z)
 }
 
-pub fn square_to_uniform_sphere_pdf() -> ScalarFloat {
-    INV_4PI
+pub fn square_to_uniform_sphere_pdf() -> Float {
+    Float::from(INV_4PI)
 }
 
 pub fn square_to_uniform_hemisphere_pdf(v: &Vector3f) -> Float {
     if Frame::cos_theta(v) < 0.0 {
-        0.0
+        Float::from(0.0)
     } else {
-        INV_2PI
+        Float::from(INV_2PI)
     }
 }
 
@@ -81,7 +81,7 @@ pub fn square_to_uniform_disk(sample: Vector2f) -> Vector2f {
 }
 
 /// Linear interpolation between start and end given a fraction
-pub fn lerp_1d(frac: ScalarFloat, start: ScalarFloat, end: ScalarFloat) -> ScalarFloat {
+pub fn lerp_1d(frac: Float, start: Float, end: Float) -> Float {
     (start * (1.0 - frac)) + (end * frac)
 }
 
@@ -95,7 +95,7 @@ pub struct HierarchicalWarp {
     /// The resolution of the level 0 mipmap
     root_res: Vector2s,
     /// The precomputed weight to normalize and rescale the pdf of the sampling strategy
-    pdf_weighting: ScalarFloat,
+    pdf_weighting: Float,
 }
 
 /**
@@ -108,7 +108,7 @@ impl HierarchicalWarp {
         let height = mipmap.height_at(0) as ScalarFloat;
         let inv_width = 1.0 / widht;
         let inv_height = 1.0 / height;
-        let pdf_weighting = widht * height / mipmap.mip_at(0).iter().flatten().sum::<ScalarFloat>();
+        let pdf_weighting = widht * height / mipmap.mip_at(0).iter().flatten().sum::<Float>();
         HierarchicalWarp {
             root_res: Vector2s::new(mipmap.width_at(0), mipmap.height_at(0)),
             root_inv_res: Vector2f::new(inv_width, inv_height),
@@ -119,13 +119,13 @@ impl HierarchicalWarp {
 
     /// Samples a discrete position in the hierarchical structure and the associated probability
     /// The sample can be safely reused for further uses
-    fn sample_discrete_reuse(&self, sample: &mut Vector2f) -> (Vector2s, ScalarFloat) {
+    fn sample_discrete_reuse(&self, sample: &mut Vector2f) -> (Vector2s, Float) {
         // The sampled position, during the traversal corresponds to the top left corner
         let mut sampled_pos = Vector2s::zeros();
         let mut level = self.mipmap.levels() - 1;
 
         // The last level is a 1d distribution
-        let mut pdf = 1.0;
+        let mut pdf = Float::from(1.0);
 
         let (width, height) = (self.mipmap.width_at(level), self.mipmap.height_at(level));
         // First handle the special case of the last level
@@ -198,7 +198,7 @@ impl HierarchicalWarp {
     }
 
     /// Samples the uv coordinate in the hierarchical structure and the associated probability
-    pub fn sample(&self, sample: Vector2f) -> (Vector2f, ScalarFloat) {
+    pub fn sample(&self, sample: Vector2f) -> (Vector2f, Float) {
         let mut sample = sample;
         assert!(sample.x >= 0.0);
         assert!(sample.y >= 0.0);
@@ -215,11 +215,15 @@ impl HierarchicalWarp {
     }
 
     /// Probability of sampling the sampled position in [0,1]x[0,1]
-    pub fn pdf(&self, sampled_pos: Vector2f) -> ScalarFloat {
-        let x = ((sampled_pos.x * self.mipmap.width_at(0) as ScalarFloat).floor() as usize)
-            .clamp(0, self.mipmap.width_at(0) - 1);
-        let y = ((sampled_pos.y * self.mipmap.height_at(0) as ScalarFloat).floor() as usize)
-            .clamp(0, self.mipmap.height_at(0) - 1);
+    pub fn pdf(&self, sampled_pos: Vector2f) -> Float {
+        let x =
+            (ScalarFloat::from((sampled_pos.x * self.mipmap.width_at(0) as ScalarFloat).floor())
+                as usize)
+                .clamp(0, self.mipmap.width_at(0) - 1);
+        let y =
+            (ScalarFloat::from((sampled_pos.y * self.mipmap.height_at(0) as ScalarFloat).floor())
+                as usize)
+                .clamp(0, self.mipmap.height_at(0) - 1);
         self.mipmap.lookup(x, y, 0) * self.pdf_weighting
     }
 }

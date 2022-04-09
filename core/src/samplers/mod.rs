@@ -3,7 +3,7 @@ pub mod independent;
 pub use self::independent::*;
 
 use crate::{
-    base::{vector::*, ScalarFloat},
+    base::{vector::*, Float, ScalarFloat},
     gen_enum_config,
     integrators::pssmlt::PssmltSampler,
 };
@@ -29,7 +29,7 @@ impl Default for SamplerConfig {
 #[enum_dispatch]
 pub trait SamplerInterface {
     /// Samples a uniform random number in [0,1) from the underlying sampler
-    fn next(&mut self) -> ScalarFloat;
+    fn next(&mut self) -> Float;
 
     /// Samples a vector of two uniform random number in [0,1) from the underlying sampler
     fn next_2d(&mut self) -> Vector2f;

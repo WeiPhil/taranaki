@@ -46,20 +46,20 @@ impl PathSplatVec {
     pub fn new() -> Self {
         PathSplatVec {
             splats: Vec::new(),
-            luminance: 0.0,
+            luminance: Float::from(0.0),
             num_samples: 0,
         }
     }
 
     // Clears the vector of path splats
     pub fn clear(&mut self) {
-        self.luminance = 0.0;
+        self.luminance = Float::from(0.0);
         self.num_samples = 0;
         self.splats.clear();
     }
 
     /// Return the total luminance of the path splats
-    pub fn luminance(&self) -> ScalarFloat {
+    pub fn luminance(&self) -> Float {
         self.luminance
     }
 

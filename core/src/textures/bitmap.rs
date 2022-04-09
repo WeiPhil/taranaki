@@ -129,14 +129,14 @@ impl TextureInterface for BitmapTexture {
     fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(ScalarFloat::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same
         // We can simply use v'= 1-v to get the correct pixel
         let mut pos = Vector2s::new(
-            (uv.x * width as ScalarFloat) as usize,
-            ((1.0 - uv.y) * height as ScalarFloat) as usize,
+            ScalarFloat::from(uv.x * width as ScalarFloat) as usize,
+            ScalarFloat::from((1.0 - uv.y) * height as ScalarFloat) as usize,
         );
         // Clamping to storage space
         if pos.x > width - 1 {

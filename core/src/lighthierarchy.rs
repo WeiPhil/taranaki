@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
@@ -13,6 +13,9 @@ use crate::{
 };
 
 use slotmap::{new_key_type, HopSlotMap};
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 new_key_type! {
     pub struct EmitterKey;
@@ -115,7 +118,7 @@ impl LightHierarchy {
     }
 
     /// Builds the lighthierarchy, for now simply sets and configures any environment emitter
-    pub fn build(&mut self, scene_bbox: &Bbox3fs, scene_center: Point3f) {
+    pub fn build(&mut self, scene_bbox: &Bbox3f, scene_center: Point3f) {
         if let Some(env_emitter) = self.env_emitter.and_then(|key| self.emitters.get_mut(key)) {
             match env_emitter {
                 Emitter::EnvironmentEmitter(env) => env.configure(scene_bbox, scene_center),

@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        bbox::Bbox3fs,
+        bbox::Bbox3f,
         configparsing::{Configurable, TnkiConfigId},
         filemanager::FileManager,
         frame::Frame,
@@ -41,13 +41,13 @@ pub struct TriangleMesh {
     vertex_count: usize,
 
     /// Positions of the vertices stored as [(vertex_0.x,vertex_0.y,vertex_0.z),...,(vertex_n.x,vertex_n.y,vertex_n.z)]
-    vertex_positions: Vec<Point3fs>,
+    vertex_positions: Vec<Point3f>,
 
     /**
      *   Normals of the vertices stored as [(vertex_0.x),vertex_0.y,vertex_0.z),..., (vertex_n.x,vertex_n.y,vertex_n.z)]
      *   If not available returns None and will use the triangle's face normal
      */
-    vertex_normals: Option<Vec<Normal3fs>>,
+    vertex_normals: Option<Vec<Normal3f>>,
 
     /**
      *   Texture coordinates of the vertices stored as [(vertex_0.s,vertex_0.t),..., (vertex_n.s,vertex_n.t)]
@@ -59,7 +59,7 @@ pub struct TriangleMesh {
      *   Tangents dpdu and dpdv for every triangle
      *   If not available returns None
      */
-    vertex_tangents: Option<Vec<(Vector3fs, Vector3fs)>>,
+    vertex_tangents: Option<Vec<(Vector3f, Vector3f)>>,
 
     /// Set if the mesh should behave as an emitter
     emitter: Option<EmitterKey>,
@@ -68,7 +68,7 @@ pub struct TriangleMesh {
     bsdf: BsdfKey,
 
     /// The bounding box of the entire mesh
-    bbox: Bbox3fs,
+    bbox: Bbox3f,
 
     /// The surface area of the mesh
     area: Float,
@@ -160,13 +160,13 @@ impl From<TriangleMeshConfig> for TriangleMesh {
                     .chunks_exact(3)
                     .map(|val| {
                         to_world
-                            * Point3fs::new(
+                            * Point3f::new(
                                 val[0] as ScalarFloat,
                                 val[1] as ScalarFloat,
                                 val[2] as ScalarFloat,
                             )
                     })
-                    .collect::<Vec<Point3fs>>(),
+                    .collect::<Vec<Point3f>>(),
             );
 
             triangles.append(
@@ -378,13 +378,13 @@ impl TriangleMesh {
     }
 
     /// Returns the mesh's bounding box. (To access an individual triangle use the bbox(idx,...) method instead)
-    pub fn mesh_bbox(&self) -> Bbox3fs {
+    pub fn mesh_bbox(&self) -> Bbox3f {
         self.bbox.clone()
     }
 
     /// Computes the bounding box of the triangle mesh
-    fn compute_bbox(vertex_positions: &[Point3fs]) -> Bbox3fs {
-        let mut bbox = Bbox3fs::empty();
+    fn compute_bbox(vertex_positions: &[Point3f]) -> Bbox3f {
+        let mut bbox = Bbox3f::empty();
         for vertex_position in vertex_positions {
             bbox.expand_with(vertex_position);
         }
@@ -419,19 +419,19 @@ impl ShapeInterface for TriangleMesh {
         self.triangles[idx].shadow_ray_intersect(self, ray)
     }
 
-    fn bbox(&self, idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3fs {
+    fn bbox(&self, idx: PrimIdx, _time_start: ScalarFloat, _time_end: ScalarFloat) -> Bbox3f {
         debug_assert!(idx < self.triangles.len());
 
         let triangle = &self.triangles[idx];
 
-        let p0: Point3f = self.vertex_positions[triangle.indexes[0]];
-        let p1: Point3f = self.vertex_positions[triangle.indexes[1]];
-        let p2: Point3f = self.vertex_positions[triangle.indexes[2]];
+        let p0 = self.vertex_positions[triangle.indexes[0]];
+        let p1 = self.vertex_positions[triangle.indexes[1]];
+        let p2 = self.vertex_positions[triangle.indexes[2]];
 
-        let mut bbox = Bbox3fs::new_collapsed(p0);
+        let mut bbox = Bbox3f::new_collapsed(p0);
         bbox.expand_with(&p1);
         bbox.expand_with(&p2);
-        bbox.expand_with(&Point3fs::new(
+        bbox.expand_with(&Point3f::new(
             p1.x + RAY_EPSILON,
             p1.y + RAY_EPSILON,
             p1.z + RAY_EPSILON,
@@ -811,7 +811,7 @@ impl Triangle {
         }
     }
 
-    pub fn area(&self, vertex_positions: &[Point3fs]) -> ScalarFloat {
+    pub fn area(&self, vertex_positions: &[Point3f]) -> Float {
         let p0 = vertex_positions[self.indexes[0]];
         let p1 = vertex_positions[self.indexes[1]];
         let p2 = vertex_positions[self.indexes[2]];

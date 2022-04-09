@@ -1,6 +1,6 @@
 use crate::base::Int;
 
-use super::Float;
+use super::{Float, ScalarFloat};
 /**
  *  A probabilty mass function (pmf) defining a discrete probability distribution.
  *  Given a uniform 1D sample the Pmf can be sampled and give back a corresponding index and probability.
@@ -22,11 +22,11 @@ impl Pmf {
     pub fn new(space_size: usize) -> Pmf {
         let mut cdf = Vec::with_capacity(space_size + 1);
         // For convenient computation we always store a zero at index 0
-        cdf.push(0.0);
+        cdf.push(Float::from(0.0));
         Pmf {
             cdf,
-            sum: 0.0,
-            normalization: 0.0,
+            sum: Float::from(0.0),
+            normalization: Float::from(0.0),
             is_valid: false,
         }
     }

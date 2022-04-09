@@ -5,13 +5,16 @@ use crate::{
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     film::{Film, FilmConfig},
     gen_struct_config,
     samplers::Sampler,
 };
 use std::fmt::Debug;
+
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 
 #[cfg(feature = "spectral")]
 use crate::{base::spectrum::SampledWavelengths, samplers::SamplerInterface};
@@ -29,7 +32,7 @@ pub struct Perspective {
 }
 
 gen_struct_config!(PerspectiveConfig for Perspective, {
-    fov : ScalarFloat = 30.0,
+    fov : Float = Float::from(30.0),
     film : FilmConfig = FilmConfig::default(),
     to_world: Transform3Config = Transform3Config(vec![Transform3VariantConfig::Lookat(LookatConfig::default())]),
 });
@@ -38,8 +41,8 @@ impl From<PerspectiveConfig> for Perspective {
     fn from(config: PerspectiveConfig) -> Perspective {
         let film: Film = config.film.into();
 
-        let z_near = 0.0001;
-        let z_far = 10000.0;
+        let z_near = Float::from(0.0001);
+        let z_far = Float::from(10000.0);
 
         // A perspective projection transform to transform the perspective frustum into a cube
         let perspective =
@@ -69,7 +72,8 @@ impl SensorInterface for Perspective {
     #[allow(unused_variables)]
     fn sample_ray(&self, pixel_pos: Point2f, sampler: &mut Sampler) -> (Ray, Spectrum) {
         let sample_pos = pixel_pos.coords.component_mul(&self.film.inv_resolution);
-        let near_p = self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, 0.0);
+        let near_p =
+            self.sample_to_camera * Point3f::new(sample_pos.x, sample_pos.y, Float::from(0.0));
 
         // Create a new ray at passing through the near_p point on the plane
         // and transform it to world coordinate
@@ -79,7 +83,7 @@ impl SensorInterface for Perspective {
                 Ray::new(
                     self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
                     self.camera_to_world * near_p.coords.normalize(),
-                    0.0,
+                    Float::from(0.0),
                 ),
                 Spectrum::from(1.0),
             )
@@ -93,7 +97,7 @@ impl SensorInterface for Perspective {
                 Ray::new(
                     self.camera_to_world * Point3f::new(0.0, 0.0, 0.0),
                     self.camera_to_world * near_p.coords.normalize(),
-                    0.0,
+                    Float::from(0.0),
                     sampled_wavelengths,
                     wavelength_pdf,
                 ),
@@ -138,8 +142,8 @@ mod gui {
 
     impl UpdateWith<PerspectiveConfig> for Perspective {
         fn update_with(&mut self, config: PerspectiveConfig) {
-            let z_near = 0.0001;
-            let z_far = 10000.0;
+            let z_near = Float::from(0.0001);
+            let z_far = Float::from(10000.0);
 
             // A perspective projection transform to transform the perspective frustum into a cube
             let perspective = Transform3::perspective(
