@@ -4,6 +4,7 @@ pub mod sampling;
 use crossbeam_channel::Sender;
 
 use crate::{
+    film::AovDescription,
     gen_nested_enum_config,
     renderjob::{ProgressReport, RenderError, RenderJob, RenderSuccess},
 };
@@ -36,6 +37,8 @@ pub trait IntegratorInterface {
         render_job: &RenderJob,
         progress_sender: Option<&Sender<ProgressReport>>,
     ) -> Result<RenderSuccess, RenderError>;
+
+    fn aov_descriptions(&self) -> Option<Vec<AovDescription>>;
 }
 
 #[cfg(feature = "gui")]
@@ -77,6 +80,7 @@ mod gui {
                         SamplingIntegratorType,
                         [
                             PathIntegrator,
+                            PathGradIntegrator,
                             PathBsdfIntegrator,
                             PathNeeIntegrator,
                             PathVolIntegrator,
@@ -110,6 +114,7 @@ mod gui {
                             SamplingIntegratorType,
                             [
                                 PathIntegrator,
+                                PathGradIntegrator,
                                 PathBsdfIntegrator,
                                 PathNeeIntegrator,
                                 PathVolIntegrator,

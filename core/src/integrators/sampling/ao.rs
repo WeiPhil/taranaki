@@ -5,6 +5,7 @@ use crate::{
         spectrum::{Spectrum, Zero},
         warp, ScalarFloat,
     },
+    film::aov::AovData,
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     scene::Scene,
@@ -30,7 +31,12 @@ impl From<AoIntegratorConfig> for AoIntegrator {
 }
 
 impl SamplingIntegratorInterface for AoIntegrator {
-    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample(
+        &self,
+        ray: &mut Ray,
+        scene: &Scene,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Option<Vec<AovData>>) {
         if let Some(its) = scene.ray_intersect(ray) {
             let shadow_ray = ShadowRay::new(
                 its.pos,
@@ -39,10 +45,10 @@ impl SamplingIntegratorInterface for AoIntegrator {
                 ScalarFloat::MAX.into(),
             );
             if !scene.shadow_ray_intersect(&shadow_ray) {
-                return self.albedo.eval(&its);
+                return (self.albedo.eval(&its), None);
             }
         }
-        Spectrum::zero()
+        (Spectrum::zero(), None)
     }
 }
 

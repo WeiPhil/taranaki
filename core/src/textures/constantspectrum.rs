@@ -15,7 +15,7 @@ use crate::base::spectrum::SampledWavelengths;
 #[derive(Clone, Debug)]
 pub struct ConstantSpectrum {
     /// The rgb triplet representing the non-uplifted stored spectrum data
-    rgb: Color3f,
+    pub rgb: Color3f,
     /// The spectrum type, either reflectance or illuminant
     #[cfg(feature = "spectral")]
     spectrum_type: SpectrumType,
@@ -37,6 +37,15 @@ gen_struct_config!(ConstantSpectrumConfig for ConstantSpectrum, {
 impl From<ConstantSpectrumConfig> for ConstantSpectrum {
     /// Create a new constant spectrum
     fn from(config: ConstantSpectrumConfig) -> ConstantSpectrum {
+        #[cfg(feature = "forward_autodiff")]
+        {
+            println!(
+                "Current gradient in constant spectrum: {:?} {:?} {:?}",
+                config.rgb.data.0[0][0].gradient(),
+                config.rgb.data.0[0][1].gradient(),
+                config.rgb.data.0[0][2].gradient()
+            );
+        }
         ConstantSpectrum {
             rgb: config.rgb,
             #[cfg(feature = "spectral")]
@@ -149,6 +158,23 @@ mod gui {
                     }
                     SpectrumDisplayMode::Raw => {
                         ui.scope(|ui| {
+                            #[cfg(feature = "forward_autodiff")]
+                            {
+                                let has_gradient =
+                                    !self.rgb.fold(true, |acc, b| acc && b.gradient().is_zero());
+                                let mut set_gradient = has_gradient;
+                                if ui.checkbox(&mut set_gradient, "Set gradient").changed() {
+                                    self.rgb.iter_mut().for_each(|c| {
+                                        c.set_gradient(if !has_gradient {
+                                            [1.0].into()
+                                        } else {
+                                            [0.0].into()
+                                        })
+                                    });
+                                    update_parent = true;
+                                }
+                            }
+
                             update_on_drag_or_lost_focus(
                                 ui.add(
                                     egui::DragValue::new(&mut self.rgb.data.0[0][0])

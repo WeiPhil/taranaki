@@ -5,7 +5,7 @@ use crate::{
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
-        warp, Float, ScalarFloat,
+        warp, Float,
     },
     film::{Film, FilmConfig},
     gen_struct_config,
@@ -178,9 +178,10 @@ mod gui {
             ui::{update_on_drag_or_lost_focus, ConfigurableUi, UpdateWith},
             Configurable, TnkiConfigId,
         },
-        base::Float,
+        base::{Float, ScalarFloat},
         scene::SceneEdit,
     };
+    #[cfg(feature = "forward_autodiff")]
     use egui::emath::Numeric;
     use std::collections::HashMap;
 

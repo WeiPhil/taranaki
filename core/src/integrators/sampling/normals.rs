@@ -6,6 +6,7 @@ use crate::{
         ray::Ray,
         spectrum::{Spectrum, Zero},
     },
+    film::aov::AovData,
     gen_struct_config,
     samplers::Sampler,
     scene::Scene,
@@ -23,22 +24,33 @@ impl From<NormalsIntegratorConfig> for NormalsIntegrator {
 }
 
 impl SamplingIntegratorInterface for NormalsIntegrator {
-    fn sample(&self, ray: &mut Ray, scene: &Scene, _sampler: &mut Sampler) -> Spectrum {
+    fn sample(
+        &self,
+        ray: &mut Ray,
+        scene: &Scene,
+        _sampler: &mut Sampler,
+    ) -> (Spectrum, Option<Vec<AovData>>) {
         if let Some(its) = scene.ray_intersect(ray) {
             #[cfg(feature = "rgb")]
             {
-                Spectrum::from_rgb_slice(its.sh_frame.n.abs().as_slice())
+                (
+                    Spectrum::from_rgb_slice(its.sh_frame.n.abs().as_slice()),
+                    None,
+                )
             }
             #[cfg(feature = "spectral")]
             {
-                Spectrum::from_rgb_slice(
-                    its.sh_frame.n.abs().as_slice(),
-                    &its.wavelengths,
-                    SpectrumType::Reflectance,
+                (
+                    Spectrum::from_rgb_slice(
+                        its.sh_frame.n.abs().as_slice(),
+                        &its.wavelengths,
+                        SpectrumType::Reflectance,
+                    ),
+                    None,
                 )
             }
         } else {
-            Spectrum::zero()
+            (Spectrum::zero(), None)
         }
     }
 }

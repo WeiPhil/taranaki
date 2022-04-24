@@ -306,6 +306,27 @@ impl ActiveRenderJob {
             &self.job.output_filename,
             self.film().output_format == DataFormat::Auto,
         );
+        let mut aov_bitmaps = self.film().create_aov_bitmaps_from_film();
+        for bitmap in &mut aov_bitmaps {
+            let mut filename = self.job.output_filename.to_owned();
+            filename.set_file_name(format!(
+                "{}_aov.{}",
+                self.job
+                    .output_filename
+                    .file_stem()
+                    .unwrap()
+                    .to_str()
+                    .unwrap(),
+                self.job
+                    .output_filename
+                    .extension()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+            ));
+            info!("Writting AOV {:?} to disk...", filename);
+            bitmap.write(&filename, self.film().output_format == DataFormat::Auto);
+        }
 
         info!("Done!");
     }

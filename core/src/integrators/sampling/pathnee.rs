@@ -7,6 +7,7 @@ use crate::{
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
+    film::aov::AovData,
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
     samplers::{Sampler, SamplerInterface},
@@ -41,7 +42,12 @@ impl From<PathNeeIntegratorConfig> for PathNeeIntegrator {
 }
 
 impl SamplingIntegratorInterface for PathNeeIntegrator {
-    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample(
+        &self,
+        ray: &mut Ray,
+        scene: &Scene,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Option<Vec<AovData>>) {
         let mut throughput = Spectrum::from(1.0);
 
         // The product of the wavelenght_dependent probabilities along a path
@@ -173,7 +179,7 @@ impl SamplingIntegratorInterface for PathNeeIntegrator {
             depth += 1;
         }
 
-        incident_rad
+        (incident_rad, None)
     }
 }
 

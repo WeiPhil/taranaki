@@ -7,6 +7,7 @@ use crate::{
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
+    film::{aov::AovData, AovDescription},
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
     samplers::{Sampler, SamplerInterface},
@@ -81,7 +82,12 @@ fn mis_weight(pdf_sampled: SpectralPdf, pdf_other: SpectralPdf) -> Float {
 }
 
 impl SamplingIntegratorInterface for PathIntegrator {
-    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
+    fn sample(
+        &self,
+        ray: &mut Ray,
+        scene: &Scene,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Option<Vec<AovData>>) {
         let mut throughput = Spectrum::from(1.0);
         // The product of the wavelenght_dependent probabilities along a path
         // This is simply 1 for rgb renderers
@@ -262,7 +268,7 @@ impl SamplingIntegratorInterface for PathIntegrator {
             depth += 1;
         }
 
-        incident_rad
+        (incident_rad, None)
     }
 }
 

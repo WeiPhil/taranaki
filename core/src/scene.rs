@@ -9,11 +9,11 @@ use crate::{
     },
     bsdfs::{Bsdf, BsdfKey, BsdfMap},
     emitters::{Emitter, EmitterConfig},
-    integrators::{Integrator, IntegratorConfig},
+    integrators::{Integrator, IntegratorConfig, IntegratorInterface},
     lighthierarchy::{EmitterKey, LightHierarchy},
     samplers::{Sampler, SamplerConfig},
     sceneparser,
-    sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig},
+    sensors::{perspective::PerspectiveConfig, Sensor, SensorConfig, SensorInterface},
     shapes::Shape,
 };
 use serde::{Deserialize, Serialize};
@@ -109,8 +109,9 @@ impl From<SceneConfig> for Scene {
     /// Creates a new scene from a scene configuration and updates the scene configuration with
     /// the created references between shapes and emitters
     fn from(config: SceneConfig) -> Scene {
-        let sensor = config.sensor.into();
-        let integrator = config.integrator.into();
+        let integrator: Integrator = config.integrator.into();
+        let mut sensor: Sensor = config.sensor.into();
+        sensor.film_mut().set_aovs(integrator.aov_descriptions());
         let sampler = config.sampler.into();
 
         let mut bsdfs = BsdfMap::with_key();
@@ -346,10 +347,16 @@ mod gui {
 
         pub fn replace_integrator(&mut self, new_config: IntegratorConfig) {
             self.integrator = new_config.into();
+            self.sensor
+                .film_mut()
+                .set_aovs(self.integrator.aov_descriptions());
         }
 
         pub fn update_integrator(&mut self, updated_config: IntegratorConfig) {
-            self.integrator.update_with(updated_config)
+            self.integrator.update_with(updated_config);
+            self.sensor
+                .film_mut()
+                .set_aovs(self.integrator.aov_descriptions());
         }
 
         pub fn replace_sampler(&mut self, new_config: SamplerConfig) {

@@ -1,8 +1,10 @@
+pub mod aov;
+
 use crate::{
     base::{
         bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
         bitmap::{BitmapStorage, DataFormat},
-        vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u},
+        vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u, Vector3f},
         Float, Int, ScalarFloat, UInt,
     },
     filters::{gaussian::GaussianConfig, RecFilter, RecFilterConfig, RecFilterInterface},
@@ -22,6 +24,10 @@ use std::{
 
 #[cfg(feature = "forward_autodiff")]
 use crate::base::FloatTrait;
+
+pub use aov::{Aov, AovDescription};
+
+use self::aov::{AovData, AovInterface};
 
 /// Film block size
 pub const BLOCK_SIZE: UInt = 32;
@@ -49,6 +55,7 @@ pub struct Film {
     sampling_bounds: Bbox2i,
     /// The splatted values
     pixels: Vec<RwLock<Pixel>>,
+    aovs: Option<Vec<Aov>>,
     pub filter: RecFilter,
     /// A precomputed table of filter values for fast lookup
     filter_table: Vec<Float>,
@@ -98,6 +105,7 @@ impl Clone for Film {
             bounds: self.bounds.clone(),
             sampling_bounds: self.sampling_bounds.clone(),
             pixels: cleared_pixel_data,
+            aovs: None,
             filter: self.filter.clone(),
             filter_table: self.filter_table.clone(),
             output_format: self.output_format,
@@ -164,6 +172,7 @@ impl From<FilmConfig> for Film {
             bounds,
             sampling_bounds,
             pixels,
+            aovs: None,
             filter,
             filter_table,
             filter_extent,
@@ -195,6 +204,7 @@ impl Film {
             bounds: self.bounds.clone(),
             sampling_bounds: self.sampling_bounds.clone(),
             pixels: pixel_data,
+            aovs: self.aovs.clone(),
             filter: self.filter.clone(),
             filter_table: self.filter_table.clone(),
             output_format: self.output_format,
@@ -206,7 +216,27 @@ impl Film {
     pub fn clear(&self) {
         self.pixels
             .iter()
-            .for_each(|pixel| *pixel.write() = Pixel::default())
+            .for_each(|pixel| *pixel.write() = Pixel::default());
+        if let Some(aovs) = &self.aovs {
+            for aov in aovs {
+                aov.clear();
+            }
+        }
+    }
+
+    pub fn set_aovs(&mut self, aov_descriptions_opt: Option<Vec<AovDescription>>) {
+        if let Some(aov_descriptions) = aov_descriptions_opt {
+            let mut aovs = Vec::new();
+            for aov_description in aov_descriptions {
+                let mut aov: Aov = aov_description.into();
+                aov.init_data(self.resolution);
+                aovs.push(aov);
+            }
+
+            self.aovs = Some(aovs);
+        } else {
+            self.aovs = None;
+        }
     }
 
     /** Compute the discrete pixel bounds to which samples can contribute to from two points in floating point value.
@@ -244,15 +274,33 @@ impl Film {
         let mut running_index = start_index;
 
         let mut column_processed = 0;
-        for pixel in film_block.data {
+
+        for (i, pixel) in film_block.data.iter().enumerate() {
             let mut pixel_mutex = self.pixels[running_index].write();
+
             // In preview mode we use negative weights to indicate temporary values
             if pixel_mutex.filter_weights < 0.0 {
                 pixel_mutex.radiance_estimate = pixel.radiance_estimate;
                 pixel_mutex.filter_weights = pixel.filter_weights;
+
+                if let Some(aov_data_vec) = film_block.aov_data.as_ref().map(|data| &data[i]) {
+                    for (aov_data_block, aov_film) in
+                        aov_data_vec.iter().zip(self.aovs.as_ref().unwrap())
+                    {
+                        aov_film.set_data_at(running_index, aov_data_block);
+                    }
+                }
             } else {
                 pixel_mutex.radiance_estimate += pixel.radiance_estimate;
                 pixel_mutex.filter_weights += pixel.filter_weights;
+
+                if let Some(aov_data_vec) = film_block.aov_data.as_ref().map(|data| &data[i]) {
+                    for (aov_data_block, aov_film) in
+                        aov_data_vec.iter().zip(self.aovs.as_ref().unwrap())
+                    {
+                        aov_film.add_data_at(running_index, aov_data_block);
+                    }
+                }
             }
             drop(pixel_mutex);
 
@@ -390,6 +438,32 @@ impl Film {
         bitmap.convert_into(output_format);
         bitmap
     }
+
+    /// Returns the image in the film after dividing by the filter weights
+    pub fn create_aov_bitmaps_from_film(&self) -> Vec<BitmapStorage> {
+        let mut bitmaps = Vec::new();
+        if let Some(aovs) = self.aovs.as_ref() {
+            for aov in aovs {
+                let flattened_data: Vec<Float> = aov.filtered_flattened_data(&self.pixels);
+
+                debug_assert!(
+                    flattened_data.len()
+                        == (self.resolution.x * self.resolution.y) as usize * aov.element_size()
+                );
+
+                // The film internally always stores the estimates in XYZ
+                // If auto was specified we convert the bitmap to RGB values
+                let bitmap = BitmapStorage::new(
+                    flattened_data,
+                    Vector2s::new(self.resolution.x as usize, self.resolution.y as usize),
+                    aov.data_format(),
+                );
+
+                bitmaps.push(bitmap)
+            }
+        }
+        bitmaps
+    }
 }
 
 impl Debug for Film {
@@ -403,6 +477,7 @@ impl Debug for Film {
 pub struct FilmBlock<'film> {
     film: &'film Film,
     data: Vec<Pixel>,
+    aov_data: Option<Vec<Vec<AovData>>>,
     /// The pixel area cropped to the film size (ignoring filtering)
     bounds: Bbox2i,
     bounds_width: usize,
@@ -449,9 +524,18 @@ impl<'film> FilmBlock<'film> {
 
         let pixel_filter_extent = film.filter_extent();
 
+        let aov_data: Option<Vec<Vec<AovData>>> = film.aovs.as_ref().map(|aovs| {
+            let aov_block_data: Vec<AovData> = aovs
+                .iter()
+                .map(|aov| vec![Float::from(0.0); aov.element_size()])
+                .collect();
+            vec![aov_block_data; len]
+        });
+
         FilmBlock {
             film,
             data: vec![Pixel::default(); len],
+            aov_data,
             bounds,
             bounds_width,
             bounds_height,
@@ -503,6 +587,34 @@ impl<'film> FilmBlock<'film> {
         pixel.filter_weights += filter_weight;
     }
 
+    fn add_aov_contributions(
+        &mut self,
+        pos: Point2i,
+        aov_data_contributions: &Vec<AovData>,
+        filter_weight: Float,
+    ) {
+        // TODO: do this before and work in each tile's local coordinate system
+        let width = self.bounds.max.x - self.bounds.min.x;
+        let offset = (pos.x - self.bounds.min.x) + (pos.y - self.bounds.min.y) * width;
+        let aov_data_vec = &mut self.aov_data.as_mut().unwrap()[offset as usize];
+        for (aov_data, aov_data_contribution) in aov_data_vec
+            .iter_mut()
+            .zip(aov_data_contributions.into_iter())
+        {
+            for (data, aov_data_elem) in aov_data.iter_mut().zip(aov_data_contribution.into_iter())
+            {
+                if !aov_data_elem.is_finite() {
+                    error!(
+                        "Got invalid aov value : {:?}, discarding sample",
+                        aov_data_elem
+                    );
+                    continue;
+                }
+                *data += aov_data_elem * filter_weight;
+            }
+        }
+    }
+
     /// Add a contribution to the FilmBlock, Li estimate, sample_weight for realistic cameras
     /// (1.0 for thinlens/perspective camera) multiplied by the spectral weight associated to the selected wavelength (for rgb this is simply 1)
     pub fn add_sample(
@@ -510,6 +622,7 @@ impl<'film> FilmBlock<'film> {
         pos: Point2f,
         radiance_estimate: Color3f,
         sample_weight: ScalarFloat,
+        aov_data: Option<Vec<AovData>>,
     ) {
         let weighted_radiance_estimate = radiance_estimate * sample_weight;
 
@@ -551,6 +664,13 @@ impl<'film> FilmBlock<'film> {
                             weighted_radiance_estimate,
                             Float::from(-1.0),
                         );
+                        if let Some(aov_data_contributions) = aov_data.as_ref() {
+                            self.add_aov_contributions(
+                                discrete_pos,
+                                aov_data_contributions,
+                                Float::from(-1.0),
+                            );
+                        }
                     }
                 }
             }
@@ -599,11 +719,19 @@ impl<'film> FilmBlock<'film> {
             for (idx_y, y) in (pos_bbox.min.y..pos_bbox.max.y).enumerate() {
                 for (idx_x, x) in (pos_bbox.min.x..pos_bbox.max.x).enumerate() {
                     let filter_weight = self.filter_weights_x[idx_x] * self.filter_weights_y[idx_y];
+                    let discrete_pos = Point2i::new(x, y);
                     self.add_contribution(
-                        Point2i::new(x, y),
+                        discrete_pos,
                         weighted_radiance_estimate * filter_weight,
                         filter_weight,
                     );
+                    if let Some(aov_data_contributions) = aov_data.as_ref() {
+                        self.add_aov_contributions(
+                            discrete_pos,
+                            aov_data_contributions,
+                            filter_weight,
+                        );
+                    }
                 }
             }
         }

@@ -2,12 +2,13 @@ pub mod ao;
 pub mod normals;
 pub mod path;
 pub mod pathbsdf;
+pub mod pathgrad;
 pub mod pathnee;
 pub mod pathvol;
 
 use crate::{
     base::{ray::Ray, spectrum::Spectrum, vector::Point2f, ScalarFloat, UInt},
-    film::{FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
+    film::{aov::AovData, AovDescription, FilmBlock, FilmBlockGenerator, BLOCK_SIZE},
     gen_enum_config,
     integrators::IntegratorInterface,
     renderjob::{ProgressReport, RenderError, RenderJob, RenderSuccess},
@@ -24,6 +25,7 @@ pub use self::{
     normals::{NormalsIntegrator, NormalsIntegratorConfig},
     path::{PathIntegrator, PathIntegratorConfig},
     pathbsdf::{PathBsdfIntegrator, PathBsdfIntegratorConfig},
+    pathgrad::{PathGradIntegrator, PathGradIntegratorConfig},
     pathnee::{PathNeeIntegrator, PathNeeIntegratorConfig},
     pathvol::{PathVolIntegrator, PathVolIntegratorConfig},
 };
@@ -37,6 +39,7 @@ pub enum SamplingIntegrator {
     NormalsIntegrator,
     AoIntegrator,
     PathIntegrator,
+    PathGradIntegrator,
     PathBsdfIntegrator,
     PathNeeIntegrator,
     PathVolIntegrator,
@@ -46,6 +49,7 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     NormalsIntegrator as "normals" : NormalsIntegratorConfig,
     AoIntegrator as "ao" : AoIntegratorConfig,
     PathIntegrator as "path" : PathIntegratorConfig,
+    PathGradIntegrator as "pathgrad" : PathGradIntegratorConfig,
     PathBsdfIntegrator as "pathbsdf" : PathBsdfIntegratorConfig,
     PathNeeIntegrator as "pathnee" : PathNeeIntegratorConfig,
     PathVolIntegrator as "pathvol" : PathVolIntegratorConfig,
@@ -59,7 +63,16 @@ impl Default for SamplingIntegratorConfig {
 
 #[enum_dispatch]
 pub trait SamplingIntegratorInterface {
-    fn sample(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum;
+    fn sample(
+        &self,
+        ray: &mut Ray,
+        scene: &Scene,
+        sampler: &mut Sampler,
+    ) -> (Spectrum, Option<Vec<AovData>>);
+
+    fn aov_descriptions(&self) -> Option<Vec<AovDescription>> {
+        None
+    }
 }
 
 impl SamplingIntegrator {
@@ -86,7 +99,7 @@ impl SamplingIntegrator {
                         continue;
                     }
 
-                    let radiance_estimate = self.sample(&mut ray, scene, &mut sampler);
+                    let (radiance_estimate, aov_data) = self.sample(&mut ray, scene, &mut sampler);
 
                     #[cfg(feature = "spectral")]
                     {
@@ -94,14 +107,14 @@ impl SamplingIntegrator {
                             (radiance_estimate * ray_weight).to_xyz(&ray.wavelengths);
 
                         // the ray_weight is simply 1 over the probability of the selected sampled wavelength
-                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0, aov_data);
                     }
                     #[cfg(feature = "rgb")]
                     {
                         let weighted_radiance_estimate = (radiance_estimate * ray_weight).to_xyz();
 
                         // ray_weight is just one for rgb
-                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0);
+                        film_block.add_sample(pixel_pos, weighted_radiance_estimate, 1.0, aov_data);
                     }
                 }
 
@@ -185,6 +198,18 @@ impl IntegratorInterface for SamplingIntegrator {
             Ok(RenderSuccess)
         }
     }
+
+    fn aov_descriptions(&self) -> Option<Vec<AovDescription>> {
+        match self {
+            SamplingIntegrator::NormalsIntegrator(integrator) => integrator.aov_descriptions(),
+            SamplingIntegrator::AoIntegrator(integrator) => integrator.aov_descriptions(),
+            SamplingIntegrator::PathIntegrator(integrator) => integrator.aov_descriptions(),
+            SamplingIntegrator::PathGradIntegrator(integrator) => integrator.aov_descriptions(),
+            SamplingIntegrator::PathBsdfIntegrator(integrator) => integrator.aov_descriptions(),
+            SamplingIntegrator::PathNeeIntegrator(integrator) => integrator.aov_descriptions(),
+            SamplingIntegrator::PathVolIntegrator(integrator) => integrator.aov_descriptions(),
+        }
+    }
 }
 
 #[cfg(feature = "gui")]
@@ -214,6 +239,9 @@ mod gui {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
                 SamplingIntegratorConfig::PathIntegrator(config) => {
+                    config.configurable_ui(ui, ctx, scene_edits)
+                }
+                SamplingIntegratorConfig::PathGradIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
                 SamplingIntegratorConfig::PathBsdfIntegrator(config) => {

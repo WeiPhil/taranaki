@@ -6,7 +6,7 @@ use crate::{
         spectrum::{Spectrum, Zero},
         transform::{Transform2, Transform2Config},
         vector::*,
-        Float, ScalarFloat,
+        ScalarFloat,
     },
     gen_struct_config,
 };
@@ -129,7 +129,7 @@ impl TextureInterface for BitmapTexture {
     fn eval_at(&self, uv: &Point2f, wavelengths: &SampledWavelengths) -> Spectrum {
         let mut uv = self.transform * uv;
         // Repeat textures
-        uv = Point2f::from(uv.coords - uv.map(Float::floor).coords);
+        uv = Point2f::from(uv.coords - uv.map(FloatTrait::floor).coords);
         let width = self.bitmap.width();
         let height = self.bitmap.height();
         // Image-space and uv-space are not the same

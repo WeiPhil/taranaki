@@ -21,7 +21,7 @@ use crate::{
         vector::{Point2f, Vector2f},
         Float, Int, ScalarFloat, UInt, UInt64,
     },
-    film::{Film, FilmBlock},
+    film::{Aov, AovDescription, Film, FilmBlock},
     gen_struct_config,
     integrators::{
         pssmltsampler::PssmltSamplerConfig, IntegratorInterface, PathIntegratorConfig,
@@ -106,7 +106,9 @@ impl PssmltIntegrator {
     }
 
     fn sample_nested(&self, ray: &mut Ray, scene: &Scene, sampler: &mut Sampler) -> Spectrum {
-        self.nested_integrator.sample(ray, scene, sampler)
+        let (radiance, aovs) = self.nested_integrator.sample(ray, scene, sampler);
+        assert!(aovs.is_none(), "AoVs for PSSMLT are not supported yet");
+        radiance
     }
 }
 
@@ -246,7 +248,7 @@ impl IntegratorInterface for PssmltIntegrator {
                         for current_splat in current.iter() {
                             let value = current_splat.xyz() * cumulative_weight;
                             if !cumulative_weight.is_zero() {
-                                film_block.add_sample(*current_splat.pixel_pos(), value, 1.0)
+                                film_block.add_sample(*current_splat.pixel_pos(), value, 1.0, None)
                             }
                         }
                         cumulative_weight = proposed_weight;
@@ -257,7 +259,7 @@ impl IntegratorInterface for PssmltIntegrator {
                         for proposed_splat in proposed.iter() {
                             let value = proposed_splat.xyz() * proposed_weight;
                             if !proposed_weight.is_zero() {
-                                film_block.add_sample(*proposed_splat.pixel_pos(), value, 1.0)
+                                film_block.add_sample(*proposed_splat.pixel_pos(), value, 1.0, None)
                             }
                         }
 
@@ -277,7 +279,7 @@ impl IntegratorInterface for PssmltIntegrator {
                 for current_splat in current.iter() {
                     let value = current_splat.xyz() * cumulative_weight;
                     if !cumulative_weight.is_zero() {
-                        film_block.add_sample(*current_splat.pixel_pos(), value, 1.0)
+                        film_block.add_sample(*current_splat.pixel_pos(), value, 1.0, None)
                     }
                 }
 
@@ -303,6 +305,10 @@ impl IntegratorInterface for PssmltIntegrator {
         } else {
             Ok(RenderSuccess)
         }
+    }
+
+    fn aov_descriptions(&self) -> Option<Vec<AovDescription>> {
+        None
     }
 }
 

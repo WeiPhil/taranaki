@@ -156,6 +156,15 @@ impl Spectrum {
 #[derive(Debug, Clone, Copy)]
 pub struct GenericSpectrum<T, const N: usize>(SVector<T, N>);
 
+impl<const N: usize, T> Default for GenericSpectrum<T, N>
+where
+    SVector<T, N>: Default,
+{
+    fn default() -> Self {
+        Self(Default::default())
+    }
+}
+
 impl<const N: usize> From<Float> for GenericSpectrum<Float, N> {
     fn from(value: Float) -> Self {
         GenericSpectrum::repeat(value)
@@ -230,6 +239,14 @@ impl<T: Scalar + Zero, const N: usize> GenericSpectrum<T, N> {
 }
 
 impl<T: Scalar, const N: usize> GenericSpectrum<T, N> {
+    pub fn as_slice(&self) -> &[T] {
+        self.0.as_slice()
+    }
+
+    pub fn as_mut_slice(&mut self) -> &mut [T] {
+        self.0.as_mut_slice()
+    }
+
     pub fn from_slice<F: Clone + Into<T>>(slice: &[F]) -> GenericSpectrum<T, N> {
         GenericSpectrum(SVector::from_fn(|i, _| slice[i].clone().into()))
     }

@@ -3,7 +3,7 @@ use crate::{
     base::{
         configparsing::TnkiConfigId,
         records::{Measure, PhaseRecord},
-        warp, Float, ScalarFloat,
+        warp, Float,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
