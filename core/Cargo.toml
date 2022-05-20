@@ -9,7 +9,7 @@ version = "0.1.0"
 [dependencies]
 env_logger = "0.9.0"
 exr = "1.4.1"
-image = "0.23.14"
+image = "0.24.2"
 log = "0.4.14"
 nalgebra = { path = "../../nalgebra", features = ["serde-serialize"] }
 num-traits = "*"                                                       # nalgebra dependency for some tests and initializer
@@ -29,8 +29,8 @@ approx = "0.5.0"
 slotmap = "1.0.6"
 crossbeam-channel = "0.5.2"
 # for the gui features only
-egui = { version = "0.16.1", optional = true }
-rfd = { version = "0.6.3", optional = true }
+egui = { version = "0.18.1", optional = true }
+rfd = { version = "0.8.2", optional = true }
 
 [dev-dependencies]
 hypothesis = { path = "../hypothesis" }

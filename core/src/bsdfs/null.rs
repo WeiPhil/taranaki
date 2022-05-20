@@ -91,7 +91,7 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            _ctx: &egui::CtxRef,
+            _ctx: &egui::Context,
             _scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             ui.label("null bsdf");

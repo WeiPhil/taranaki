@@ -12,7 +12,7 @@ pub trait ConfigurableUi {
     fn configurable_ui(
         &mut self,
         ui: &mut egui::Ui,
-        ctx: &egui::CtxRef,
+        ctx: &egui::Context,
         scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) -> bool;
 }
@@ -20,7 +20,8 @@ pub trait ConfigurableUi {
 /// A trait that can be implemented to provide a better
 pub trait UpdateWith<T: Into<Self> + Configurable>
 where
-    Self: Sized, {
+    Self: Sized,
+{
     fn update_with(&mut self, config: T) {
         *self = config.into()
     }

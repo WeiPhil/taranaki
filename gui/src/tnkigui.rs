@@ -80,7 +80,7 @@ impl TnkiGui {
     pub fn update(&mut self, egui: &mut EguiGlium, display: &glium::Display) -> bool {
         let mut frame = display.draw();
 
-        let (needs_redraw, shapes) = egui.run(display, |ctx| {
+        let needs_redraw = egui.run(display, |ctx| {
             self.update_menu(ctx);
 
             self.update_render_panel(ctx, display);
@@ -104,7 +104,7 @@ impl TnkiGui {
             .draw(display.gl_window().window(), &mut frame, film_aspect_ratio);
 
         // Then the gui on top of it
-        egui.paint(display, &mut frame, shapes);
+        egui.paint(display, &mut frame);
 
         // And execute
         frame.finish().unwrap();
@@ -112,7 +112,7 @@ impl TnkiGui {
         needs_redraw
     }
 
-    fn update_menu(&mut self, ctx: &egui::CtxRef) {
+    fn update_menu(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("Menu and info").show(ctx, |ui| {
             ui.add_space(1.0);
             egui::menu::bar(ui, |ui| {
@@ -164,7 +164,7 @@ impl TnkiGui {
         });
     }
 
-    fn update_render_panel(&mut self, ctx: &egui::CtxRef, display: &glium::Display) {
+    fn update_render_panel(&mut self, ctx: &egui::Context, display: &glium::Display) {
         let mut is_job_running = self.active_render_job_running();
 
         let left_pannel_rect = egui::SidePanel::left("Render Panel")

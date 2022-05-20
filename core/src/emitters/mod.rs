@@ -129,7 +129,7 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            ctx: &egui::CtxRef,
+            ctx: &egui::Context,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut _update_parent = false;

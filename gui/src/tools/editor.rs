@@ -68,7 +68,7 @@ impl SceneEditor {
     }
 
     pub fn update_raw_scene_editor(
-        ctx: &egui::CtxRef,
+        ctx: &egui::Context,
         raw_scene_config_text: &mut Option<String>,
         event_loop_proxy: &EventLoopProxy<TnkiEvent>,
         active_render_job: &mut Option<ActiveRenderJob>,
@@ -153,7 +153,7 @@ impl SceneEditor {
 
     pub fn update(
         &mut self,
-        ctx: &egui::CtxRef,
+        ctx: &egui::Context,
         mut active_render_job: Option<ActiveRenderJob>,
         render_frame: &mut RenderFrame,
         executor: &ThreadPool,

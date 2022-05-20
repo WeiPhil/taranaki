@@ -103,7 +103,7 @@ mod gui {
             shapes: &mut Vec<ShapeConfig>,
             shape_creation: &mut Option<ShapeConfig>,
             accel_config_id: TnkiConfigId,
-            ctx: &egui::CtxRef,
+            ctx: &egui::Context,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) {
             let mut open_window = shape_creation.is_some();
@@ -195,7 +195,7 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            ctx: &egui::CtxRef,
+            ctx: &egui::Context,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let accel_config_id = self.id();

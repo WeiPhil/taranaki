@@ -913,7 +913,7 @@ mod gui {
     impl SceneConfig {
         fn emitter_creation_window(
             &mut self,
-            ctx: &egui::CtxRef,
+            ctx: &egui::Context,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) {
             let mut open_window = self.scene_ui_state.emitter_creation.is_some();
@@ -1045,7 +1045,7 @@ mod gui {
         fn configurable_ui(
             &mut self,
             ui: &mut egui::Ui,
-            ctx: &egui::CtxRef,
+            ctx: &egui::Context,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             self.emitter_creation_window(ctx, scene_edits);
