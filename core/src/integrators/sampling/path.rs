@@ -1,13 +1,18 @@
 use crate::{
     base::{
+        bitmap::DataFormat,
         ray::Ray,
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
+        vector::Normal3f,
         Float, Int, ScalarFloat,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,
-    film::{aov::AovData, AovDescription},
+    film::{
+        aov::{AovData, AovDataType},
+        AovDescription,
+    },
     gen_struct_config,
     integrators::SamplingIntegratorInterface,
     samplers::{Sampler, SamplerInterface},
@@ -23,12 +28,15 @@ pub struct PathIntegrator {
     rr_start_depth: Int,
     /// Should we account for direct hits on environment maps or not ?
     envmap_visible: bool,
+    /// Should we account for direct hits on environment maps or not ?
+    enable_aovs: bool,
 }
 
 gen_struct_config!(PathIntegratorConfig for PathIntegrator, {
     max_depth: Int = -1,
     rr_start_depth: Int = 5,
     envmap_visible: bool = true,
+    enable_aovs: bool = false,
 });
 
 impl From<PathIntegratorConfig> for PathIntegrator {
@@ -37,6 +45,7 @@ impl From<PathIntegratorConfig> for PathIntegrator {
             max_depth: config.max_depth,
             rr_start_depth: config.rr_start_depth,
             envmap_visible: config.envmap_visible,
+            enable_aovs: config.enable_aovs,
         }
     }
 }
@@ -82,6 +91,18 @@ fn mis_weight(pdf_sampled: SpectralPdf, pdf_other: SpectralPdf) -> Float {
 }
 
 impl SamplingIntegratorInterface for PathIntegrator {
+    fn aov_descriptions(&self) -> Option<Vec<AovDescription>> {
+        if self.enable_aovs {
+            Some(vec![AovDescription::new(
+                String::from("normal"),
+                DataFormat::Raw3,
+                AovDataType::Vector3f,
+            )])
+        } else {
+            None
+        }
+    }
+
     fn sample(
         &self,
         ray: &mut Ray,
@@ -102,6 +123,12 @@ impl SamplingIntegratorInterface for PathIntegrator {
         let mut its;
         // We keep track of the relative index of refraction of the path
         let mut eta = 1.0;
+
+        let mut normal_aov = if self.enable_aovs {
+            Some(Normal3f::zero())
+        } else {
+            None
+        };
 
         loop {
             // If no intersection was found we might still hit an environment map at depth 1
@@ -124,6 +151,9 @@ impl SamplingIntegratorInterface for PathIntegrator {
                     incident_rad += spectral_pdf.mis_weight()
                         * throughput
                         * emitter.eval_position(&emit_pos_rec, ray);
+                }
+                if let Some(normal_aov) = normal_aov.as_mut() {
+                    *normal_aov = (its.sh_frame.n + Normal3f::repeat(1.0)) * 0.5;
                 }
             }
 
@@ -268,7 +298,10 @@ impl SamplingIntegratorInterface for PathIntegrator {
             depth += 1;
         }
 
-        (incident_rad, None)
+        (
+            incident_rad,
+            normal_aov.map(|n| vec![n.as_slice().to_vec()]),
+        )
     }
 }
 
@@ -327,6 +360,10 @@ mod gui {
                     .checkbox(&mut self.envmap_visible, "Envmap visibility")
                     .clicked()
                 {
+                    update_parent = true;
+                }
+
+                if ui.checkbox(&mut self.enable_aovs, "Enable AOVs").clicked() {
                     update_parent = true;
                 }
             });

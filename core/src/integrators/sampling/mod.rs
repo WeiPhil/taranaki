@@ -167,10 +167,15 @@ impl IntegratorInterface for SamplingIntegrator {
                 // Render a progression for a block
                 let rendered_block = self.render_block(render_job, film_block, sampler, spp)?;
 
+                let block_progress = if rendered_block.is_preview_block() {
+                    0.0
+                } else {
+                    block_progress_per_spp(total_num_blocks, spp, total_spp)
+                };
+
                 scene.sensor.film().merge_film_block(rendered_block);
 
                 // Send progress confirmation
-                let block_progress = block_progress_per_spp(total_num_blocks, spp, total_spp);
                 progress_sender.map(|sender| {
                     sender.send(ProgressReport::EndBlock((block_progress, thread_id)))
                 });

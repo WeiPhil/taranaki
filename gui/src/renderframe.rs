@@ -1,252 +1,308 @@
 use std::{collections::HashMap, thread::ThreadId, time::Instant};
 
-use glium::{
-    glutin::{dpi::LogicalSize, window::Window},
-    implement_vertex, uniform, IndexBuffer, Program, Surface, VertexBuffer,
-};
+use egui_glow::glow;
+use egui_glow::glow::HasContext;
 
-use taranaki_core::base::{bbox::Bbox2f32, vector::Point2f32, Float, ScalarFloat};
-
-#[derive(Copy, Clone)]
-pub struct VertexGl {
-    position: [f32; 2],
-    uv: [f32; 2],
-}
-
-implement_vertex!(VertexGl, position, uv);
+use image::EncodableLayout;
+use taranaki_core::base::{vector::Vector2u, Float, ScalarFloat};
 
 pub struct RenderFrame {
-    pub render_texture_padding: Bbox2f32,
-    pub render_texture_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
-    pub render_texture: glium::texture::Texture2d,
-    pub update_render_texture: bool,
-    pub render_texture_update_time: Instant,
+    render_texture_program: glow::NativeProgram,
+    vao: glow::NativeVertexArray,
+    pub render_texture: glow::NativeTexture,
+    pub render_texture_res: Vector2u,
+    pub render_texture_last_update: Instant,
     /// Progress quads program and index buffer
-    pub progress_quad_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
+    // pub progress_quad_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
     pub progress_quads_transforms: HashMap<ThreadId, [[f32; 4]; 4]>,
 }
 
-impl RenderFrame {
-    pub fn new(display: &glium::Display) -> Self {
-        // Render texture program, and buffer
-        let render_texture_padding =
-            Bbox2f32::new(Point2f32::new(0.0, 0.0), Point2f32::new(0.0, 0.0));
-        let render_texture_draw_data = Self::render_texture_program_and_index_buffer(display);
-        // A dummy black texture
-        let render_texture = glium::texture::Texture2d::new(
-            display,
-            glium::texture::RawImage2d::from_raw_rgb(vec![0.0, 0.0, 0.0], (1, 1)),
-        )
-        .unwrap();
-        let render_texture_update_time = Instant::now();
+unsafe fn create_program(
+    gl: &glow::Context,
+    vertex_shader_source: &str,
+    fragment_shader_source: &str,
+) -> glow::NativeProgram {
+    let program = gl.create_program().expect("Cannot create program");
 
-        // Progress quads program and index buffer
-        let progress_quad_draw_data = Self::progress_quad_program_and_buffers(display);
-        let progress_quads_transforms = HashMap::new();
+    let shader_sources = [
+        (glow::VERTEX_SHADER, vertex_shader_source),
+        (glow::FRAGMENT_SHADER, fragment_shader_source),
+    ];
 
-        RenderFrame {
-            render_texture_padding,
-            render_texture_draw_data,
-            render_texture,
-            render_texture_update_time,
-            progress_quad_draw_data,
-            progress_quads_transforms,
-            update_render_texture: true,
+    let mut shaders = Vec::with_capacity(shader_sources.len());
+
+    for (shader_type, shader_source) in shader_sources.iter() {
+        let shader = gl
+            .create_shader(*shader_type)
+            .expect("Cannot create shader");
+        gl.shader_source(shader, shader_source);
+        gl.compile_shader(shader);
+        if !gl.get_shader_compile_status(shader) {
+            panic!("{}", gl.get_shader_info_log(shader));
         }
+        gl.attach_shader(program, shader);
+        shaders.push(shader);
     }
 
-    pub fn draw(
-        &mut self,
-        window: &Window,
-        frame: &mut glium::Frame,
-        film_aspect_ratio: Option<Float>,
-    ) {
-        let clear_color = egui::Rgba::from_gray(0.1);
-        frame.clear_color(
-            clear_color[0],
-            clear_color[1],
-            clear_color[2],
-            clear_color[3],
-        );
+    gl.link_program(program);
+    if !gl.get_program_link_status(program) {
+        panic!("{}", gl.get_program_info_log(program));
+    }
 
-        // Get the rendered frame size to adjust rendered texture format
-        let win_size = glium::glutin::dpi::PhysicalSize::new(
-            window.inner_size().width as f32,
-            window.inner_size().height as f32,
-        )
-        .to_logical(window.scale_factor()) as LogicalSize<f32>;
+    for shader in shaders {
+        gl.detach_shader(program, shader);
+        gl.delete_shader(shader);
+    }
 
-        // Draw the render texture and the progress quads
-        if let Some(film_aspect_ratio) = film_aspect_ratio {
-            let film_aspect_ratio = ScalarFloat::from(film_aspect_ratio) as f32;
-            let total_padding_x =
-                (self.render_texture_padding.min.x + self.render_texture_padding.max.x) as f32;
-            let (scale_x, scale_y) = (
-                (win_size.width - total_padding_x) / win_size.width,
-                (win_size.height - self.render_texture_padding.min.y as f32) / win_size.height,
-            );
-            let (offset_x, offset_y) = (
-                ((self.render_texture_padding.min.x - self.render_texture_padding.max.x)
-                    / win_size.width) as f32,
-                (self.render_texture_padding.min.y / win_size.height) as f32,
+    program
+}
+
+unsafe fn create_vertex_buffer(gl: &glow::Context) -> glow::NativeVertexArray {
+    // We now construct a vertex array to describe the format of the input buffer
+    let vao = gl.create_vertex_array().unwrap();
+    gl.bind_vertex_array(Some(vao));
+    gl.enable_vertex_attrib_array(0);
+    gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 8, 0);
+
+    vao
+}
+
+impl RenderFrame {
+    // pub fn new(display: &glium::Display) -> Self {
+    pub fn new(gl: &glow::Context) -> Self {
+        // Render texture program, and buffer
+        unsafe {
+            let render_texture_program = create_program(
+                &gl,
+                include_str!("../shaders/preview.vert"),
+                include_str!("../shaders/preview_xyz.frag"),
             );
 
-            let win_aspect_ratio = (win_size.width - total_padding_x)
-                / (win_size.height - self.render_texture_padding.min.y);
+            gl.use_program(Some(render_texture_program));
 
-            #[rustfmt::skip]
-            let to_frame = if win_aspect_ratio > film_aspect_ratio{
-                [[(win_size.height-self.render_texture_padding.min.y)/win_size.width * film_aspect_ratio, 0.0, 0.0, 0.0],
-                [0.0, scale_y, 0.0, 0.0],
-                [0.0, 0.0, 1.0, 0.0],
-                [offset_x, -offset_y, 0.0, 1.0]]
-            }else{
-                [[scale_x, 0.0, 0.0, 0.0],
-                [0.0, 1.0/win_size.height / film_aspect_ratio * (win_size.width - total_padding_x), 0.0, 0.0],
-                [0.0, 0.0, 1.0, 0.0],
-                [offset_x, -offset_y, 0.0, 1.0]]
-            };
+            // Create a vertex buffer and vertex array object
+            let vao = create_vertex_buffer(&gl);
 
-            frame
-                .draw(
-                    &self.render_texture_draw_data.1,
-                    &self.render_texture_draw_data.2,
-                    &self.render_texture_draw_data.0,
-                    &uniform! {
-                        tex: self.render_texture.sampled().magnify_filter(glium::uniforms::MagnifySamplerFilter::Nearest),
-                        to_frame: to_frame
-                    },
-                    &Default::default(),
-                )
-                .unwrap();
+            let render_texture = gl.create_texture().expect("Failed creating texture");
 
-            // Draw the quads
-            let lines_draw_params = glium::DrawParameters {
-                polygon_mode: glium::PolygonMode::Line,
-                line_width: Some(2.0),
-                ..Default::default()
-            };
+            gl.bind_texture(glow::TEXTURE_2D, Some(render_texture));
 
-            for &quad_transform in self.progress_quads_transforms.values() {
-                frame
-                    .draw(
-                        &self.progress_quad_draw_data.1,
-                        &self.progress_quad_draw_data.2,
-                        &self.progress_quad_draw_data.0,
-                        &uniform! {
-                            quad_transform: quad_transform,
-                            to_frame: to_frame,
-                        },
-                        &lines_draw_params,
-                    )
-                    .unwrap();
+            gl.tex_parameter_i32(
+                glow::TEXTURE_2D,
+                glow::TEXTURE_MIN_FILTER,
+                glow::NEAREST as i32,
+            );
+            gl.tex_parameter_i32(
+                glow::TEXTURE_2D,
+                glow::TEXTURE_MAG_FILTER,
+                glow::NEAREST as i32,
+            );
+
+            gl.tex_parameter_i32(
+                glow::TEXTURE_2D,
+                glow::TEXTURE_WRAP_S,
+                glow::CLAMP_TO_BORDER as i32,
+            );
+            gl.tex_parameter_i32(
+                glow::TEXTURE_2D,
+                glow::TEXTURE_WRAP_T,
+                glow::CLAMP_TO_BORDER as i32,
+            );
+
+            // let splat_image = image::load_from_memory(include_bytes!("../tnki_splat.png")).unwrap();
+            // let splat_image_rgb32f = splat_image.into_rgba32f();
+            // let splat_im_width = splat_image_rgb32f.width() as i32;
+            // let splat_im_height = splat_image_rgb32f.height() as i32;
+            // let raw_data = splat_image_rgb32f.into_raw();
+
+            let raw_data = [0.0f32, 0.0, 0.0, 1.0];
+            let render_texture_res = Vector2u::new(1u32, 1);
+            gl.tex_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                glow::RGBA as i32,
+                render_texture_res.x as i32,
+                render_texture_res.y as i32,
+                0,
+                glow::RGBA,
+                glow::FLOAT,
+                Some(raw_data.as_bytes()),
+            );
+
+            let render_texture_last_update = Instant::now();
+
+            // Progress quads program and index buffer
+            // let progress_quad_draw_data = Self::progress_quad_program_and_buffers(display);
+            let progress_quads_transforms = HashMap::new();
+
+            RenderFrame {
+                render_texture_program,
+                vao,
+                render_texture,
+                render_texture_res,
+                render_texture_last_update,
+                // progress_quad_draw_data,
+                progress_quads_transforms,
             }
         }
     }
 
-    pub fn reset_to_black(&mut self, display: &glium::Display) {
-        self.render_texture = glium::texture::Texture2d::new(
-            display,
-            glium::texture::RawImage2d::from_raw_rgb(vec![0.0, 0.0, 0.0], (1, 1)),
-        )
-        .unwrap();
+    pub fn update_render_texture(
+        &mut self,
+        gl: &glow::Context,
+        data: Vec<f32>,
+        resolution: Vector2u,
+    ) {
+        unsafe {
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.render_texture));
+
+            if resolution != self.render_texture_res {
+                self.render_texture_res = resolution;
+                gl.tex_image_2d(
+                    glow::TEXTURE_2D,
+                    0,
+                    glow::RGBA as i32,
+                    self.render_texture_res.x as i32,
+                    self.render_texture_res.y as i32,
+                    0,
+                    glow::RGBA,
+                    glow::FLOAT,
+                    Some(data.as_bytes()),
+                );
+            } else {
+                gl.tex_sub_image_2d(
+                    glow::TEXTURE_2D,
+                    0,
+                    0,
+                    0,
+                    self.render_texture_res.x as i32,
+                    self.render_texture_res.y as i32,
+                    glow::RGBA,
+                    glow::FLOAT,
+                    glow::PixelUnpackData::Slice(data.as_bytes()),
+                );
+            }
+        }
+        self.render_texture_last_update = Instant::now();
     }
 
-    fn render_texture_program_and_index_buffer(
-        display: &glium::Display,
-    ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
-        // The program that creates
-        let render_texture_program = glium::Program::from_source(
-            display,
-            include_str!("../shaders/preview.vert"),
-            include_str!("../shaders/preview_xyz.frag"),
-            // include_str!("../shaders/preview.frag"),
-            None,
-        )
-        .unwrap();
+    pub fn draw(
+        &self,
+        gl: &glow::Context,
+        window_aspect_ratio: f32,
+        film_aspect_ratio: Option<Float>,
+    ) {
+        // Draw the render texture and the progress quads
+        if let Some(film_aspect_ratio) = film_aspect_ratio {
+            let film_aspect_ratio = ScalarFloat::from(film_aspect_ratio) as f32;
 
-        let render_texture_vertex_buffer = VertexBuffer::new(
-            display,
-            &[
-                VertexGl {
-                    position: [1.0, 1.0], // top right
-                    uv: [0.0, 0.0],
-                },
-                VertexGl {
-                    position: [1.0, -1.0], // bottom right
-                    uv: [0.0, 1.0],
-                },
-                VertexGl {
-                    position: [-1.0, -1.0],
-                    uv: [1.0, 1.0], // bottom left
-                },
-                VertexGl {
-                    position: [-1.0, 1.0], // top left
-                    uv: [1.0, 0.0],
-                },
-            ],
-        )
-        .unwrap();
+            unsafe {
+                gl.use_program(Some(self.render_texture_program));
 
-        let render_texture_index_buffer = IndexBuffer::new(
-            display,
-            glium::index::PrimitiveType::TrianglesList,
-            &[0, 1, 2, 2, 3, 0u16],
-        )
-        .unwrap();
+                gl.bind_vertex_array(Some(self.vao));
+                gl.enable_vertex_attrib_array(0);
+                gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 8, 0);
 
-        (
-            render_texture_program,
-            render_texture_vertex_buffer,
-            render_texture_index_buffer,
-        )
+                let uniform_location =
+                    gl.get_uniform_location(self.render_texture_program, "film_aspect_ratio");
+                gl.uniform_1_f32(uniform_location.as_ref(), film_aspect_ratio);
+
+                let uniform_location =
+                    gl.get_uniform_location(self.render_texture_program, "window_aspect_ratio");
+                gl.uniform_1_f32(uniform_location.as_ref(), window_aspect_ratio);
+
+                gl.bind_texture(glow::TEXTURE_2D, Some(self.render_texture));
+                gl.draw_arrays(glow::TRIANGLES, 0, 6);
+            }
+
+            //     // Draw the quads
+            //     let lines_draw_params = glium::DrawParameters {
+            //         polygon_mode: glium::PolygonMode::Line,
+            //         line_width: Some(2.0),
+            //         ..Default::default()
+            //     };
+
+            //     for &quad_transform in self.progress_quads_transforms.values() {
+            //         frame
+            //             .draw(
+            //                 &self.progress_quad_draw_data.1,
+            //                 &self.progress_quad_draw_data.2,
+            //                 &self.progress_quad_draw_data.0,
+            //                 &uniform! {
+            //                     quad_transform: quad_transform,
+            //                     to_frame: to_frame,
+            //                 },
+            //                 &lines_draw_params,
+            //             )
+            //             .unwrap();
+            //     }
+        }
     }
 
-    fn progress_quad_program_and_buffers(
-        display: &glium::Display,
-    ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
-        let progress_quad_program = glium::Program::from_source(
-            display,
-            include_str!("../shaders/progress_quad.vert"),
-            include_str!("../shaders/progress_quad.frag"),
-            None,
-        )
-        .unwrap();
+    pub fn clear(&mut self, gl: &glow::Context) {
+        let black_pixel = [0.0f32, 0.0, 0.0, 1.0];
+        unsafe {
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.render_texture));
 
-        let progress_quad_vertex_buffer = VertexBuffer::new(
-            display,
-            &[
-                VertexGl {
-                    position: [1.0, 1.0], // top right
-                    uv: [0.0, 0.0],
-                },
-                VertexGl {
-                    position: [1.0, -1.0], // bottom right
-                    uv: [0.0, 1.0],
-                },
-                VertexGl {
-                    position: [-1.0, -1.0],
-                    uv: [1.0, 1.0], // bottom left
-                },
-                VertexGl {
-                    position: [-1.0, 1.0], // top left
-                    uv: [1.0, 0.0],
-                },
-            ],
-        )
-        .unwrap();
-
-        let progress_quad_index_buffer = IndexBuffer::new(
-            display,
-            glium::index::PrimitiveType::LineStrip,
-            &[0, 1, 2, 3, 0u16],
-        )
-        .unwrap();
-
-        (
-            progress_quad_program,
-            progress_quad_vertex_buffer,
-            progress_quad_index_buffer,
-        )
+            gl.tex_sub_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                0,
+                0,
+                1,
+                1,
+                glow::RGBA,
+                glow::FLOAT,
+                glow::PixelUnpackData::Slice(&black_pixel.as_bytes()),
+            );
+        }
     }
+
+    // fn progress_quad_program_and_buffers(
+    //     display: &glium::Display,
+    // ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
+    //     let progress_quad_program = glium::Program::from_source(
+    //         display,
+    //         include_str!("../shaders/progress_quad.vert"),
+    //         include_str!("../shaders/progress_quad.frag"),
+    //         None,
+    //     )
+    //     .unwrap();
+
+    //     let progress_quad_vertex_buffer = VertexBuffer::new(
+    //         display,
+    //         &[
+    //             VertexGl {
+    //                 position: [1.0, 1.0], // top right
+    //                 uv: [0.0, 0.0],
+    //             },
+    //             VertexGl {
+    //                 position: [1.0, -1.0], // bottom right
+    //                 uv: [0.0, 1.0],
+    //             },
+    //             VertexGl {
+    //                 position: [-1.0, -1.0],
+    //                 uv: [1.0, 1.0], // bottom left
+    //             },
+    //             VertexGl {
+    //                 position: [-1.0, 1.0], // top left
+    //                 uv: [1.0, 0.0],
+    //             },
+    //         ],
+    //     )
+    //     .unwrap();
+
+    //     let progress_quad_index_buffer = IndexBuffer::new(
+    //         display,
+    //         glium::index::PrimitiveType::LineStrip,
+    //         &[0, 1, 2, 3, 0u16],
+    //     )
+    //     .unwrap();
+
+    //     (
+    //         progress_quad_program,
+    //         progress_quad_vertex_buffer,
+    //         progress_quad_index_buffer,
+    //     )
+    // }
 }

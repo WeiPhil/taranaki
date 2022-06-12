@@ -365,6 +365,9 @@ mod gui {
 
         pub fn replace_sensor(&mut self, new_config: SensorConfig) {
             self.sensor = new_config.into();
+            self.sensor
+                .film_mut()
+                .set_aovs(self.integrator.aov_descriptions());
         }
 
         /// Updates the sensor

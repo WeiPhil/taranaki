@@ -19,14 +19,14 @@ taranaki-core = { path = "../core", default-features = false, features = [
     "gui",
 ] }
 taranaki-cli = { path = "../cli", default-features = false } # While we still process parameters in the command-line
-glium = "0.31"
 ctrlc = "3.2"
+glutin = "0.28.0"
 egui = "0.18.1"
-egui_glium = "0.18.0"
-egui_glow = "0.18.1"
+egui_glow = { version = "0.18.1", features = ["winit"] }
+# eframe = "0.18.0"
 toml = "0.5"
 crossbeam-channel = "0.5"
-image = "0.24.0"
+image = "0.24.2"
 futures = { version = "0.3", features = ["thread-pool"] }
 rfd = "0.8.2"
 

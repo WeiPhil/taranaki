@@ -4,6 +4,7 @@ use crate::{
     base::{
         bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
         bitmap::{BitmapStorage, DataFormat},
+        spectrum::SPECTRUM_SAMPLES,
         vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u, Vector3f},
         Float, Int, ScalarFloat, UInt,
     },
@@ -239,6 +240,10 @@ impl Film {
         }
     }
 
+    pub fn aovs(&self) -> Option<&Vec<Aov>> {
+        self.aovs.as_ref()
+    }
+
     /** Compute the discrete pixel bounds to which samples can contribute to from two points in floating point value.
      *  We first convert from discrete to continuous pixel coordinates (A positive shift for the minimum (x,y)
      *  and a negative shift for the maximum (x,y)). We then account for the filter radius (continuous)
@@ -336,48 +341,73 @@ impl Film {
         self.merge_film_block(film_block)
     }
 
-    /// Returns a copy of the film's pixel buffer
-    /// In opposition to `pixels_to_buffer_lazy` this function guarantees a perfect copy of the
-    /// curent film's pixel buffer and will not check if a new block was merged into the film. However it is a blocking
-    /// operation if any other read is performed simultaneouslu.
-    /// This is mainly usefull if the render process is not ongoing and a correct pixel buffer needs to be returned
-    pub fn pixel_data(&self) -> Vec<f32> {
-        self.pixels
-            .iter()
-            .flat_map(|pixel| {
-                let pixel = pixel.read();
-                vec![
-                    ScalarFloat::from(pixel.radiance_estimate.x) as f32,
-                    ScalarFloat::from(pixel.radiance_estimate.y) as f32,
-                    ScalarFloat::from(pixel.radiance_estimate.z) as f32,
-                    ScalarFloat::from(pixel.filter_weights) as f32,
-                ]
-            })
-            .collect::<Vec<f32>>()
+    /// Returns a copy of the film's pixel buffer (if aov_channel is -1) or the aov buffer for the specified channel
+    /// In opposition to `copy_data_lazy` this function guarantees a perfect copy of the
+    /// curent film's stored data and will not check if a new block was merged into the film. However it is a blocking
+    /// operation if any other read is performed simultaneously.
+    /// This is mainly usefull if the render process is not ongoing and a the exact data buffer needs to be returned
+    pub fn copy_data(&self, aov_channel: i32) -> Vec<f32> {
+        if aov_channel == -1 {
+            self.pixels
+                .iter()
+                .flat_map(|pixel| {
+                    let pixel = pixel.read();
+                    vec![
+                        ScalarFloat::from(pixel.radiance_estimate.x) as f32,
+                        ScalarFloat::from(pixel.radiance_estimate.y) as f32,
+                        ScalarFloat::from(pixel.radiance_estimate.z) as f32,
+                        ScalarFloat::from(pixel.filter_weights) as f32,
+                    ]
+                })
+                .collect::<Vec<f32>>()
+        } else {
+            // aov data
+            let aovs = self.aovs.as_ref().expect("No AOVs stored in film!");
+
+            // 4 channels for rgba
+            let padding = 4 - aovs[aov_channel as usize].element_size() as i32;
+            assert!(padding >= 0);
+
+            aovs[aov_channel as usize].filtered_flattened_f32_data(&self.pixels, padding as usize)
+        }
     }
 
-    /// Lazily returns a copy of the film's pixel buffer if a new block was merged in the film
+    /// Lazily returns a copy of the film's pixel buffer (if aov_channel is -1) or the aov buffer for the specified channel if a new block was merged in the film
     /// This function will never block and will put black pixels in the returned buffer if there are concurrent
     /// acceses to the pixel being read.
-    pub fn pixel_data_lazy(&self) -> Option<Vec<f32>> {
+    pub fn copy_data_lazy(&self, aov_channel: i32) -> Option<Vec<f32>> {
         if self.merged_new_block.swap(false, AtomicOrdering::Relaxed) {
-            Some(
-                self.pixels
-                    .iter()
-                    .flat_map(|pixel| {
-                        if let Some(pixel) = pixel.try_read() {
-                            vec![
-                                ScalarFloat::from(pixel.radiance_estimate.x) as f32,
-                                ScalarFloat::from(pixel.radiance_estimate.y) as f32,
-                                ScalarFloat::from(pixel.radiance_estimate.z) as f32,
-                                ScalarFloat::from(pixel.filter_weights) as f32,
-                            ]
-                        } else {
-                            vec![0.0; 4]
-                        }
-                    })
-                    .collect::<Vec<f32>>(),
-            )
+            if aov_channel == -1 {
+                // pixel buffer
+                Some(
+                    self.pixels
+                        .iter()
+                        .flat_map(|pixel| {
+                            if let Some(pixel) = pixel.try_read() {
+                                vec![
+                                    ScalarFloat::from(pixel.radiance_estimate.x) as f32,
+                                    ScalarFloat::from(pixel.radiance_estimate.y) as f32,
+                                    ScalarFloat::from(pixel.radiance_estimate.z) as f32,
+                                    ScalarFloat::from(pixel.filter_weights) as f32,
+                                ]
+                            } else {
+                                vec![0.0; 4]
+                            }
+                        })
+                        .collect::<Vec<f32>>(),
+                )
+            } else {
+                // aov data
+                let aovs = self.aovs.as_ref().expect("No AOVs stored in film!");
+
+                // 4 channels for rgba
+                let padding = 4 - aovs[aov_channel as usize].element_size() as i32;
+                assert!(padding >= 0);
+                Some(
+                    aovs[aov_channel as usize]
+                        .filtered_flattened_f32_data(&self.pixels, padding as usize),
+                )
+            }
         } else {
             None
         }
@@ -555,6 +585,12 @@ impl<'film> FilmBlock<'film> {
     /// Returns the bounds of the film block
     pub fn bounds(&self) -> &Bbox2i {
         &self.bounds
+    }
+
+    pub fn is_preview_block(&self) -> bool {
+        self.preview_mode_config
+            .map(|p| p.steps_left > 0)
+            .unwrap_or(false)
     }
 
     /// Returns an iterator to the processable (x,y) coordinates of the film block

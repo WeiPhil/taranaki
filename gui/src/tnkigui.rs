@@ -1,9 +1,6 @@
-use egui_glium::EguiGlium;
+use egui::mutex::Mutex;
 use futures::executor::ThreadPool;
-use std::{
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 use taranaki_core::{
     base::{
         logger::{error, info},
@@ -13,10 +10,8 @@ use taranaki_core::{
     scene::SceneConfig,
 };
 
-use glium::{
-    glutin::event_loop::EventLoopProxy,
-    {self},
-};
+use egui_glow::glow;
+use glutin::event_loop::EventLoopProxy;
 
 use taranaki_core::{
     base::logger::warn,
@@ -26,24 +21,23 @@ use taranaki_core::{
 
 use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent, tools::editor::SceneEditor};
 
-// These are SOFT max used to estimate the offset of the framebuffer at start
-const LEFT_PANEL_DEFAULT_WIDTH: f32 = 260.0;
-
 pub struct TnkiGui {
+    gl: Rc<glow::Context>,
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
     executor: ThreadPool,
     queued_render_jobs: Vec<RenderJob>,
     active_render_job: Option<ActiveRenderJob>,
     scene_editor: SceneEditor,
-    render_frame: RenderFrame,
+    render_frame: Arc<Mutex<RenderFrame>>,
     render_progress: f32,
     display_block_progress: bool,
+    displayed_aov_channel: i32,
 }
 
 impl TnkiGui {
     pub fn new(
         mut queued_render_jobs: Vec<RenderJob>,
-        display: &glium::Display,
+        gl: Rc<glow::Context>,
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
         executor: ThreadPool,
     ) -> Self {
@@ -51,9 +45,10 @@ impl TnkiGui {
         let active_render_job = queued_render_jobs.pop().map(ActiveRenderJob::new);
 
         // Creates the frame that will display our render
-        let render_frame = RenderFrame::new(display);
+        let render_frame = Arc::new(Mutex::new(RenderFrame::new(&gl)));
 
         TnkiGui {
+            gl,
             event_loop_proxy,
             executor,
             queued_render_jobs,
@@ -62,54 +57,37 @@ impl TnkiGui {
             render_frame,
             render_progress: 0.0,
             display_block_progress: true,
+            displayed_aov_channel: -1,
         }
     }
 
-    // pub fn display(&self) -> &glium::Display {
-    //     &self.display
-    // }
+    pub fn update(
+        &mut self,
+        egui: &mut egui_glow::EguiGlow,
+        window: &glutin::window::Window,
+    ) -> bool {
+        let progress_made = self.update_render_progress();
 
-    // pub fn egui(&self) -> &egui_glium::EguiGlium {
-    //     &self.egui
-    // }
-
-    // pub fn egui_mut(&mut self) -> &mut egui_glium::EguiGlium {
-    //     &mut self.egui
-    // }
-
-    pub fn update(&mut self, egui: &mut EguiGlium, display: &glium::Display) -> bool {
-        let mut frame = display.draw();
-
-        let needs_redraw = egui.run(display, |ctx| {
+        let needs_redraw = egui.run(window, |ctx| {
             self.update_menu(ctx);
 
-            self.update_render_panel(ctx, display);
-
-            self.lazy_render_frame_update();
-
-            self.update_render_progress();
+            self.update_render_panel(ctx);
 
             self.active_render_job = self.scene_editor.update(
                 ctx,
                 self.active_render_job.take(),
-                &mut self.render_frame,
                 &self.executor,
                 &mut self.render_progress,
             );
+
+            self.update_central_view(ctx);
         });
 
-        let film_aspect_ratio = self.active_film().map(|film| film.aspect_ratio);
-        // Draw the render frame first
-        self.render_frame
-            .draw(display.gl_window().window(), &mut frame, film_aspect_ratio);
+        if progress_made {
+            self.lazy_render_frame_update();
+        }
 
-        // Then the gui on top of it
-        egui.paint(display, &mut frame);
-
-        // And execute
-        frame.finish().unwrap();
-
-        needs_redraw
+        needs_redraw || progress_made
     }
 
     fn update_menu(&mut self, ctx: &egui::Context) {
@@ -158,18 +136,15 @@ impl TnkiGui {
                     });
                 }
             });
-            // Add a one pixel padding for esthetics
-            self.render_frame.render_texture_padding.min.y =
-                ui.min_rect().min.y + ui.min_rect().max.y + 1.0;
         });
     }
 
-    fn update_render_panel(&mut self, ctx: &egui::Context, display: &glium::Display) {
+    fn update_render_panel(&mut self, ctx: &egui::Context) {
         let mut is_job_running = self.active_render_job_running();
 
-        let left_pannel_rect = egui::SidePanel::left("Render Panel")
-            .max_width(LEFT_PANEL_DEFAULT_WIDTH)
-            .resizable(false)
+        egui::SidePanel::left("Render Panel")
+            // .max_width(LEFT_PANEL_DEFAULT_WIDTH)
+            .resizable(true)
             .show(ctx, |ui| {
                 ui.add_space(2.0);
 
@@ -177,14 +152,17 @@ impl TnkiGui {
                     ui.set_enabled(!is_job_running);
                     ui.label("Select a scene ");
                     egui::ComboBox::from_id_source("Scene Selector")
-                        .width(ui.available_width())
                         .selected_text(self.active_render_job.as_ref().map_or("None", |active| {
-                            active.scene_filename().file_name().unwrap().to_str().unwrap()
+                            active
+                                .scene_filename()
+                                .file_name()
+                                .unwrap()
+                                .to_str()
+                                .unwrap()
                         }))
                         .show_ui(ui, |ui| {
                             let mut selected_value = 0;
-                            if let Some(active) = self.active_render_job.as_ref()
-                            {
+                            if let Some(active) = self.active_render_job.as_ref() {
                                 ui.selectable_value(
                                     &mut selected_value,
                                     0,
@@ -198,7 +176,7 @@ impl TnkiGui {
                                 .on_hover_text(active.scene_filename().to_str().unwrap());
                             }
                             for (job_idx, job) in self.queued_render_jobs.iter().enumerate() {
-                                if let Some(config) = job.scene_config(){
+                                if let Some(config) = job.scene_config() {
                                     ui.selectable_value(
                                         &mut selected_value,
                                         job_idx + 1,
@@ -208,25 +186,34 @@ impl TnkiGui {
                                 }
                             }
                             if selected_value > 0 {
-                                self.set_active_render_job(selected_value - 1, display);
+                                self.set_active_render_job(selected_value - 1);
                             }
                         });
 
-                    if ui.add(
-                        egui::Button::new(egui::RichText::new("🗑").color(egui::Color32::from_rgb(200, 100, 100)))
-                    ).on_hover_text("Removes the active scene from the list of loaded scenes").clicked(){
-                        self.remove_active_render_job(display);
+                    if ui
+                        .add(egui::Button::new(
+                            egui::RichText::new("🗑").color(egui::Color32::from_rgb(200, 100, 100)),
+                        ))
+                        .on_hover_text("Removes the active scene from the list of loaded scenes")
+                        .clicked()
+                    {
+                        self.remove_active_render_job();
                     };
-                    if ui.button("⟳").on_hover_text("Reload the active scene from disk").clicked(){
-                        if let Some(active) =  self.active_render_job.take(){
-                            self.event_loop_proxy.send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
-                                active.scene_filename(),
-                                active.output_filename(),
-                                active.is_single_threaded(),
-                            ))))
-                            .ok();
+                    if ui
+                        .button("⟳")
+                        .on_hover_text("Reload the active scene from disk")
+                        .clicked()
+                    {
+                        if let Some(active) = self.active_render_job.take() {
+                            self.event_loop_proxy
+                                .send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
+                                    active.scene_filename(),
+                                    active.output_filename(),
+                                    active.is_single_threaded(),
+                                ))))
+                                .ok();
                         }
-                        self.remove_active_render_job(display);
+                        self.remove_active_render_job();
                     }
                 });
 
@@ -259,13 +246,13 @@ impl TnkiGui {
                                         } else {
                                             error!("Could not clear the film : there are more than one reference to the active job!");
                                         }
-                                        self.render_frame.reset_to_black(display);
+                                        self.render_frame.lock().clear(&self.gl);
                                         self.render_progress = 0.0;
                                         active.set_running(true);
                                         let (render_job,sender) = active.spawn_render_job();
                                         let event_loop_proxy = self.event_loop_proxy.clone();
                                         self.executor.spawn_ok(async move {
-                                            info!("Rendering... "); 
+                                            info!("Rendering... ");
                                             match render_job.render( sender) {
                                                 Ok(RenderSuccess) => {
                                                     event_loop_proxy
@@ -289,7 +276,6 @@ impl TnkiGui {
                                 if ui.button("⏹ Stop").clicked() {
                                     // In very rare cases one might kill a job while a texture has not be processed
                                     // Setting this to true avoids any possible problem
-                                    self.render_frame.update_render_texture = true;
                                     if self.preview_mode(){
                                         self.scene_editor.stop_preview(self.active_render_job.as_mut());
                                     }else if let Some(active) = self.active_render_job.as_mut() {
@@ -325,7 +311,7 @@ impl TnkiGui {
                                 );
                             }
 
-                            // TODO : Create helper function for formating 
+                            // TODO : Create helper function for formating
                             if is_job_running{
                                 ui.label(format!("⏳ Progress : {:.2}% \t", self.render_progress * 100.0));
                             }else{
@@ -350,7 +336,7 @@ impl TnkiGui {
                 egui::CollapsingHeader::new("Scene Configuration")
                     .default_open(true)
                     .show(ui, |ui| {
-                        ui.vertical_centered_justified(|ui|{
+                        ui.vertical_centered_justified(|ui| {
                             ui.set_enabled(self.active_render_job.is_some());
                             if ui.button(" ✏ Scene Editor ").clicked() {
                                 self.scene_editor.set_visible(!self.scene_editor.visible());
@@ -359,32 +345,54 @@ impl TnkiGui {
 
                         ui.separator();
 
-                        ui.vertical(|ui|{
+                        ui.vertical(|ui| {
                             ui.set_enabled(!is_job_running && self.active_render_job.is_some());
-                            ui.label("Scene filename").on_hover_text("Rename the scene filename (internally only)");
-                            let mut scene_filename = if let Some(active) = self.active_render_job.as_mut(){
-                                String::from(active.scene_filename().file_name().unwrap().to_str().unwrap())
-                            } else{
-                                String::from("no scene loaded")
-                            };
+                            ui.label("Scene filename")
+                                .on_hover_text("Rename the scene filename (internally only)");
+                            let mut scene_filename =
+                                if let Some(active) = self.active_render_job.as_mut() {
+                                    String::from(
+                                        active
+                                            .scene_filename()
+                                            .file_name()
+                                            .unwrap()
+                                            .to_str()
+                                            .unwrap(),
+                                    )
+                                } else {
+                                    String::from("no scene loaded")
+                                };
 
-                            if ui.text_edit_singleline(&mut scene_filename).changed(){
-                                if let Some(active) = self.active_render_job.as_mut(){
-                                    if !scene_filename.is_empty(){
-                                        active.set_scene_filename(active.scene_filename().parent().unwrap().join(scene_filename));
+                            if ui.text_edit_singleline(&mut scene_filename).changed() {
+                                if let Some(active) = self.active_render_job.as_mut() {
+                                    if !scene_filename.is_empty() {
+                                        active.set_scene_filename(
+                                            active
+                                                .scene_filename()
+                                                .parent()
+                                                .unwrap()
+                                                .join(scene_filename),
+                                        );
                                     }
                                 }
                             }
 
-                            ui.label("Output filename").on_hover_text("Supported formats are : exr/hdr or tiff/png/jpg/gif");
-                            let mut output_filename = if let Some(active) = self.active_render_job.as_mut(){
-                                active.output_filename().display().to_string()
-                            } else{
-                                String::from("no scene loaded")
-                            };
+                            ui.label("Output filename").on_hover_text(
+                                "Supported formats are : exr/hdr or tiff/png/jpg/gif",
+                            );
+                            let mut output_filename =
+                                if let Some(active) = self.active_render_job.as_mut() {
+                                    active.output_filename().display().to_string()
+                                } else {
+                                    String::from("no scene loaded")
+                                };
 
                             ui.text_edit_singleline(&mut output_filename);
-                            if let Some(Some(job)) = self.active_render_job.as_mut().map(|active|active.try_job_mut()){
+                            if let Some(Some(job)) = self
+                                .active_render_job
+                                .as_mut()
+                                .map(|active| active.try_job_mut())
+                            {
                                 job.set_output_filename(output_filename);
                             }
                         });
@@ -400,13 +408,91 @@ impl TnkiGui {
                         self.event_loop_proxy.send_event(TnkiEvent::Exit).ok();
                     }
                 });
-            }).response.rect;
-
-        self.render_frame.render_texture_padding.min.x =
-            left_pannel_rect.max.x - left_pannel_rect.min.x + 1.0;
+            });
     }
 
-    fn update_render_progress(&mut self) {
+    fn update_central_view(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let mut displayed_aov_channel = self.displayed_aov_channel;
+            let film_opt = self.active_film();
+
+            ui.horizontal(|ui| {
+                ui.label("Displayed AOV");
+
+                let mut selected_text = "Rendered Image";
+                if let Some(film) = film_opt {
+                    if displayed_aov_channel != -1 {
+                        if let Some(aovs) = film.aovs() {
+                            if let Some(aov) = aovs.get(displayed_aov_channel as usize) {
+                                selected_text = aov.name();
+                            } else {
+                                displayed_aov_channel = -1;
+                            }
+                        } else {
+                            displayed_aov_channel = -1;
+                        }
+                    }
+                }
+
+                egui::ComboBox::from_id_source("select_displayed_aov")
+                    .selected_text(selected_text)
+                    .show_ui(ui, |ui| {
+                        if let Some(film) = film_opt {
+                            ui.selectable_value(&mut displayed_aov_channel, -1, "Rendered Image");
+                            if let Some(aovs) = film.aovs() {
+                                for (i, aov) in aovs.iter().enumerate() {
+                                    ui.selectable_value(
+                                        &mut displayed_aov_channel,
+                                        i as i32,
+                                        aov.name(),
+                                    );
+                                }
+                            }
+                        }
+                    });
+            });
+
+            if self.displayed_aov_channel != displayed_aov_channel {
+                self.displayed_aov_channel = displayed_aov_channel;
+                if let Some(active_render_job) = self.active_render_job.as_ref() {
+                    let (render_job, _) = active_render_job.spawn_render_job();
+                    self.queue_texture_update(render_job, false);
+                }
+            }
+
+            egui::Frame::dark_canvas(ui.style()).show(ui, |ui| {
+                let (rect, _response) = ui.allocate_exact_size(
+                    egui::Vec2::new(ui.available_width(), ui.available_height()),
+                    egui::Sense::drag(),
+                );
+
+                let render_frame = self.render_frame.clone();
+                let film_aspect_ratio = self.active_film().map(|film| film.aspect_ratio);
+
+                let callback = egui::PaintCallback {
+                    rect,
+                    callback: std::sync::Arc::new(move |_info, render_ctx| {
+                        if let Some(painter) = render_ctx.downcast_ref::<egui_glow::Painter>() {
+                            // Draw the render frame
+                            render_frame.lock().draw(
+                                painter.gl(),
+                                rect.aspect_ratio(),
+                                film_aspect_ratio,
+                            );
+                        } else {
+                            eprintln!(
+                                "Can't do custom painting because we are not using a glow context"
+                            );
+                        }
+                    }),
+                };
+                ui.painter().add(callback);
+            });
+        });
+    }
+
+    fn update_render_progress(&mut self) -> bool {
+        let mut progress_made = false;
         if let Some(receiver) = self
             .active_render_job
             .as_ref()
@@ -438,6 +524,7 @@ impl TnkiGui {
                                     [quad_translate.x, -quad_translate.y, 0.0, 1.0],
                                 ];
                                 self.render_frame
+                                    .lock()
                                     .progress_quads_transforms
                                     .insert(thread_id, block_transform);
                             }
@@ -445,6 +532,7 @@ impl TnkiGui {
                     }
                     ProgressReport::EndBlock((percent_progress, thread_id)) => {
                         self.render_frame
+                            .lock()
                             .progress_quads_transforms
                             .remove(&thread_id);
                         self.render_progress += percent_progress;
@@ -453,73 +541,76 @@ impl TnkiGui {
                         self.render_progress = 1.0;
                     }
                 }
+                progress_made = true;
             }
         }
+        progress_made
     }
 
     fn lazy_render_frame_update(&mut self) {
         // Check if enough time passed to update the render texture again
         if (self.preview_mode() || self.active_render_job_running())
-            && self.render_frame.update_render_texture
-            && self.render_frame.render_texture_update_time.elapsed() > Duration::from_millis(34)
+            && self
+                .render_frame
+                .lock()
+                .render_texture_last_update
+                .elapsed()
+                > Duration::from_millis(34)
         {
             if let Some(active_render_job) = self.active_render_job.as_ref() {
                 // Avoid any extra copy of the framebuffer if we have not received the previous udpate yet
                 if active_render_job.film().updated() {
-                    self.render_frame.update_render_texture = false;
                     // TODO : better optimised using Arc<Film> ?
                     let (render_job, _) = active_render_job.spawn_render_job();
-                    let event_loop_proxy = self.event_loop_proxy.clone();
-                    self.executor.spawn_ok(async move {
-                        if let Some(data) = render_job.film().pixel_data_lazy() {
-                            event_loop_proxy
-                                .send_event(TnkiEvent::TextureUpdate(data))
-                                .ok();
-                        }
-                    });
+                    self.queue_texture_update(render_job, true);
                 }
             }
         }
     }
 
-    pub fn render_job_end(&mut self, write_bitmap: bool) {
-        if let Some(active_render_job) = self.active_render_job.as_mut() {
-            // let event_loop_proxy = self.event_loop_proxy.clone();
-            let (render_job, _) = active_render_job.spawn_render_job();
-            let event_loop_proxy = self.event_loop_proxy.clone();
-            // Do a last (blocking) read of the film without try_lock
-            self.executor.spawn_ok(async move {
+    pub fn queue_texture_update(&self, render_job: Arc<RenderJob>, lazy_update: bool) {
+        let event_loop_proxy = self.event_loop_proxy.clone();
+        // Do a last (blocking) read of the film without try_lock
+        let displayed_aov_channel = self.displayed_aov_channel;
+        self.executor.spawn_ok(async move {
+            if lazy_update {
+                if let Some(data) = render_job.film().copy_data_lazy(displayed_aov_channel) {
+                    event_loop_proxy
+                        .send_event(TnkiEvent::TextureUpdate(data))
+                        .ok();
+                }
+            } else {
                 event_loop_proxy
-                    .send_event(TnkiEvent::TextureUpdate(render_job.film().pixel_data()))
+                    .send_event(TnkiEvent::TextureUpdate(
+                        render_job.film().copy_data(displayed_aov_channel),
+                    ))
                     .ok();
-            });
-            active_render_job.set_running(false);
+            }
+        });
+    }
+
+    pub fn render_job_end(&mut self, write_bitmap: bool) {
+        if let Some(active_render_job) = self.active_render_job.as_ref() {
+            let (render_job, _) = active_render_job.spawn_render_job();
+            self.queue_texture_update(render_job, false);
             if write_bitmap {
                 active_render_job.write_bitmap();
             }
-            self.render_frame.progress_quads_transforms.clear();
+            self.render_frame.lock().progress_quads_transforms.clear();
         }
+        self.active_render_job
+            .as_mut()
+            .map(|job| job.set_running(false));
     }
 
-    pub fn update_render_frame_texture(
-        &mut self,
-        texture_data: Vec<f32>,
-        display: &glium::Display,
-    ) {
-        if let Some(film) = self.active_film() {
-            if texture_data.len() == (film.resolution.x * film.resolution.y * 4) as usize {
-                self.render_frame.render_texture = glium::texture::Texture2d::with_format(
-                    display,
-                    glium::texture::RawImage2d::from_raw_rgba(
-                        texture_data,
-                        (film.resolution.x as u32, film.resolution.y as u32),
-                    ),
-                    glium::texture::UncompressedFloatFormat::F32F32F32F32,
-                    glium::texture::MipmapsOption::NoMipmap,
-                )
-                .unwrap();
-                self.render_frame.update_render_texture = true;
-                self.render_frame.render_texture_update_time = Instant::now();
+    pub fn update_render_frame_texture(&mut self, texture_data: Vec<f32>) {
+        let film_res_opt = self.active_film().map(|film| film.resolution);
+
+        if let Some(film_res) = film_res_opt {
+            if texture_data.len() == (film_res.x * film_res.y * 4) as usize {
+                self.render_frame
+                    .lock()
+                    .update_render_texture(&self.gl, texture_data, film_res);
             } else if !self.preview_mode() {
                 // We only panic if not in preview mode, udpdates
                 // can be slower than the change in resolution in that case
@@ -622,11 +713,7 @@ impl TnkiGui {
             .map_or(false, |active| active.is_running())
     }
 
-    pub fn set_active_render_job(
-        &mut self,
-        queued_render_job_idx: usize,
-        display: &glium::Display,
-    ) {
+    pub fn set_active_render_job(&mut self, queued_render_job_idx: usize) {
         let new_active_render_job =
             ActiveRenderJob::new(self.queued_render_jobs.remove(queued_render_job_idx));
 
@@ -635,15 +722,15 @@ impl TnkiGui {
         }
 
         self.active_render_job = Some(new_active_render_job);
-        self.render_frame.reset_to_black(display);
+        self.render_frame.lock().clear(&self.gl);
     }
 
-    pub fn remove_active_render_job(&mut self, display: &glium::Display) {
+    pub fn remove_active_render_job(&mut self) {
         let queued_render_job = self.queued_render_jobs.pop();
 
         // Simply take the active job to remove it
         self.active_render_job.take();
-        self.render_frame.reset_to_black(display);
+        self.render_frame.lock().clear(&self.gl);
         self.render_progress = 0.0;
 
         // And replace it with the next render job from the queue if available
@@ -653,7 +740,7 @@ impl TnkiGui {
         }
     }
 
-    pub fn add_render_job_as_active(&mut self, render_job: RenderJob, display: &glium::Display) {
+    pub fn add_render_job_as_active(&mut self, render_job: RenderJob) {
         let new_active_render_job = ActiveRenderJob::new(render_job);
 
         if let Some(active) = self.active_render_job.take() {
@@ -661,7 +748,7 @@ impl TnkiGui {
         }
 
         self.active_render_job = Some(new_active_render_job);
-        self.render_frame.reset_to_black(display);
+        self.render_frame.lock().clear(&self.gl);
         self.render_progress = 0.0;
     }
 

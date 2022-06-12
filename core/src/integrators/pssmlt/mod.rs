@@ -134,7 +134,7 @@ impl IntegratorInterface for PssmltIntegrator {
         let base_seed = scene.sampler.seed();
 
         // Approximate percentage progress per block (This is approximate as some chains might do more work than others)
-        let block_progress = 1.0 / (self.parallel_chains as f32);
+        let base_block_progress = 1.0 / (self.parallel_chains as f32);
 
         let luminance_values = Arc::new(
             (0..self.luminance_samples)
@@ -282,6 +282,12 @@ impl IntegratorInterface for PssmltIntegrator {
                         film_block.add_sample(*current_splat.pixel_pos(), value, 1.0, None)
                     }
                 }
+
+                let block_progress = if film_block.is_preview_block() {
+                    0.0
+                } else {
+                    base_block_progress
+                };
 
                 scene
                     .sensor

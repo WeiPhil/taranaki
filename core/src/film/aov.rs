@@ -1,15 +1,10 @@
-use std::slice::Iter;
-
 use spin::RwLock;
 
-use crate::{
-    base::{
-        bitmap::DataFormat,
-        spectrum::{Spectrum, SPECTRUM_SAMPLES},
-        vector::*,
-        Float,
-    },
-    gen_enum_config, gen_struct_config,
+use crate::base::{
+    bitmap::DataFormat,
+    spectrum::{Spectrum, SPECTRUM_SAMPLES},
+    vector::*,
+    Float, ScalarFloat,
 };
 
 use super::Pixel;
@@ -68,6 +63,14 @@ pub enum Aov {
 }
 
 impl Aov {
+    pub fn name(&self) -> &str {
+        match self {
+            Aov::AovSpectrum(aov) => &aov.name,
+            Aov::AovVector3f(aov) => &aov.name,
+            Aov::AovFloat(aov) => &aov.name,
+        }
+    }
+
     pub fn clear(&self) {
         match self {
             Aov::AovSpectrum(aov) => aov
@@ -142,6 +145,8 @@ pub trait AovInterface {
 
     fn filtered_flattened_data(&self, pixels: &Vec<RwLock<Pixel>>) -> Vec<Float>;
 
+    fn filtered_flattened_f32_data(&self, pixels: &Vec<RwLock<Pixel>>, padding: usize) -> Vec<f32>;
+
     fn set_data_at(&self, index: usize, aov_data: &[Float]);
 
     fn add_data_at(&self, index: usize, aov_data: &[Float]);
@@ -180,6 +185,25 @@ impl AovInterface for AovSpectrum {
                     Vec::from(value.as_slice())
                 } else {
                     vec![Float::from(0.0); self.element_size()]
+                }
+            })
+            .collect()
+    }
+
+    fn filtered_flattened_f32_data(&self, pixels: &Vec<RwLock<Pixel>>, padding: usize) -> Vec<f32> {
+        self.data
+            .iter()
+            .enumerate()
+            .flat_map(|(i, aov_data)| {
+                let pixel_read = pixels[i as usize].read();
+                let aov_data_read = *aov_data.read();
+                if pixel_read.filter_weights != 0.0 {
+                    let value = aov_data_read / pixel_read.filter_weights;
+                    let mut vec: Vec<f32> = value.into_iter().map(|val| f32::from(*val)).collect();
+                    vec.extend(vec![0.0f32; padding]);
+                    vec
+                } else {
+                    vec![0.0; self.element_size() + padding]
                 }
             })
             .collect()
@@ -242,6 +266,25 @@ impl AovInterface for AovVector3f {
             .collect()
     }
 
+    fn filtered_flattened_f32_data(&self, pixels: &Vec<RwLock<Pixel>>, padding: usize) -> Vec<f32> {
+        self.data
+            .iter()
+            .enumerate()
+            .flat_map(|(i, aov_data)| {
+                let pixel_read = pixels[i as usize].read();
+                let aov_data_read = *aov_data.read();
+                if pixel_read.filter_weights != 0.0 {
+                    let value = aov_data_read / pixel_read.filter_weights;
+                    let mut vec: Vec<f32> = value.into_iter().map(|val| f32::from(*val)).collect();
+                    vec.extend(vec![1.0f32; padding]);
+                    vec
+                } else {
+                    vec![0.0; self.element_size() + padding]
+                }
+            })
+            .collect()
+    }
+
     #[inline]
     fn set_data_at(&self, index: usize, aov_data: &[Float]) {
         for (target_data, source_data) in self.data[index].write().iter_mut().zip(aov_data.iter()) {
@@ -285,6 +328,26 @@ impl AovInterface for AovFloat {
                     aov_data_read / pixel_read.filter_weights
                 } else {
                     Float::from(0.0)
+                }
+            })
+            .collect()
+    }
+
+    fn filtered_flattened_f32_data(&self, pixels: &Vec<RwLock<Pixel>>, padding: usize) -> Vec<f32> {
+        self.data
+            .iter()
+            .enumerate()
+            .flat_map(|(i, aov_data)| {
+                let pixel_read = pixels[i as usize].read();
+                let aov_data_read = *aov_data.read();
+                if pixel_read.filter_weights != 0.0 {
+                    vec![
+                        ScalarFloat::from(aov_data_read)
+                            / ScalarFloat::from(pixel_read.filter_weights);
+                        1 + padding
+                    ]
+                } else {
+                    vec![0.0; 1 + padding]
                 }
             })
             .collect()

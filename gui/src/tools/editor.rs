@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use futures::executor::ThreadPool;
-use glium::glutin::event_loop::EventLoopProxy;
+
+use glutin::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},
@@ -12,7 +13,7 @@ use taranaki_core::{
     scene::{SceneConfig, SceneEdit},
 };
 
-use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent};
+use crate::tnkieventhandler::TnkiEvent;
 
 pub struct SceneEditor {
     raw_scene_config_text: Option<String>,
@@ -155,7 +156,6 @@ impl SceneEditor {
         &mut self,
         ctx: &egui::Context,
         mut active_render_job: Option<ActiveRenderJob>,
-        render_frame: &mut RenderFrame,
         executor: &ThreadPool,
         render_progress: &mut f32,
     ) -> Option<ActiveRenderJob> {
@@ -295,8 +295,6 @@ impl SceneEditor {
             })
         };
 
-        let mut right_padding = 0.0;
-
         if *editor_visible {
             if *detached {
                 egui::Window::new(" ✏ Scene Editor")
@@ -320,7 +318,7 @@ impl SceneEditor {
                     *detached = false;
                 }
             } else {
-                let editor_rect = egui::SidePanel::right("Scene Editor")
+                egui::SidePanel::right("Scene Editor")
                     .default_width(390.0)
                     .min_width(200.0)
                     .show(ctx, |ui| {
@@ -338,13 +336,9 @@ impl SceneEditor {
                                 *detached = true;
                             }
                         });
-                    })
-                    .response
-                    .rect;
-                right_padding = editor_rect.max.x - editor_rect.min.x + 1.0;
+                    });
             }
         }
-        render_frame.render_texture_padding.max.x = right_padding;
 
         if let Some(active) = &mut active_render_job {
             // If in preview mode and there were changes, stop the previous job
