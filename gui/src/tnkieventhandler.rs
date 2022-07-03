@@ -33,7 +33,7 @@ pub struct TnkiEventHandler;
 impl TnkiEventHandler {
     pub fn handle_gui_event(
         tnki_event: TnkiEvent,
-        gl_window: &glutin::WindowedContext<glutin::PossiblyCurrent>,
+        egui_ctx: &egui::Context,
         gui: &mut TnkiGui,
         control_flow: &mut ControlFlow,
     ) {
@@ -47,7 +47,7 @@ impl TnkiEventHandler {
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 gui.update_render_frame_texture(render_texture_data);
-                gl_window.window().request_redraw();
+                egui_ctx.request_repaint();
             }
             TnkiEvent::RenderJobEnd(write_bitmap) => gui.render_job_end(write_bitmap),
             TnkiEvent::SaveBitmapAs(output_filename) => {

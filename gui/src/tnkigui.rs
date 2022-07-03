@@ -3,9 +3,11 @@ use futures::executor::ThreadPool;
 use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 use taranaki_core::{
     base::{
+        bitmap::DataFormat,
         logger::{error, info},
         vector::Vector2f32,
     },
+    film::aov::AovInterface,
     renderjob::{ProgressReport, RenderError, RenderSuccess},
     scene::SceneConfig,
 };
@@ -66,9 +68,9 @@ impl TnkiGui {
         egui: &mut egui_glow::EguiGlow,
         window: &glutin::window::Window,
     ) -> bool {
-        let progress_made = self.update_render_progress();
-
         let needs_redraw = egui.run(window, |ctx| {
+            let progress_made = self.update_render_progress();
+
             self.update_menu(ctx);
 
             self.update_render_panel(ctx);
@@ -81,13 +83,13 @@ impl TnkiGui {
             );
 
             self.update_central_view(ctx);
+
+            if progress_made {
+                self.lazy_render_frame_update();
+            }
         });
 
-        if progress_made {
-            self.lazy_render_frame_update();
-        }
-
-        needs_redraw || progress_made
+        needs_redraw
     }
 
     fn update_menu(&mut self, ctx: &egui::Context) {
@@ -421,16 +423,14 @@ impl TnkiGui {
 
                 let mut selected_text = "Rendered Image";
                 if let Some(film) = film_opt {
-                    if displayed_aov_channel != -1 {
-                        if let Some(aovs) = film.aovs() {
-                            if let Some(aov) = aovs.get(displayed_aov_channel as usize) {
-                                selected_text = aov.name();
-                            } else {
-                                displayed_aov_channel = -1;
-                            }
+                    if let Some(aovs) = film.aovs() {
+                        if let Some(aov) = aovs.get(displayed_aov_channel as usize) {
+                            selected_text = aov.name();
                         } else {
                             displayed_aov_channel = -1;
                         }
+                    } else {
+                        displayed_aov_channel = -1;
                     }
                 }
 
@@ -469,6 +469,16 @@ impl TnkiGui {
                 let render_frame = self.render_frame.clone();
                 let film_aspect_ratio = self.active_film().map(|film| film.aspect_ratio);
 
+                let aov_data_format = self.active_film().map_or(DataFormat::Xyz, |film| {
+                    film.aovs().map_or(DataFormat::Xyz, |aovs| {
+                        if let Some(aov) = aovs.get(displayed_aov_channel as usize) {
+                            aov.data_format()
+                        } else {
+                            DataFormat::Xyz
+                        }
+                    })
+                });
+
                 let callback = egui::PaintCallback {
                     rect,
                     callback: std::sync::Arc::new(move |_info, render_ctx| {
@@ -478,6 +488,7 @@ impl TnkiGui {
                                 painter.gl(),
                                 rect.aspect_ratio(),
                                 film_aspect_ratio,
+                                aov_data_format,
                             );
                         } else {
                             eprintln!(
@@ -558,7 +569,6 @@ impl TnkiGui {
                 > Duration::from_millis(34)
         {
             if let Some(active_render_job) = self.active_render_job.as_ref() {
-                // Avoid any extra copy of the framebuffer if we have not received the previous udpate yet
                 if active_render_job.film().updated() {
                     // TODO : better optimised using Arc<Film> ?
                     let (render_job, _) = active_render_job.spawn_render_job();
@@ -570,7 +580,6 @@ impl TnkiGui {
 
     pub fn queue_texture_update(&self, render_job: Arc<RenderJob>, lazy_update: bool) {
         let event_loop_proxy = self.event_loop_proxy.clone();
-        // Do a last (blocking) read of the film without try_lock
         let displayed_aov_channel = self.displayed_aov_channel;
         self.executor.spawn_ok(async move {
             if lazy_update {
@@ -754,5 +763,9 @@ impl TnkiGui {
 
     pub fn add_render_job(&mut self, render_job: RenderJob) {
         self.queued_render_jobs.push(render_job);
+    }
+
+    pub fn destroy_render_frame(&mut self) {
+        self.render_frame.lock().destroy(&self.gl);
     }
 }

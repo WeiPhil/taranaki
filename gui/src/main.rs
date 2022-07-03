@@ -82,7 +82,13 @@ fn main() {
             glutin::event::Event::RedrawEventsCleared if cfg!(windows) => update_and_draw_gui(),
             glutin::event::Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
             glutin::event::Event::UserEvent(tnki_event) => {
-                TnkiEventHandler::handle_gui_event(tnki_event, &gl_window, &mut gui, control_flow);
+                println!("user event ");
+                TnkiEventHandler::handle_gui_event(
+                    tnki_event,
+                    &egui.egui_ctx,
+                    &mut gui,
+                    control_flow,
+                );
             }
             glutin::event::Event::WindowEvent { event, .. } => {
                 use glutin::event::WindowEvent;
@@ -107,7 +113,7 @@ fn main() {
                 if let glutin::event::WindowEvent::CloseRequested = event {
                     TnkiEventHandler::handle_gui_event(
                         TnkiEvent::Exit,
-                        &gl_window,
+                        &egui.egui_ctx,
                         &mut gui,
                         control_flow,
                     )

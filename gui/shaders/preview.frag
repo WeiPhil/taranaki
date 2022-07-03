@@ -5,6 +5,12 @@ out vec4 color;
 
 uniform sampler2D tex;
 
+// Data conversions:
+// 0 = xyz to linear with weight w
+// 1 = srgb to linear with weight w
+// 2 = None with weight w
+uniform int data_conversion;
+
 float linear_to_srgb(float channel) {
   float gamma_corrected;
   if (channel <= 0.0031308) {
@@ -35,5 +41,11 @@ void main() {
   // Divide the radiance values by the alpha channel representing the weights
   // For the gui preview mode we we need to handle negative weights accordingly
   tex_color.xyz /= abs(tex_color.w);
-  color = vec4(xyz_to_linear(tex_color.xyz), 1.0);
+  if(data_conversion == 0) {
+    color = vec4(xyz_to_linear(tex_color.xyz), 1.0);
+  }else if(data_conversion == 1) {
+    color = vec4(linear_to_srgb(tex_color.rgb), 1.0);
+  }else {
+    color = vec4(tex_color.rgb, 1.0);
+  }
 }

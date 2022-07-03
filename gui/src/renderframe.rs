@@ -4,7 +4,7 @@ use egui_glow::glow;
 use egui_glow::glow::HasContext;
 
 use image::EncodableLayout;
-use taranaki_core::base::{vector::Vector2u, Float, ScalarFloat};
+use taranaki_core::base::{bitmap::DataFormat, vector::Vector2u, Float, ScalarFloat};
 
 pub struct RenderFrame {
     render_texture_program: glow::NativeProgram,
@@ -75,7 +75,7 @@ impl RenderFrame {
             let render_texture_program = create_program(
                 &gl,
                 include_str!("../shaders/preview.vert"),
-                include_str!("../shaders/preview_xyz.frag"),
+                include_str!("../shaders/preview.frag"),
             );
 
             gl.use_program(Some(render_texture_program));
@@ -186,11 +186,32 @@ impl RenderFrame {
         self.render_texture_last_update = Instant::now();
     }
 
+    fn data_format_to_conversion(data_format: DataFormat) -> i32 {
+        match data_format {
+            DataFormat::Auto => todo!(),
+            DataFormat::SRgb => 2,
+            DataFormat::SRgba => 2,
+            DataFormat::Rgb => 1,
+            DataFormat::Rgba => 1,
+            DataFormat::Xyz => 0,
+            DataFormat::Xyza => 0,
+            DataFormat::Luminance => todo!(),
+            DataFormat::Raw4 => todo!(),
+            DataFormat::Raw3 => 2,
+            DataFormat::Raw2 => todo!(),
+            DataFormat::Raw => todo!(),
+            DataFormat::SpectrumSamples => todo!(),
+            DataFormat::ReflectanceRgb => todo!(),
+            DataFormat::IlluminantRgb => todo!(),
+        }
+    }
+
     pub fn draw(
         &self,
         gl: &glow::Context,
         window_aspect_ratio: f32,
         film_aspect_ratio: Option<Float>,
+        aov_data_format: DataFormat,
     ) {
         // Draw the render texture and the progress quads
         if let Some(film_aspect_ratio) = film_aspect_ratio {
@@ -210,6 +231,11 @@ impl RenderFrame {
                 let uniform_location =
                     gl.get_uniform_location(self.render_texture_program, "window_aspect_ratio");
                 gl.uniform_1_f32(uniform_location.as_ref(), window_aspect_ratio);
+
+                let data_conversion = Self::data_format_to_conversion(aov_data_format);
+                let uniform_location =
+                    gl.get_uniform_location(self.render_texture_program, "data_conversion");
+                gl.uniform_1_i32(uniform_location.as_ref(), data_conversion);
 
                 gl.bind_texture(glow::TEXTURE_2D, Some(self.render_texture));
                 gl.draw_arrays(glow::TRIANGLES, 0, 6);
@@ -255,6 +281,14 @@ impl RenderFrame {
                 glow::FLOAT,
                 glow::PixelUnpackData::Slice(&black_pixel.as_bytes()),
             );
+        }
+    }
+
+    pub fn destroy(&mut self, gl: &glow::Context) {
+        unsafe {
+            gl.delete_program(self.render_texture_program);
+            gl.delete_vertex_array(self.vao);
+            gl.delete_texture(self.render_texture);
         }
     }
 

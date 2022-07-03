@@ -30,7 +30,7 @@ slotmap = "1.0.6"
 crossbeam-channel = "0.5.2"
 # for the gui features only
 egui = { version = "0.18.1", optional = true }
-rfd = { version = "0.8.2", optional = true }
+rfd = { version = "0.9.1", optional = true }
 
 [dev-dependencies]
 hypothesis = { path = "../hypothesis" }
