@@ -12,9 +12,10 @@ pub struct RenderFrame {
     pub render_texture: glow::NativeTexture,
     pub render_texture_res: Vector2u,
     pub render_texture_last_update: Instant,
-    /// Progress quads program and index buffer
-    // pub progress_quad_draw_data: (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>),
-    pub progress_quads_transforms: HashMap<ThreadId, [[f32; 4]; 4]>,
+    /// Progress quads program and transforms
+    render_quad_program: glow::NativeProgram,
+    /// thread_id for each rendered quad with scale and translation in image space
+    pub progress_quads_transforms: HashMap<ThreadId, ([f32; 2], [f32; 2])>,
 }
 
 unsafe fn create_program(
@@ -132,6 +133,13 @@ impl RenderFrame {
             let render_texture_last_update = Instant::now();
 
             // Progress quads program and index buffer
+
+            let render_quad_program = create_program(
+                &gl,
+                include_str!("../shaders/progress_quad.vert"),
+                include_str!("../shaders/progress_quad.frag"),
+            );
+
             // let progress_quad_draw_data = Self::progress_quad_program_and_buffers(display);
             let progress_quads_transforms = HashMap::new();
 
@@ -141,7 +149,7 @@ impl RenderFrame {
                 render_texture,
                 render_texture_res,
                 render_texture_last_update,
-                // progress_quad_draw_data,
+                render_quad_program,
                 progress_quads_transforms,
             }
         }
@@ -241,27 +249,28 @@ impl RenderFrame {
                 gl.draw_arrays(glow::TRIANGLES, 0, 6);
             }
 
-            //     // Draw the quads
-            //     let lines_draw_params = glium::DrawParameters {
-            //         polygon_mode: glium::PolygonMode::Line,
-            //         line_width: Some(2.0),
-            //         ..Default::default()
-            //     };
+            unsafe {
+                gl.use_program(Some(self.render_quad_program));
 
-            //     for &quad_transform in self.progress_quads_transforms.values() {
-            //         frame
-            //             .draw(
-            //                 &self.progress_quad_draw_data.1,
-            //                 &self.progress_quad_draw_data.2,
-            //                 &self.progress_quad_draw_data.0,
-            //                 &uniform! {
-            //                     quad_transform: quad_transform,
-            //                     to_frame: to_frame,
-            //                 },
-            //                 &lines_draw_params,
-            //             )
-            //             .unwrap();
-            //     }
+                let uniform_location =
+                    gl.get_uniform_location(self.render_quad_program, "film_aspect_ratio");
+                gl.uniform_1_f32(uniform_location.as_ref(), film_aspect_ratio);
+
+                let uniform_location =
+                    gl.get_uniform_location(self.render_quad_program, "window_aspect_ratio");
+                gl.uniform_1_f32(uniform_location.as_ref(), window_aspect_ratio);
+
+                for quad_transform in self.progress_quads_transforms.values() {
+                    let uniform_location =
+                        gl.get_uniform_location(self.render_quad_program, "quad_scale");
+                    gl.uniform_2_f32_slice(uniform_location.as_ref(), &quad_transform.0);
+                    let uniform_location =
+                        gl.get_uniform_location(self.render_quad_program, "quad_translate");
+                    gl.uniform_2_f32_slice(uniform_location.as_ref(), &quad_transform.1);
+
+                    gl.draw_arrays(glow::LINE_LOOP, 0, 4);
+                }
+            }
         }
     }
 

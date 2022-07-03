@@ -82,7 +82,6 @@ fn main() {
             glutin::event::Event::RedrawEventsCleared if cfg!(windows) => update_and_draw_gui(),
             glutin::event::Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
             glutin::event::Event::UserEvent(tnki_event) => {
-                println!("user event ");
                 TnkiEventHandler::handle_gui_event(
                     tnki_event,
                     &egui.egui_ctx,

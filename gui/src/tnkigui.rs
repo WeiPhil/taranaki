@@ -3,9 +3,10 @@ use futures::executor::ThreadPool;
 use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 use taranaki_core::{
     base::{
+        bbox::Bbox2i,
         bitmap::DataFormat,
         logger::{error, info},
-        vector::Vector2f32,
+        vector::Vector2u,
     },
     film::aov::AovInterface,
     renderjob::{ProgressReport, RenderError, RenderSuccess},
@@ -515,29 +516,19 @@ impl TnkiGui {
                         if let Some(film) = self.active_film() {
                             if self.display_block_progress {
                                 let extent = block_bounds.extent();
-                                let quad_scale = Vector2f32::new(
+                                let quad_scale = [
                                     extent.x as f32 / film.resolution.x as f32,
                                     extent.y as f32 / film.resolution.y as f32,
-                                );
-                                let quad_translate = Vector2f32::new(
-                                    -1.0 + (quad_scale.x * 0.5
-                                        + block_bounds.min.x as f32 / film.resolution.x as f32)
-                                        * 2.0,
-                                    -1.0 + (quad_scale.y * 0.5
-                                        + block_bounds.min.y as f32 / film.resolution.y as f32)
-                                        * 2.0,
-                                );
-                                #[rustfmt::skip]
-                                let block_transform = [
-                                    [quad_scale.x, 0.0, 0.0, 0.0],
-                                    [0.0, quad_scale.y, 0.0, 0.0],
-                                    [0.0, 0.0, 1.0, 0.0],
-                                    [quad_translate.x, -quad_translate.y, 0.0, 1.0],
                                 ];
+                                let quad_translate = [
+                                    (block_bounds.min.x as f32 / film.resolution.x as f32),
+                                    1.0 - (block_bounds.max.y as f32 / film.resolution.y as f32), // Making sure we are in the right space for Opengl
+                                ];
+
                                 self.render_frame
                                     .lock()
                                     .progress_quads_transforms
-                                    .insert(thread_id, block_transform);
+                                    .insert(thread_id, (quad_scale, quad_translate));
                             }
                         }
                     }

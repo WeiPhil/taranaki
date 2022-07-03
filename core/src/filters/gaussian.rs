@@ -1,8 +1,5 @@
 use super::RecFilterInterface;
-use crate::{
-    base::{Float, ScalarFloat},
-    gen_struct_config,
-};
+use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
 #[cfg(feature = "forward_autodiff")]

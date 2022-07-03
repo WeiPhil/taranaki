@@ -4,8 +4,7 @@ use crate::{
     base::{
         bbox::{Bbox2i, Bbox2u, Bbox2uConfig},
         bitmap::{BitmapStorage, DataFormat},
-        spectrum::SPECTRUM_SAMPLES,
-        vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u, Vector3f},
+        vector::{Color3f, Point2f, Point2i, Point2u, Vector2f, Vector2s, Vector2u},
         Float, Int, ScalarFloat, UInt,
     },
     filters::{gaussian::GaussianConfig, RecFilter, RecFilterConfig, RecFilterInterface},

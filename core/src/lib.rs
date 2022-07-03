@@ -16,7 +16,6 @@ extern crate rand_pcg;
 extern crate rayon;
 extern crate serde;
 extern crate spin;
-extern crate statrs;
 extern crate tobj;
 extern crate toml;
 

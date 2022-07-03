@@ -8,6 +8,7 @@ pub mod bbox;
 pub mod color;
 pub mod debug;
 pub mod filemanager;
+pub mod math;
 pub mod microfacet;
 pub mod mipmap;
 pub mod pathsampling;

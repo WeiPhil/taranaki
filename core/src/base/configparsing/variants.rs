@@ -3,7 +3,7 @@ use crate::{
     base::{
         spectrum::SpectrumType,
         transform::Matrix4f,
-        vector::{Color3f, Vector2f, Vector3f, Vector3fs},
+        vector::{Color3f, Vector2f, Vector3f},
         Float, ScalarFloat,
     },
     shapes::ShapeConfig,

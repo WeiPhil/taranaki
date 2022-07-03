@@ -1,8 +1,6 @@
-use statrs::function::erf::erf_inv;
-
 use super::{Sampler, SamplerInterface};
 use crate::{
-    base::{random::Pcg32, vector::*, Float, Int, ScalarFloat, SQRT_2},
+    base::{math::erf_inv, random::Pcg32, vector::*, Float, Int, ScalarFloat, SQRT_2},
     gen_struct_config,
 };
 use std::{fmt::Debug, ops::Range};
@@ -125,7 +123,7 @@ impl PssmltSampler {
         } else {
             let small_steps = self.current_iter - primary_sample.last_modif_iter;
             // Generates a normal sample with variance n*sigma^2 (i.e sigma_eff = sqrt(n) * sigma)
-            let normal_sample = SQRT_2 * erf_inv(2.0 * self.rng.gen::<f64>() - 1.0) as ScalarFloat;
+            let normal_sample = SQRT_2 * erf_inv(2.0 * self.rng.gen::<Float>() - 1.0);
             let sigma_eff = self.sigma * (small_steps as ScalarFloat).sqrt();
             primary_sample.value += normal_sample * sigma_eff;
 

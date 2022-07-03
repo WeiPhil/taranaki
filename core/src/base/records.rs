@@ -1,5 +1,5 @@
 use crate::{
-    base::{frame::Frame, vector::*, ScalarFloat},
+    base::{frame::Frame, vector::*},
     bsdfs::{Bsdf, BsdfInterface},
     emitters::Emitter,
     mediums::MediumRef,

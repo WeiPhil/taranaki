@@ -3,7 +3,7 @@ use crate::{
         ray::Ray,
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PhaseRecord, PositionRecord},
         spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
-        Float, Int, ScalarFloat,
+        Float, Int,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,

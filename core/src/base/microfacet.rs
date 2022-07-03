@@ -1,13 +1,12 @@
 use super::{
     frame::Frame,
-    vector::{Normal3f, Vector2f, Vector2fs, Vector3f},
-    Float, ScalarFloat, EPSILON, INV_SQRT_PI, PI,
+    math::*,
+    vector::{Normal3f, Vector2f, Vector3f},
+    Float, EPSILON, INV_SQRT_PI, PI,
 };
 
 #[cfg(feature = "forward_autodiff")]
 use crate::base::FloatTrait;
-
-use statrs::function::erf::*;
 
 #[enum_dispatch(MicrofacetDistInterface)]
 #[derive(Debug, Clone)]
@@ -121,68 +120,61 @@ impl BeckmannDistribtion {
      *  the Distribution of Visible Normals, Eric Heitz and Eugene d'Eon, EGSR 2014"
      */
     fn sample_visible_11(theta_i: Float, sample: Vector2f) -> Vector2f {
-        #[cfg(feature = "forward_autodiff")]
-        {
-            todo!();
+        let mut sample = sample;
+        let mut slope = Vector2f::zeros();
+
+        /* Special case (normal incidence) */
+        if theta_i < 1e-4 {
+            let r = (-sample.x.ln()).sqrt();
+            let (sin_phi, cos_phi) = (2.0 * PI * sample.y).sin_cos();
+            return Vector2f::new(r * cos_phi, r * sin_phi);
         }
-        #[cfg(not(feature = "forward_autodiff"))]
-        {
-            let mut sample = sample;
-            let mut slope = Vector2f::zeros();
 
-            /* Special case (normal incidence) */
-            if theta_i < 1e-4 {
-                let r = (-sample.x.ln()).sqrt();
-                let (sin_phi, cos_phi) = (2.0 * PI * sample.y).sin_cos();
-                return Vector2f::new(r * cos_phi, r * sin_phi);
-            }
+        // Precomputations
+        let (sin_theta_i, cos_theta_i) = theta_i.sin_cos();
+        let tan_theta_i = sin_theta_i / cos_theta_i;
+        let a = 1.0 / tan_theta_i;
+        let erf_a = erf(a);
+        let exp_a2 = (-a * a).exp();
 
-            // Precomputations
-            let (sin_theta_i, cos_theta_i) = theta_i.sin_cos();
-            let tan_theta_i = sin_theta_i / cos_theta_i;
-            let a = 1.0 / tan_theta_i;
-            let erf_a = erf(a as f64) as ScalarFloat;
-            let exp_a2 = (-a * a).exp();
+        let lambda = 0.5 * (erf_a - 1.0) + 0.5 * INV_SQRT_PI * exp_a2 / a;
+        let g1 = 1.0 / (1.0 + lambda); // masking
+        let c = 1.0 - g1 * erf_a;
 
-            let lambda = 0.5 * (erf_a - 1.0) + 0.5 * INV_SQRT_PI * exp_a2 / a;
-            let g1 = 1.0 / (1.0 + lambda); // masking
-            let c = 1.0 - g1 * erf_a;
+        // sample slope X
+        if sample.x < c {
+            // rescale sample.x for reuse
+            sample.x /= c;
 
-            // sample slope X
-            if sample.x < c {
-                // rescale sample.x for reuse
-                sample.x /= c;
+            let w_1 = 0.5 * INV_SQRT_PI * sin_theta_i * exp_a2;
+            let w_2 = cos_theta_i * (0.5 - 0.5 * erf_a);
+            let p = w_1 / (w_1 + w_2);
 
-                let w_1 = 0.5 * INV_SQRT_PI * sin_theta_i * exp_a2;
-                let w_2 = cos_theta_i * (0.5 - 0.5 * erf_a);
-                let p = w_1 / (w_1 + w_2);
-
-                if sample.x < p {
-                    sample.x /= p;
-                    slope.x = -(-(sample.x * exp_a2).ln()).sqrt();
-                } else {
-                    sample.x = (sample.x - p) / (1.0 - p);
-                    slope.x = erf_inv((sample.x - 1.0 - sample.x * erf_a) as f64) as ScalarFloat;
-                }
+            if sample.x < p {
+                sample.x /= p;
+                slope.x = -(-(sample.x * exp_a2).ln()).sqrt();
             } else {
-                // rescale sample.x
-                sample.x = (sample.x - c) / (1.0 - c);
-                slope.x = erf_inv(((-1.0 + 2.0 * sample.x) * erf_a) as f64) as Float;
-
-                let p = (-slope.x * sin_theta_i + cos_theta_i) / (2.0 * cos_theta_i);
-
-                if sample.y > p {
-                    slope.x = -slope.x;
-                    sample.y = (sample.y - p) / (1.0 - p);
-                } else {
-                    sample.y /= p;
-                }
+                sample.x = (sample.x - p) / (1.0 - p);
+                slope.x = erf_inv(sample.x - 1.0 - sample.x * erf_a);
             }
-            // sample slope Y
-            slope.y = erf_inv((2.0 * sample.y - 1.0) as f64) as Float;
+        } else {
+            // rescale sample.x
+            sample.x = (sample.x - c) / (1.0 - c);
+            slope.x = erf_inv((-1.0 + 2.0 * sample.x) * erf_a);
 
-            slope
+            let p = (-slope.x * sin_theta_i + cos_theta_i) / (2.0 * cos_theta_i);
+
+            if sample.y > p {
+                slope.x = -slope.x;
+                sample.y = (sample.y - p) / (1.0 - p);
+            } else {
+                sample.y /= p;
+            }
         }
+        // sample slope Y
+        slope.y = erf_inv(2.0 * sample.y - 1.0);
+
+        slope
     }
 }
 

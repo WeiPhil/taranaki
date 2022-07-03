@@ -5,7 +5,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, DirectLightRecord, Measure, PositionRecord},
         spectrum::{SpectralPdf, SpectralPdfAccumulator, Spectrum, Zero},
         vector::Normal3f,
-        Float, Int, ScalarFloat,
+        Float, Int,
     },
     bsdfs::BsdfInterface,
     emitters::EmitterInterface,

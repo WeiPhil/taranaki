@@ -21,7 +21,7 @@ use crate::{
         vector::{Point2f, Vector2f},
         Float, Int, ScalarFloat, UInt, UInt64,
     },
-    film::{Aov, AovDescription, Film, FilmBlock},
+    film::{AovDescription, Film, FilmBlock},
     gen_struct_config,
     integrators::{
         pssmltsampler::PssmltSamplerConfig, IntegratorInterface, PathIntegratorConfig,

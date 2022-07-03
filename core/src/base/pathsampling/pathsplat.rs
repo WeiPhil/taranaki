@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use crate::base::{
     vector::{Color3f, Point2f},
-    Float, ScalarFloat,
+    Float,
 };
 
 /// Contains a path contribution from a sampling strategy and the screen-space coordinate it corresponds to.

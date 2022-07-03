@@ -1,4 +1,4 @@
-use crate::base::{Float, ScalarFloat};
+use crate::base::Float;
 
 use std::ops::{Mul, MulAssign};
 

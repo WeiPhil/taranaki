@@ -3,7 +3,7 @@ pub mod independent;
 pub use self::independent::*;
 
 use crate::{
-    base::{vector::*, Float, ScalarFloat},
+    base::{vector::*, Float},
     gen_enum_config,
     integrators::pssmlt::PssmltSampler,
 };

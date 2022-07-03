@@ -13,7 +13,7 @@ use crate::{
         configparsing::TnkiConfigId,
         ray::{Ray, ShadowRay},
         records::{DirectLightRecord, ItsRecord, PositionRecord},
-        vector::{Vector2f, Vector2fs},
+        vector::Vector2f,
         Float, ScalarFloat,
     },
     bsdfs::BsdfKey,

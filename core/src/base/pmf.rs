@@ -1,6 +1,6 @@
 use crate::base::Int;
 
-use super::{Float, ScalarFloat};
+use super::Float;
 /**
  *  A probabilty mass function (pmf) defining a discrete probability distribution.
  *  Given a uniform 1D sample the Pmf can be sampled and give back a corresponding index and probability.

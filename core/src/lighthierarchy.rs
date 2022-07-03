@@ -14,7 +14,7 @@ use crate::{
 
 use slotmap::{new_key_type, HopSlotMap};
 
-#[cfg(feature = "forward_autodiff")]
+#[cfg(feature = "rgb")]
 use crate::base::FloatTrait;
 
 new_key_type! {

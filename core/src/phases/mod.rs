@@ -2,7 +2,7 @@ pub mod hg;
 pub mod isotropic;
 
 use crate::{
-    base::{configparsing::TnkiConfigId, records::PhaseRecord, Float, ScalarFloat},
+    base::{configparsing::TnkiConfigId, records::PhaseRecord, Float},
     gen_enum_config,
     samplers::Sampler,
 };
