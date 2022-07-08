@@ -1,3 +1,5 @@
+#[cfg(feature = "forward_autodiff")]
+use crate::base::FloatTrait;
 use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},
@@ -8,7 +10,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::{Vector2f, Vector3f},
-        Int, ScalarFloat, EPSILON,
+        Float, Int, ScalarFloat, EPSILON,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
@@ -46,7 +48,7 @@ impl MultiLayeredRef {
     fn sample_rough_dielectric(
         &self,
         wi: &Vector3f,
-        eta: ScalarFloat,
+        eta: Float,
         micro_dist: &MicrofacetDist,
         sample: &Vector3f,
         wo_sampled: &mut Vector3f,
@@ -82,7 +84,7 @@ impl MultiLayeredRef {
                 return Spectrum::zero();
             }
 
-            (wo, 1.0)
+            (wo, Float::from(1.0))
         } else {
             // Refracted direction with respect to the halfvector m
             let wo = refract_around(wi, &m, cos_theta_t, eta, inv_eta);
@@ -167,7 +169,7 @@ impl MultiLayeredRef {
         &self,
         wi: &Vector3f,
         wo: &Vector3f,
-        eta: ScalarFloat,
+        eta: Float,
         micro_dist: &MicrofacetDist,
     ) -> Spectrum {
         let inv_eta = 1.0 / eta;
@@ -250,7 +252,7 @@ impl MultiLayeredRef {
         &self,
         wi: Vector3f,
         wo: Vector3f,
-        eta: ScalarFloat,
+        eta: Float,
         micro_dist: MicrofacetDist,
     ) -> SpectralPdf {
         let inv_eta = 1.0 / eta;
@@ -377,7 +379,7 @@ impl BsdfInterface for MultiLayeredRef {
                 // Dielectric
                 let mut is_reflected = true;
                 let mut rand = pcg32_thread_rng();
-                let sample = Vector3f::new(rand.gen::<ScalarFloat>(), rand.gen(), rand.gen());
+                let sample = Vector3f::new(rand.gen::<Float>(), rand.gen(), rand.gen());
 
                 // the sampling takes care of inverting eta given cosTheta(wi)'s sign
                 e *= self.sample_rough_dielectric(
@@ -418,7 +420,7 @@ impl BsdfInterface for MultiLayeredRef {
                 // if we are leaving the layer invert the outgoing direction to counter the
                 // after layer interaction
                 bsdf_rec.wo = Some(-wi);
-                bsdf_rec.eta = 1.0;
+                bsdf_rec.eta = Float::from(1.0);
                 bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
                 let mut pdf = self.pdf(bsdf_rec);
                 if pdf.is_zero() {

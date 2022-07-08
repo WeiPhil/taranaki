@@ -123,16 +123,18 @@ impl PssmltSampler {
         } else {
             let small_steps = self.current_iter - primary_sample.last_modif_iter;
             // Generates a normal sample with variance n*sigma^2 (i.e sigma_eff = sqrt(n) * sigma)
-            let normal_sample = SQRT_2 * erf_inv(2.0 * self.rng.gen::<Float>() - 1.0);
+            let rng = self.rng.gen::<Float>();
+            let normal_sample = SQRT_2 * erf_inv(2.0 * rng - 1.0);
             let sigma_eff = self.sigma * (small_steps as ScalarFloat).sqrt();
             primary_sample.value += normal_sample * sigma_eff;
 
             // Wrap value in [0,1) to ensure symmetric transition probabilities
             primary_sample.value = primary_sample.value.fract().abs();
             if !primary_sample.value.is_finite() {
+                dbg!(rng);
                 error!(
                     "Invalid mutated value in sampler! {} ",
-                    primary_sample.value
+                    primary_sample.value,
                 );
             }
         }

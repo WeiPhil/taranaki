@@ -24,6 +24,8 @@ pub enum TnkiEvent {
     AddRenderJob(Box<RenderJob>),
     /// Pass true if we should write the bitmap to the disk
     RenderJobEnd(bool),
+    /// Wakes up and updates the gui (if any change)
+    WakeUp,
     /// Stops any ongoing job and exits the gui
     Exit,
 }
@@ -33,7 +35,7 @@ pub struct TnkiEventHandler;
 impl TnkiEventHandler {
     pub fn handle_gui_event(
         tnki_event: TnkiEvent,
-        egui_ctx: &egui::Context,
+        gl_window: &glutin::WindowedContext<glutin::PossiblyCurrent>,
         gui: &mut TnkiGui,
         control_flow: &mut ControlFlow,
     ) {
@@ -47,7 +49,6 @@ impl TnkiEventHandler {
             }
             TnkiEvent::TextureUpdate(render_texture_data) => {
                 gui.update_render_frame_texture(render_texture_data);
-                egui_ctx.request_repaint();
             }
             TnkiEvent::RenderJobEnd(write_bitmap) => gui.render_job_end(write_bitmap),
             TnkiEvent::SaveBitmapAs(output_filename) => {
@@ -85,6 +86,10 @@ impl TnkiEventHandler {
                     active_render_job.interrupt();
                 }
                 *control_flow = ControlFlow::Exit;
+            }
+            TnkiEvent::WakeUp => {
+                gl_window.window().request_redraw();
+                *control_flow = glutin::event_loop::ControlFlow::Poll;
             }
         }
     }

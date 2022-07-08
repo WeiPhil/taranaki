@@ -199,7 +199,10 @@ impl AovInterface for AovSpectrum {
                 let aov_data_read = *aov_data.read();
                 if pixel_read.filter_weights != 0.0 {
                     let value = aov_data_read / pixel_read.filter_weights;
-                    let mut vec: Vec<f32> = value.into_iter().map(|val| f32::from(*val)).collect();
+                    let mut vec: Vec<f32> = value
+                        .into_iter()
+                        .map(|val| ScalarFloat::from(*val) as f32)
+                        .collect();
                     vec.extend(vec![0.0f32; padding]);
                     vec
                 } else {
@@ -275,7 +278,10 @@ impl AovInterface for AovVector3f {
                 let aov_data_read = *aov_data.read();
                 if pixel_read.filter_weights != 0.0 {
                     let value = aov_data_read / pixel_read.filter_weights;
-                    let mut vec: Vec<f32> = value.into_iter().map(|val| f32::from(*val)).collect();
+                    let mut vec: Vec<f32> = value
+                        .into_iter()
+                        .map(|val| ScalarFloat::from(*val) as f32)
+                        .collect();
                     vec.extend(vec![1.0f32; padding]);
                     vec
                 } else {
@@ -342,8 +348,9 @@ impl AovInterface for AovFloat {
                 let aov_data_read = *aov_data.read();
                 if pixel_read.filter_weights != 0.0 {
                     vec![
-                        ScalarFloat::from(aov_data_read)
-                            / ScalarFloat::from(pixel_read.filter_weights);
+                        (ScalarFloat::from(aov_data_read)
+                            / ScalarFloat::from(pixel_read.filter_weights))
+                            as f32;
                         1 + padding
                     ]
                 } else {

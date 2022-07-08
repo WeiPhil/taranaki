@@ -3,10 +3,8 @@ use futures::executor::ThreadPool;
 use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 use taranaki_core::{
     base::{
-        bbox::Bbox2i,
         bitmap::DataFormat,
         logger::{error, info},
-        vector::Vector2u,
     },
     film::aov::AovInterface,
     renderjob::{ProgressReport, RenderError, RenderSuccess},
@@ -64,7 +62,7 @@ impl TnkiGui {
         }
     }
 
-    pub fn update(
+    pub fn update_and_run(
         &mut self,
         egui: &mut egui_glow::EguiGlow,
         window: &glutin::window::Window,
@@ -279,6 +277,7 @@ impl TnkiGui {
                                 if ui.button("⏹ Stop").clicked() {
                                     // In very rare cases one might kill a job while a texture has not be processed
                                     // Setting this to true avoids any possible problem
+                                    self.render_frame.lock().update_render_texture = true;
                                     if self.preview_mode(){
                                         self.scene_editor.stop_preview(self.active_render_job.as_mut());
                                     }else if let Some(active) = self.active_render_job.as_mut() {
@@ -552,6 +551,7 @@ impl TnkiGui {
     fn lazy_render_frame_update(&mut self) {
         // Check if enough time passed to update the render texture again
         if (self.preview_mode() || self.active_render_job_running())
+            && self.render_frame.lock().update_render_texture
             && self
                 .render_frame
                 .lock()
@@ -587,6 +587,7 @@ impl TnkiGui {
                     .ok();
             }
         });
+        self.render_frame.lock().update_render_texture = false;
     }
 
     pub fn render_job_end(&mut self, write_bitmap: bool) {

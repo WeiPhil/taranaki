@@ -3,8 +3,6 @@ name = "Material Preview"
 
 [sampler]
 type = "independent"
-samples_per_pixel = 64
-samples_per_progression = 64
 
 [integrator]
 type = "path"
@@ -63,7 +61,7 @@ albedo = { type = "checkerboard", color1 = [
 
 [[shape]]
 type = "obj"
-filename = "meshes/stand.obj"
+filename = "../material/meshes/stand.obj"
 to_world = [
   { type = "raw", matrix = [ #
     [0.482906, 0, 0, 0],
@@ -78,7 +76,7 @@ albedo = [0.2, 0.2, 0.2]
 
 [[shape]]
 type = "obj"
-filename = "meshes/material_bot.obj"
+filename = "../material/meshes/material_bot.obj"
 to_world = [
   { type = "raw", matrix = [ #
     [0.482906, 0, 0, 0],
@@ -98,7 +96,7 @@ kappa_base = 0.5
 
 [[shape]]
 type = "obj"
-filename = "meshes/material_sphere.obj"
+filename = "../material/meshes/material_sphere.obj"
 to_world = [
   { type = "raw", matrix = [ #
     [0.482906, 0, 0, 0],

@@ -89,7 +89,7 @@ to_world = [
 ]
 
 [shape.bsdf]
-type = "roughiridescentconductor"
+type = "roughconductor"
 eta_ext = 1.0
 film_thickness = 505.0
 eta_film = 1.39
@@ -109,7 +109,7 @@ to_world = [
 ]
 
 [shape.bsdf]
-type = "roughiridescentconductor"
+type = "roughconductor"
 eta_ext = 1.0
 film_thickness = 505.0
 eta_film = 1.39

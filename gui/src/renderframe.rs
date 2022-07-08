@@ -12,6 +12,7 @@ pub struct RenderFrame {
     pub render_texture: glow::NativeTexture,
     pub render_texture_res: Vector2u,
     pub render_texture_last_update: Instant,
+    pub update_render_texture: bool,
     /// Progress quads program and transforms
     render_quad_program: glow::NativeProgram,
     /// thread_id for each rendered quad with scale and translation in image space
@@ -149,6 +150,7 @@ impl RenderFrame {
                 render_texture,
                 render_texture_res,
                 render_texture_last_update,
+                update_render_texture: true,
                 render_quad_program,
                 progress_quads_transforms,
             }
@@ -192,6 +194,7 @@ impl RenderFrame {
             }
         }
         self.render_texture_last_update = Instant::now();
+        self.update_render_texture = true;
     }
 
     fn data_format_to_conversion(data_format: DataFormat) -> i32 {

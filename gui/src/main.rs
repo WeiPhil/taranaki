@@ -1,3 +1,4 @@
+use crossbeam_channel::tick;
 use futures::executor::ThreadPool;
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::base::logger::{self, info};
@@ -54,9 +55,16 @@ fn main() {
     })
     .unwrap();
 
+    // We continuously wakeup the gui to check for any potential progress updates
+    let tick = tick(std::time::Duration::from_millis(34));
+    std::thread::spawn(move || loop {
+        tick.recv().unwrap();
+        event_loop_proxy.send_event(TnkiEvent::WakeUp).ok();
+    });
+
     event_loop.run(move |event, _, control_flow| {
         let mut update_and_draw_gui = || {
-            *control_flow = if gui.update(&mut egui, gl_window.window()) {
+            *control_flow = if gui.update_and_run(&mut egui, gl_window.window()) {
                 gl_window.window().request_redraw();
                 glutin::event_loop::ControlFlow::Poll
             } else {
@@ -82,12 +90,7 @@ fn main() {
             glutin::event::Event::RedrawEventsCleared if cfg!(windows) => update_and_draw_gui(),
             glutin::event::Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
             glutin::event::Event::UserEvent(tnki_event) => {
-                TnkiEventHandler::handle_gui_event(
-                    tnki_event,
-                    &egui.egui_ctx,
-                    &mut gui,
-                    control_flow,
-                );
+                TnkiEventHandler::handle_gui_event(tnki_event, &gl_window, &mut gui, control_flow);
             }
             glutin::event::Event::WindowEvent { event, .. } => {
                 use glutin::event::WindowEvent;
@@ -112,7 +115,7 @@ fn main() {
                 if let glutin::event::WindowEvent::CloseRequested = event {
                     TnkiEventHandler::handle_gui_event(
                         TnkiEvent::Exit,
-                        &egui.egui_ctx,
+                        &gl_window,
                         &mut gui,
                         control_flow,
                     )

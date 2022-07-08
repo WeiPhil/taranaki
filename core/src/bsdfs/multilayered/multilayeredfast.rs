@@ -9,7 +9,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::{Vector2f, Vector3f},
-        ScalarFloat,
+        Float, ScalarFloat,
     },
     bsdfs::BsdfInterface,
     gen_struct_config,
@@ -39,16 +39,16 @@ gen_struct_config!(MultiLayeredFastConfig for MultiLayeredFast, {
 const CONST_A: ScalarFloat = 1.28809776;
 const CONST_B: ScalarFloat = 1.31699416;
 
-fn roughness_to_variance(a: ScalarFloat) -> ScalarFloat {
+fn roughness_to_variance(a: Float) -> Float {
     let a = a.clamp(0.0, 0.9999);
     let a_pow = a.powf(CONST_A);
     (1.0 + (CONST_B * a_pow) / (1.0 - a_pow)).ln()
 }
 
-fn variance_to_roughness(v: ScalarFloat) -> ScalarFloat {
+fn variance_to_roughness(v: Float) -> Float {
     let c = v.exp() - 1.0;
     if c.is_infinite() {
-        1.0
+        Float::from(1.0)
     } else {
         (c / (c + CONST_B)).powf(1.0 / CONST_A)
     }
@@ -81,7 +81,7 @@ impl MultiLayeredFast {
         let mut s_t0i = Vector2f::new(0.0, 0.0);
         let mut s_ti0 = Vector2f::new(0.0, 0.0);
 
-        let (mut j0i, mut ji0) = (1.0, 1.0);
+        let (mut j0i, mut ji0) = (Float::from(1.0), Float::from(1.0));
 
         /* Iterate on all the layers and apply the adding-doubling equations */
         for i in 0..self.layers.len() {
@@ -113,8 +113,8 @@ impl MultiLayeredFast {
             let mut s_t12 = Vector2f::new(0.0, 0.0);
             let mut s_t21 = Vector2f::new(0.0, 0.0);
 
-            let mut j12 = 1.0;
-            let mut j21 = 1.0;
+            let mut j12 = Float::from(1.0);
+            let mut j21 = Float::from(1.0);
 
             /* Evaluate Snell' law */
             let sin_theta_i = (1.0 - cos_theta_i * cos_theta_i).sqrt();
@@ -122,7 +122,7 @@ impl MultiLayeredFast {
             cos_theta_t = if sin_theta_t <= 1.0 {
                 (1.0 - sin_theta_t * sin_theta_t).sqrt()
             } else {
-                -1.0
+                Float::from(-1.0)
             };
 
             /* Ray is not block by conducting interface or total reflection */
@@ -305,8 +305,14 @@ impl BsdfInterface for MultiLayeredFast {
         let (coeffs, alphas) =
             self.compute_adding_doubling(&bsdf_rec.wi, &Vector3f::new(0.0, 0.0, 1.0), bsdf_rec.its);
 
+        for coeff in &coeffs {
+            if !coeff.is_finite() {
+                dbg!(&coeff);
+            }
+        }
+
         /* Convert Spectral coefficients to lets to select BRDF lobe to sample */
-        let mut weights = vec![0.0; self.layers.len()];
+        let mut weights = vec![Float::from(0.0); self.layers.len()];
         let mut cum_w = 0.0;
         for i in 0..self.layers.len() {
             weights[i] = coeffs[i].mean();
@@ -336,11 +342,11 @@ impl BsdfInterface for MultiLayeredFast {
             return (Spectrum::zero(), SpectralPdf::zero());
         }
 
-        bsdf_rec.eta = 1.0;
+        bsdf_rec.eta = Float::from(1.0);
         bsdf_rec.sampled_lobe = BsdfLobe::GLOSSY_REFLECTION;
 
         /* Evaluate the MIS 'pdf' using the balance heuristic */
-        pdf = 0.0;
+        pdf = Float::from(0.0);
         for i in 0..self.layers.len() {
             let micro_dist = MicrofacetDist::new(alphas[i].x, alphas[i].y, MicrofacetDistType::Ggx);
             let dg = micro_dist.eval(&m) * micro_dist.smith_g1(&bsdf_rec.wi, &m)
