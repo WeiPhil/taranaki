@@ -9,8 +9,8 @@ use taranaki_core::base::{bitmap::DataFormat, vector::Vector2u, Float, ScalarFlo
 pub struct RenderFrame {
     render_texture_program: glow::NativeProgram,
     vao: glow::NativeVertexArray,
-    pub render_texture: glow::NativeTexture,
-    pub render_texture_res: Vector2u,
+    render_texture: glow::NativeTexture,
+    render_texture_res: Vector2u,
     pub render_texture_last_update: Instant,
     pub update_render_texture: bool,
     /// Progress quads program and transforms
@@ -122,7 +122,7 @@ impl RenderFrame {
             gl.tex_image_2d(
                 glow::TEXTURE_2D,
                 0,
-                glow::RGBA as i32,
+                glow::RGBA32F as i32,
                 render_texture_res.x as i32,
                 render_texture_res.y as i32,
                 0,
@@ -164,6 +164,8 @@ impl RenderFrame {
         resolution: Vector2u,
     ) {
         unsafe {
+            gl.use_program(Some(self.render_texture_program));
+
             gl.bind_texture(glow::TEXTURE_2D, Some(self.render_texture));
 
             if resolution != self.render_texture_res {
@@ -171,7 +173,7 @@ impl RenderFrame {
                 gl.tex_image_2d(
                     glow::TEXTURE_2D,
                     0,
-                    glow::RGBA as i32,
+                    glow::RGBA32F as i32,
                     self.render_texture_res.x as i32,
                     self.render_texture_res.y as i32,
                     0,
@@ -280,6 +282,8 @@ impl RenderFrame {
     pub fn clear(&mut self, gl: &glow::Context) {
         let black_pixel = [0.0f32, 0.0, 0.0, 1.0];
         unsafe {
+            gl.use_program(Some(self.render_texture_program));
+
             gl.bind_texture(glow::TEXTURE_2D, Some(self.render_texture));
 
             gl.tex_sub_image_2d(
@@ -301,54 +305,8 @@ impl RenderFrame {
             gl.delete_program(self.render_texture_program);
             gl.delete_vertex_array(self.vao);
             gl.delete_texture(self.render_texture);
+
+            gl.delete_program(self.render_quad_program);
         }
     }
-
-    // fn progress_quad_program_and_buffers(
-    //     display: &glium::Display,
-    // ) -> (Program, VertexBuffer<VertexGl>, IndexBuffer<u16>) {
-    //     let progress_quad_program = glium::Program::from_source(
-    //         display,
-    //         include_str!("../shaders/progress_quad.vert"),
-    //         include_str!("../shaders/progress_quad.frag"),
-    //         None,
-    //     )
-    //     .unwrap();
-
-    //     let progress_quad_vertex_buffer = VertexBuffer::new(
-    //         display,
-    //         &[
-    //             VertexGl {
-    //                 position: [1.0, 1.0], // top right
-    //                 uv: [0.0, 0.0],
-    //             },
-    //             VertexGl {
-    //                 position: [1.0, -1.0], // bottom right
-    //                 uv: [0.0, 1.0],
-    //             },
-    //             VertexGl {
-    //                 position: [-1.0, -1.0],
-    //                 uv: [1.0, 1.0], // bottom left
-    //             },
-    //             VertexGl {
-    //                 position: [-1.0, 1.0], // top left
-    //                 uv: [1.0, 0.0],
-    //             },
-    //         ],
-    //     )
-    //     .unwrap();
-
-    //     let progress_quad_index_buffer = IndexBuffer::new(
-    //         display,
-    //         glium::index::PrimitiveType::LineStrip,
-    //         &[0, 1, 2, 3, 0u16],
-    //     )
-    //     .unwrap();
-
-    //     (
-    //         progress_quad_program,
-    //         progress_quad_vertex_buffer,
-    //         progress_quad_index_buffer,
-    //     )
-    // }
 }
