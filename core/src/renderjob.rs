@@ -298,6 +298,10 @@ impl ActiveRenderJob {
         &self.scene_config
     }
 
+    pub fn scene_config_mut(&mut self) -> &mut SceneConfig {
+        &mut self.scene_config
+    }
+
     /// Write the content of the film to disk
     pub fn write_bitmap(&self) {
         info!("Writting {:?} to disk...", self.job.output_filename);

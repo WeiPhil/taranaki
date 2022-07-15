@@ -20,7 +20,11 @@ use taranaki_core::{
     renderjob::{ActiveRenderJob, RenderJob},
 };
 
-use crate::{renderframe::RenderFrame, tnkieventhandler::TnkiEvent, tools::editor::SceneEditor};
+use crate::{
+    renderframe::RenderFrame,
+    tnkieventhandler::TnkiEvent,
+    tools::{editor::SceneEditor, flycam::FlyCam},
+};
 
 pub struct TnkiGui {
     gl: Rc<glow::Context>,
@@ -33,6 +37,8 @@ pub struct TnkiGui {
     render_progress: f32,
     display_block_progress: bool,
     displayed_aov_channel: i32,
+    flycam: FlyCam,
+    flycam_mode: bool,
 }
 
 impl TnkiGui {
@@ -59,6 +65,8 @@ impl TnkiGui {
             render_progress: 0.0,
             display_block_progress: true,
             displayed_aov_channel: -1,
+            flycam: FlyCam::new(),
+            flycam_mode: false,
         }
     }
 
@@ -416,7 +424,7 @@ impl TnkiGui {
     fn update_central_view(&mut self, ctx: &egui::Context) {
         egui::CentralPanel::default().show(ctx, |ui| {
             let mut displayed_aov_channel = self.displayed_aov_channel;
-            let film_opt = self.active_film();
+            let film_opt = self.active_render_job.as_ref().map(|a| a.film());
 
             ui.horizontal(|ui| {
                 ui.label("Displayed AOV");
@@ -450,6 +458,10 @@ impl TnkiGui {
                             }
                         }
                     });
+
+                if ui.checkbox(&mut self.flycam_mode, "FlyCam Mode").clicked() {
+                    self.flycam.set_active(self.flycam_mode);
+                }
             });
 
             if self.displayed_aov_channel != displayed_aov_channel {
@@ -457,6 +469,17 @@ impl TnkiGui {
                 if let Some(active_render_job) = self.active_render_job.as_ref() {
                     let (render_job, _) = active_render_job.spawn_render_job();
                     self.queue_texture_update(render_job, false);
+                }
+            }
+
+            let sensor_opt = self
+                .active_render_job
+                .as_mut()
+                .map(|a| &mut a.scene_config_mut().sensor);
+            if self.flycam.active() {
+                if let Some(sensor) = sensor_opt {
+                    self.flycam
+                        .update(ui, ctx, sensor, &mut self.scene_editor.scene_edits_mut());
                 }
             }
 
