@@ -1,0 +1,221 @@
+name = 'Empty Scene'
+
+[integrator]
+type = 'path'
+
+[sensor]
+type = 'perspective'
+fov = 39.3077
+
+[sensor.film]
+width = 512
+height = 512
+
+[sensor.film.filter]
+type = 'gaussian'
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    278.0,
+    273.0,
+    -800.0,
+]
+target = [
+    278.0,
+    273.0,
+    -799.0,
+]
+
+[sampler]
+type = 'independent'
+samples_per_pixel = 256
+
+[accel]
+type = 'kdtree'
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Back Wall'
+filename = 'meshes\cbox_back.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Light'
+filename = 'meshes\cbox_luminaire.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[accel.shapes.emitter]
+type = 'area'
+
+[accel.shapes.emitter.radiance]
+type = 'constant'
+rgb = [
+    17.0,
+    12.0,
+    4.0,
+]
+spectrum_type = 'illuminant'
+
+[[accel.shapes.to_world]]
+type = 'translation'
+translate = [
+    0.0,
+    -0.5,
+    0.0,
+]
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Floor'
+filename = 'meshes\cbox_floor.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Ceiling'
+filename = 'meshes\cbox_ceiling.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Right Wall'
+filename = 'meshes\cbox_greenwall.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.14,
+    0.45,
+    0.091,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Left Wall'
+filename = 'meshes\cbox_redwall.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.63,
+    0.065,
+    0.05,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Tall Box'
+filename = 'meshes\cbox_largebox.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[[accel.shapes.to_world]]
+type = 'rotation'
+angle = 25.0
+
+[[accel.shapes.to_world]]
+type = 'scaling'
+scale = [
+    0.81,
+    0.4,
+    1.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'translation'
+translate = [
+    0.0,
+    250.0,
+    0.0,
+]
+
+[[accel.shapes]]
+type = 'obj'
+name = 'Small Box'
+filename = 'meshes\cbox_smallbox.obj'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'

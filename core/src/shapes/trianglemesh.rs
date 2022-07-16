@@ -94,6 +94,7 @@ pub struct TriangleMesh {
 }
 
 gen_struct_config!(TriangleMeshConfig for TriangleMesh, {
+    name : String = String::new(),
     filename: PathBuf = PathBuf::new(),
     geometric_normals : bool = false,
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
@@ -922,15 +923,24 @@ mod gui {
                 " emitter"
             };
             egui::CollapsingHeader::new(format!(
-                "Triangle Mesh{} ({})",
+                "Triangle Mesh{} ({}) {}",
                 emitter,
                 self.filename
                     .file_name()
                     .map_or(Some("empty filename"), |f| f.to_str())
-                    .unwrap()
+                    .unwrap(),
+                if self.name != String::from("") {
+                    String::from("(") + &self.name + ")"
+                } else {
+                    String::from("")
+                }
             ))
             .id_source(self.id)
             .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Name");
+                    ui.text_edit_singleline(&mut self.name);
+                });
                 ui.vertical(|ui| {
                     ui.label("filename");
 

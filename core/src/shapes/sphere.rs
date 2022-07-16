@@ -49,6 +49,7 @@ pub struct Sphere {
 }
 
 gen_struct_config!(SphereConfig for Sphere, {
+    name : String = String::new(),
     center: Point3f = Point3f::origin(),
     radius: Float = Float::from(1.0),
     bsdf: BsdfConfig = BsdfConfig::from(DiffuseConfig::default()),
@@ -418,104 +419,113 @@ mod gui {
             } else {
                 " emitter"
             };
-            egui::CollapsingHeader::new(format!("Sphere{}", emitter))
-                .id_source(self.id)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("center");
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut self.center[0])
-                                    .speed(0.01)
-                                    .prefix("x: "),
-                            ),
-                            &mut should_update,
-                        );
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut self.center[1])
-                                    .speed(0.01)
-                                    .prefix("y: "),
-                            ),
-                            &mut should_update,
-                        );
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut self.center[2])
-                                    .speed(0.01)
-                                    .prefix("z: "),
-                            ),
-                            &mut should_update,
-                        );
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("radius");
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::DragValue::new(&mut self.radius)
-                                    .speed(0.01)
-                                    .prefix(""),
-                            ),
-                            &mut should_update,
-                        );
-                    });
-                    ui.add_space(4.0);
-                    ui.group(|ui| {
-                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
-                        ui.add_space(-4.0);
-                        ui.separator();
-                        self.bsdf.configurable_ui(ui, ctx, scene_edits);
-                    });
-                    ui.add_space(4.0);
-                    ui.group(|ui| {
-                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tto_world");
-                        ui.add_space(-4.0);
-                        ui.separator();
-                        ui.vertical(|ui| {
-                            if self.to_world.configurable_ui(ui, ctx, scene_edits) {
-                                should_update = true;
-                            }
-                        });
-                    });
-
-                    if let Some(emitter_config) = &mut self.emitter {
-                        let mut remove_emitter = false;
-                        ui.group(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\temitter");
-                            ui.add_space(-4.0);
-                            ui.separator();
-
-                            ui.horizontal(|ui| {
-                                if ui
-                                    .add(egui::Button::new(
-                                        egui::RichText::new("🗑")
-                                            .color(egui::Color32::from_rgb(200, 100, 100)),
-                                    ))
-                                    .on_hover_text("Remove the associated emitter")
-                                    .clicked()
-                                {
-                                    remove_emitter = true;
-                                }
-                                emitter_config.configurable_ui(ui, ctx, scene_edits);
-                            });
-                        });
-                        if remove_emitter {
-                            self.emitter = None;
-                            let config_id = self.id();
-                            scene_edits.insert(
-                                config_id,
-                                Box::new(move |scene: &mut Scene| {
-                                    scene.remove_emitter_from_shape(config_id)
-                                }),
-                            );
+            egui::CollapsingHeader::new(format!(
+                "Sphere{} {}",
+                emitter,
+                if self.name != String::from("") {
+                    String::from("(") + &self.name + ")"
+                } else {
+                    String::from("")
+                }
+            ))
+            .id_source(self.id)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Name");
+                    ui.text_edit_singleline(&mut self.name);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("center");
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.center[0])
+                                .speed(0.01)
+                                .prefix("x: "),
+                        ),
+                        &mut should_update,
+                    );
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.center[1])
+                                .speed(0.01)
+                                .prefix("y: "),
+                        ),
+                        &mut should_update,
+                    );
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.center[2])
+                                .speed(0.01)
+                                .prefix("z: "),
+                        ),
+                        &mut should_update,
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("radius");
+                    update_on_drag_or_lost_focus(
+                        ui.add(
+                            egui::DragValue::new(&mut self.radius)
+                                .speed(0.01)
+                                .prefix(""),
+                        ),
+                        &mut should_update,
+                    );
+                });
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    self.bsdf.configurable_ui(ui, ctx, scene_edits);
+                });
+                ui.add_space(4.0);
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tto_world");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                            should_update = true;
                         }
-                    } else {
-                        let mut emitter_add = AddEmitterType::None;
+                    });
+                });
 
-                        egui::ComboBox::from_id_source(format!(
-                            "combobox_add_emitter_{:?}",
-                            self.id()
-                        ))
+                if let Some(emitter_config) = &mut self.emitter {
+                    let mut remove_emitter = false;
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\temitter");
+                        ui.add_space(-4.0);
+                        ui.separator();
+
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(egui::Button::new(
+                                    egui::RichText::new("🗑")
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                ))
+                                .on_hover_text("Remove the associated emitter")
+                                .clicked()
+                            {
+                                remove_emitter = true;
+                            }
+                            emitter_config.configurable_ui(ui, ctx, scene_edits);
+                        });
+                    });
+                    if remove_emitter {
+                        self.emitter = None;
+                        let config_id = self.id();
+                        scene_edits.insert(
+                            config_id,
+                            Box::new(move |scene: &mut Scene| {
+                                scene.remove_emitter_from_shape(config_id)
+                            }),
+                        );
+                    }
+                } else {
+                    let mut emitter_add = AddEmitterType::None;
+
+                    egui::ComboBox::from_id_source(format!("combobox_add_emitter_{:?}", self.id()))
                         .selected_text(format!("\t{:^24}", "➕ 💡"))
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
@@ -530,65 +540,65 @@ mod gui {
                             );
                         });
 
-                        let emitter_config_add = match emitter_add {
-                            AddEmitterType::Area => {
-                                Some(EmitterConfig::AreaEmitter(AreaEmitterConfig::default()))
+                    let emitter_config_add = match emitter_add {
+                        AddEmitterType::Area => {
+                            Some(EmitterConfig::AreaEmitter(AreaEmitterConfig::default()))
+                        }
+                        AddEmitterType::Collimated => Some(EmitterConfig::CollimatedEmitter(
+                            CollimatedEmitterConfig::default(),
+                        )),
+                        AddEmitterType::None => None,
+                    };
+
+                    if let Some(new_emitter_config) = emitter_config_add {
+                        let new_emitter_config_clone = new_emitter_config.clone();
+                        self.emitter = Some(new_emitter_config);
+                        let config_id = self.id();
+                        scene_edits.insert(
+                            config_id,
+                            Box::new(move |scene: &mut Scene| {
+                                scene.add_emitter(new_emitter_config_clone, Some(config_id))
+                            }),
+                        );
+                    }
+                }
+
+                if let Some(medium) = &mut self.medium {
+                    ui.group(|ui| {
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
+                        ui.add_space(-4.0);
+                        ui.separator();
+
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(egui::Button::new(
+                                    egui::RichText::new("🗑")
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                ))
+                                .on_hover_text("Remove the participating medium")
+                                .clicked()
+                            {
+                                medium_change = Some(None);
+                                should_update = true;
                             }
-                            AddEmitterType::Collimated => Some(EmitterConfig::CollimatedEmitter(
-                                CollimatedEmitterConfig::default(),
-                            )),
-                            AddEmitterType::None => None,
-                        };
-
-                        if let Some(new_emitter_config) = emitter_config_add {
-                            let new_emitter_config_clone = new_emitter_config.clone();
-                            self.emitter = Some(new_emitter_config);
-                            let config_id = self.id();
-                            scene_edits.insert(
-                                config_id,
-                                Box::new(move |scene: &mut Scene| {
-                                    scene.add_emitter(new_emitter_config_clone, Some(config_id))
-                                }),
-                            );
-                        }
-                    }
-
-                    if let Some(medium) = &mut self.medium {
-                        ui.group(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tmedium");
-                            ui.add_space(-4.0);
-                            ui.separator();
-
-                            ui.horizontal(|ui| {
-                                if ui
-                                    .add(egui::Button::new(
-                                        egui::RichText::new("🗑")
-                                            .color(egui::Color32::from_rgb(200, 100, 100)),
-                                    ))
-                                    .on_hover_text("Remove the participating medium")
-                                    .clicked()
-                                {
-                                    medium_change = Some(None);
-                                    should_update = true;
-                                }
-                                if medium.configurable_ui(ui, ctx, scene_edits) {
-                                    should_update = true;
-                                }
-                            });
+                            if medium.configurable_ui(ui, ctx, scene_edits) {
+                                should_update = true;
+                            }
                         });
-                    } else {
-                        if ui
-                            .button("➕ ☁")
-                            .on_hover_text("Add a participating medium")
-                            .clicked()
-                        {
-                            medium_change = Some(Some(MediumConfig::Homogeneous(
-                                HomogeneousConfig::default(),
-                            )));
-                            should_update = true;
-                        }
+                    });
+                } else {
+                    if ui
+                        .button("➕ ☁")
+                        .on_hover_text("Add a participating medium")
+                        .clicked()
+                    {
+                        medium_change = Some(Some(MediumConfig::Homogeneous(
+                            HomogeneousConfig::default(),
+                        )));
+                        should_update = true;
                     }
-                });
+                }
+            });
 
             if should_update {
                 if let Some(new_medium) = medium_change {

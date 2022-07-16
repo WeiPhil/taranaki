@@ -34,6 +34,7 @@ pub struct Instance {
 }
 
 gen_struct_config!(InstanceConfig for Instance, {
+    name : String = String::new(),
     to_world: Transform3Config = Transform3Config::default(),
     bsdf: Option<BsdfConfig> = None,
     #[serde(skip)]
@@ -198,64 +199,72 @@ mod gui {
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
             let mut update_parent = false;
-            egui::CollapsingHeader::new("Instance")
-                .id_source(self.id)
-                .show(ui, |ui| {
+            egui::CollapsingHeader::new(format!(
+                "Instance {}",
+                if self.name != String::from("") {
+                    String::from("(") + &self.name + ")"
+                } else {
+                    String::from("")
+                }
+            ))
+            .id_source(self.id)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Name");
+                    ui.text_edit_singleline(&mut self.name);
+                });
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tobject_to_world");
+                    ui.add_space(-4.0);
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                            update_parent = true;
+                        }
+                    });
+                });
+
+                ui.add_space(4.0);
+
+                if let Some(bsdf) = &mut self.bsdf {
+                    ui.add_space(4.0);
+
+                    let mut remove_bsdf = false;
                     ui.group(|ui| {
-                        ui.colored_label(
-                            egui::Color32::from_rgb(100, 150, 250),
-                            "\tobject_to_world",
-                        );
+                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
                         ui.add_space(-4.0);
                         ui.separator();
                         ui.vertical(|ui| {
-                            if self.to_world.configurable_ui(ui, ctx, scene_edits) {
+                            if bsdf.configurable_ui(ui, ctx, scene_edits) {
                                 update_parent = true;
                             }
                         });
-                    });
-
-                    ui.add_space(4.0);
-
-                    if let Some(bsdf) = &mut self.bsdf {
-                        ui.add_space(4.0);
-
-                        let mut remove_bsdf = false;
-                        ui.group(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tbsdf");
-                            ui.add_space(-4.0);
-                            ui.separator();
-                            ui.vertical(|ui| {
-                                if bsdf.configurable_ui(ui, ctx, scene_edits) {
-                                    update_parent = true;
-                                }
-                            });
-                            if ui
-                                .add(egui::Button::new(
-                                    egui::RichText::new("🗑")
-                                        .color(egui::Color32::from_rgb(200, 100, 100)),
-                                ))
-                                .on_hover_text("Remove the bsdf")
-                                .clicked()
-                            {
-                                remove_bsdf = true;
-                            }
-                        });
-                        if remove_bsdf {
-                            self.bsdf = None;
-                            update_parent = true;
-                        }
-                    } else {
                         if ui
-                            .button("➕ 🌑")
-                            .on_hover_text("Add a bsdf override")
+                            .add(egui::Button::new(
+                                egui::RichText::new("🗑")
+                                    .color(egui::Color32::from_rgb(200, 100, 100)),
+                            ))
+                            .on_hover_text("Remove the bsdf")
                             .clicked()
                         {
-                            self.bsdf = Some(BsdfConfig::default());
-                            update_parent = true;
+                            remove_bsdf = true;
                         }
+                    });
+                    if remove_bsdf {
+                        self.bsdf = None;
+                        update_parent = true;
                     }
-                });
+                } else {
+                    if ui
+                        .button("➕ 🌑")
+                        .on_hover_text("Add a bsdf override")
+                        .clicked()
+                    {
+                        self.bsdf = Some(BsdfConfig::default());
+                        update_parent = true;
+                    }
+                }
+            });
 
             update_parent
         }

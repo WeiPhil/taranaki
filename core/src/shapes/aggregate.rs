@@ -25,6 +25,7 @@ pub struct Aggregate {
 }
 
 gen_struct_config!(AggregateConfig for Aggregate, {
+    name : String = String::new(),
     accel : Box<ShapeAccelConfig> = Box::new(ShapeAccelConfig::KdTree(KdTreeConfig::default())),
     instances : Vec<InstanceConfig> = Vec::new(),
 });
@@ -122,72 +123,82 @@ mod gui {
             ctx: &egui::Context,
             scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
         ) -> bool {
-            egui::CollapsingHeader::new("Aggregate")
-                .id_source(self.id)
-                .show(ui, |ui| {
-                    ui.group(|ui| {
-                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tshapes");
-                        ui.add_space(-4.0);
+            egui::CollapsingHeader::new(format!(
+                "Aggregate {}",
+                if self.name != String::from("") {
+                    String::from("(") + &self.name + ")"
+                } else {
+                    String::from("")
+                }
+            ))
+            .id_source(self.id)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Name");
+                    ui.text_edit_singleline(&mut self.name);
+                });
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tshapes");
+                    ui.add_space(-4.0);
+                    ui.separator();
+
+                    self.accel.configurable_ui(ui, ctx, scene_edits);
+                });
+
+                let mut instance_to_delete = None;
+
+                ui.group(|ui| {
+                    ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
+                    ui.add_space(-4.0);
+                    ui.separator();
+
+                    for (instance_idx, instance_config) in self.instances.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(egui::Button::new(
+                                    egui::RichText::new("🗑")
+                                        .color(egui::Color32::from_rgb(200, 100, 100)),
+                                ))
+                                .clicked()
+                            {
+                                instance_to_delete = Some(instance_idx);
+                            }
+                            if instance_config.configurable_ui(ui, ctx, scene_edits) {
+                                let new_config = instance_config.clone();
+                                let new_config_id = new_config.id();
+                                scene_edits.insert(
+                                    new_config_id,
+                                    Box::new(move |scene: &mut Scene| {
+                                        scene.update_shape(new_config_id, new_config.into())
+                                    }),
+                                );
+                            }
+                        });
                         ui.separator();
+                    }
 
-                        self.accel.configurable_ui(ui, ctx, scene_edits);
-                    });
-
-                    let mut instance_to_delete = None;
-
-                    ui.group(|ui| {
-                        ui.colored_label(egui::Color32::from_rgb(100, 150, 250), "\tinstances");
-                        ui.add_space(-4.0);
-                        ui.separator();
-
-                        for (instance_idx, instance_config) in self.instances.iter_mut().enumerate()
-                        {
-                            ui.horizontal(|ui| {
-                                if ui
-                                    .add(egui::Button::new(
-                                        egui::RichText::new("🗑")
-                                            .color(egui::Color32::from_rgb(200, 100, 100)),
-                                    ))
-                                    .clicked()
-                                {
-                                    instance_to_delete = Some(instance_idx);
-                                }
-                                if instance_config.configurable_ui(ui, ctx, scene_edits) {
-                                    let new_config = instance_config.clone();
-                                    let new_config_id = new_config.id();
-                                    scene_edits.insert(
-                                        new_config_id,
-                                        Box::new(move |scene: &mut Scene| {
-                                            scene.update_shape(new_config_id, new_config.into())
-                                        }),
-                                    );
-                                }
-                            });
-                            ui.separator();
-                        }
-
-                        if ui.button("➕ ⬟").on_hover_text("Add an instance").clicked() {
-                            let new_instance = InstanceConfig::default();
-                            let aggregate_config_id = self.id();
-                            let new_instance_clone = new_instance.clone();
-                            self.instances.push(new_instance);
-                            scene_edits.insert(
-                                new_instance_clone.id(),
-                                Box::new(move |scene: &mut Scene| {
-                                    scene.add_instance(new_instance_clone, aggregate_config_id)
-                                }),
-                            );
-                        }
-                    });
-
-                    if let Some(idx) = instance_to_delete {
-                        let instance_id = self.instances.remove(idx).id();
+                    if ui.button("➕ ⬟").on_hover_text("Add an instance").clicked() {
+                        let new_instance = InstanceConfig::default();
+                        let aggregate_config_id = self.id();
+                        let new_instance_clone = new_instance.clone();
+                        self.instances.push(new_instance);
                         scene_edits.insert(
-                            instance_id,
-                            Box::new(move |scene: &mut Scene| scene.remove_shape(instance_id)),
+                            new_instance_clone.id(),
+                            Box::new(move |scene: &mut Scene| {
+                                scene.add_instance(new_instance_clone, aggregate_config_id)
+                            }),
                         );
                     }
                 });
+
+                if let Some(idx) = instance_to_delete {
+                    let instance_id = self.instances.remove(idx).id();
+                    scene_edits.insert(
+                        instance_id,
+                        Box::new(move |scene: &mut Scene| scene.remove_shape(instance_id)),
+                    );
+                }
+            });
             false
         }
     }
