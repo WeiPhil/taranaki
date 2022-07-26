@@ -3,28 +3,22 @@ use std::collections::HashMap;
 use taranaki_core::{
     base::{
         configparsing::{ui::update_on_drag_or_lost_focus, TnkiConfigId},
-        transform::{
-            RawMatrixConfig, Transform3, Transform3Config, Transform3VariantConfig,
-            TranslationConfig,
-        },
-        vector::{Vector3f, Zero},
-        Float,
+        transform::{Matrix4f, RawMatrixConfig, Transform3, Transform3VariantConfig, Unit},
+        vector::{Vector3f, Vector3fs, Vector4fs},
+        Float, ScalarFloat,
     },
     scene::SceneEdit,
     sensors::SensorConfig,
 };
 
 use taranaki_core::base::configparsing::Configurable;
+
 pub struct FlyCam {
     active: bool,
     speed: Float,
     sensitivity: Float,
-    yaw: Float,
-    pitch: Float,
-    roll: Float,
-    position: Vector3f,
-    cam_transform: Transform3,
-    initial_transforms: Option<Vec<Transform3VariantConfig>>,
+    inv_camera_mat: Matrix4f,
+    global_up: Vector3fs,
 }
 
 impl FlyCam {
@@ -33,12 +27,8 @@ impl FlyCam {
             active: false,
             speed: Float::from(1.0),
             sensitivity: Float::from(1.0),
-            yaw: Float::from(0.0),
-            pitch: Float::from(0.0),
-            roll: Float::from(0.0),
-            position: Vector3f::zero(),
-            cam_transform: Transform3::translation(Vector3f::new(0.0, 5.0, 5.0)),
-            initial_transforms: None,
+            inv_camera_mat: Matrix4f::identity(),
+            global_up: Vector3fs::new(0.0, 1.0, 0.0),
         }
     }
 
@@ -50,122 +40,120 @@ impl FlyCam {
         self.active = active;
     }
 
-    fn position_from_transform(transform: Transform3) -> Vector3f {
-        // let x = transform.matrix()[(0, 3)];
-        // let y = transform.matrix()[(1, 3)];
-        // let z = transform.matrix()[(2, 3)];
-        transform.matrix().column(3).xyz()
+    fn move_camera_local(&mut self, local_dir: Vector3f, time_delta: ScalarFloat) {
+        self.inv_camera_mat = Transform3::translation(local_dir * self.speed * time_delta).matrix()
+            * self.inv_camera_mat;
     }
 
-    pub fn update(
+    fn rotate_camera(&mut self, mouse_delta_x: ScalarFloat, mouse_delta_y: ScalarFloat) {
+        self.inv_camera_mat = Transform3::axis_rotation(
+            -Vector3fs::x_axis(),
+            mouse_delta_y * ScalarFloat::from(self.sensitivity),
+        )
+        .matrix()
+            * self.inv_camera_mat;
+        let local_up = (self.inv_camera_mat
+            * Vector4fs::new(self.global_up.x, self.global_up.y, self.global_up.z, 0.0))
+        .xyz();
+        self.inv_camera_mat = Transform3::axis_rotation(
+            Unit::new_unchecked(local_up),
+            mouse_delta_x * ScalarFloat::from(self.sensitivity),
+        )
+        .matrix()
+            * self.inv_camera_mat;
+    }
+
+    pub fn update_ui(&mut self, ui: &mut egui::Ui) {
+        let mut settings_changed = false;
+        egui::Window::new("🎥 FlyCam Settings")
+            .open(&mut self.active)
+            .show(ui.ctx(), |ui| {
+                ui.vertical_centered_justified(|ui| {
+                    ui.horizontal(|ui| {
+                        update_on_drag_or_lost_focus(
+                            ui.add(
+                                egui::Slider::new(
+                                    &mut self.sensitivity,
+                                    Float::from(0.0)..=Float::from(5.0),
+                                )
+                                .step_by(0.1)
+                                .text("Sensitivity"),
+                            ),
+                            &mut settings_changed,
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        update_on_drag_or_lost_focus(
+                            ui.add(
+                                egui::Slider::new(
+                                    &mut self.speed,
+                                    Float::from(0.0)..=Float::from(300.0),
+                                )
+                                .step_by(0.5)
+                                .text("Speed"),
+                            ),
+                            &mut settings_changed,
+                        );
+                    });
+                });
+            });
+    }
+
+    pub fn update_camera(
         &mut self,
-        ui: &mut egui::Ui,
+        response: egui::Response,
         ctx: &egui::Context,
         sensor_config: &mut SensorConfig,
         scene_edits: &mut HashMap<TnkiConfigId, SceneEdit>,
     ) {
-        let mut settings_changed = false;
-        ui.group(|ui| {
-            ui.vertical_centered_justified(|ui| {
-                ui.label("Camera settings");
-                ui.horizontal(|ui| {
-                    ui.label("Sensitivity");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.sensitivity)
-                                .clamp_range(0.0f32..=10.0)
-                                .speed(0.05),
-                        ),
-                        &mut settings_changed,
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Speed");
-                    update_on_drag_or_lost_focus(
-                        ui.add(
-                            egui::DragValue::new(&mut self.speed)
-                                .clamp_range(0.0f32..=10.0)
-                                .speed(0.05),
-                        ),
-                        &mut settings_changed,
-                    );
-                });
-            });
-        });
+        let transform_config = match sensor_config {
+            SensorConfig::Perspective(perspective) => &mut perspective.to_world,
+            SensorConfig::Thinlens(thinlens) => &mut thinlens.to_world,
+        };
 
-        let persp_transform = &mut sensor_config.as_perspective_mut().unwrap().to_world;
+        let time_delta = ctx.input().predicted_dt;
+        let current_transform: Transform3 = transform_config.clone().into();
 
-        if self.initial_transforms.is_none() {
-            self.initial_transforms = Some(persp_transform.0.clone());
-        }
-        // calculate movement direction
-        // TODO: predicted as fps
-        let distance = self.speed * ctx.input().predicted_dt;
-        let dx = self.yaw.sin() * distance;
-        let dz = self.yaw.cos() * distance;
-        //float dy = (float)Math.Sin(Pitch) * distance;
-        let mut movement = Vector3f::zero();
+        self.inv_camera_mat = *current_transform.inv_matrix();
+
         let mut update = false;
-        // check keys
         if ctx.input().key_down(egui::Key::W) {
-            movement.x -= dx;
-            movement.z += dz;
+            self.move_camera_local(-Vector3f::z(), time_delta);
             update = true;
         }
         if ctx.input().key_down(egui::Key::S) {
-            movement.x += dx;
-            movement.z -= dz;
+            self.move_camera_local(Vector3f::z(), time_delta);
             update = true;
         }
         if ctx.input().key_down(egui::Key::A) {
-            movement.x -= dz;
-            movement.z -= dx;
+            self.move_camera_local(-Vector3f::x(), time_delta);
             update = true;
         }
         if ctx.input().key_down(egui::Key::D) {
-            movement.x += dz;
-            movement.z += dx;
+            self.move_camera_local(Vector3f::x(), time_delta);
             update = true;
         }
         if ctx.input().key_down(egui::Key::Q) {
-            movement.y += distance;
+            self.move_camera_local(-Vector3f::y(), time_delta);
             update = true;
         }
         if ctx.input().key_down(egui::Key::E) {
-            movement.y -= distance;
+            self.move_camera_local(Vector3f::y(), time_delta);
             update = true;
         }
-        self.position += movement;
-        // view direction
-        let mouse_delta = ctx.input().pointer.delta();
-        if ctx
-            .input()
-            .pointer
-            .button_down(egui::PointerButton::Primary)
-        {
-            self.yaw -= mouse_delta.x * self.sensitivity;
-            self.pitch -= mouse_delta.y * self.sensitivity;
+
+        if response.dragged_by(egui::PointerButton::Primary) {
+            let drag_delta = response.drag_delta();
+            self.rotate_camera(drag_delta.x, drag_delta.y);
             update = true;
-            // ctx.Input.CenterMouseInWindow();
         }
 
         if update {
-            // transPos.Multiply(-1);
-            let mut t = Transform3::translation(self.position);
-            t *= Transform3::axis_rotation(Vector3f::y_axis(), self.yaw); // left-right rotation
-            t *= Transform3::axis_rotation(Vector3f::x_axis(), self.pitch); // left-right rotation
-            t *= Transform3::axis_rotation(Vector3f::z_axis(), self.roll); // left-right rotation
-
-            if let Some(p) = sensor_config.as_perspective_mut() {
-                let mut new_transforms = self.initial_transforms.clone().unwrap();
-                new_transforms.push(Transform3VariantConfig::RawMatrix(RawMatrixConfig::new(
-                    *t.matrix(),
-                )));
-                p.to_world = Transform3Config(new_transforms).into();
-            }
-
+            // Replace current transform with a single one
+            transform_config.0 = vec![Transform3VariantConfig::RawMatrix(RawMatrixConfig::new(
+                self.inv_camera_mat.try_inverse().unwrap(),
+            ))];
             let sensor_config_clone = sensor_config.clone();
-
             scene_edits.insert(
                 sensor_config_clone.id(),
                 Box::new(move |scene| scene.replace_sensor(sensor_config_clone)),

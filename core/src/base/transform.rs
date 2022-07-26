@@ -1,6 +1,8 @@
 pub use transform2::*;
 pub use transform3::*;
 
+pub use na::Unit;
+
 use crate::base::ScalarFloat;
 
 const REGUL_EPSILON: ScalarFloat = 1e-6;
@@ -94,6 +96,10 @@ mod transform3 {
 
         pub fn matrix(&self) -> &Matrix4f {
             &self.matrix
+        }
+
+        pub fn inv_matrix(&self) -> &Matrix4f {
+            &self.inv_matrix
         }
 
         /// Returns the inverse of Transform3

@@ -38,7 +38,6 @@ pub struct TnkiGui {
     display_block_progress: bool,
     displayed_aov_channel: i32,
     flycam: FlyCam,
-    flycam_mode: bool,
 }
 
 impl TnkiGui {
@@ -66,7 +65,6 @@ impl TnkiGui {
             display_block_progress: true,
             displayed_aov_channel: -1,
             flycam: FlyCam::new(),
-            flycam_mode: false,
         }
     }
 
@@ -459,8 +457,9 @@ impl TnkiGui {
                         }
                     });
 
-                if ui.checkbox(&mut self.flycam_mode, "FlyCam Mode").clicked() {
-                    self.flycam.set_active(self.flycam_mode);
+                let mut active = self.flycam.active();
+                if ui.checkbox(&mut active, "🎥 FlyCam Mode").clicked() {
+                    self.flycam.set_active(active);
                 }
             });
 
@@ -472,22 +471,27 @@ impl TnkiGui {
                 }
             }
 
-            let sensor_opt = self
-                .active_render_job
-                .as_mut()
-                .map(|a| &mut a.scene_config_mut().sensor);
-            if self.flycam.active() {
-                if let Some(sensor) = sensor_opt {
-                    self.flycam
-                        .update(ui, ctx, sensor, &mut self.scene_editor.scene_edits_mut());
-                }
-            }
-
             egui::Frame::dark_canvas(ui.style()).show(ui, |ui| {
-                let (rect, _response) = ui.allocate_exact_size(
+                let (rect, response) = ui.allocate_exact_size(
                     egui::Vec2::new(ui.available_width(), ui.available_height()),
                     egui::Sense::drag(),
                 );
+
+                let sensor_opt = self
+                    .active_render_job
+                    .as_mut()
+                    .map(|a| &mut a.scene_config_mut().sensor);
+                if self.flycam.active() {
+                    self.flycam.update_ui(ui);
+                    if let Some(sensor) = sensor_opt {
+                        self.flycam.update_camera(
+                            response,
+                            ui.ctx(),
+                            sensor,
+                            &mut self.scene_editor.scene_edits_mut(),
+                        );
+                    }
+                }
 
                 let render_frame = self.render_frame.clone();
                 let film_aspect_ratio = self.active_film().map(|film| film.aspect_ratio);
