@@ -18,17 +18,15 @@ pub struct FlyCam {
     speed: Float,
     sensitivity: Float,
     inv_camera_mat: Matrix4f,
-    global_up: Vector3fs,
 }
 
 impl FlyCam {
     pub fn new() -> FlyCam {
         FlyCam {
             active: false,
-            speed: Float::from(1.0),
+            speed: Float::from(10.0),
             sensitivity: Float::from(1.0),
             inv_camera_mat: Matrix4f::identity(),
-            global_up: Vector3fs::new(0.0, 1.0, 0.0),
         }
     }
 
@@ -46,18 +44,20 @@ impl FlyCam {
     }
 
     fn rotate_camera(&mut self, mouse_delta_x: ScalarFloat, mouse_delta_y: ScalarFloat) {
+        let global_up = Vector3fs::new(0.0, 1.0, 0.0);
+
         self.inv_camera_mat = Transform3::axis_rotation(
             -Vector3fs::x_axis(),
-            mouse_delta_y * ScalarFloat::from(self.sensitivity),
+            mouse_delta_y * ScalarFloat::from(self.sensitivity * self.sensitivity),
         )
         .matrix()
             * self.inv_camera_mat;
         let local_up = (self.inv_camera_mat
-            * Vector4fs::new(self.global_up.x, self.global_up.y, self.global_up.z, 0.0))
+            * Vector4fs::new(global_up.x, global_up.y, global_up.z, 0.0))
         .xyz();
         self.inv_camera_mat = Transform3::axis_rotation(
             Unit::new_unchecked(local_up),
-            mouse_delta_x * ScalarFloat::from(self.sensitivity),
+            mouse_delta_x * ScalarFloat::from(self.sensitivity * self.sensitivity),
         )
         .matrix()
             * self.inv_camera_mat;
@@ -76,7 +76,7 @@ impl FlyCam {
                                     &mut self.sensitivity,
                                     Float::from(0.0)..=Float::from(5.0),
                                 )
-                                .step_by(0.1)
+                                .step_by(0.05)
                                 .text("Sensitivity"),
                             ),
                             &mut settings_changed,
@@ -87,7 +87,7 @@ impl FlyCam {
                             ui.add(
                                 egui::Slider::new(
                                     &mut self.speed,
-                                    Float::from(0.0)..=Float::from(300.0),
+                                    Float::from(0.0)..=Float::from(1000.0),
                                 )
                                 .step_by(0.5)
                                 .text("Speed"),
