@@ -41,11 +41,14 @@ void main() {
   // Divide the radiance values by the alpha channel representing the weights
   // For the gui preview mode we we need to handle negative weights accordingly
   tex_color.xyz /= abs(tex_color.w);
+  vec3 color_rgb;
   if(data_conversion == 0) {
-    color = vec4(xyz_to_linear(tex_color.xyz), 1.0);
+    color_rgb = xyz_to_linear(tex_color.xyz);
   }else if(data_conversion == 1) {
-    color = vec4(linear_to_srgb(tex_color.rgb), 1.0);
+    color_rgb = tex_color.rgb;
   }else {
-    color = vec4(tex_color.rgb, 1.0);
+    color_rgb = tex_color.rgb;
   }
+  // Apply gamma correction for display
+  color = vec4(linear_to_srgb(color_rgb),1.0);
 }

@@ -21,9 +21,6 @@ use crate::{
     shapes::{ItsRecord, PrimIdx, ShapeInterface, ShapeRef},
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 use core::panic;
 use slotmap::Key;
 use std::{fmt::Debug, fs::File, io::BufReader, path::PathBuf};

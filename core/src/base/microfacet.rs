@@ -5,9 +5,6 @@ use super::{
     Float, EPSILON, INV_SQRT_PI, PI,
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 #[enum_dispatch(MicrofacetDistInterface)]
 #[derive(Debug, Clone)]
 pub enum MicrofacetDist {

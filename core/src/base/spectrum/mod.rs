@@ -171,13 +171,6 @@ impl<const N: usize> From<Float> for GenericSpectrum<Float, N> {
     }
 }
 
-#[cfg(feature = "forward_autodiff")]
-impl<const N: usize> From<ScalarFloat> for GenericSpectrum<Float, N> {
-    fn from(value: ScalarFloat) -> Self {
-        GenericSpectrum::repeat(value)
-    }
-}
-
 impl<'a, T, const N: usize> IntoIterator for &'a GenericSpectrum<T, N>
 where
     &'a SVector<T, N>: IntoIterator,
@@ -255,7 +248,7 @@ impl<T: Scalar, const N: usize> GenericSpectrum<T, N> {
         GenericSpectrum(SVector::from_array_storage(data))
     }
 
-    pub fn repeat<F: Into<T>>(value: F) -> GenericSpectrum<T, N> {
+    pub fn repeat(value: T) -> GenericSpectrum<T, N> {
         GenericSpectrum(SVector::repeat(value))
     }
 }
@@ -512,50 +505,6 @@ macro_rules! impl_generic_spectrum_ops_for_scalar {
                 $operatortrait::$operatorfunc(self.clone(),other.clone())
             }
         }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<Float,N>
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc($self, $other: ScalarFloat) -> Self {
-                $result
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<Float,N>
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc(self, other: &ScalarFloat) -> Self {
-                $operatortrait::$operatorfunc(self,other.clone())
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<ScalarFloat> for &GenericSpectrum<Float,N>
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc(self, other: ScalarFloat) -> GenericSpectrum<Float,N> {
-                $operatortrait::$operatorfunc(self.clone(),other)
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&ScalarFloat> for &GenericSpectrum<Float,N>
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc(self, other: &ScalarFloat) -> GenericSpectrum<Float,N> {
-                $operatortrait::$operatorfunc(self.clone(),other.clone())
-            }
-        }
     };
 }
 
@@ -577,26 +526,6 @@ macro_rules! impl_generic_spectrum_assign_ops_for_scalar {
         {
             #[inline(always)]
             fn $operatorfunc(&mut self, other: &T) {
-                $operatortrait::$operatorfunc(self,other.clone())
-            }
-        }
-
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<ScalarFloat> for GenericSpectrum<Float,N>
-
-        {
-            #[inline(always)]
-            fn $operatorfunc(&mut $self, $other: ScalarFloat) {
-                $result
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&ScalarFloat> for GenericSpectrum<Float,N>
-        {
-            #[inline(always)]
-            fn $operatorfunc(&mut self, other: &ScalarFloat) {
                 $operatortrait::$operatorfunc(self,other.clone())
             }
         }
@@ -699,28 +628,6 @@ macro_rules! impl_generic_spectrum_lhs_float {
 
             #[inline(always)]
             fn $operatorfunc($self, $other: &GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
-                $result
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<&GenericSpectrum<Float,N>> for ScalarFloat
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc($self, $other: &GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
-                $result
-            }
-        }
-
-        #[cfg(feature = "forward_autodiff")]
-        impl<const N:usize> $operatortrait<GenericSpectrum<Float,N>> for ScalarFloat
-        {
-            type Output = GenericSpectrum<Float,N>;
-
-            #[inline(always)]
-            fn $operatorfunc($self, $other: GenericSpectrum<Float,N>) -> GenericSpectrum<Float,N> {
                 $result
             }
         }

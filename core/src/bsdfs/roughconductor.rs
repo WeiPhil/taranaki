@@ -24,9 +24,6 @@ use crate::{
     },
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 use std::fmt::Debug;
 #[derive(Debug, Clone)]
 pub struct RoughConductor {

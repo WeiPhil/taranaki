@@ -22,9 +22,6 @@ use std::{
     sync::atomic::{AtomicBool, Ordering as AtomicOrdering},
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 pub use aov::{Aov, AovDescription};
 
 use self::aov::{AovData, AovInterface};

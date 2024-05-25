@@ -16,9 +16,6 @@ use std::fmt::Debug;
 #[cfg(feature = "spectral")]
 use crate::base::spectrum::SampledWavelengths;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 #[derive(Clone)]
 pub struct Thinlens {
     /// The film on which the image will be displayed
@@ -181,8 +178,6 @@ mod gui {
         base::{Float, ScalarFloat},
         scene::SceneEdit,
     };
-    #[cfg(feature = "forward_autodiff")]
-    use egui::emath::Numeric;
     use std::collections::HashMap;
 
     impl UpdateWith<ThinlensConfig> for Thinlens {

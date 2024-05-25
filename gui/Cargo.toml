@@ -20,14 +20,20 @@ taranaki-core = { path = "../core", default-features = false, features = [
 ] }
 taranaki-cli = { path = "../cli", default-features = false } # While we still process parameters in the command-line
 ctrlc = "3.2"
-glutin = "0.28.0"
-egui = "0.18.1"
-egui_glow = { version = "0.18.1", features = ["winit"] }
-toml = "0.5"
+glutin = "0.31"
+glutin-winit = "*"
+# glutin stuck on old version of raw-window-handle:
+rwh_05 = { package = "raw-window-handle", version = "0.5.2", features = [
+    "std",
+] }
+
+egui = "0.27"
+egui_glow = { version = "0.27", features = ["winit"] }
+toml = "0.8"
 crossbeam-channel = "0.5"
-image = "0.24.2"
+image = "0.24"
 futures = { version = "0.3", features = ["thread-pool"] }
-rfd = "0.8.2"
+rfd = "0.14.1"
 
 # We use this trick to allow the compilation of two separate binaries
 [features]
@@ -36,5 +42,3 @@ spectral = ["taranaki-core/spectral"]
 rgb = ["taranaki-core/rgb"]
 double_precision = ["taranaki-core/double_precision"]
 gui = ["taranaki-core/gui"]
-forward_autodiff = ["taranaki-core/forward_autodiff"]
-backward_autodiff = ["taranaki-core/backward_autodiff"]

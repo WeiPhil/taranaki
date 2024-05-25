@@ -1,8 +1,5 @@
 #![allow(dead_code)]
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 use super::{
     frame::Frame, mipmap::Mipmap, pmf::Pmf, Float, ScalarFloat, INV_2PI, INV_4PI, INV_PI, PI,
 };

@@ -1,6 +1,6 @@
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, time::Duration};
 
-use glutin::event_loop::ControlFlow;
+use egui_glow::egui_winit::winit;
 use taranaki_core::{
     base::{
         bitmap::DataFormat,
@@ -25,7 +25,7 @@ pub enum TnkiEvent {
     /// Pass true if we should write the bitmap to the disk
     RenderJobEnd(bool),
     /// Wakes up and updates the gui (if any change)
-    WakeUp,
+    WakeUp(Duration),
     /// Stops any ongoing job and exits the gui
     Exit,
 }
@@ -35,9 +35,9 @@ pub struct TnkiEventHandler;
 impl TnkiEventHandler {
     pub fn handle_gui_event(
         tnki_event: TnkiEvent,
-        gl_window: &glutin::WindowedContext<glutin::PossiblyCurrent>,
+        event_loop_window_target: &winit::event_loop::EventLoopWindowTarget<TnkiEvent>,
+        repaint_delay: &mut Duration,
         gui: &mut TnkiGui,
-        control_flow: &mut ControlFlow,
     ) {
         match tnki_event {
             TnkiEvent::AddRenderJob(render_job) => {
@@ -85,11 +85,10 @@ impl TnkiEventHandler {
                 if let Some(active_render_job) = gui.active_render_job() {
                     active_render_job.interrupt();
                 }
-                *control_flow = ControlFlow::Exit;
+                event_loop_window_target.exit()
             }
-            TnkiEvent::WakeUp => {
-                gl_window.window().request_redraw();
-                *control_flow = glutin::event_loop::ControlFlow::Poll;
+            TnkiEvent::WakeUp(delay) => {
+                *repaint_delay = delay;
             }
         }
     }

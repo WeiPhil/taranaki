@@ -20,9 +20,6 @@ use crate::{
 };
 use std::fmt::Debug;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 /**
  *  The particles of a homogeneous can be defined by their total density rho (m^-3) and their
  *  cross-sectional areas sigma_s and sigma_a for absorbing and scattering particles respectively.

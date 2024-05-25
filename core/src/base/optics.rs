@@ -4,10 +4,9 @@ use crate::base::{
     ComplexFloat, ScalarFloat, PI,
 };
 
-// use crate::bsdfs::iridescent::ThinFilmLayer;
+use crate::na::ComplexField;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
+use crate::bsdfs::iridescent::ThinFilmLayer;
 
 use super::{vector::Color3f, Float, EPSILON};
 
@@ -143,32 +142,6 @@ pub fn gulbrandsen_mapping(r: Color3f, g: Color3f) -> (Color3f, Color3f) {
 
     (eta, kappa)
 }
-
-// /**
-//  *  This is a faster approximation of fresnel_complex_exact assuming only an air-conductor interface
-//  *  with ior_air = 1.0 instead of 1.000293.
-//  */
-// pub fn fresnel_complex_approx(cos_theta_i: Float, eta: Color3f, kappa: Color3f) -> Float {
-//     let cos_theta_i_sqr = cos_theta_i * cos_theta_i;
-//     let sin_theta_i_sqr = 1.0 - cos_theta_i_sqr;
-//     let eta_sqr = eta * eta;
-//     let kappa_sqr = kappa * kappa;
-
-//     let t0 = eta_sqr - kappa_sqr - sin_theta_i_sqr;
-//     let a2plusb2 = (t0 * t0 + 4 * eta_sqr * kappa_sqr).sqrt();
-//     let t1 = a2plusb2 + cos_theta_i_sqr;
-//     let a = (0.5 * (a2plusb2 + t0)).sqrt();
-//     let t2 = 2.0 * a * cos_theta_i;
-//     // The reflectance for s-polarized (German - senkrecht) light
-//     let rs = (t1 - t2) / (t1 + t2);
-
-//     let t3 = cos_theta_i_sqr * a2plusb2 + sin_theta_i_sqr * sin_theta_i_sqr;
-//     let t4 = t2 * sin_theta_i_sqr;
-//     // The reflectance for p-polarized (parallel) light
-//     let rp = rs * (t3 - t4) / (t3 + t4);
-
-//     0.5 * (rp + rs)
-// }
 
 macro_rules! sqr {
     ($v:expr) => {
@@ -413,31 +386,31 @@ pub fn thin_film_dielectric_reflectance(
     ((airy_s + airy_p) * 0.5, cos_theta_3)
 }
 
-// fn characteristic_matrix(
-//     n: ScalarFloat,
-//     z: ScalarFloat,
-//     cos_theta_i: ScalarFloat,
-//     sampled_wavelengths: &Spectrum,
-//     parallel: bool,
-// ) -> Vec<ComplexMatrix2f> {
-//     let p = if parallel {
-//         n * cos_theta_i
-//     } else {
-//         1.0 / n * cos_theta_i
-//     };
-//     let k0s = 2.0 * PI / sampled_wavelengths;
-//     let inners = k0s * n * z * cos_theta_i;
+fn characteristic_matrix(
+    n: ScalarFloat,
+    z: ScalarFloat,
+    cos_theta_i: ScalarFloat,
+    sampled_wavelengths: &Spectrum,
+    parallel: bool,
+) -> Vec<ComplexMatrix2f> {
+    let p = if parallel {
+        n * cos_theta_i
+    } else {
+        1.0 / n * cos_theta_i
+    };
+    let k0s = 2.0 * PI / sampled_wavelengths;
+    let inners = k0s * n * z * cos_theta_i;
 
-//     let mut characteristic_matrices = Vec::new();
-//     for inner in inners.into_iter() {
-//         let m11 = ComplexFloat::new(inner.cos(), Float::from(0.0));
-//         let m12 = ComplexFloat::new(Float::from(0.0), -1.0 / p * inner.sin());
-//         let m21 = ComplexFloat::new(Float::from(0.0), -p * inner.sin());
-//         let m22 = m11;
-//         characteristic_matrices.push(ComplexMatrix2f::new(m11, m12, m21, m22))
-//     }
-//     characteristic_matrices
-// }
+    let mut characteristic_matrices = Vec::new();
+    for inner in inners.into_iter() {
+        let m11 = ComplexFloat::new(inner.cos(), Float::from(0.0));
+        let m12 = ComplexFloat::new(Float::from(0.0), -1.0 / p * inner.sin());
+        let m21 = ComplexFloat::new(Float::from(0.0), -p * inner.sin());
+        let m22 = m11;
+        characteristic_matrices.push(ComplexMatrix2f::new(m11, m12, m21, m22))
+    }
+    characteristic_matrices
+}
 
 fn cos_theta_transmitted(
     cos_theta_1: ScalarFloat,
@@ -458,198 +431,198 @@ fn cos_theta_transmitted(
     }
 }
 
-// pub fn multilayered_thin_film_reflectance(
-//     layers: &Vec<ThinFilmLayer>,
-//     mut cos_theta_i: ScalarFloat,
-//     sampled_wavelengths: &SampledWavelengths,
-// ) -> (Spectrum, ScalarFloat) {
-//     let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
+pub fn multilayered_thin_film_reflectance(
+    layers: &Vec<ThinFilmLayer>,
+    mut cos_theta_i: ScalarFloat,
+    sampled_wavelengths: &SampledWavelengths,
+) -> (Spectrum, ScalarFloat) {
+    let sampled_wavelengths = Spectrum::from(sampled_wavelengths);
 
-//     let num_layers = layers.len();
-//     if num_layers < 2 {
-//         error!("At least two layers need to be specified! Assuming fully transmissive material.");
-//         return (Spectrum::from(0.0), -cos_theta_i);
-//     }
+    let num_layers = layers.len();
+    if num_layers < 2 {
+        error!("At least two layers need to be specified! Assuming fully transmissive material.");
+        return (Spectrum::from(0.0), -cos_theta_i);
+    }
 
-//     let reversed = cos_theta_i < 0.0;
-//     // Reverse the order if coming from the other side of the material
-//     let (first_layer, last_layer);
-//     let mut layers_iter: Box<dyn Iterator<Item = _>> = if reversed {
-//         cos_theta_i = cos_theta_i.abs();
-//         first_layer = &layers[num_layers - 1];
-//         last_layer = &layers[0];
-//         Box::new(layers.iter().rev())
-//     } else {
-//         first_layer = &layers[0];
-//         last_layer = &layers[num_layers - 1];
-//         Box::new(layers.iter())
-//     };
+    let reversed = cos_theta_i < 0.0;
+    // Reverse the order if coming from the other side of the material
+    let (first_layer, last_layer);
+    let mut layers_iter: Box<dyn Iterator<Item = _>> = if reversed {
+        cos_theta_i = cos_theta_i.abs();
+        first_layer = &layers[num_layers - 1];
+        last_layer = &layers[0];
+        Box::new(layers.iter().rev())
+    } else {
+        first_layer = &layers[0];
+        last_layer = &layers[num_layers - 1];
+        Box::new(layers.iter())
+    };
 
-//     let mut m_final_all_par = vec![ComplexMatrix2f::identity(); SPECTRUM_SAMPLES];
-//     let mut m_final_all_perp = vec![ComplexMatrix2f::identity(); SPECTRUM_SAMPLES];
+    let mut m_final_all_par = vec![ComplexMatrix2f::identity(); SPECTRUM_SAMPLES];
+    let mut m_final_all_perp = vec![ComplexMatrix2f::identity(); SPECTRUM_SAMPLES];
 
-//     let p1 = first_layer.eta * cos_theta_i;
-//     let q1 = 1.0 / first_layer.eta * cos_theta_i;
+    let p1 = first_layer.eta * cos_theta_i;
+    let q1 = 1.0 / first_layer.eta * cos_theta_i;
 
-//     let mut layer = layers_iter.next().unwrap();
-//     loop {
-//         debug_assert!(cos_theta_i >= 0.0);
+    let mut layer = layers_iter.next().unwrap();
+    loop {
+        debug_assert!(cos_theta_i >= 0.0);
 
-//         // Compute the characteristic matrices for each wavelenght/channel
-//         // for both parrallel and perpendicular polarization
-//         let m_layer_all_par = characteristic_matrix(
-//             layer.eta,
-//             layer.thickness,
-//             cos_theta_i,
-//             &sampled_wavelengths,
-//             true,
-//         );
-//         let m_layer_all_perp = characteristic_matrix(
-//             layer.eta,
-//             layer.thickness,
-//             cos_theta_i,
-//             &sampled_wavelengths,
-//             false,
-//         );
+        // Compute the characteristic matrices for each wavelenght/channel
+        // for both parrallel and perpendicular polarization
+        let m_layer_all_par = characteristic_matrix(
+            layer.eta,
+            layer.thickness,
+            cos_theta_i,
+            &sampled_wavelengths,
+            true,
+        );
+        let m_layer_all_perp = characteristic_matrix(
+            layer.eta,
+            layer.thickness,
+            cos_theta_i,
+            &sampled_wavelengths,
+            false,
+        );
 
-//         for (m_final, m_layer) in m_final_all_par.iter_mut().zip(m_layer_all_par) {
-//             *m_final *= m_layer;
-//         }
+        for (m_final, m_layer) in m_final_all_par.iter_mut().zip(m_layer_all_par) {
+            *m_final *= m_layer;
+        }
 
-//         for (m_final, m_layer) in m_final_all_perp.iter_mut().zip(m_layer_all_perp) {
-//             *m_final *= m_layer;
-//         }
+        for (m_final, m_layer) in m_final_all_perp.iter_mut().zip(m_layer_all_perp) {
+            *m_final *= m_layer;
+        }
 
-//         if let Some(next_layer) = layers_iter.next() {
-//             let (cos_theta_t, tir) = cos_theta_transmitted(cos_theta_i, layer.eta, next_layer.eta);
-//             cos_theta_i = cos_theta_t;
-//             if tir {
-//                 return (Spectrum::from(1.0), 0.0);
-//             }
-//             layer = next_layer;
-//         } else {
-//             break;
-//         }
-//     }
+        if let Some(next_layer) = layers_iter.next() {
+            let (cos_theta_t, tir) = cos_theta_transmitted(cos_theta_i, layer.eta, next_layer.eta);
+            cos_theta_i = cos_theta_t;
+            if tir {
+                return (Spectrum::from(1.0), 0.0);
+            }
+            layer = next_layer;
+        } else {
+            break;
+        }
+    }
 
-//     // compute reflectivity from M
-//     let pl = last_layer.eta * cos_theta_i;
-//     let ql = 1.0 / last_layer.eta * cos_theta_i;
+    // compute reflectivity from M
+    let pl = last_layer.eta * cos_theta_i;
+    let ql = 1.0 / last_layer.eta * cos_theta_i;
 
-//     let mut reflectivity_par = Spectrum::from(0.0);
-//     for (i, m_final) in m_final_all_par.iter().enumerate() {
-//         let a = (m_final[(0, 0)] + m_final[(0, 1)] * pl) * p1;
-//         let b = m_final[(1, 0)] + m_final[(1, 1)] * pl;
+    let mut reflectivity_par = Spectrum::from(0.0);
+    for (i, m_final) in m_final_all_par.iter().enumerate() {
+        let a = (m_final[(0, 0)] + m_final[(0, 1)] * pl) * p1;
+        let b = m_final[(1, 0)] + m_final[(1, 1)] * pl;
 
-//         reflectivity_par[i] = ((a - b) / (a + b)).abs();
-//     }
+        reflectivity_par[i] = ((a - b) / (a + b)).abs();
+    }
 
-//     let mut reflectivity_perp = Spectrum::from(0.0);
-//     for (i, m_final) in m_final_all_perp.iter().enumerate() {
-//         let a = (m_final[(0, 0)] + m_final[(0, 1)] * ql) * q1;
-//         let b = m_final[(1, 0)] + m_final[(1, 1)] * ql;
+    let mut reflectivity_perp = Spectrum::from(0.0);
+    for (i, m_final) in m_final_all_perp.iter().enumerate() {
+        let a = (m_final[(0, 0)] + m_final[(0, 1)] * ql) * q1;
+        let b = m_final[(1, 0)] + m_final[(1, 1)] * ql;
 
-//         reflectivity_perp[i] = ((a - b) / (a + b)).abs();
-//     }
+        reflectivity_perp[i] = ((a - b) / (a + b)).abs();
+    }
 
-//     // Make sure the transmitted angle is opposite to the incoming one
-//     (
-//         0.5 * (sqr!(reflectivity_par) + sqr!(reflectivity_perp)),
-//         if !reversed { -cos_theta_i } else { cos_theta_i },
-//     )
-// }
+    // Make sure the transmitted angle is opposite to the incoming one
+    (
+        0.5 * (sqr!(reflectivity_par) + sqr!(reflectivity_perp)),
+        if !reversed { -cos_theta_i } else { cos_theta_i },
+    )
+}
 
-// #[test]
-// fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
-//     use approx::abs_diff_eq;
+#[test]
+fn index_matched_thin_film_dielectric_equals_simple_dielectric() {
+    use approx::abs_diff_eq;
 
-//     let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
-//     let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
-//     let cos_theta_i_small = (0.001 as ScalarFloat).cos();
+    let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
+    let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
+    let cos_theta_i_small = (0.001 as ScalarFloat).cos();
 
-//     let configurations = [
-//         (cos_theta_i_pos, 1.0, 1.0, 2.0),
-//         (cos_theta_i_neg, 1.0, 1.0, 2.0),
-//         (cos_theta_i_pos, 1.5, 1.5, 2.0),
-//         (cos_theta_i_neg, 1.5, 1.5, 2.0),
-//         (cos_theta_i_pos, 1.0, 1.0, 1.5),
-//         (cos_theta_i_neg, 1.0, 1.0, 1.5),
-//         (cos_theta_i_pos, 1.0, 1.5, 1.5),
-//         (cos_theta_i_neg, 1.0, 1.5, 1.5),
-//         (cos_theta_i_pos, 1.5, 2.0, 2.0),
-//         (cos_theta_i_neg, 1.5, 2.0, 2.0),
-//         (cos_theta_i_small, 1.0, 1.0, 2.0),
-//         (cos_theta_i_small, 1.0, 1.0, 2.0),
-//         (cos_theta_i_small, 1.5, 1.5, 2.0),
-//         (cos_theta_i_small, 1.5, 1.5, 2.0),
-//         (cos_theta_i_small, 1.0, 1.0, 1.5),
-//         (cos_theta_i_small, 1.0, 1.0, 1.5),
-//         (cos_theta_i_small, 1.0, 1.5, 1.5),
-//         (cos_theta_i_small, 1.0, 1.5, 1.5),
-//         (cos_theta_i_small, 1.5, 2.0, 2.0),
-//         (cos_theta_i_small, 1.5, 2.0, 2.0),
-//     ];
+    let configurations = [
+        (cos_theta_i_pos, 1.0, 1.0, 2.0),
+        (cos_theta_i_neg, 1.0, 1.0, 2.0),
+        (cos_theta_i_pos, 1.5, 1.5, 2.0),
+        (cos_theta_i_neg, 1.5, 1.5, 2.0),
+        (cos_theta_i_pos, 1.0, 1.0, 1.5),
+        (cos_theta_i_neg, 1.0, 1.0, 1.5),
+        (cos_theta_i_pos, 1.0, 1.5, 1.5),
+        (cos_theta_i_neg, 1.0, 1.5, 1.5),
+        (cos_theta_i_pos, 1.5, 2.0, 2.0),
+        (cos_theta_i_neg, 1.5, 2.0, 2.0),
+        (cos_theta_i_small, 1.0, 1.0, 2.0),
+        (cos_theta_i_small, 1.0, 1.0, 2.0),
+        (cos_theta_i_small, 1.5, 1.5, 2.0),
+        (cos_theta_i_small, 1.5, 1.5, 2.0),
+        (cos_theta_i_small, 1.0, 1.0, 1.5),
+        (cos_theta_i_small, 1.0, 1.0, 1.5),
+        (cos_theta_i_small, 1.0, 1.5, 1.5),
+        (cos_theta_i_small, 1.0, 1.5, 1.5),
+        (cos_theta_i_small, 1.5, 2.0, 2.0),
+        (cos_theta_i_small, 1.5, 2.0, 2.0),
+    ];
 
-//     for (cos_theta_i, ior_ext, ior_film, ior_base) in configurations {
-//         let (reflectance, cos_theta_t_1) = thin_film_dielectric_reflectance(
-//             ior_ext,
-//             ior_film,
-//             ior_base,
-//             30.0, // should be film thickness independent
-//             cos_theta_i,
-//             &SampledWavelengths::from(580.0),
-//         );
+    for (cos_theta_i, ior_ext, ior_film, ior_base) in configurations {
+        let (reflectance, cos_theta_t_1) = thin_film_dielectric_reflectance(
+            ior_ext,
+            ior_film,
+            ior_base,
+            30.0, // should be film thickness independent
+            cos_theta_i,
+            &SampledWavelengths::from(580.0),
+        );
 
-//         let (f, cos_theta_t_2) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
-//         assert!(abs_diff_eq!(reflectance[0], f));
-//         assert!(abs_diff_eq!(cos_theta_t_1, cos_theta_t_2));
-//     }
-// }
+        let (f, cos_theta_t_2) = fresnel(cos_theta_i, ior_base / ior_ext, ior_ext / ior_base);
+        assert!(abs_diff_eq!(reflectance[0], f));
+        assert!(abs_diff_eq!(cos_theta_t_1, cos_theta_t_2));
+    }
+}
 
-// #[test]
-// fn multi_thin_film_dielectric_equals_thin_film_dielectric() {
-//     use crate::bsdfs::iridescent::ThinFilmLayerConfig;
-//     use approx::abs_diff_eq;
+#[test]
+fn multi_thin_film_dielectric_equals_thin_film_dielectric() {
+    use crate::bsdfs::iridescent::ThinFilmLayerConfig;
+    use approx::abs_diff_eq;
 
-//     let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
-//     let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
+    let cos_theta_i_pos = (0.5 as ScalarFloat).cos();
+    let cos_theta_i_neg = (-0.5 as ScalarFloat).cos();
 
-//     // (cos_theta,ior_ext,ior_film,ior_base,film_thickness)
-//     let configurations = [
-//         (cos_theta_i_pos, 1.0, 1.2, 1.2, 400.0),
-//         (cos_theta_i_neg, 1.0, 1.2, 1.2, 200.0),
-//         (cos_theta_i_pos, 1.0, 1.2, 2.0, 400.0),
-//         (cos_theta_i_neg, 1.0, 1.2, 2.0, 200.0),
-//         (cos_theta_i_pos, 1.5, 1.2, 2.0, 100.0),
-//         (cos_theta_i_neg, 1.5, 1.2, 2.0, 400.0),
-//         (cos_theta_i_pos, 1.0, 1.4, 1.5, 200.0),
-//         (cos_theta_i_neg, 1.0, 1.4, 1.5, 100.0),
-//         (cos_theta_i_pos, 1.0, 1.5, 1.0, 300.0),
-//         (cos_theta_i_neg, 1.0, 1.5, 1.0, 50.0),
-//     ];
+    // (cos_theta,ior_ext,ior_film,ior_base,film_thickness)
+    let configurations = [
+        (cos_theta_i_pos, 1.0, 1.2, 1.2, 400.0),
+        (cos_theta_i_neg, 1.0, 1.2, 1.2, 200.0),
+        (cos_theta_i_pos, 1.0, 1.2, 2.0, 400.0),
+        (cos_theta_i_neg, 1.0, 1.2, 2.0, 200.0),
+        (cos_theta_i_pos, 1.5, 1.2, 2.0, 100.0),
+        (cos_theta_i_neg, 1.5, 1.2, 2.0, 400.0),
+        (cos_theta_i_pos, 1.0, 1.4, 1.5, 200.0),
+        (cos_theta_i_neg, 1.0, 1.4, 1.5, 100.0),
+        (cos_theta_i_pos, 1.0, 1.5, 1.0, 300.0),
+        (cos_theta_i_neg, 1.0, 1.5, 1.0, 50.0),
+    ];
 
-//     for (cos_theta_i, ior_ext, ior_film, ior_base, film_thickness) in configurations {
-//         let layer_ext = ThinFilmLayerConfig::new(ior_ext, 20.0).into();
-//         let layer_film = ThinFilmLayerConfig::new(ior_film, film_thickness).into();
-//         let layer_base = ThinFilmLayerConfig::new(ior_base, 200.0).into();
-//         let layers = vec![layer_ext, layer_film, layer_base];
+    for (cos_theta_i, ior_ext, ior_film, ior_base, film_thickness) in configurations {
+        let layer_ext = ThinFilmLayerConfig::new(ior_ext, 20.0).into();
+        let layer_film = ThinFilmLayerConfig::new(ior_film, film_thickness).into();
+        let layer_base = ThinFilmLayerConfig::new(ior_base, 200.0).into();
+        let layers = vec![layer_ext, layer_film, layer_base];
 
-//         let (reflectance_a, cos_theta_t_a) = multilayered_thin_film_reflectance(
-//             &layers,
-//             cos_theta_i,
-//             &SampledWavelengths::from(580.0),
-//         );
+        let (reflectance_a, cos_theta_t_a) = multilayered_thin_film_reflectance(
+            &layers,
+            cos_theta_i,
+            &SampledWavelengths::from(580.0),
+        );
 
-//         let (reflectance_b, cos_theta_t_b) = thin_film_dielectric_reflectance(
-//             ior_ext,
-//             ior_film,
-//             ior_base,
-//             film_thickness,
-//             cos_theta_i,
-//             &SampledWavelengths::from(580.0),
-//         );
+        let (reflectance_b, cos_theta_t_b) = thin_film_dielectric_reflectance(
+            ior_ext,
+            ior_film,
+            ior_base,
+            film_thickness,
+            cos_theta_i,
+            &SampledWavelengths::from(580.0),
+        );
 
-//         assert!(abs_diff_eq!(reflectance_a, reflectance_b));
-//         assert!(abs_diff_eq!(cos_theta_t_a, cos_theta_t_b));
-//     }
-// }
+        assert!(abs_diff_eq!(reflectance_a, reflectance_b));
+        assert!(abs_diff_eq!(cos_theta_t_a, cos_theta_t_b));
+    }
+}

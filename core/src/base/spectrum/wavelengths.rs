@@ -34,13 +34,6 @@ impl<const N: usize> From<Float> for Wavelengths<Float, N> {
     }
 }
 
-#[cfg(feature = "forward_autodiff")]
-impl<const N: usize> From<ScalarFloat> for Wavelengths<Float, N> {
-    fn from(value: ScalarFloat) -> Self {
-        Wavelengths(GenericSpectrum::from(value))
-    }
-}
-
 impl<'a, T: na::Scalar + FloatTrait, const N: usize> IntoIterator for &'a Wavelengths<T, N> {
     type Item = <&'a GenericSpectrum<T, N> as IntoIterator>::Item;
     type IntoIter = <&'a GenericSpectrum<T, N> as IntoIterator>::IntoIter;
@@ -75,7 +68,7 @@ impl<T: Scalar + Clone, const N: usize> Wavelengths<T, N> {
         Wavelengths(GenericSpectrum::from_data(data))
     }
 
-    pub fn repeat<F: Into<T>>(value: F) -> Wavelengths<T, N> {
+    pub fn repeat(value: T) -> Wavelengths<T, N> {
         Wavelengths(GenericSpectrum::repeat(value))
     }
 }

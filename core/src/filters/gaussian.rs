@@ -2,9 +2,6 @@ use super::RecFilterInterface;
 use crate::{base::Float, gen_struct_config};
 use std::fmt::Debug;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 /**
  *  This implements a gaussian filter. This is a very commonly used filter as it is quite robust to aliasing.
  *  As a result of the filtering, the image gets slightly blurred and usually perceived as more pleasing.   

@@ -1,0 +1,261 @@
+name = 'Material Preview'
+
+[[emitter]]
+type = 'environment'
+rescale = 1.0
+filename = 'data/textures/peppermint_powerplant_2k.exr'
+format = 'illuminant_rgb'
+
+[[emitter.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[emitter.to_world]]
+type = 'rotation'
+axis = [
+    0.0,
+    1.0,
+    0.0,
+]
+angle = 50.0
+
+[[emitter.uv_transform]]
+type = 'scaling'
+scale = [
+    1.0,
+    1.0,
+]
+
+[accel]
+type = 'kdtree'
+
+[[accel.shapes]]
+type = 'rectangle'
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'checkerboard'
+
+[accel.shapes.bsdf.albedo.color0]
+type = 'reflectance'
+rgb = [
+    0.725,
+    0.71,
+    0.68,
+]
+
+[accel.shapes.bsdf.albedo.color1]
+type = 'reflectance'
+rgb = [
+    0.325,
+    0.31,
+    0.25,
+]
+
+[[accel.shapes.bsdf.albedo.transform]]
+type = 'scaling'
+scale = [
+    50.0,
+    50.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[accel.shapes.to_world]]
+type = 'scaling'
+scale = [
+    10.0,
+    10.0,
+    10.0,
+]
+
+[[accel.shapes]]
+type = 'sphere'
+center = [
+    0.0,
+    0.6,
+    0.0,
+]
+radius = 0.6
+
+[accel.shapes.bsdf]
+type = 'roughmultiiridescentdielectric'
+distribution = 'ggx'
+alpha = [
+    0.086,
+    0.001,
+]
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.0
+thickness = 0.0
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.68
+thickness = 400.0
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.5
+thickness = 10.0
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.68
+thickness = 271.0
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.5
+thickness = 10.0
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.68
+thickness = 164.0
+
+[[accel.shapes.bsdf.layers]]
+eta = 1.000277
+thickness = 0.0
+
+[[accel.shapes.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[[accel.shapes]]
+type = 'sphere'
+center = [
+    0.0,
+    0.599,
+    0.0,
+]
+radius = 0.599
+
+[accel.shapes.bsdf]
+type = 'diffuse'
+
+[accel.shapes.bsdf.albedo]
+type = 'constant'
+
+[accel.shapes.bsdf.albedo.value]
+type = 'reflectance'
+rgb = [
+    0.9410395,
+    0.9410395,
+    0.9410395,
+]
+
+[[accel.shapes.to_world]]
+type = 'raw'
+matrix = [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+]
+
+[sampler]
+type = 'independent'
+seed = 0
+samples_per_pixel = 4096
+samples_per_progression = 1024
+
+[integrator]
+type = 'path'
+max_depth = -1
+rr_start_depth = 5
+
+[sensor]
+type = 'perspective'
+fov = 35.0
+
+[sensor.film]
+width = 512
+height = 512
+output_format = 'auto'
+
+[sensor.film.filter]
+type = 'gaussian'
+radius = 2.0
+std_dev = 0.5
+
+[[sensor.to_world]]
+type = 'lookat'
+origin = [
+    2.46,
+    2.11,
+    0.0,
+]
+target = [
+    0.0,
+    0.49,
+    0.0,
+]
+up = [
+    0.0,
+    1.0,
+    0.0,
+]

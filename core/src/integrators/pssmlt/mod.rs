@@ -8,9 +8,6 @@ use std::sync::Arc;
 use crossbeam_channel::Sender;
 use rayon::prelude::*;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 use crate::{
     base::{
         pathsampling::{pathsplat::PathSplat, PathSplatVec},

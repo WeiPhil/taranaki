@@ -280,19 +280,7 @@ impl SamplingIntegratorInterface for PathGradIntegrator {
             depth += 1;
         }
 
-        #[cfg(feature = "forward_autodiff")]
-        {
-            let incident_rad_grad = incident_rad
-                .into_iter()
-                .map(|elem| Float::from(elem.gradient()[0]))
-                .collect();
-
-            (incident_rad, Some(vec![incident_rad_grad]))
-        }
-        #[cfg(not(feature = "forward_autodiff"))]
-        {
-            (incident_rad, None)
-        }
+        (incident_rad, None)
     }
 }
 

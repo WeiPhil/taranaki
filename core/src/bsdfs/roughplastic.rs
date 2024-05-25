@@ -21,9 +21,6 @@ use crate::{
 };
 use std::fmt::Debug;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 #[derive(Clone)]
 pub struct RoughPlastic {
     /// The relative index of refraction

@@ -23,9 +23,6 @@ use crate::{
     },
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 #[cfg(feature = "rgb")]
 use crate::base::spectrum::SampledWavelengths;
 

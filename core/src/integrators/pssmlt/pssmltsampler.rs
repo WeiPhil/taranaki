@@ -5,9 +5,6 @@ use crate::{
 };
 use std::{fmt::Debug, ops::Range};
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 #[derive(Clone, Debug)]
 struct PrimarySample {
     pub value: Float,

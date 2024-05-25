@@ -29,9 +29,6 @@ mod transform3 {
 
     use super::REGUL_EPSILON;
 
-    #[cfg(feature = "forward_autodiff")]
-    use crate::base::FloatTrait;
-
     // Typedefs for 3D Transforms
     pub type Matrix4f = Matrix4<ScalarFloat>;
     type Transform3f = Projective3<ScalarFloat>;

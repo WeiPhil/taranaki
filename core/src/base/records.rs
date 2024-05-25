@@ -25,6 +25,7 @@ pub enum Measure {
 }
 
 bitflags! {
+    #[derive(Clone, Copy, Debug)]
     pub struct BsdfLobe: u32 {
         /* Types of BSDF lobes */
         const NULL = 0x1;
@@ -40,11 +41,11 @@ bitflags! {
         const BACK_SIDE = 0x100;
         const ANISOTROPIC = 0x200;
         /* Combinations of sampled types */
-        const DIRAC = Self::NULL.bits | Self::DIRAC_REFLECTION.bits | Self::DIRAC_TRANSMISSION.bits;
-        const DIFFUSE = Self::DIFFUSE_REFLECTION.bits | Self::DIFFUSE_TRANSMISSION.bits;
-        const GLOSSY = Self::GLOSSY_REFLECTION.bits | Self::GLOSSY_TRANSMISSION.bits;
-        const SMOOTH = Self::DIFFUSE.bits | Self::GLOSSY.bits;
-        const TRANSMISSION = Self::NULL.bits | Self::GLOSSY_TRANSMISSION.bits | Self::DIFFUSE_TRANSMISSION.bits | Self::DIRAC_TRANSMISSION.bits;
+        const DIRAC = Self::NULL.bits() | Self::DIRAC_REFLECTION.bits() | Self::DIRAC_TRANSMISSION.bits();
+        const DIFFUSE = Self::DIFFUSE_REFLECTION.bits() | Self::DIFFUSE_TRANSMISSION.bits();
+        const GLOSSY = Self::GLOSSY_REFLECTION.bits() | Self::GLOSSY_TRANSMISSION.bits();
+        const SMOOTH = Self::DIFFUSE.bits() | Self::GLOSSY.bits();
+        const TRANSMISSION = Self::NULL.bits() | Self::GLOSSY_TRANSMISSION.bits() | Self::DIFFUSE_TRANSMISSION.bits() | Self::DIRAC_TRANSMISSION.bits();
     }
 }
 

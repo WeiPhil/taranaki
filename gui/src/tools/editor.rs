@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use futures::executor::ThreadPool;
 
-use glutin::event_loop::EventLoopProxy;
+use egui_glow::egui_winit::winit::event_loop::EventLoopProxy;
 use taranaki_core::{
     base::{
         configparsing::{ui::ConfigurableUi, TnkiConfigId},

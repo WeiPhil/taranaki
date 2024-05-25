@@ -20,9 +20,6 @@ use crate::{
 };
 use warp::HierarchicalWarp;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 /**
  *  An environment map emitter represents a spherical radiance distribution
  *  also called Image-Based Lighting (IBL).

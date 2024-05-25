@@ -1,6 +1,6 @@
 use egui::mutex::Mutex;
 use futures::executor::ThreadPool;
-use std::{path::PathBuf, rc::Rc, sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 use taranaki_core::{
     base::{
         bitmap::DataFormat,
@@ -11,8 +11,8 @@ use taranaki_core::{
     scene::SceneConfig,
 };
 
+use egui_glow::egui_winit::winit::event_loop::EventLoopProxy;
 use egui_glow::glow;
-use glutin::event_loop::EventLoopProxy;
 
 use taranaki_core::{
     base::logger::warn,
@@ -27,7 +27,7 @@ use crate::{
 };
 
 pub struct TnkiGui {
-    gl: Rc<glow::Context>,
+    gl: Arc<glow::Context>,
     event_loop_proxy: EventLoopProxy<TnkiEvent>,
     executor: ThreadPool,
     queued_render_jobs: Vec<RenderJob>,
@@ -43,7 +43,7 @@ pub struct TnkiGui {
 impl TnkiGui {
     pub fn new(
         mut queued_render_jobs: Vec<RenderJob>,
-        gl: Rc<glow::Context>,
+        gl: Arc<glow::Context>,
         event_loop_proxy: EventLoopProxy<TnkiEvent>,
         executor: ThreadPool,
     ) -> Self {
@@ -71,9 +71,9 @@ impl TnkiGui {
     pub fn update_and_run(
         &mut self,
         egui: &mut egui_glow::EguiGlow,
-        window: &glutin::window::Window,
-    ) -> bool {
-        let needs_redraw = egui.run(window, |ctx| {
+        window: &egui_glow::egui_winit::winit::window::Window,
+    ) {
+        egui.run(window, |ctx| {
             let progress_made = self.update_render_progress();
 
             self.update_menu(ctx);
@@ -93,8 +93,6 @@ impl TnkiGui {
                 self.lazy_render_frame_update();
             }
         });
-
-        needs_redraw
     }
 
     fn update_menu(&mut self, ctx: &egui::Context) {
@@ -457,10 +455,24 @@ impl TnkiGui {
                         }
                     });
 
-                let mut active = self.flycam.active();
-                if ui.checkbox(&mut active, "🎥 FlyCam Mode").clicked() {
-                    self.flycam.set_active(active);
-                }
+                ui.scope(|ui| {
+                    let mut active = self.flycam.active();
+
+                    ui.set_enabled(self.scene_editor.preview_mode());
+
+                    if ui
+                        .checkbox(&mut active, "🎥 FlyCam")
+                        .on_disabled_hover_text(
+                            "Enables camera control when Preview Mode is activated",
+                        )
+                        .clicked()
+                    {
+                        self.flycam.set_active(active);
+                    }
+                    if self.flycam.active() {
+                        self.flycam.update_ui(ui);
+                    }
+                });
             });
 
             if self.displayed_aov_channel != displayed_aov_channel {
@@ -477,12 +489,11 @@ impl TnkiGui {
                     egui::Sense::drag(),
                 );
 
-                let sensor_opt = self
-                    .active_render_job
-                    .as_mut()
-                    .map(|a| &mut a.scene_config_mut().sensor);
-                if self.flycam.active() {
-                    self.flycam.update_ui(ui);
+                if self.flycam.active() && self.scene_editor.preview_mode() {
+                    let sensor_opt = self
+                        .active_render_job
+                        .as_mut()
+                        .map(|a| &mut a.scene_config_mut().sensor);
                     if let Some(sensor) = sensor_opt {
                         self.flycam.update_camera(
                             response,
@@ -508,21 +519,14 @@ impl TnkiGui {
 
                 let callback = egui::PaintCallback {
                     rect,
-                    callback: std::sync::Arc::new(move |_info, render_ctx| {
-                        if let Some(painter) = render_ctx.downcast_ref::<egui_glow::Painter>() {
-                            // Draw the render frame
-                            render_frame.lock().draw(
-                                painter.gl(),
-                                rect.aspect_ratio(),
-                                film_aspect_ratio,
-                                aov_data_format,
-                            );
-                        } else {
-                            eprintln!(
-                                "Can't do custom painting because we are not using a glow context"
-                            );
-                        }
-                    }),
+                    callback: Arc::new(egui_glow::CallbackFn::new(move |_info, painter| {
+                        render_frame.lock().draw(
+                            painter.gl(),
+                            rect.aspect_ratio(),
+                            film_aspect_ratio,
+                            aov_data_format,
+                        );
+                    })),
                 };
                 ui.painter().add(callback);
             });

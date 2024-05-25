@@ -24,8 +24,8 @@ impl FlyCam {
     pub fn new() -> FlyCam {
         FlyCam {
             active: false,
-            speed: Float::from(10.0),
-            sensitivity: Float::from(1.0),
+            speed: Float::from(1.0),
+            sensitivity: Float::from(0.1),
             inv_camera_mat: Matrix4f::identity(),
         }
     }
@@ -65,38 +65,21 @@ impl FlyCam {
 
     pub fn update_ui(&mut self, ui: &mut egui::Ui) {
         let mut settings_changed = false;
-        egui::Window::new("🎥 FlyCam Settings")
-            .open(&mut self.active)
-            .show(ui.ctx(), |ui| {
-                ui.vertical_centered_justified(|ui| {
-                    ui.horizontal(|ui| {
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::Slider::new(
-                                    &mut self.sensitivity,
-                                    Float::from(0.0)..=Float::from(5.0),
-                                )
-                                .step_by(0.05)
-                                .text("Sensitivity"),
-                            ),
-                            &mut settings_changed,
-                        );
-                    });
-                    ui.horizontal(|ui| {
-                        update_on_drag_or_lost_focus(
-                            ui.add(
-                                egui::Slider::new(
-                                    &mut self.speed,
-                                    Float::from(0.0)..=Float::from(1000.0),
-                                )
-                                .step_by(0.5)
-                                .text("Speed"),
-                            ),
-                            &mut settings_changed,
-                        );
-                    });
-                });
-            });
+        ui.horizontal(|ui| {
+            ui.label("Sensitivity");
+            update_on_drag_or_lost_focus(
+                ui.add(egui::DragValue::new(&mut self.sensitivity).speed(0.005)),
+                &mut settings_changed,
+            );
+        });
+        ui.horizontal(|ui| {
+            ui.spacing_mut().slider_width = 50.0;
+            ui.label("Speed");
+            update_on_drag_or_lost_focus(
+                ui.add(egui::DragValue::new(&mut self.speed).speed(0.5)),
+                &mut settings_changed,
+            );
+        });
     }
 
     pub fn update_camera(
@@ -111,36 +94,37 @@ impl FlyCam {
             SensorConfig::Thinlens(thinlens) => &mut thinlens.to_world,
         };
 
-        let time_delta = ctx.input().predicted_dt;
+        let time_delta = ctx.input(|i| i.stable_dt);
         let current_transform: Transform3 = transform_config.clone().into();
 
         self.inv_camera_mat = *current_transform.inv_matrix();
 
         let mut update = false;
-        if ctx.input().key_down(egui::Key::W) {
+        if ctx.input(|i| i.key_down(egui::Key::W)) {
             self.move_camera_local(-Vector3f::z(), time_delta);
             update = true;
         }
-        if ctx.input().key_down(egui::Key::S) {
+        if ctx.input(|i| i.key_down(egui::Key::S)) {
             self.move_camera_local(Vector3f::z(), time_delta);
             update = true;
         }
-        if ctx.input().key_down(egui::Key::A) {
+        if ctx.input(|i| i.key_down(egui::Key::A)) {
             self.move_camera_local(-Vector3f::x(), time_delta);
             update = true;
         }
-        if ctx.input().key_down(egui::Key::D) {
+        if ctx.input(|i| i.key_down(egui::Key::D)) {
             self.move_camera_local(Vector3f::x(), time_delta);
             update = true;
         }
-        if ctx.input().key_down(egui::Key::Q) {
-            self.move_camera_local(-Vector3f::y(), time_delta);
-            update = true;
-        }
-        if ctx.input().key_down(egui::Key::E) {
+        if ctx.input(|i| i.key_down(egui::Key::Q)) {
             self.move_camera_local(Vector3f::y(), time_delta);
             update = true;
         }
+        if ctx.input(|i| i.key_down(egui::Key::Space)) {
+            self.move_camera_local(-Vector3f::y(), time_delta);
+            update = true;
+        }
+        ctx.input(|i| self.speed += 1e-1 * i.smooth_scroll_delta.y);
 
         if response.dragged_by(egui::PointerButton::Primary) {
             let drag_delta = response.drag_delta();

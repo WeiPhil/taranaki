@@ -22,9 +22,6 @@ use slotmap::Key;
 
 use std::fmt::Debug;
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 /// A [-1,1] x [-1,1] rectangle on the xz plane  
 #[derive(Clone, Debug)]
 pub struct Rectangle {

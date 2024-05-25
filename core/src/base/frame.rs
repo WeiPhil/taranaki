@@ -3,9 +3,6 @@ use super::{
     Float,
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 /**
  *  A structure for 3 dimmensional orhtonormal basis representation
  *  and methods to convert from local to world space coordinates and vice-versa.

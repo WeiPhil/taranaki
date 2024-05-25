@@ -1,5 +1,3 @@
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
 use crate::{
     base::{
         configparsing::{Configurable, TnkiConfigId},

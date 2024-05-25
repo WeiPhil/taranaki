@@ -1,4 +1,3 @@
-use crossbeam_channel::tick;
 use futures::executor::ThreadPool;
 use taranaki_cli::cliparsing::parse_command_line;
 use taranaki_core::base::logger::{self, info};
@@ -6,11 +5,12 @@ use taranaki_core::base::logger::{self, info};
 use taranaki_gui::{
     tnkieventhandler::{TnkiEvent, TnkiEventHandler},
     tnkigui::TnkiGui,
+    window_context::GlutinWindowContext,
 };
 
-use std::rc::Rc;
+use std::sync::Arc;
 
-use egui_glow::glow::HasContext;
+use egui_glow::egui_winit::winit;
 
 fn main() {
     let render_job = parse_command_line(false);
@@ -20,7 +20,9 @@ fn main() {
     info!("Running in GUI mode");
 
     // Create the main winit event loop and build a window
-    let event_loop = glutin::event_loop::EventLoop::with_user_event();
+    let event_loop = winit::event_loop::EventLoopBuilder::<TnkiEvent>::with_user_event()
+        .build()
+        .unwrap();
 
     let initial_render_jobs = if let Some(render_job) = render_job {
         vec![render_job]
@@ -34,9 +36,9 @@ fn main() {
 
     // Setting up egui
     let (gl_window, gl) = create_display(&event_loop);
-    let gl = Rc::new(gl);
+    let gl = Arc::new(gl);
 
-    let mut egui = egui_glow::EguiGlow::new(&gl_window.window(), gl.clone());
+    let mut egui = egui_glow::EguiGlow::new(&event_loop, gl.clone(), None, None);
 
     let mut new_style = (*egui.egui_ctx.style()).clone();
     new_style.spacing.item_spacing = egui::vec2(8.0, 6.0);
@@ -55,24 +57,33 @@ fn main() {
     })
     .unwrap();
 
-    // We continuously wakeup the gui to check for any potential progress updates
-    let tick = tick(std::time::Duration::from_millis(34));
-    std::thread::spawn(move || loop {
-        tick.recv().unwrap();
-        event_loop_proxy.send_event(TnkiEvent::WakeUp).ok();
+    egui.egui_ctx.set_request_repaint_callback(move |info| {
+        event_loop_proxy
+            .send_event(TnkiEvent::WakeUp(info.delay))
+            .expect("Cannot send event");
     });
 
-    event_loop.run(move |event, _, control_flow| {
+    // Approximately a 60FPS refresh rate is forced
+    let mut repaint_delay = std::time::Duration::from_millis(16);
+
+    let _ = event_loop.run(move |event, event_loop_window_target| {
         let mut update_and_draw_gui = || {
-            *control_flow = if gui.update_and_run(&mut egui, gl_window.window()) {
+            gui.update_and_run(&mut egui, gl_window.window());
+
+            event_loop_window_target.set_control_flow(if repaint_delay.is_zero() {
                 gl_window.window().request_redraw();
-                glutin::event_loop::ControlFlow::Poll
+                winit::event_loop::ControlFlow::Poll
+            } else if let Some(repaint_after_instant) =
+                std::time::Instant::now().checked_add(repaint_delay)
+            {
+                winit::event_loop::ControlFlow::WaitUntil(repaint_after_instant)
             } else {
-                glutin::event_loop::ControlFlow::Wait
-            };
+                winit::event_loop::ControlFlow::Wait
+            });
 
             {
                 unsafe {
+                    use egui_glow::glow::HasContext as _;
                     gl.clear_color(0.1, 0.1, 0.1, 1.0);
                     gl.clear(egui_glow::glow::COLOR_BUFFER_BIT);
                 }
@@ -84,45 +95,41 @@ fn main() {
         };
 
         match event {
-            // Platform-dependent event handlers to workaround a winit bug
-            // See: https://github.com/rust-windowing/winit/issues/987
-            // See: https://github.com/rust-windowing/winit/issues/1619
-            glutin::event::Event::RedrawEventsCleared if cfg!(windows) => update_and_draw_gui(),
-            glutin::event::Event::RedrawRequested(_) if !cfg!(windows) => update_and_draw_gui(),
-            glutin::event::Event::UserEvent(tnki_event) => {
-                TnkiEventHandler::handle_gui_event(tnki_event, &gl_window, &mut gui, control_flow);
-            }
-            glutin::event::Event::WindowEvent { event, .. } => {
-                use glutin::event::WindowEvent;
+            winit::event::Event::WindowEvent { event, .. } => {
+                use winit::event::WindowEvent;
                 if matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed) {
-                    *control_flow = glutin::event_loop::ControlFlow::Exit;
+                    event_loop_window_target.exit();
+                    return;
                 }
 
-                if let glutin::event::WindowEvent::Resized(physical_size) = &event {
+                if matches!(event, WindowEvent::RedrawRequested) {
+                    update_and_draw_gui();
+                    return;
+                }
+
+                if let winit::event::WindowEvent::Resized(physical_size) = &event {
                     gl_window.resize(*physical_size);
-                } else if let glutin::event::WindowEvent::ScaleFactorChanged {
-                    new_inner_size,
-                    ..
-                } = &event
-                {
-                    gl_window.resize(**new_inner_size);
                 }
 
-                egui.on_event(&event);
+                let event_response = egui.on_window_event(gl_window.window(), &event);
 
-                gl_window.window().request_redraw(); // TODO: ask egui if the events warrants a repaint instead
-
-                if let glutin::event::WindowEvent::CloseRequested = event {
-                    TnkiEventHandler::handle_gui_event(
-                        TnkiEvent::Exit,
-                        &gl_window,
-                        &mut gui,
-                        control_flow,
-                    )
+                if event_response.repaint {
+                    gl_window.window().request_redraw();
                 }
             }
-            glutin::event::Event::LoopDestroyed => {
+            winit::event::Event::UserEvent(event) => TnkiEventHandler::handle_gui_event(
+                event,
+                event_loop_window_target,
+                &mut repaint_delay,
+                &mut gui,
+            ),
+            winit::event::Event::LoopExiting => {
                 egui.destroy();
+            }
+            winit::event::Event::NewEvents(winit::event::StartCause::ResumeTimeReached {
+                ..
+            }) => {
+                gl_window.window().request_redraw();
             }
 
             _ => (),
@@ -131,39 +138,17 @@ fn main() {
 }
 
 fn create_display(
-    event_loop: &glutin::event_loop::EventLoop<TnkiEvent>,
-) -> (
-    glutin::WindowedContext<glutin::PossiblyCurrent>,
-    egui_glow::glow::Context,
-) {
-    let icon = image::load_from_memory(include_bytes!("../tnki_icon.png")).unwrap();
-    let window_builder = glutin::window::WindowBuilder::new()
-        .with_resizable(true)
-        .with_inner_size(glutin::dpi::LogicalSize::new(1280, 760))
-        .with_title(if cfg!(feature = "rgb") {
-            "Taranaki (Rgb)"
-        } else {
-            "Taranaki (Spectral)"
-        })
-        .with_window_icon(
-            glutin::window::Icon::from_rgba(icon.into_rgba8().into_raw(), 128, 128).ok(),
-        );
-
-    let gl_window = unsafe {
-        glutin::ContextBuilder::new()
-            .with_depth_buffer(0)
-            .with_srgb(true)
-            .with_stencil_buffer(0)
-            .with_vsync(true)
-            .build_windowed(window_builder, event_loop)
-            .unwrap()
-            .make_current()
-            .unwrap()
-    };
-
+    event_loop: &winit::event_loop::EventLoopWindowTarget<TnkiEvent>,
+) -> (GlutinWindowContext, egui_glow::glow::Context) {
+    let glutin_window_context = unsafe { GlutinWindowContext::new(event_loop) };
     let gl = unsafe {
-        egui_glow::glow::Context::from_loader_function(|s| gl_window.get_proc_address(s))
+        egui_glow::glow::Context::from_loader_function(|s| {
+            let s = std::ffi::CString::new(s)
+                .expect("failed to construct C string from string for gl proc address");
+
+            glutin_window_context.get_proc_address(&s)
+        })
     };
 
-    (gl_window, gl)
+    (glutin_window_context, gl)
 }

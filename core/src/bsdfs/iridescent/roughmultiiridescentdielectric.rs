@@ -14,9 +14,6 @@ use crate::{
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 #[cfg(feature = "rgb")]
 use crate::base::spectrum::SampledWavelengths;
 

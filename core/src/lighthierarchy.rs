@@ -14,9 +14,6 @@ use crate::{
 
 use slotmap::{new_key_type, HopSlotMap};
 
-#[cfg(feature = "rgb")]
-use crate::base::FloatTrait;
-
 new_key_type! {
     pub struct EmitterKey;
 }

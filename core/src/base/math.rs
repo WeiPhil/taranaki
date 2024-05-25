@@ -1,4 +1,4 @@
-use crate::base::{Float, FloatTrait};
+use crate::base::Float;
 
 /// This files provides multiple math functions that are not provided by nalgebra
 /// such as the error function erf and other helpers to create polynomials up to degree 8

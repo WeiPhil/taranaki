@@ -7,9 +7,6 @@ use crate::base::{
     Float, ScalarFloat,
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 use core::panic;
 use exr::{
     image::{RgbaChannels, SpecificChannels},

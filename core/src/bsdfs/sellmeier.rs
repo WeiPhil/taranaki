@@ -13,9 +13,6 @@ use crate::{
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 
-#[cfg(feature = "forward_autodiff")]
-use crate::base::FloatTrait;
-
 use crate::{
     gen_struct_config,
     measured::{from_optional_material, sellmeier::SellmeierCoeffs, Material},

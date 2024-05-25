@@ -105,9 +105,6 @@ pub const CIE_Z: [f64;CIE_SAMPLES] = [
 pub fn cie_lerp(data: &[f64], mut x: Float) -> Float {
     x -= CIE_WAVELENGTH_MIN as ScalarFloat;
     x *= (CIE_SAMPLES - 1) as ScalarFloat * CIE_WAVELENGTH_RANGE_INV as ScalarFloat;
-    #[cfg(feature = "forward_autodiff")]
-    let offset = i32::from(x).clamp(0, (CIE_SAMPLES - 2) as i32);
-    #[cfg(not(feature = "forward_autodiff"))]
     let offset = (x as i32).clamp(0, (CIE_SAMPLES - 2) as i32);
     let weight = x - offset as ScalarFloat;
     let offset = offset as usize;
