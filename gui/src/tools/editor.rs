@@ -23,11 +23,11 @@ pub struct SceneEditor {
     preview_mode_config: PreviewModeConfig,
     auto_rebuild: bool,
     scene_edits: HashMap<TnkiConfigId, SceneEdit>,
-    event_loop_proxy: EventLoopProxy<TnkiEvent>,
+    event_loop_proxy: egui::mutex::Mutex<EventLoopProxy<TnkiEvent>>,
 }
 
 impl SceneEditor {
-    pub fn new(event_loop_proxy: EventLoopProxy<TnkiEvent>) -> SceneEditor {
+    pub fn new(event_loop_proxy: egui::mutex::Mutex<EventLoopProxy<TnkiEvent>>) -> SceneEditor {
         SceneEditor {
             editor_visible: false,
             detached: false,
@@ -62,6 +62,7 @@ impl SceneEditor {
                 active.interrupt();
                 active.set_running(false);
                 self.event_loop_proxy
+                    .lock()
                     .send_event(TnkiEvent::RenderJobEnd(false))
                     .ok();
             }
@@ -71,7 +72,7 @@ impl SceneEditor {
     pub fn update_raw_scene_editor(
         ctx: &egui::Context,
         raw_scene_config_text: &mut Option<String>,
-        event_loop_proxy: &EventLoopProxy<TnkiEvent>,
+        event_loop_proxy: &egui::mutex::Mutex<EventLoopProxy<TnkiEvent>>,
         active_render_job: &mut Option<ActiveRenderJob>,
     ) {
         let mut some_raw_scene = raw_scene_config_text.is_some();
@@ -124,6 +125,7 @@ impl SceneEditor {
                                         let output_filename = active.output_filename().clone();
                                         // Simply load a new job and remove the active job
                                         event_loop_proxy
+                                            .lock()
                                             .send_event(TnkiEvent::AddRenderJob(Box::new(
                                                 RenderJob::new_from_config(scene_config, output_filename, false),
                                             )))
@@ -191,7 +193,7 @@ impl SceneEditor {
                             job.set_preview_mode_config(None);
                         }
                         active.set_running(false);
-                        event_loop_proxy
+                        event_loop_proxy.lock()
                             .send_event(TnkiEvent::RenderJobEnd(false))
                             .ok();
                     }

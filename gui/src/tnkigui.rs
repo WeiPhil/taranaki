@@ -28,7 +28,7 @@ use crate::{
 
 pub struct TnkiGui {
     gl: Arc<glow::Context>,
-    event_loop_proxy: EventLoopProxy<TnkiEvent>,
+    event_loop_proxy: egui::mutex::Mutex<EventLoopProxy<TnkiEvent>>,
     executor: ThreadPool,
     queued_render_jobs: Vec<RenderJob>,
     active_render_job: Option<ActiveRenderJob>,
@@ -44,7 +44,7 @@ impl TnkiGui {
     pub fn new(
         mut queued_render_jobs: Vec<RenderJob>,
         gl: Arc<glow::Context>,
-        event_loop_proxy: EventLoopProxy<TnkiEvent>,
+        event_loop_proxy: egui::mutex::Mutex<EventLoopProxy<TnkiEvent>>,
         executor: ThreadPool,
     ) -> Self {
         let scene_editor = SceneEditor::new(event_loop_proxy.clone());
@@ -102,6 +102,7 @@ impl TnkiGui {
                 ui.menu_button("File", |ui| {
                     if ui.button(" 🗋 New Empty Scene ").clicked() {
                         self.event_loop_proxy
+                            .lock()
                             .send_event(TnkiEvent::AddRenderJob(Box::new(
                                 RenderJob::new_from_config(
                                     SceneConfig::default(),
@@ -211,6 +212,7 @@ impl TnkiGui {
                     {
                         if let Some(active) = self.active_render_job.take() {
                             self.event_loop_proxy
+                                .lock()
                                 .send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
                                     active.scene_filename(),
                                     active.output_filename(),
@@ -261,13 +263,14 @@ impl TnkiGui {
                                             match render_job.render( sender) {
                                                 Ok(RenderSuccess) => {
                                                     event_loop_proxy
+                                                        .lock()
                                                         .send_event(TnkiEvent::RenderJobEnd(true))
                                                         .ok();
                                                 }
                                                 Err(RenderError::Interrupted) => {
                                                     warn!("The render was interrupted");
                                                     event_loop_proxy
-                                                        .send_event(TnkiEvent::RenderJobEnd(true))
+                                                        .lock().send_event(TnkiEvent::RenderJobEnd(true))
                                                         .ok();
                                                 }
                                             }
@@ -411,7 +414,7 @@ impl TnkiGui {
 
                 ui.vertical_centered_justified(|ui| {
                     if ui.button("❌ Quit").clicked() {
-                        self.event_loop_proxy.send_event(TnkiEvent::Exit).ok();
+                        self.event_loop_proxy.lock().send_event(TnkiEvent::Exit).ok();
                     }
                 });
             });
@@ -607,11 +610,13 @@ impl TnkiGui {
             if lazy_update {
                 if let Some(data) = render_job.film().copy_data_lazy(displayed_aov_channel) {
                     event_loop_proxy
+                        .lock()
                         .send_event(TnkiEvent::TextureUpdate(data))
                         .ok();
                 }
             } else {
                 event_loop_proxy
+                    .lock()
                     .send_event(TnkiEvent::TextureUpdate(
                         render_job.film().copy_data(displayed_aov_channel),
                     ))
@@ -674,6 +679,7 @@ impl TnkiGui {
                 output_filename.set_extension("exr");
 
                 event_loop_proxy
+                    .lock()
                     .send_event(TnkiEvent::AddRenderJob(Box::new(RenderJob::new(
                         filename,
                         output_filename,
@@ -696,6 +702,7 @@ impl TnkiGui {
             if let Some(file_handle) = file_dialog.await {
                 let filename = file_handle.path().to_path_buf();
                 event_loop_proxy
+                    .lock()
                     .send_event(TnkiEvent::SaveBitmapAs(filename))
                     .ok();
             }
@@ -713,6 +720,7 @@ impl TnkiGui {
             if let Some(file_handle) = file_dialog.await {
                 let filename = file_handle.path().to_path_buf();
                 event_loop_proxy
+                    .lock()
                     .send_event(TnkiEvent::SaveSceneAs(filename))
                     .ok();
             }

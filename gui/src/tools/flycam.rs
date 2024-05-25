@@ -25,7 +25,7 @@ impl FlyCam {
         FlyCam {
             active: false,
             speed: Float::from(1.0),
-            sensitivity: Float::from(0.1),
+            sensitivity: Float::from(0.25),
             inv_camera_mat: Matrix4f::identity(),
         }
     }

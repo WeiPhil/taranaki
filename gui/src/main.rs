@@ -32,7 +32,7 @@ fn main() {
 
     // Async Executor setup
     let executor = ThreadPool::new().unwrap();
-    let event_loop_proxy = event_loop.create_proxy();
+    let event_loop_proxy = egui::mutex::Mutex::new(event_loop.create_proxy());
 
     // Setting up egui
     let (gl_window, gl) = create_display(&event_loop);
@@ -51,7 +51,7 @@ fn main() {
         executor,
     );
 
-    let ctrlc_event_loop_proxy = event_loop_proxy.clone();
+    let ctrlc_event_loop_proxy = event_loop.create_proxy();
     ctrlc::set_handler(move || {
         ctrlc_event_loop_proxy.send_event(TnkiEvent::Exit).ok();
     })
@@ -59,6 +59,7 @@ fn main() {
 
     egui.egui_ctx.set_request_repaint_callback(move |info| {
         event_loop_proxy
+            .lock()
             .send_event(TnkiEvent::WakeUp(info.delay))
             .expect("Cannot send event");
     });
