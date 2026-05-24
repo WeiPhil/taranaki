@@ -15,7 +15,6 @@ use crate::{
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use spin::{Mutex, RwLock};
 use std::{
-    cmp::Ordering,
     fmt::Debug,
     iter::StepBy,
     ops::Range,
@@ -766,39 +765,6 @@ impl<'film> FilmBlock<'film> {
                     }
                 }
             }
-        }
-    }
-}
-
-/// Possible directions in which to process the block with the spiral pattern
-#[derive(Copy, Clone, Debug)]
-enum BlockDirection {
-    Left = 0,
-    Down = 1,
-    Right = 2,
-    Up = 3,
-}
-
-impl PartialEq<isize> for BlockDirection {
-    fn eq(&self, other: &isize) -> bool {
-        (*self as isize).eq(other)
-    }
-}
-
-impl PartialOrd<isize> for BlockDirection {
-    fn partial_cmp(&self, other: &isize) -> Option<Ordering> {
-        (*self as isize).partial_cmp(other)
-    }
-}
-
-impl From<isize> for BlockDirection {
-    fn from(i: isize) -> Self {
-        match i {
-            0 => BlockDirection::Left,
-            1 => BlockDirection::Down,
-            2 => BlockDirection::Right,
-            3 => BlockDirection::Up,
-            _ => panic!("impossible conversion"),
         }
     }
 }

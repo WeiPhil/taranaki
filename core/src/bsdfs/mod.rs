@@ -12,7 +12,7 @@ pub mod roughdielectric;
 pub mod roughplastic;
 pub mod sellmeier;
 
-use slotmap::{new_key_type, HopSlotMap};
+use slotmap::{new_key_type, SlotMap};
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
@@ -35,7 +35,7 @@ new_key_type! {
     pub struct BsdfKey;
 }
 
-pub type BsdfMap = HopSlotMap<BsdfKey, Bsdf>;
+pub type BsdfMap = SlotMap<BsdfKey, Bsdf>;
 
 /// A generic Bsdf enum to store concrete types that implement the BsdfInterface trait
 #[enum_dispatch(BsdfInterface)]

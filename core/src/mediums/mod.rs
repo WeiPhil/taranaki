@@ -60,7 +60,7 @@ pub trait MediumInterface {
         next_surface: &Point3f,
         sampler: &mut Sampler,
         medium_entry_its: &ItsRecord,
-    ) -> SampledDistance;
+    ) -> SampledDistance<'_>;
 
     /// Evaluates the transmittance between the two given locations assuming they are inside the current medium
     fn eval_transmittance(
@@ -89,7 +89,7 @@ impl<'medium> MediumInterface for MediumRef<'medium> {
         next_surface: &Point3f,
         sampler: &mut Sampler,
         entry_its: &ItsRecord,
-    ) -> SampledDistance {
+    ) -> SampledDistance<'_> {
         match self {
             MediumRef::Homogeneous(medium) => {
                 medium.sample_distance(ray, next_surface, sampler, entry_its)

@@ -1,10 +1,7 @@
-use crate::{
-    base::{
-        ray::{Ray, ShadowRay},
-        vector::*,
-        Float, Int, ScalarFloat, UInt,
-    },
-    gen_struct_config_with_attributes,
+use crate::base::{
+    ray::{Ray, ShadowRay},
+    vector::*,
+    Float, Int, ScalarFloat, UInt,
 };
 use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd};
 use num_traits::Bounded;

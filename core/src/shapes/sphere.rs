@@ -102,7 +102,7 @@ impl ShapeInterface for Sphere {
         _idx: PrimIdx,
         ray: &'b Ray,
         scene: &'a Scene,
-    ) -> Option<ItsRecord> {
+    ) -> Option<ItsRecord<'a>> {
         let oc = ray.origin - self.center;
         let a = ray.dir.norm_squared();
         // introducing 2h = b for optimization

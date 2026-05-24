@@ -409,7 +409,7 @@ impl ShapeInterface for TriangleMesh {
         idx: PrimIdx,
         ray: &'b Ray,
         scene: &'a Scene,
-    ) -> Option<ItsRecord> {
+    ) -> Option<ItsRecord<'a>> {
         self.triangles[idx].ray_intersect(self, ray, idx, scene)
     }
 

@@ -128,7 +128,7 @@ impl ShapeInterface for Cube {
         idx: PrimIdx,
         ray: &'b Ray,
         scene: &'a Scene,
-    ) -> Option<ItsRecord> {
+    ) -> Option<ItsRecord<'a>> {
         self.0.ray_intersect(idx, ray, scene)
     }
 

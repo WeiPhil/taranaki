@@ -13,7 +13,7 @@ use crate::{
     scene::Scene,
     shapes::*,
 };
-use slotmap::{new_key_type, HopSlotMap};
+use slotmap::{new_key_type, SlotMap};
 
 pub use self::{bvh::*, kdtree::*, plain::*};
 
@@ -21,7 +21,7 @@ new_key_type! {
     pub struct ShapeKey;
 }
 
-pub type ShapeMap = HopSlotMap<ShapeKey, Shape>;
+pub type ShapeMap = SlotMap<ShapeKey, Shape>;
 
 /// A generic shape acceleration enum to store concrete types that implement the ShapeAccelInterface trait
 #[enum_dispatch(ShapeAccelInterface)]

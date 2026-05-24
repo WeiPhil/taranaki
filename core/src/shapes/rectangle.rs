@@ -99,7 +99,7 @@ impl ShapeInterface for Rectangle {
         _idx: PrimIdx,
         ray: &'b Ray,
         scene: &'a Scene,
-    ) -> Option<ItsRecord> {
+    ) -> Option<ItsRecord<'a>> {
         // Transform ray from world to object coordinates
         let local_ray = self.world_to_object * ray;
 

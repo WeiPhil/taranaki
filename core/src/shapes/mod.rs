@@ -76,7 +76,7 @@ pub trait ShapeInterface {
         _idx: PrimIdx, //> non-unique index inside the shape (triangle index for example)
         _ray: &'b Ray,
         _scene: &'a Scene,
-    ) -> Option<ItsRecord> {
+    ) -> Option<ItsRecord<'a>> {
         unimplemented!()
     }
 
@@ -188,7 +188,7 @@ macro_rules! impl_shape_interface_for_shape_ref_variants {
                 idx: PrimIdx,
                 ray: &'b Ray,
                 scene: &'a Scene,
-            ) -> Option<ItsRecord> {
+            ) -> Option<ItsRecord<'a>> {
                 match self {
                     $(ShapeRef::$shape_variant(shape) => shape.ray_intersect(idx, ray, scene),)*
                 }

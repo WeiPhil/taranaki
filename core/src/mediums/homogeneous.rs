@@ -86,7 +86,7 @@ impl MediumInterface for Homogeneous {
         next_surface: &Point3f,
         sampler: &mut Sampler,
         medium_entry_its: &ItsRecord,
-    ) -> SampledDistance {
+    ) -> SampledDistance<'_> {
         let distance_to_surface = (next_surface - ray.origin).norm();
 
         // We have to make a decision which wavelenght/color channel should be sampled

@@ -15,14 +15,11 @@ mod transform3 {
         ops::{Mul, MulAssign},
     };
 
-    use crate::{
-        base::{
-            configparsing::variants::{array3f_or_float, matrix_4x4},
-            ray::{Ray, ShadowRay},
-            vector::*,
-            Float, ScalarFloat,
-        },
-        gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
+    use crate::base::{
+        configparsing::variants::{array3f_or_float, matrix_4x4},
+        ray::{Ray, ShadowRay},
+        vector::*,
+        Float, ScalarFloat,
     };
 
     use na::{Matrix4, Projective3, Rotation3, Unit};
@@ -373,10 +370,7 @@ mod transform2 {
         ops::{Mul, MulAssign},
     };
 
-    use crate::{
-        base::{vector::*, Float, ScalarFloat},
-        gen_anonymous_struct_config, gen_enum_config, gen_struct_config,
-    };
+    use crate::base::{vector::*, Float, ScalarFloat};
 
     use na::{Matrix3, Projective2, Rotation2};
 

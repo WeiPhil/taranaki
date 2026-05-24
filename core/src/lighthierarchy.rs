@@ -12,13 +12,13 @@ use crate::{
     scene::Scene,
 };
 
-use slotmap::{new_key_type, HopSlotMap};
+use slotmap::{new_key_type, SlotMap};
 
 new_key_type! {
     pub struct EmitterKey;
 }
 
-pub type EmitterMap = HopSlotMap<EmitterKey, Emitter>;
+pub type EmitterMap = SlotMap<EmitterKey, Emitter>;
 
 /**
  *  A simplistic light hierarchy to sample lights efficiently.

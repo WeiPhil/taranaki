@@ -70,7 +70,7 @@ impl ShapeInterface for Aggregate {
         idx: PrimIdx,
         ray: &'b Ray,
         scene: &'a Scene,
-    ) -> Option<ItsRecord> {
+    ) -> Option<ItsRecord<'a>> {
         assert_eq!(idx, 0);
         self.accel.ray_intersect(ray, scene)
     }

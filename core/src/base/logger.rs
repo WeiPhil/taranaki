@@ -1,4 +1,7 @@
-use env_logger::{fmt::style::{AnsiColor, Effects, RgbColor, Style}, Builder, WriteStyle};
+use env_logger::{
+    fmt::style::{AnsiColor, Effects, RgbColor, Style},
+    Builder, WriteStyle,
+};
 
 use std::io::Write;
 

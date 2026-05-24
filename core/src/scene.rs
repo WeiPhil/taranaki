@@ -207,7 +207,7 @@ impl Scene {
         self.needs_rebuild
     }
 
-    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord> {
+    pub fn ray_intersect(&self, ray: &Ray) -> Option<ItsRecord<'_>> {
         self.accel.ray_intersect(ray, self)
     }
 
