@@ -874,7 +874,7 @@ impl BitmapStorage {
 
                 let mut layer = exrs::Layer::new(
                     (self.resolution.x, self.resolution.y),
-                    exrs::LayerAttributes::named("final"),
+                    exrs::LayerAttributes::default(),
                     exrs::Encoding::FAST_LOSSLESS,
                     SpecificChannels::rgb(lookup_pixels),
                 );
@@ -900,7 +900,7 @@ impl BitmapStorage {
 
                 let mut layer = exrs::Layer::new(
                     (self.resolution.x, self.resolution.y),
-                    exrs::LayerAttributes::named("final"),
+                    exrs::LayerAttributes::default(),
                     exrs::Encoding::FAST_LOSSLESS,
                     SpecificChannels::rgba(lookup_pixels),
                 );
