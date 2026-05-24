@@ -3,7 +3,7 @@ use crate::base::{
     vector::*,
     Float, Int, ScalarFloat, UInt,
 };
-use na::{ClosedAdd, ClosedMul, ClosedSub, Point, SVector, Scalar, SimdPartialOrd};
+use na::{ClosedAddAssign, ClosedMulAssign, ClosedSubAssign, Point, SVector, Scalar, SimdPartialOrd};
 use num_traits::Bounded;
 use std::{fmt::Display, iter::Product};
 
@@ -51,7 +51,7 @@ gen_struct_config_with_attributes!(Bbox2uConfig for Bbox2u, {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bbox<T, const R: usize>
 where
-    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product<T>,
+    T: Scalar + SimdPartialOrd + ClosedAddAssign + ClosedSubAssign + ClosedMulAssign + Product<T>,
 {
     pub min: Point<T, R>,
     pub max: Point<T, R>,
@@ -61,9 +61,9 @@ impl<T, const R: usize> Bbox<T, R>
 where
     T: Scalar
         + SimdPartialOrd
-        + ClosedAdd
-        + ClosedSub
-        + ClosedMul
+        + ClosedAddAssign
+        + ClosedSubAssign
+        + ClosedMulAssign
         + Product
         + Product<T>
         + PartialOrd
@@ -171,7 +171,7 @@ impl From<Bbox3u> for Bbox3i {
 
 impl<T, const R: usize> Display for Bbox<T, R>
 where
-    T: Scalar + SimdPartialOrd + ClosedAdd + ClosedSub + ClosedMul + Product + Product<T>,
+    T: Scalar + SimdPartialOrd + ClosedAddAssign + ClosedSubAssign + ClosedMulAssign + Product + Product<T>,
 {
     fn fmt(&self, fmt: &mut std::fmt::Formatter) -> std::result::Result<(), std::fmt::Error> {
         write!(

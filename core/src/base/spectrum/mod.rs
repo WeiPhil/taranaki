@@ -13,7 +13,7 @@ use self::cie::{cie_lerp, CIE_X, CIE_Y, CIE_Y_NORMALISATION, CIE_Z};
 use crate::base::{color, vector::Color3f, Float, FloatTrait, ScalarFloat};
 use approx::AbsDiffEq;
 use na::{
-    ArrayStorage, ClosedAdd, ClosedDiv, ClosedMul, ClosedSub, SVector, Scalar, SimdPartialOrd,
+    ArrayStorage, ClosedAddAssign, ClosedDivAssign, ClosedMulAssign, ClosedSubAssign, SVector, Scalar, SimdPartialOrd,
     SimdValue,
 };
 use serde::{Deserialize, Serialize};
@@ -255,7 +255,7 @@ impl<T: Scalar, const N: usize> GenericSpectrum<T, N> {
 
 impl<T, const N: usize> GenericSpectrum<T, N>
 where
-    T: Div<ScalarFloat, Output = T> + na::ClosedAdd + Zero + Scalar + FloatTrait,
+    T: Div<ScalarFloat, Output = T> + na::ClosedAddAssign + Zero + Scalar + FloatTrait,
 {
     pub fn mean(&self) -> T {
         self.0.sum() / (N as ScalarFloat)
@@ -371,7 +371,7 @@ where
 
 impl<T, const N: usize> Zero for GenericSpectrum<T, N>
 where
-    T: Scalar + Zero + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+    T: Scalar + Zero + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
     SVector<T, N>: Zero,
 {
     #[inline(always)]
@@ -390,7 +390,7 @@ macro_rules! impl_generic_spectrum_ops {
 
         impl<T, const N:usize> $operatortrait<GenericSpectrum<T,N>> for GenericSpectrum<T,N>
         where
-            T: Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T: Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             type Output = GenericSpectrum<T,N>;
 
@@ -402,7 +402,7 @@ macro_rules! impl_generic_spectrum_ops {
 
         impl<T, const N:usize> $operatortrait<&GenericSpectrum<T,N>> for GenericSpectrum<T,N>
         where
-            T: Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T: Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             type Output = GenericSpectrum<T,N>;
 
@@ -414,7 +414,7 @@ macro_rules! impl_generic_spectrum_ops {
 
         impl<T, const N:usize> $operatortrait<GenericSpectrum<T,N>> for &GenericSpectrum<T,N>
         where
-            T: Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T: Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             type Output = GenericSpectrum<T,N>;
 
@@ -426,7 +426,7 @@ macro_rules! impl_generic_spectrum_ops {
 
         impl<T, const N:usize> $operatortrait<&GenericSpectrum<T,N>> for &GenericSpectrum<T,N>
         where
-            T: Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T: Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             type Output = GenericSpectrum<T,N>;
 
@@ -442,7 +442,7 @@ macro_rules! impl_generic_spectrum_assign_ops {
     ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $result:block) => {
         impl<T, const N:usize> $operatortrait<GenericSpectrum<T,N>> for GenericSpectrum<T,N>
         where
-            T : Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T : Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             #[inline(always)]
             fn $operatorfunc(&mut $self, $other: GenericSpectrum<T,N>) {
@@ -452,7 +452,7 @@ macro_rules! impl_generic_spectrum_assign_ops {
 
         impl<T, const N:usize> $operatortrait<&GenericSpectrum<T,N>> for GenericSpectrum<T,N>
         where
-            T : Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T : Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             #[inline(always)]
             fn $operatorfunc(&mut self, other: &GenericSpectrum<T,N>) {
@@ -512,7 +512,7 @@ macro_rules! impl_generic_spectrum_assign_ops_for_scalar {
     ($operatortrait:ident,$operatorfunc:ident; $self:ident,$other:ident => $result:block) => {
         impl<T, const N:usize> $operatortrait<T> for GenericSpectrum<T,N>
         where
-            T : Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T : Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             #[inline(always)]
             fn $operatorfunc(&mut $self, $other: T) {
@@ -522,7 +522,7 @@ macro_rules! impl_generic_spectrum_assign_ops_for_scalar {
 
         impl<T, const N:usize> $operatortrait<&T> for GenericSpectrum<T,N>
         where
-            T : Scalar + ClosedAdd + ClosedMul + ClosedDiv + ClosedSub,
+            T : Scalar + ClosedAddAssign + ClosedMulAssign + ClosedDivAssign + ClosedSubAssign,
         {
             #[inline(always)]
             fn $operatorfunc(&mut self, other: &T) {

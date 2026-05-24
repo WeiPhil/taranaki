@@ -14,7 +14,6 @@ use exr::{
     prelude as exrs,
     prelude::WritableImage,
 };
-use image::codecs::hdr;
 
 use std::{
     error::Error,
@@ -695,7 +694,7 @@ impl BitmapStorage {
         };
 
         let buf = BufReader::new(file);
-        let image = image::load(buf, image_format).unwrap();
+        let image = image::ImageReader::with_format(buf, image_format).decode().unwrap();
 
         let normalization = 1.0 / 255.0;
         let image = image.into_rgba8();
@@ -763,8 +762,8 @@ impl BitmapStorage {
     /// Writes png, gif, jpg and tiff files to the disk in sRgb
     fn write_png_gif_jpg_tiff(&self, filename: &Path) {
         let color_type = match self.element_size {
-            3 => image::ColorType::Rgb8,
-            4 => image::ColorType::Rgba8,
+            3 => image::ExtendedColorType::Rgb8,
+            4 => image::ExtendedColorType::Rgba8,
             _ => panic!("Can't write {:?} without conversion", self.data_format),
         };
 
@@ -935,19 +934,21 @@ impl BitmapStorage {
             data_format = DataFormat::Rgb;
         }
 
-        let file = File::open(filename).unwrap();
+        let file = File::open(&filename).unwrap();
         let reader = BufReader::new(file);
 
-        let hdr_decoder = hdr::HdrDecoder::new(reader).unwrap();
-        let resolution = Vector2s::new(
-            hdr_decoder.metadata().width as usize,
-            hdr_decoder.metadata().height as usize,
-        );
+        // In image 0.25+, we use ImageReader to decode and then convert to Rgb32F
+        let image = image::ImageReader::with_format(reader, image::ImageFormat::Hdr)
+            .decode()
+            .unwrap();
+        let hdr_image = image.into_rgb32f();
+        let resolution = Vector2s::new(hdr_image.width() as usize, hdr_image.height() as usize);
 
         let element_size = data_format.element_size();
         let mut data = Vec::with_capacity(resolution.x * resolution.y * data_format.element_size());
 
-        for rgb in hdr_decoder.read_image_hdr().unwrap().into_iter() {
+        for pixel in hdr_image.pixels() {
+            let rgb = pixel.0;
             match element_size {
                 3 => data.extend_from_slice(&[
                     Float::from(rgb[0] as ScalarFloat),
@@ -978,41 +979,43 @@ impl BitmapStorage {
     /// Writes an hdr image from the specified filename on disk
     fn write_hdr(&self, filename: &Path) {
         let buffer = BufWriter::new(File::create(&filename).unwrap());
-        let hdr_encoder = hdr::HdrEncoder::new(buffer);
-        let mut data = Vec::with_capacity(self.resolution.x * self.resolution.y);
+        let hdr_encoder = image::codecs::hdr::HdrEncoder::new(buffer);
+
+        // Build a flat f32 RGB buffer for the encoder
+        let mut float_data: Vec<f32> = Vec::with_capacity(self.resolution.x * self.resolution.y * 3);
         match self.data_format.element_size() {
             3 => {
                 self.data.chunks_exact(3).for_each(|rgb| {
-                    data.push(image::Rgb {
-                        0: [
-                            ScalarFloat::from(rgb[0]) as f32,
-                            ScalarFloat::from(rgb[1]) as f32,
-                            ScalarFloat::from(rgb[2]) as f32,
-                        ],
-                    })
+                    float_data.push(ScalarFloat::from(rgb[0]) as f32);
+                    float_data.push(ScalarFloat::from(rgb[1]) as f32);
+                    float_data.push(ScalarFloat::from(rgb[2]) as f32);
                 });
             }
             4 => {
                 warn!("The fourth channel is ignored when writting hdr format files");
-
                 self.data.chunks_exact(4).for_each(|rgba| {
-                    data.push(image::Rgb {
-                        0: [
-                            ScalarFloat::from(rgba[0]) as f32,
-                            ScalarFloat::from(rgba[1]) as f32,
-                            ScalarFloat::from(rgba[2]) as f32,
-                        ],
-                    })
+                    float_data.push(ScalarFloat::from(rgba[0]) as f32);
+                    float_data.push(ScalarFloat::from(rgba[1]) as f32);
+                    float_data.push(ScalarFloat::from(rgba[2]) as f32);
                 });
             }
             _ => panic!("Unsupported data_format {:?}", self.data_format),
         }
 
+        // image 0.25: use write_image from the ImageEncoder trait
+        use image::ImageEncoder;
+        let byte_data: &[u8] = unsafe {
+            std::slice::from_raw_parts(
+                float_data.as_ptr() as *const u8,
+                float_data.len() * std::mem::size_of::<f32>(),
+            )
+        };
         hdr_encoder
-            .encode(
-                &data,
-                self.resolution.x as usize,
-                self.resolution.y as usize,
+            .write_image(
+                byte_data,
+                self.resolution.x as u32,
+                self.resolution.y as u32,
+                image::ExtendedColorType::Rgb32F,
             )
             .expect("Error while writing hdr image");
     }
