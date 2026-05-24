@@ -1,4 +1,4 @@
-use env_logger::{fmt::Color, Builder, WriteStyle};
+use env_logger::{fmt::style::{AnsiColor, Effects, RgbColor, Style}, Builder, WriteStyle};
 
 use std::io::Write;
 
@@ -12,27 +12,27 @@ pub fn init() {
     builder
         .write_style(WriteStyle::Auto)
         .format(|buf, record| {
-            let mut level_style = buf.style();
-            let mut code_style = buf.style();
-            code_style.set_color(Color::Blue);
+            let code_style = Style::new().fg_color(Some(AnsiColor::Blue.into()));
 
-            match record.level() {
-                log::Level::Trace => level_style.set_color(Color::Blue).set_bold(true),
-                log::Level::Debug => level_style.set_color(Color::Blue).set_bold(true),
-                log::Level::Info => level_style.set_color(Color::Green).set_bold(true),
-                log::Level::Warn => level_style
-                    .set_color(Color::Rgb(245, 182, 66))
-                    .set_bold(true),
-                log::Level::Error => level_style.set_color(Color::Red).set_bold(true),
+            let level_style = match record.level() {
+                log::Level::Trace => Style::new().fg_color(Some(AnsiColor::Blue.into())).effects(Effects::BOLD),
+                log::Level::Debug => Style::new().fg_color(Some(AnsiColor::Blue.into())).effects(Effects::BOLD),
+                log::Level::Info => Style::new().fg_color(Some(AnsiColor::Green.into())).effects(Effects::BOLD),
+                log::Level::Warn => Style::new()
+                    .fg_color(Some(RgbColor(245, 182, 66).into()))
+                    .effects(Effects::BOLD),
+                log::Level::Error => Style::new().fg_color(Some(AnsiColor::Red.into())).effects(Effects::BOLD),
             };
 
             writeln!(
                 buf,
-                "[{} {}:{}] {}",
-                level_style.value(record.level()),
-                code_style.value(record.module_path().unwrap()),
-                code_style.value(record.line().unwrap()),
-                record.args()
+                "[{level_style}{level}{level_style:#} {code_style}{module}:{line}{code_style:#}] {args}",
+                level_style = level_style,
+                level = record.level(),
+                code_style = code_style,
+                module = record.module_path().unwrap_or(""),
+                line = record.line().unwrap_or(0),
+                args = record.args()
             )
         })
         .init();

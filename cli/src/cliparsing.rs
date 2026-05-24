@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Arg, Command};
+use clap::{Arg, ArgAction, Command};
 
 use taranaki_core::renderjob::RenderJob;
 
@@ -15,13 +15,14 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
                 .long("output")
                 .value_name("FILE")
                 .help("Output filename, supported formats are (png/exr/jpg/tiff/gif/ppm) [default: *.exr]")
-                .takes_value(true),
+                .num_args(1),
         )
         .arg(
             Arg::new("single_threaded")
                 .short('t')
                 .long("singlethreaded")
                 .help("Use only one core?")
+                .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("verbosity")
@@ -33,15 +34,15 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
         ).get_matches();
 
     // We don't return an error as the required scene argument has to be set by the caller
-    let scene_filename = if let Some(scene_string) = matches.value_of("scene_filename") {
+    let scene_filename = if let Some(scene_string) = matches.get_one::<String>("scene_filename") {
         PathBuf::from(scene_string)
     } else {
         return None;
     };
 
-    let single_threaded = matches.occurrences_of("single_threaded") > 0;
+    let single_threaded = matches.get_flag("single_threaded");
 
-    let output_filename = match matches.value_of("output") {
+    let output_filename = match matches.get_one::<String>("output") {
         Some(output_filename) => {
             let mut output_filename = PathBuf::from(output_filename);
             match output_filename.extension() {
@@ -61,8 +62,8 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
 
     let log_levels = ["trace", "debug", "info", "warn", "error"];
 
-    let log_level_str = matches.value_of("verbosity").unwrap();
-    if log_levels.contains(&log_level_str) {
+    let log_level_str = matches.get_one::<String>("verbosity").unwrap();
+    if log_levels.contains(&log_level_str.as_str()) {
         if log_level_str != "info" {
             // setting the logger verbosity if not the default one
             std::env::set_var("TNKI_LOG", log_level_str);

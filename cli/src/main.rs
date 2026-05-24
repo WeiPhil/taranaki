@@ -45,6 +45,7 @@ fn main() {
     pb.set_style(
         indicatif::ProgressStyle::default_bar()
             .template("[{elapsed_precise}] [{wide_bar:.green}] ETA : {eta} ")
+            .unwrap()
             .progress_chars("#>-"),
     );
 
