@@ -23,8 +23,8 @@ Taranaki defines convenient Cargo aliases in `.cargo/config.toml` at the workspa
 | `cargo gui-spectral` | `taranaki-spectral` | `spectral`, `gui` | Launch the interactive desktop GUI in Hero-Wavelength Spectral mode |
 | `cargo cli-rgb` | `taranaki-cli-rgb` | `rgb` | Run the command-line batch renderer in RGB mode |
 | `cargo cli-spectral` | `taranaki-cli-spectral` | `spectral` | Run the command-line batch renderer in Hero-Wavelength Spectral mode |
-| `cargo test-rgb` | Workspace tests | `rgb` | Run unit, BSDF $\chi^2$, direct-light $t$-test, and furnace tests in RGB mode |
-| `cargo test-spectral` | Workspace tests | `spectral` | Run unit, BSDF $\chi^2$, direct-light $t$-test, and furnace tests in Spectral mode |
+| `cargo test-rgb` | Workspace tests | `rgb` | Run unit, BSDF \\(\chi^2\\), direct-light \\(t\\)-test, and furnace tests in RGB mode |
+| `cargo test-spectral` | Workspace tests | `spectral` | Run unit, BSDF \\(\chi^2\\), direct-light \\(t\\)-test, and furnace tests in Spectral mode |
 
 ---
 

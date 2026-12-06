@@ -7,23 +7,23 @@ Emitters define light sources in the scene. Area and collimated emitters are att
 | Plugin `type` | Class | Attachment | Description |
 | :--- | :--- | :--- | :--- |
 | [`area`](#area) | `AreaEmitter` | Shape (`[accel.shapes.emitter]`) | Diffuse cosine-weighted area light source |
-| [`collimated`](#collimated) | `CollimatedEmitter` | Shape (`[accel.shapes.emitter]`) | Directional $\cos^k\theta$ collimated beam / slit emitter |
+| [`collimated`](#collimated) | `CollimatedEmitter` | Shape (`[accel.shapes.emitter]`) | Directional \\(\cos^k\theta\\) collimated beam / slit emitter |
 | [`environment`](#environment) | `EnvironmentEmitter` | Scene (`[accel.envmap]`) | HDR latitude-longitude environment map with 2D hierarchical mipmap warping |
 | [`point`](#point) | `PointEmitter` | Standalone | Omnidirectional Dirac point light source |
 | [`directional`](#directional) | `DirectionalEmitter` | Standalone | Distant parallel directional light source |
-| [`constant`](#constant) | `ConstantEmitter` | Scene | Uniform $4\pi$ constant background environment light |
+| [`constant`](#constant) | `ConstantEmitter` | Scene | Uniform \\(4\pi\\) constant background environment light |
 
 ---
 
 ## Area Emitter (`area`) <span class="plugin-badge">type = "area"</span> {#area}
 
-Turns any shape (`rectangle`, `sphere`, `obj`, `cube`) into a diffuse Lambertian area light source that emits radiance uniformly across its front hemisphere ($\mathbf{n} \cdot \omega > 0$).
+Turns any shape (`rectangle`, `sphere`, `obj`, `cube`) into a diffuse Lambertian area light source that emits radiance uniformly across its front hemisphere (\\(\mathbf{n} \cdot \omega > 0\\)).
 
 ### Parameters
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `radiance` | `Texture` / `Spectrum` / `Float` | `[1.0, 1.0, 1.0]` | Emitted spectral radiance $L_e$ (automatically uplifted as `SpectrumType::Illuminant` in spectral mode) |
+| `radiance` | `Texture` / `Spectrum` / `Float` | `[1.0, 1.0, 1.0]` | Emitted spectral radiance \\(L\_e\\) (automatically uplifted as `SpectrumType::Illuminant` in spectral mode) |
 
 ### `.tnki` Example
 
@@ -48,9 +48,9 @@ radiance = [15.0, 15.0, 15.0]
 
 ## Collimated Beam Emitter (`collimated`) <span class="plugin-badge">type = "collimated"</span> {#collimated}
 
-Emits directional radiance focused along the surface normal $\mathbf{n}$ according to a cosine-power lobe:
+Emits directional radiance focused along the surface normal \\(\mathbf{n}\\) according to a cosine-power lobe:
 
-$$L_e(\mathbf{p}, \omega) = L_0 \, (\max(0, \mathbf{n} \cdot \omega))^{\text{exponent}}$$
+\\[L\_e(\mathbf{p}, \omega) = L\_0 \\, (\max(0, \mathbf{n} \cdot \omega))^{\text{exponent}}\\]
 
 Higher values of `exponent` produce tightly collimated optical beams and slits (ideal for optical prism dispersion and caustic experiments).
 
@@ -58,8 +58,8 @@ Higher values of `exponent` produce tightly collimated optical beams and slits (
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `exponent` | `Float` | `2.0` | Cosine-power collimation exponent $k \ge 0$ |
-| `radiance` | `Texture` / `Spectrum` / `Float` | `[1.0, 1.0, 1.0]` | Peak emitted radiance $L_0$ along the surface normal |
+| `exponent` | `Float` | `2.0` | Cosine-power collimation exponent \\(k \ge 0\\) |
+| `radiance` | `Texture` / `Spectrum` / `Float` | `[1.0, 1.0, 1.0]` | Peak emitted radiance \\(L\_0\\) along the surface normal |
 
 ### `.tnki` Example
 
@@ -76,7 +76,7 @@ radiance = [13.5, 13.5, 13.5]
 
 Illuminates the scene with a distant latitude-longitude High Dynamic Range (`.hdr` or `.exr`) image-based light (IBL).
 
-For low-variance Next Event Estimation and MIS, `EnvironmentEmitter` precomputes a **luminance-weighted ($\sin\theta$-corrected) 2D hierarchical mipmap (`HierarchicalMipmap`)** and importance-samples incoming light directions via hierarchical warp inversion.
+For low-variance Next Event Estimation and MIS, `EnvironmentEmitter` precomputes a **luminance-weighted (\\(\sin\theta\\)-corrected) 2D hierarchical mipmap (`HierarchicalMipmap`)** and importance-samples incoming light directions via hierarchical warp inversion.
 
 ### Parameters
 
@@ -102,6 +102,6 @@ to_world = [{ type = "rotation", axis = [0.0, 1.0, 0.0], angle = 90.0 }]
 
 ## Point (`point`), Directional (`directional`) & Constant (`constant`) Emitters {#point} {#directional} {#constant}
 
-- **`point`** <span class="plugin-badge">type = "point"</span>: Isotropic point light at `position = [x, y, z]` with radiant `intensity = [r, g, b]`, attenuated by $1 / d^2$.
+- **`point`** <span class="plugin-badge">type = "point"</span>: Isotropic point light at `position = [x, y, z]` with radiant `intensity = [r, g, b]`, attenuated by \\(1 / d^2\\).
 - **`directional`** <span class="plugin-badge">type = "directional"</span>: Distant collimated light along `direction = [dx, dy, dz]` with `radiance = [r, g, b]`.
-- **`constant`** <span class="plugin-badge">type = "constant"</span>: Uniform $4\pi$ environment light with `intensity = [r, g, b]` (used in white furnace energy-conservation tests).
+- **`constant`** <span class="plugin-badge">type = "constant"</span>: Uniform \\(4\pi\\) environment light with `intensity = [r, g, b]` (used in white furnace energy-conservation tests).

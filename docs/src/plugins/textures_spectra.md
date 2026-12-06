@@ -100,9 +100,9 @@ Measured 3-term Sellmeier coefficients stored in `data/materials/sellmeier.data`
 
 | Name | Material | Name | Material |
 | :--- | :--- | :--- | :--- |
-| `"bk7"` | Schott BK7 Borosilicate Crown Glass | `"carbon_disulfide"` | Carbon Disulfide ($\text{CS}_2$) |
-| `"quartz"` | Fused Silica / Quartz ($\text{SiO}_2$) | `"carbon_tetrachloride"` | Carbon Tetrachloride ($\text{CCl}_4$) |
-| `"water"` | Distilled Water ($\text{H}_2\text{O}$) | `"ethanol"` | Ethanol |
-| `"heavy_water"` | Heavy Water ($\text{D}_2\text{O}$) | `"methanol"` | Methanol |
-| `"benzene"` | Benzene ($\text{C}_6\text{H}_6$) | `"toluene"` | Toluene |
+| `"bk7"` | Schott BK7 Borosilicate Crown Glass | `"carbon_disulfide"` | Carbon Disulfide (\\(\text{CS}\_2\\)) |
+| `"quartz"` | Fused Silica / Quartz (\\(\text{SiO}\_2\\)) | `"carbon_tetrachloride"` | Carbon Tetrachloride (\\(\text{CCl}\_4\\)) |
+| `"water"` | Distilled Water (\\(\text{H}\_2\text{O}\\)) | `"ethanol"` | Ethanol |
+| `"heavy_water"` | Heavy Water (\\(\text{D}\_2\text{O}\\)) | `"methanol"` | Methanol |
+| `"benzene"` | Benzene (\\(\text{C}\_6\text{H}\_6\\)) | `"toluene"` | Toluene |
 | `"nitrobenzene"` | Nitrobenzene | `"chloroform"` | Chloroform |

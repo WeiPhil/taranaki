@@ -24,13 +24,13 @@ Each plugin pairs its runtime struct (e.g., `RoughConductor`) with a declarative
 
 When compiled with `--features="spectral"`, Taranaki replaces tristimulus RGB with **Hero-Wavelength Spectral Sampling** ([Wilkie et al. 2014](https://cgg.mff.cuni.cz/~wilkie/Website/EGSR_14_files/WNDWH14HWSS.pdf)):
 
-1. **Stratified Wavelength Packet**: Each camera ray samples a hero wavelength $\lambda_0 \sim \mathcal{U}[360\text{ nm}, 830\text{ nm})$ and generates $C = 4$ equidistant stratified wavelengths rotated on $[360, 830]\text{ nm}$:
-   $$\lambda_j = 360 + \left(\lambda_0 - 360 + \frac{j}{4}(830 - 360)\right) \bmod (830 - 360), \quad j \in \{0, 1, 2, 3\}$$
+1. **Stratified Wavelength Packet**: Each camera ray samples a hero wavelength \\(\lambda\_0 \sim \mathcal{U}[360\text{ nm}, 830\text{ nm})\\) and generates \\(C = 4\\) equidistant stratified wavelengths rotated on \\([360, 830]\text{ nm}\\):
+   \\[\lambda\_j = 360 + \left(\lambda\_0 - 360 + \frac{j}{4}(830 - 360)\right) \bmod (830 - 360), \quad j \in \\{0, 1, 2, 3\\}\\]
 2. **Spectral MIS Accumulator (`SpectralPdfAccumulator`)**:
    - Wavelength-independent scattering events evaluate all 4 wavelengths simultaneously in SIMD-friendly 4-vectors (`GenericSpectrum<Float, 4>`).
-   - Wavelength-dependent Dirac events (such as [`sellmeier`](plugins/bsdfs.md#sellmeier) dispersion) make directional decisions using the hero wavelength $\lambda_0$ and collapse the throughput/PDF to the first channel (`Spectrum::first(...)`), while `SpectralPdfAccumulator::mis_weight()` applies the balance-heuristic MIS weight across the 4 wavelength channels.
+   - Wavelength-dependent Dirac events (such as [`sellmeier`](plugins/bsdfs.md#sellmeier) dispersion) make directional decisions using the hero wavelength \\(\lambda\_0\\) and collapse the throughput/PDF to the first channel (`Spectrum::first(...)`), while `SpectralPdfAccumulator::mis_weight()` applies the balance-heuristic MIS weight across the 4 wavelength channels.
 3. **Smits RGB-to-Spectral Uplifting (`core/src/base/spectrum/smits.rs`)**:
-   - RGB reflectances (`SpectrumType::Reflectance`) and illuminants (`SpectrumType::Illuminant`, D65 basis) are uplifted on the fly using 32-bin piecewise-linear Smits (1999) basis functions over $[380, 720]\text{ nm}$ and integrated against the CIE 1931 2° standard observer ($\bar{x}(\lambda), \bar{y}(\lambda), \bar{z}(\lambda)$) upon film splatting.
+   - RGB reflectances (`SpectrumType::Reflectance`) and illuminants (`SpectrumType::Illuminant`, D65 basis) are uplifted on the fly using 32-bin piecewise-linear Smits (1999) basis functions over \\([380, 720]\text{ nm}\\) and integrated against the CIE 1931 2° standard observer (\\(\bar{x}(\lambda), \bar{y}(\lambda), \bar{z}(\lambda)\\)) upon film splatting.
 
 ---
 
@@ -38,12 +38,12 @@ When compiled with `--features="spectral"`, Taranaki replaces tristimulus RGB wi
 
 The `hypothesis` crate provides automated statistical tests that run as part of `cargo test-rgb` and `cargo test-spectral`:
 
-- **Pearson's $\chi^2$ Goodness-of-Fit Test (`Chi2Test`)**:
+- **Pearson's \\(\chi^2\\) Goodness-of-Fit Test (`Chi2Test`)**:
   - Invoked via `test_sample_and_pdf_consistent!(BsdfType, Config, N)` on every BSDF and phase function.
-  - Histograms $N$ importance-sampled directions $(\theta, \phi)$ on the sphere against numerical adaptive Simpson quadrature of `bsdf.pdf(&bsdf_rec)` over each $(\theta, \phi)$ cell, asserting that the $p$-value exceeds the significance threshold $\alpha$.
+  - Histograms \\(N\\) importance-sampled directions \\((\theta, \phi)\\) on the sphere against numerical adaptive Simpson quadrature of `bsdf.pdf(&bsdf_rec)` over each \\((\theta, \phi)\\) cell, asserting that the \\(p\\)-value exceeds the significance threshold \\(\alpha\\).
 - **Sampling-Consistency Check**:
   - Invoked via `test_sample_equal_eval_over_pdf!(BsdfType, Config, N)`.
-  - Verifies that for every sampled direction $\omega_o$, the returned importance weight equals `bsdf.eval(&bsdf_rec) / bsdf.pdf(&bsdf_rec)` within floating-point tolerance.
-- **Student's $t$-Test (`TTest`) & White Furnace Tests (`core/tests/`)**:
-  - `core/tests/directlight.rs`: Verifies unbiased agreement between BSDF sampling (`pathbsdf`), Next Event Estimation (`pathnee`), and MIS (`path`) using two-tailed Student's $t$-tests.
-  - `core/tests/furnace.rs`: Verifies energy conservation ($\int_{\Omega} f_r(\omega_i, \omega_o) |\cos\theta_o| \, \mathrm{d}\omega_o = 1$) across rough conductors, dielectrics, iridescent films, and multilayered BSDFs inside a unit white environment furnace.
+  - Verifies that for every sampled direction \\(\omega\_o\\), the returned importance weight equals `bsdf.eval(&bsdf_rec) / bsdf.pdf(&bsdf_rec)` within floating-point tolerance.
+- **Student's \\(t\\)-Test (`TTest`) & White Furnace Tests (`core/tests/`)**:
+  - `core/tests/directlight.rs`: Verifies unbiased agreement between BSDF sampling (`pathbsdf`), Next Event Estimation (`pathnee`), and MIS (`path`) using two-tailed Student's \\(t\\)-tests.
+  - `core/tests/furnace.rs`: Verifies energy conservation (\\(\int\_{\Omega} f\_r(\omega\_i, \omega\_o) |\cos\theta\_o| \\, \mathrm{d}\omega\_o = 1\\)) across rough conductors, dielectrics, iridescent films, and multilayered BSDFs inside a unit white environment furnace.

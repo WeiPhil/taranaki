@@ -13,7 +13,7 @@
 
 ---
 
-**Taranaki** is a physically-based Monte Carlo light transport renderer written in Rust. It combines compile-time **RGB** and **Hero-Wavelength Spectral** rendering modes (with Sellmeier dispersion, measured complex conductor IOR, and Airy / transfer-matrix thin-film interference), the Disney Principled BSDF, position-free and stochastic multilayered BSDFs, volumetric subsurface scattering, Primary Sample Space Metropolis Light Transport, a $\chi^2$ / Student's $t$-test statistical verification harness, and an interactive **egui + OpenGL** desktop GUI for live scene editing.
+**Taranaki** is a physically-based Monte Carlo light transport renderer written in Rust. It combines compile-time **RGB** and **Hero-Wavelength Spectral** rendering modes (with Sellmeier dispersion, measured complex conductor IOR, and Airy / transfer-matrix thin-film interference), the Disney Principled BSDF, position-free and stochastic multilayered BSDFs, volumetric subsurface scattering, Primary Sample Space Metropolis Light Transport, a χ² / Student's *t*-test statistical verification harness, and an interactive **egui + OpenGL** desktop GUI for live scene editing.
 
 📖 **[Online Documentation & Scene Reference →](https://weiphil.github.io/taranaki/)** *(or run `mdbook serve docs --open` locally)*
 
@@ -97,7 +97,7 @@
 
 - **RGB & Hero-Wavelength Spectral Rendering**: Compile-time selection between tristimulus `rgb` and 4-wavelength `spectral` path tracing with Smits RGB-to-spectral uplifting and optional `double_precision` (`f64`).
 - **Advanced Surface & Layered Materials**:
-  - Disney Principled BSDF (`principled` with Burley diffuse, flatness, sheen, anisotropic GGX specular reflection/transmission, and $\text{GTR}_1$ clearcoat).
+  - Disney Principled BSDF (`principled` with Burley diffuse, flatness, sheen, anisotropic GGX specular reflection/transmission, and GTR<sub>1</sub> clearcoat).
   - Smooth and rough dielectrics/conductors (Beckmann & GGX), dispersive glass (`sellmeier`), rough plastic (`roughplastic`), diffuse (`diffuse`), and normal/bump mapping (`normalmap`, `bumpmap`).
   - Single- and multi-layer thin-film iridescence (`*iridescent*`) using Airy summation and transfer-matrix optics.
   - Position-free adding-doubling (`multilayeredfast`) and stochastic random-walk (`multilayeredref`) layered BSDFs.
@@ -106,7 +106,7 @@
   - Surface Area Heuristic (SAH) `bvh` and `kdtree` acceleration structures, instanced geometry, thin-lens depth of field (`thinlens`), and 2D hierarchical mipmap warping for HDR environment maps.
 - **Interactive Desktop GUI (`taranaki-gui`) & Statistical Verification**:
   - Progressive block rendering in an OpenGL viewport with exposure/tone-mapping controls, AOV channel inspection, 6-DoF flycam navigation, and live `.tnki` scene tree editing.
-  - Automated $\chi^2$, Student's $t$-test, and white-furnace energy-conservation test suites across both RGB and spectral builds.
+  - Automated χ², Student's *t*-test, and white-furnace energy-conservation test suites across both RGB and spectral builds.
 
 ---
 
@@ -177,7 +177,7 @@ cargo cli-rgb data/scenes/polyhaven/vintage_office/vintage_office.tnki -o office
 - **`core/` (`taranaki-core`)**: Core rendering library (integrators, BSDFs, participating media, spectra, acceleration structures, `.tnki` TOML parser, and `egui` inspector widgets).
 - **`gui/` (`taranaki-gui`)**: Interactive OpenGL + `egui` desktop application (`taranaki-rgb`, `taranaki-spectral`).
 - **`cli/` (`taranaki-cli`)**: Command-line renderer (`taranaki-cli-rgb`, `taranaki-cli-spectral`).
-- **`hypothesis/` (`hypothesis`)**: $\chi^2$ and Student's $t$-test statistical verification library.
+- **`hypothesis/` (`hypothesis`)**: χ² and Student's *t*-test statistical verification library.
 - **`tools/`**: Python importers and builders for official Blender, Khronos glTF, Poly Haven CC0, and Stanford 3D scan showcase scenes.
 - **`docs/`**: User guide and plugin reference built with `mdbook` (`mdbook serve docs --open`).
 

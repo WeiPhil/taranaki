@@ -10,7 +10,7 @@ Scene geometry in Taranaki is stored inside the top-level `[accel]` spatial acce
 | :--- | :--- | :--- |
 | [`bvh`](#bvh) | `Bvh` | 12-bucket Surface Area Heuristic (SAH) Bounding Volume Hierarchy |
 | [`kdtree`](#kdtree) | `KdTree` | Surface Area Heuristic (SAH) 3D kd-tree |
-| [`plain`](#plain) | `Plain` | Unaccelerated $O(N)$ linear loop baseline |
+| [`plain`](#plain) | `Plain` | Unaccelerated \\(O(N)\\) linear loop baseline |
 
 ### Bounding Volume Hierarchy (`bvh`) <span class="plugin-badge">type = "bvh"</span> {#bvh}
 
@@ -22,7 +22,7 @@ Constructs a spatial subdivision kd-tree (`core/src/accel/kdtree.rs`) evaluating
 
 ### Linear Baseline (`plain`) <span class="plugin-badge">type = "plain"</span> {#plain}
 
-Tests every primitive sequentially in $O(N)$ time. Useful for debugging, unit-testing acceleration structures, or scenes with only a handful of analytic primitives.
+Tests every primitive sequentially in \\(O(N)\\) time. Useful for debugging, unit-testing acceleration structures, or scenes with only a handful of analytic primitives.
 
 ```toml
 [accel]
@@ -39,8 +39,8 @@ type = "bvh" # or "kdtree" or "plain"
 | :--- | :--- | :--- |
 | [`obj`](#obj) | `TriangleMesh` | Wavefront `.obj` triangle mesh |
 | [`sphere`](#sphere) | `Sphere` | Analytic sphere |
-| [`rectangle`](#rectangle) | `Rectangle` | Analytic XZ-plane quad ($[-1, 1] \times \{0\} \times [-1, 1]$ in local space) |
-| [`cube`](#cube) | `Cube` | Analytic axis-aligned unit cube ($[-1, 1]^3$ in local space) |
+| [`rectangle`](#rectangle) | `Rectangle` | Analytic XZ-plane quad (\\([-1, 1] \times \\{0\\} \times [-1, 1]\\) in local space) |
+| [`cube`](#cube) | `Cube` | Analytic axis-aligned unit cube (\\([-1, 1]^3\\) in local space) |
 | [`aggregate`](#aggregate) | `Aggregate` | Instanced shape group with its own internal acceleration structure |
 | [`instance`](#instance) | `Instance` | Transformed instance of an `aggregate` with an optional BSDF override |
 
@@ -108,7 +108,7 @@ alpha = 0.05
 
 ### Rectangle (`rectangle`) <span class="plugin-badge">type = "rectangle"</span> {#rectangle}
 
-Analytic quad spanning $[-1, 1] \times \{0\} \times [-1, 1]$ on the local $XZ$ plane with default surface normal $\mathbf{n} = (0, +1, 0)$ and UV coordinates $(u, v) \in [0, 1]^2$. Ideal for floors, walls, and planar area or collimated slit light sources.
+Analytic quad spanning \\([-1, 1] \times \\{0\\} \times [-1, 1]\\) on the local \\(XZ\\) plane with default surface normal \\(\mathbf{n} = (0, +1, 0)\\) and UV coordinates \\((u, v) \in [0, 1]^2\\). Ideal for floors, walls, and planar area or collimated slit light sources.
 
 #### Parameters
 
@@ -123,7 +123,7 @@ Analytic quad spanning $[-1, 1] \times \{0\} \times [-1, 1]$ on the local $XZ$ p
 
 ### Cube (`cube`) <span class="plugin-badge">type = "cube"</span> {#cube}
 
-Analytic box spanning $[-1, 1]^3$ in local space, transformed by `to_world`. Supports interior participating `medium` definitions (e.g., homogeneous fog/smoke boxes).
+Analytic box spanning \\([-1, 1]^3\\) in local space, transformed by `to_world`. Supports interior participating `medium` definitions (e.g., homogeneous fog/smoke boxes).
 
 #### Parameters
 

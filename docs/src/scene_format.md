@@ -90,21 +90,21 @@ radiance = [12.0, 12.0, 12.0]
 
 ## 2. Coordinate System & Transform Chains (`to_world`)
 
-Taranaki uses a **right-handed 3D coordinate system** where $+Y$ is typically up.
+Taranaki uses a **right-handed 3D coordinate system** where \\(+Y\\) is typically up.
 
 Any 3D `to_world` parameter is specified as an **ordered array of elementary transforms** applied from **left to right (first to last)**:
 
-$$\mathbf{p}_{\text{world}} = \mathbf{T}_n \cdots \mathbf{T}_2 \mathbf{T}_1 \mathbf{p}_{\text{local}}$$
+\\[\mathbf{p}\_{\text{world}} = \mathbf{T}\_n \cdots \mathbf{T}\_2 \mathbf{T}\_1 \mathbf{p}\_{\text{local}}\\]
 
 ### Supported 3D Transform Operations (`Transform3Config`)
 
 | Transform `type` | Parameters | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `"translation"` | `translate = [x, y, z]` | `[0.0, 0.0, 0.0]` | Translates by vector $(x, y, z)$ |
+| `"translation"` | `translate = [x, y, z]` | `[0.0, 0.0, 0.0]` | Translates by vector \\((x, y, z)\\) |
 | `"scaling"` | `scale = [sx, sy, sz]` *(or scalar `s`)* | `[1.0, 1.0, 1.0]` | Uniform or non-uniform scaling |
 | `"rotation"` | `axis = [ax, ay, az]`, `angle = deg` | `axis = [0,0,1]`, `angle = 0.0` | Right-hand rotation around `axis` by `angle` (in degrees) |
 | `"lookat"` | `origin = [...]`, `target = [...]`, `up = [...]` | `origin = [0,5,-5]`, `target = [0,0,0]`, `up = [0,1,0]` | Camera/object look-at frame |
-| `"raw"` | `matrix = [[...], [...], [...], [...]]` | $4 \times 4$ Identity | Explicit $4 \times 4$ homogeneous matrix |
+| `"raw"` | `matrix = [[...], [...], [...], [...]]` | \\(4 \times 4\\) Identity | Explicit \\(4 \times 4\\) homogeneous matrix |
 
 ### Supported 2D UV Transform Operations (`Transform2Config`)
 
@@ -121,7 +121,7 @@ Used by textures (`transform` on `bitmap` and `checkerboard`) and `uv_transform`
 Taranaki's config parser (`core/src/base/configparsing/variants.rs`) provides ergonomic shorthands so `.tnki` files stay concise:
 
 ### Roughness (`alpha`)
-Microfacet roughness `alpha` accepts either a scalar (isotropic $\alpha_u = \alpha_v$) or a 2-element array (anisotropic $[\alpha_u, \alpha_v]$):
+Microfacet roughness `alpha` accepts either a scalar (isotropic \\(\alpha\_u = \alpha\_v\\)) or a 2-element array (anisotropic \\([\alpha\_u, \alpha\_v]\\)):
 ```toml
 alpha = 0.05            # Isotropic: equivalent to [0.05, 0.05]
 alpha = [0.2, 0.005]    # Anisotropic: alpha_u = 0.2, alpha_v = 0.005

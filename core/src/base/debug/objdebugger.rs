@@ -189,8 +189,9 @@ fn write_simple_obj_non_static() {
         Point3f::new(1.0, 1.0, 1.0),
     ));
 
-    assert!(obj_debugger.write(Path::new("test.obj")).is_ok());
-    std::fs::remove_file("test.obj").unwrap();
+    let path = std::env::temp_dir().join("taranaki_test_obj_non_static.obj");
+    assert!(obj_debugger.write(&path).is_ok());
+    std::fs::remove_file(&path).unwrap();
 }
 
 #[test]
@@ -210,5 +211,7 @@ fn write_simple_obj_static() {
         Point3f::new(1.0, 1.0, 1.0),
     ));
 
-    assert!(obj_debugger.write(Path::new("test.obj")).is_ok());
+    let path = std::env::temp_dir().join("taranaki_test_obj_static.obj");
+    assert!(obj_debugger.write(&path).is_ok());
+    std::fs::remove_file(&path).unwrap();
 }

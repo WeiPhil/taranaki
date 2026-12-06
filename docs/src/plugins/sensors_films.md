@@ -19,7 +19,7 @@ Models an ideal pinhole camera with horizontal field of view `fov` (in degrees) 
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `fov` | `Float` | `30.0` | Horizontal field of view in degrees $\in (0, 180)$ |
+| `fov` | `Float` | `30.0` | Horizontal field of view in degrees \\(\in (0, 180)\\) |
 | `to_world` | `Transform3Config` | `lookat([0,5,-5], [0,0,0], [0,1,0])` | Camera-to-world transform chain |
 | `film` | `FilmConfig` | `960x540` | Nested `[sensor.film]` configuration |
 
@@ -73,7 +73,7 @@ to_world = [
 
 ## Film (`[sensor.film]`) {#film}
 
-Stores the high-dynamic-range pixel accumulation buffer and optional AOV channels, partitioned into $32 \times 32$ image blocks for lock-free multithreaded rendering.
+Stores the high-dynamic-range pixel accumulation buffer and optional AOV channels, partitioned into \\(32 \times 32\\) image blocks for lock-free multithreaded rendering.
 
 ### Parameters
 
@@ -93,20 +93,20 @@ Stores the high-dynamic-range pixel accumulation buffer and optional AOV channel
 
 Evaluates a separable windowed Gaussian filter:
 
-$$w(x) = \max\!\left(0, \, \exp(-\alpha x^2) - \exp(-\alpha r^2)\right), \qquad \alpha = \frac{1}{2\sigma^2}$$
+\\[w(x) = \max\\!\left(0, \\, \exp(-\alpha x^2) - \exp(-\alpha r^2)\right), \qquad \alpha = \frac{1}{2\sigma^2}\\]
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `radius` | `Float` | `2.0` | Filter support radius $r$ in pixels |
-| `std_dev` | `Float` | `0.5` | Gaussian standard deviation $\sigma$ in pixels |
+| `radius` | `Float` | `2.0` | Filter support radius \\(r\\) in pixels |
+| `std_dev` | `Float` | `0.5` | Gaussian standard deviation \\(\sigma\\) in pixels |
 
 ### Box / Mean Filter (`mean`) <span class="plugin-badge">type = "mean"</span> {#mean}
 
-Uniform box filter over $[-r, r]^2$.
+Uniform box filter over \\([-r, r]^2\\).
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `radius` | `Float` | `0.5` | Half-width $r$ of the box support in pixels (`0.5` = 1-pixel box filter) |
+| `radius` | `Float` | `0.5` | Half-width \\(r\\) of the box support in pixels (`0.5` = 1-pixel box filter) |
 
 ```toml
 [sensor.film]

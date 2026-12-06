@@ -104,7 +104,7 @@ Welcome to the documentation of **Taranaki**, a physically-based Monte Carlo ren
     <td width="50%" align="center">
       <a href="plugins/bsdfs.html#roughiridescentconductor"><img src="assets/gallery/iridescent_bot.png" alt="Spectral Thin-Film Iridescence" /></a><br />
       <strong>Hero-Wavelength Airy Thin-Film Iridescence</strong><br />
-      <sub><a href="plugins/bsdfs.html#roughiridescentconductor"><code>roughiridescentconductor</code></a> ($d = 505\text{ nm}$, $\eta = 1.39$)</sub>
+      <sub><a href="plugins/bsdfs.html#roughiridescentconductor"><code>roughiridescentconductor</code></a> (\(d = 505\text{ nm}\), \(\eta = 1.39\))</sub>
     </td>
     <td width="50%" align="center">
       <a href="plugins/bsdfs.html#sellmeier"><img src="assets/gallery/prism_sellmeier.png" alt="Dispersive Sellmeier Prism" /></a><br />
@@ -124,7 +124,7 @@ Taranaki selects its color representation and floating-point precision at compil
 | Feature Flag | Spectrum Representation | Wavelengths / Channels | Typical Use Case |
 | :--- | :--- | :--- | :--- |
 | **`rgb`** *(default)* | Tristimulus sRGB (`GenericSpectrum<Float, 3>`) | 3 channels (`R`, `G`, `B`) | Fast general-purpose rendering, layered materials, volumetric scattering |
-| **`spectral`** | Hero-Wavelength Spectral (`GenericSpectrum<Float, 4>`) | 4 stratified wavelengths $\lambda_i \in [360, 830]\text{ nm}$ per ray | Sellmeier dispersion (`sellmeier`), Airy & transfer-matrix thin-film iridescence (`*iridescent*`) |
+| **`spectral`** | Hero-Wavelength Spectral (`GenericSpectrum<Float, 4>`) | 4 stratified wavelengths \\(\lambda\_i \in [360, 830]\text{ nm}\\) per ray | Sellmeier dispersion (`sellmeier`), Airy & transfer-matrix thin-film iridescence (`*iridescent*`) |
 | **`double_precision`** | 64-bit IEEE-754 floating point (`f64`) | Combinable with `rgb` or `spectral` | High-precision numerical verification |
 | **`gui`** | Enables `egui` live inspector (`ConfigurableUi`) | Combinable with all modes | Interactive desktop GUI (`taranaki-rgb`, `taranaki-spectral`) |
 
@@ -136,6 +136,6 @@ Taranaki selects its color representation and floating-point precision at compil
   - **[Getting Started & Compilation](getting_started.md)**: Building and running the CLI and GUI binaries, Cargo aliases, and system dependencies.
   - **[Interactive GUI Guide](gui_guide.md)**: Navigating the 3D viewport, 6-DoF flycam, tone mapping, AOV inspection, and live scene editing.
   - **[Scene Format (`.tnki`)](scene_format.md)**: Complete guide to the `.tnki` TOML scene language, transform chains, spectral uplifting, and instancing.
-  - **[Architecture & Statistical Testing](architecture.md)**: Deep dive into Hero-Wavelength MIS and $\chi^2$ / Student's $t$ statistical verification.
+  - **[Architecture & Statistical Testing](architecture.md)**: Deep dive into Hero-Wavelength MIS and \\(\chi^2\\) / Student's \\(t\\) statistical verification.
 - **Plugin Reference**:
   - **[BSDFs](plugins/bsdfs.md)** · **[Integrators](plugins/integrators.md)** · **[Shapes & Acceleration](plugins/shapes_accel.md)** · **[Emitters](plugins/emitters.md)** · **[Sensors, Films & Filters](plugins/sensors_films.md)** · **[Textures & Measured Spectra](plugins/textures_spectra.md)** · **[Media & Phase Functions](plugins/media_phases.md)** · **[Samplers](plugins/samplers.md)**
