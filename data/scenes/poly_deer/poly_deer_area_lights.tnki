@@ -102,9 +102,7 @@ distribution = 'ggx'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.7408147,
     0.7408147,
@@ -191,9 +189,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.636,
     0.787,
@@ -231,9 +227,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.736,
     0.736,
@@ -278,9 +272,7 @@ distribution = 'ggx'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.015547473,
     0.109500356,
@@ -352,9 +344,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.0,
     0.0,
@@ -366,9 +356,7 @@ type = 'area'
 
 [shape.emitter.radiance]
 type = 'constant'
-
-[shape.emitter.radiance.value]
-type = 'illuminant'
+spectrum_type = 'illuminant'
 rgb = [
     1.474,
     1.6,
@@ -408,9 +396,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.0,
     0.0,
@@ -422,9 +408,7 @@ type = 'area'
 
 [shape.emitter.radiance]
 type = 'constant'
-
-[shape.emitter.radiance.value]
-type = 'illuminant'
+spectrum_type = 'illuminant'
 rgb = [
     1.474,
     1.6,
@@ -465,9 +449,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.0,
     0.0,
@@ -479,9 +461,7 @@ type = 'area'
 
 [shape.emitter.radiance]
 type = 'constant'
-
-[shape.emitter.radiance.value]
-type = 'illuminant'
+spectrum_type = 'illuminant'
 rgb = [
     2.0,
     1.8,
@@ -513,9 +493,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.0,
     0.0,
@@ -527,9 +505,7 @@ type = 'area'
 
 [shape.emitter.radiance]
 type = 'constant'
-
-[shape.emitter.radiance.value]
-type = 'illuminant'
+spectrum_type = 'illuminant'
 rgb = [
     1.474,
     1.6,

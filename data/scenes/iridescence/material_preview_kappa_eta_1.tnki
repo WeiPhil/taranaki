@@ -80,7 +80,7 @@ matrix = [
 
 [[shape]]
 type = 'obj'
-filename = 'meshes/stand.obj'
+filename = '../material/meshes/stand.obj'
 geometric_normals = false
 
 [shape.bsdf]
@@ -88,9 +88,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [0.2, 0.2, 0.2]
 
 [[shape.to_world]]
@@ -116,11 +114,11 @@ matrix = [
 
 [[shape]]
 type = 'obj'
-filename = 'meshes/material_bot.obj'
+filename = '../material/meshes/material_bot.obj'
 geometric_normals = false
 
 [shape.bsdf]
-type = 'iridescent'
+type = 'iridescentconductor'
 eta_ext = 1.0
 eta_film = 1.39
 film_thickness = 500.0
@@ -150,11 +148,11 @@ matrix = [
 
 [[shape]]
 type = 'obj'
-filename = 'meshes/material_sphere.obj'
+filename = '../material/meshes/material_sphere.obj'
 geometric_normals = false
 
 [shape.bsdf]
-type = 'iridescent'
+type = 'iridescentconductor'
 eta_ext = 1.0
 eta_film = 1.39
 film_thickness = 500.0

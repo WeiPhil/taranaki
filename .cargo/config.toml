@@ -1,0 +1,7 @@
+[alias]
+gui-rgb = "run -p taranaki-gui --release --bin taranaki-rgb --features=rgb"
+gui-spectral = "run -p taranaki-gui --release --bin taranaki-spectral --features=spectral"
+cli-rgb = "run -p taranaki-cli --release --bin taranaki-cli-rgb --features=rgb --"
+cli-spectral = "run -p taranaki-cli --release --bin taranaki-cli-spectral --features=spectral --"
+test-rgb = "test -p taranaki-core --features=rgb"
+test-spectral = "test -p taranaki-core --features=spectral"

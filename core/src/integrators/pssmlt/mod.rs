@@ -41,7 +41,9 @@ pub struct PssmltIntegrator {
 
 gen_struct_config!(PssmltIntegratorConfig for PssmltIntegrator, {
     max_depth : Int = -1,
+    #[serde(alias = "num_bootstrap_samples")]
     luminance_samples : UInt = 100000,
+    #[serde(alias = "num_chains")]
     parallel_chains : usize = 1000,
     large_step_probability : ScalarFloat = 0.3,
     sigma : ScalarFloat = 0.01,

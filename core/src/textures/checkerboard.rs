@@ -87,7 +87,7 @@ impl TextureInterface for CheckerboardTexture {
     }
 
     fn mean_float3(&self) -> Vector3f {
-        0.5 * self.color0.mean_float3() + self.color1.mean_float3()
+        0.5 * (self.color0.mean_float3() + self.color1.mean_float3())
     }
 }
 

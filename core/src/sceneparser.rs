@@ -271,3 +271,47 @@ pub fn extract_accel(
 
     shape_keys
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn collect_tnki_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        if let Ok(entries) = fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    collect_tnki_files(&path, out);
+                } else if path.extension().and_then(|s| s.to_str()) == Some("tnki") {
+                    out.push(path);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_all_scene_configs_parse() {
+        let scenes_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/scenes");
+        let mut files = Vec::new();
+        collect_tnki_files(&scenes_dir, &mut files);
+        assert!(!files.is_empty());
+
+        let mut failures = Vec::new();
+        for file in files {
+            let content = fs::read_to_string(&file).unwrap();
+            let res: Result<SceneConfig, _> = toml::from_str(&content);
+            if let Err(e) = res {
+                let multi_res: Result<MultiSceneConfig, _> = toml::from_str(&content);
+                if multi_res.is_err() {
+                    failures.push(format!("{}: {}", file.display(), e));
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "Failed to parse scenes:\n{}",
+            failures.join("\n")
+        );
+    }
+}

@@ -114,6 +114,7 @@ pub fn erf(x: Float) -> Float {
 // Inverse real error function approximation based on on "Approximating the
 // erfinv function" by Mark Giles
 pub fn erf_inv(x: Float) -> Float {
+    let x = x.clamp(Float::from(-0.999999), Float::from(0.999999));
     let w = -(((1.0 - x) * (1.0 + x)).ln());
 
     let w1 = w - 2.5;
@@ -240,4 +241,11 @@ fn poly8_check() {
         poly8(x, c0, c1, c2, c3, c4, c5, c6, c7, c8),
         Float::from(-84.0)
     );
+}
+
+#[test]
+fn erf_inv_endpoints_check() {
+    assert_eq!(erf_inv(Float::from(0.0)), Float::from(0.0));
+    assert!(erf_inv(Float::from(-1.0)).is_finite());
+    assert!(erf_inv(Float::from(1.0)).is_finite());
 }

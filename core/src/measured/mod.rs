@@ -6,6 +6,7 @@ pub mod sellmeier;
 
 /// Different material identifiers that can be used to get measured data in certain bsdfs
 #[derive(Clone, Debug, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum Material {
     Bk7,
     Chrome,
@@ -81,32 +82,42 @@ pub static MATERIALS_STR: [&'static str; 12] = [
     "Toluene",
 ];
 
+fn parse_material_str(value: &str) -> Option<Material> {
+    match value.to_ascii_lowercase().as_str() {
+        "bk7" => Some(Material::Bk7),
+        "chrome" => Some(Material::Chrome),
+        "copper" => Some(Material::Copper),
+        "gold" => Some(Material::Gold),
+        "nitrobenzene" => Some(Material::Nitrobenzene),
+        "water" => Some(Material::Water),
+        "heavy_water" | "heavywater" | "heavy water" => Some(Material::HeavyWater),
+        "chloroform" => Some(Material::Chloroform),
+        "ethanol" => Some(Material::Ethanol),
+        "carbon_disulfide" | "carbondisulfide" | "carbon disulfide" => {
+            Some(Material::CarbonDisulfide)
+        }
+        "carbon_tetrachloride" | "carbontetrachloride" | "carbon tetrachloride" => {
+            Some(Material::CarbonTetrachloride)
+        }
+        "toluene" => Some(Material::Toluene),
+        _ => None,
+    }
+}
+
 /// Helper to safely parse a material
 pub fn from_material<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Material, D::Error> {
     match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
-            "bk7" => Ok(Material::Bk7),
-            "chrome" => Ok(Material::Chrome),
-            "copper" => Ok(Material::Copper),
-            "gold" => Ok(Material::Gold),
-            "nitrobenzene" => Ok(Material::Nitrobenzene), 
-            "water" => Ok(Material::Water),
-            "heavy_water" => Ok(Material::HeavyWater),
-            "chloroform" => Ok(Material::Chloroform),
-            "ethanol" => Ok(Material::Ethanol),
-            "carbon_disulfide" => Ok(Material::CarbonDisulfide),
-            "carbon_tetrachloride" => Ok(Material::CarbonTetrachloride),
-            "toluene" => Ok(Material::Toluene),
-            _ => Err(de::Error::custom(
-                "Material : expected one of 'bk7', 'chrome', 'copper', 'gold' 'nitrobenzene', 'water',
+        toml::Value::String(value) => parse_material_str(&value).ok_or_else(|| {
+            de::Error::custom(
+                "Material : expected one of 'bk7', 'chrome', 'copper', 'gold', 'nitrobenzene', 'water', \
                  'heavy_water', 'chloroform', 'ethanol', 'carbon_disulfide', 'carbon_tetrachloride' or 'toluene'",
-            )),
-        },
+            )
+        }),
         _ => Err(de::Error::custom(
-            "Material : expected one of 'bk7', 'chrome', 'copper', 'gold' 'nitrobenzene', 'water',
-                 'heavy_water', 'chloroform', 'ethanol', 'carbon_disulfide', 'carbon_tetrachloride' or 'toluene'",
+            "Material : expected one of 'bk7', 'chrome', 'copper', 'gold', 'nitrobenzene', 'water', \
+             'heavy_water', 'chloroform', 'ethanol', 'carbon_disulfide', 'carbon_tetrachloride' or 'toluene'",
         )),
     }
 }
@@ -116,21 +127,13 @@ pub fn from_optional_material<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Option<Material>, D::Error> {
     match toml::Value::deserialize(deserializer)? {
-        toml::Value::String(value) => match value.to_ascii_lowercase().as_ref() {
-            "bk7" => Ok(Some(Material::Bk7)),
-            "chrome" => Ok(Some(Material::Chrome)),
-            "copper" => Ok(Some(Material::Copper)),
-            "gold" => Ok(Some(Material::Gold)),
-            "nitrobenzene" => Ok(Some(Material::Nitrobenzene)),
-            "water" => Ok(Some(Material::Water)),
-            "heavy_water" => Ok(Some(Material::HeavyWater)),
-            "chloroform" => Ok(Some(Material::Chloroform)),
-            "ethanol" => Ok(Some(Material::Ethanol)),
-            "carbon_disulfide" => Ok(Some(Material::CarbonDisulfide)),
-            "carbon_tetrachloride" => Ok(Some(Material::CarbonTetrachloride)),
-            "toluene" => Ok(Some(Material::Toluene)),
-            _ => Ok(None),
-        },
+        toml::Value::String(value) if value.is_empty() => Ok(None),
+        toml::Value::String(value) => parse_material_str(&value).map(Some).ok_or_else(|| {
+            de::Error::custom(
+                "Material : expected one of 'bk7', 'chrome', 'copper', 'gold', 'nitrobenzene', 'water', \
+                 'heavy_water', 'chloroform', 'ethanol', 'carbon_disulfide', 'carbon_tetrachloride' or 'toluene'",
+            )
+        }),
         _ => Ok(None),
     }
 }

@@ -187,9 +187,7 @@ type = 'diffuse'
 
 [accel.shapes.bsdf.albedo]
 type = 'constant'
-
-[accel.shapes.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.9410395,
     0.9410395,

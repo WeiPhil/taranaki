@@ -1,4 +1,3 @@
-use core::panic;
 use std::vec;
 
 use crate::base::ScalarFloat;
@@ -27,21 +26,28 @@ impl Mipmap {
         let mut height = bitmap.height().next_power_of_two();
 
         if width != bitmap.width() || height != bitmap.height() {
-            info!("Using the closest upper power of 2 for the mipmap resolution");
-            panic!("Only power of two are supported for now");
+            info!(
+                "Resampling mipmap from {}x{} to power-of-two {}x{}",
+                bitmap.width(),
+                bitmap.height(),
+                width,
+                height
+            );
         }
         // Initialize and fill level 0
         let mut mipmaps: Vec<MipLevel> = vec![vec![vec![Float::from(0.0); height]; width]];
 
         // We store mipmaps in column major
-        for y in 0..bitmap.height() {
-            for x in 0..bitmap.width() {
+        for y in 0..height {
+            let src_y = (y * bitmap.height() / height).min(bitmap.height() - 1);
+            for x in 0..width {
+                let src_x = (x * bitmap.width() / width).min(bitmap.width() - 1);
                 if for_envmap {
-                    let lum = color::rgb_to_lum(&bitmap.float3_at(x, y));
+                    let lum = color::rgb_to_lum(&bitmap.float3_at(src_x, src_y));
                     let sin_theta = (PI * (y as ScalarFloat + 0.5) / height as ScalarFloat).sin();
                     mipmaps[0][x][y] = lum * sin_theta;
                 } else {
-                    mipmaps[0][x][y] = color::rgb_to_lum(&bitmap.float3_at(x, y));
+                    mipmaps[0][x][y] = color::rgb_to_lum(&bitmap.float3_at(src_x, src_y));
                 }
             }
         }

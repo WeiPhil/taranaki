@@ -101,7 +101,7 @@ angle = 45.0
 
 [[emitter]]
 type = 'environment'
-filename = '/home/phil/Documents/taranaki/data/textures/kitchen.hdr'
+filename = '../../textures/kitchen.hdr'
 
 [[emitter.to_world]]
 type = 'rotation'

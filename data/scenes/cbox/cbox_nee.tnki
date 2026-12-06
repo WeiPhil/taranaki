@@ -85,7 +85,7 @@ to_world = [
   ] },
 ]
 [shape.bsdf]
-type = "mirror"
+type = "conductor"
 # albedo = [0.5, 0.5, 0.5]
 
 [[shape]]

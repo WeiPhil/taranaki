@@ -9,13 +9,15 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        Float, ScalarFloat,
+        Float,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
     test_sample_and_pdf_consistent, test_sample_equal_eval_over_pdf,
 };
 use std::fmt::Debug;
+#[cfg(feature = "gui")]
+use crate::base::ScalarFloat;
 
 #[derive(Debug, Clone)]
 pub struct RoughDielectric {

@@ -31,6 +31,8 @@ pub struct RoughConductor {
     eta: Texture,
     /// Extinction coefficient kappa = k_t / n_i
     kappa: Texture,
+    /// Optional specular reflectance multiplier
+    specular_reflectance: Texture,
     /// Microfacet distribution model used
     micro_dist: MicrofacetDist,
     /// A unique id in sync with the associated configuration
@@ -43,8 +45,10 @@ gen_struct_config!(RoughConductorConfig for RoughConductor, {
     alpha: Vector2f = Vector2f::new(0.1,0.1),
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     eta: TextureConfig =  ConstantSpectrumConfig::new(Color3f::repeat(0.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
-    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum", alias = "k")]
     kappa: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    specular_reflectance: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
 });
 
 impl From<RoughConductorConfig> for RoughConductor {
@@ -65,11 +69,17 @@ impl From<RoughConductorConfig> for RoughConductor {
                 config.format = DataFormat::ReflectanceRgb;
             }
         }
+        if let TextureConfig::BitmapTexture(config) = &mut config.specular_reflectance {
+            if let DataFormat::Auto = config.format {
+                config.format = DataFormat::ReflectanceRgb;
+            }
+        }
 
         RoughConductor {
             micro_dist,
             eta: config.eta.into(),
             kappa: config.kappa.into(),
+            specular_reflectance: config.specular_reflectance.into(),
             config_id,
         }
     }
@@ -106,11 +116,12 @@ impl BsdfInterface for RoughConductor {
         }
 
         let g_wo = self.micro_dist.smith_g1(&wo, &m);
-        let f: Spectrum = fresnel_complex_exact(
-            bsdf_rec.wi.dot(&m),
-            &self.eta.eval(bsdf_rec.its),
-            &self.kappa.eval(bsdf_rec.its),
-        );
+        let f: Spectrum = self.specular_reflectance.eval(bsdf_rec.its)
+            * fresnel_complex_exact(
+                bsdf_rec.wi.dot(&m),
+                &self.eta.eval(bsdf_rec.its),
+                &self.kappa.eval(bsdf_rec.its),
+            );
         let d = self.micro_dist.eval(&m);
 
         if d == 0.0 {
@@ -146,11 +157,12 @@ impl BsdfInterface for RoughConductor {
             return Spectrum::zero();
         }
         let g = self.micro_dist.shadow_masking(&bsdf_rec.wi, wo, &wh);
-        let f: Spectrum = fresnel_complex_exact(
-            bsdf_rec.wi.dot(&wh),
-            &self.eta.eval(bsdf_rec.its),
-            &self.kappa.eval(bsdf_rec.its),
-        );
+        let f: Spectrum = self.specular_reflectance.eval(bsdf_rec.its)
+            * fresnel_complex_exact(
+                bsdf_rec.wi.dot(&wh),
+                &self.eta.eval(bsdf_rec.its),
+                &self.kappa.eval(bsdf_rec.its),
+            );
 
         // The cos_theta(wo) factor in the denominator cancels out because
         // we evalute eval * cos_theta(wo)
@@ -220,6 +232,8 @@ mod gui {
 
             self.eta.update_with(config.eta);
             self.kappa.update_with(config.kappa);
+            self.specular_reflectance
+                .update_with(config.specular_reflectance);
 
             let alpha = config.alpha;
 

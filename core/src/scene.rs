@@ -65,13 +65,14 @@ pub struct Scene {
 /// Scene Configuration structure reprensenting a deserialised tnki file
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct SceneConfig {
+    #[serde(default)]
     pub name: String,
     pub integrator: IntegratorConfig,
     pub sensor: SensorConfig,
     pub sampler: SamplerConfig,
     #[serde(
         deserialize_with = "default_accel_or_shape_vec",
-        rename(deserialize = "accel", deserialize = "shape")
+        alias = "shape"
     )]
     pub accel: ShapeAccelConfig,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]

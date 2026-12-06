@@ -1,9 +1,12 @@
 [package]
 name = "hypothesis"
-version = "0.1.0"
-authors = ["Philippe Weier <ph.weier@gmail.com>"]
-edition = "2021"
+description = "Chi-squared and Student's t-test statistical verification library for Taranaki"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
-taranaki-core = { path = "../core" }
-statrs = "0.15.0"
+statrs = "0.18"

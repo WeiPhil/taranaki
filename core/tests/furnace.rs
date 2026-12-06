@@ -46,9 +46,9 @@ mod furnace {
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
             let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+            ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
         }
         let result = ttest.one_sample_ttest(2.0);
 
@@ -88,9 +88,9 @@ mod furnace {
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
             let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+            ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
         }
         let result = ttest.one_sample_ttest(2.0);
 
@@ -130,9 +130,9 @@ mod furnace {
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
             let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+            ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
         }
         let result = ttest.one_sample_ttest(2.0);
 
@@ -172,9 +172,9 @@ mod furnace {
                 .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
             let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-            ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+            ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
         }
         let result = ttest.one_sample_ttest(2.0);
 

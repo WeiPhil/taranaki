@@ -1,17 +1,21 @@
 [package]
 name = "taranaki-gui"
-version = "0.1.0"
-authors = ["Philippe Weier <ph.weier@gmail.com>"]
-edition = "2021"
+description = "Interactive OpenGL + egui desktop GUI for the Taranaki Monte Carlo renderer"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [[bin]]
 name = "taranaki-rgb"
-path = "src/main.rs"
+path = "src/bin/taranaki-rgb.rs"
 required-features = ["rgb", "gui"]
 
 [[bin]]
 name = "taranaki-spectral"
-path = "src/main.rs"
+path = "src/bin/taranaki-spectral.rs"
 required-features = ["spectral", "gui"]
 
 [dependencies]
@@ -35,7 +39,6 @@ image = "0.25"
 futures = { version = "0.3.30", features = ["thread-pool"] }
 rfd = "0.14.1"
 
-# We use this trick to allow the compilation of two separate binaries
 [features]
 default = ["gui"]
 spectral = ["taranaki-core/spectral"]

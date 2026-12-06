@@ -1,0 +1,177 @@
+# Imperial Jade Dragon, Honey-Amber Angel & Rose-Quartz Buddha (Volumetric Subsurface Scattering)
+name = "Subsurface Scattering - Jade, Amber & Rose Quartz Triptych"
+
+[sampler]
+type = "independent"
+samples_per_pixel = 1024
+samples_per_progression = 16
+
+[integrator]
+type = "pathvol"
+max_depth = 64
+rr_start_depth = 8
+envmap_visible = false
+
+[sensor]
+type = "thinlens"
+fov = 31.5
+aperture = 0.0065
+focus_dist = 2.64
+to_world = [
+  { type = "lookat", origin = [0.0, 0.46, 2.64], target = [0.0, 0.29, -0.04], up = [0.0, 1.0, 0.0] }
+]
+
+[sensor.film]
+width = 1024
+height = 576
+
+[sensor.film.filter]
+type = "gaussian"
+
+[accel]
+type = "bvh"
+
+# Matte dark museum charcoal cyclorama floor & backdrop
+[[accel.shapes]]
+type = "obj"
+name = "StudioCyclorama"
+filename = "meshes/cyclorama.obj"
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.024, 0.026, 0.030]
+
+# Honed dark basalt museum plinths (subtle satin sheen + crisp contact shadows)
+[[accel.shapes]]
+type = "obj"
+name = "BasaltPlinths"
+filename = "meshes/gallery_plinth.obj"
+  [accel.shapes.bsdf]
+  type = "roughplastic"
+  distribution = "ggx"
+  alpha = 0.14
+  int_ior = 1.54
+  ext_ior = 1.0
+  albedo = [0.028, 0.030, 0.035]
+
+# Brushed gold/brass perimeter trim bands
+[[accel.shapes]]
+type = "obj"
+name = "BrassTrim"
+filename = "meshes/brass_trim.obj"
+  [accel.shapes.bsdf]
+  type = "roughconductor"
+  distribution = "ggx"
+  alpha = [0.14, 0.14]
+  eta = [0.18, 0.42, 1.37]
+  kappa = [3.42, 2.35, 1.77]
+
+# Center Hero: Stanford Asian Dragon in Imperial Burmese Emerald Jadeite
+[[accel.shapes]]
+type = "obj"
+name = "ImperialJadeDragon"
+filename = "meshes/jade_dragon.obj"
+  [accel.shapes.bsdf]
+  type = "roughdielectric"
+  distribution = "ggx"
+  alpha = [0.038, 0.038]
+  int_ior = 1.66
+  ext_ior = 1.000277
+  [accel.shapes.medium]
+  type = "homogeneous"
+  mu_a = [38.0, 4.8, 25.0]
+  mu_s = [42.0, 58.0, 44.0]
+    [accel.shapes.medium.phase_function]
+    type = "hg"
+    g = 0.68
+
+# Left: Stanford Winged Angel (Lucy) in Warm Translucent Honey-Carnelian Amber
+[[accel.shapes]]
+type = "obj"
+name = "HoneyAmberLucy"
+filename = "meshes/amber_lucy.obj"
+  [accel.shapes.bsdf]
+  type = "roughdielectric"
+  distribution = "ggx"
+  alpha = [0.052, 0.052]
+  int_ior = 1.54
+  ext_ior = 1.000277
+  [accel.shapes.medium]
+  type = "homogeneous"
+  mu_a = [2.6, 14.5, 44.0]
+  mu_s = [48.0, 42.0, 32.0]
+    [accel.shapes.medium.phase_function]
+    type = "hg"
+    g = 0.68
+
+# Right: Stanford Happy Buddha in Blush Rose Quartz / Pink Alabaster
+[[accel.shapes]]
+type = "obj"
+name = "RoseQuartzBuddha"
+filename = "meshes/rosequartz_buddha.obj"
+  [accel.shapes.bsdf]
+  type = "roughdielectric"
+  distribution = "ggx"
+  alpha = [0.045, 0.045]
+  int_ior = 1.55
+  ext_ior = 1.000277
+  [accel.shapes.medium]
+  type = "homogeneous"
+  mu_a = [3.4, 21.0, 15.5]
+  mu_s = [52.0, 46.0, 48.0]
+    [accel.shapes.medium.phase_function]
+    type = "hg"
+    g = 0.65
+
+# Warm golden rim-backlight strictly above camera frustum (y_top_frame at z=-0.55 is ~1.18m)
+[[accel.shapes]]
+type = "rectangle"
+name = "GoldenRimBacklight"
+to_world = [
+  { type = "scaling", scale = [1.15, 1.0, 0.36] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 135.0 },
+  { type = "translation", translate = [0.0, 1.52, -0.55] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [11.5, 9.2, 6.4]
+
+# Overhead museum softbox for crisp specular highlights and top sculptural relief
+[[accel.shapes]]
+type = "rectangle"
+name = "OverheadMuseumSoftbox"
+to_world = [
+  { type = "scaling", scale = [1.25, 1.0, 0.60] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 180.0 },
+  { type = "translation", translate = [0.0, 1.85, 0.45] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [2.8, 3.0, 3.4]
+
+# Soft front-left key fill softbox
+[[accel.shapes]]
+type = "rectangle"
+name = "FrontKeySoftbox"
+to_world = [
+  { type = "scaling", scale = [0.85, 1.0, 0.70] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 115.0 },
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = 32.0 },
+  { type = "translation", translate = [-1.55, 1.05, 1.45] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [1.8, 1.9, 2.1]
+
+[[emitter]]
+type = "environment"
+filename = "../../textures/brown_photostudio_02_2k.hdr"
+rescale = 0.18

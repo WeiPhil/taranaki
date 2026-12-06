@@ -1,13 +1,13 @@
-use std::{collections::HashSet, error::Error, fmt::Display, path::PathBuf};
+use std::{error::Error, fmt::Display, path::PathBuf};
 
 use lazy_static::lazy_static;
 use spin::{RwLock, RwLockReadGuard};
 
 lazy_static! {
-    static ref PATHS: RwLock<HashSet<PathBuf>> = RwLock::new({
-        let mut paths = HashSet::new();
-        paths.insert(std::env::current_dir().unwrap());
-        paths.insert(std::env::current_exe().unwrap());
+    static ref PATHS: RwLock<Vec<PathBuf>> = RwLock::new({
+        let mut paths = Vec::new();
+        paths.push(std::env::current_dir().unwrap());
+        paths.push(std::env::current_exe().unwrap());
         paths
     });
 }
@@ -34,7 +34,9 @@ impl FileManager {
             path.is_absolute() && path.is_dir(),
             "Only an absolute path to a directory can be added as path"
         );
-        PATHS.write().insert(path);
+        let mut paths = PATHS.write();
+        paths.retain(|p| p != &path);
+        paths.insert(0, path);
     }
 
     pub fn exists<P: Into<PathBuf>>(filename: P) -> bool {
@@ -67,7 +69,7 @@ impl FileManager {
         }
     }
 
-    pub fn paths() -> RwLockReadGuard<'static, HashSet<PathBuf>> {
+    pub fn paths() -> RwLockReadGuard<'static, Vec<PathBuf>> {
         PATHS.read()
     }
 }

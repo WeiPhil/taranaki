@@ -26,6 +26,8 @@ pub struct Conductor {
     eta: Texture,
     /// Extinction coefficient kappa = k_t / n_i
     kappa: Texture,
+    /// Optional specular reflectance multiplier
+    specular_reflectance: Texture,
     /// A unique id in sync with the associated configuration
     config_id: TnkiConfigId,
 }
@@ -33,8 +35,10 @@ pub struct Conductor {
 gen_struct_config!(ConductorConfig for Conductor, {
     #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
     eta: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(0.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
-    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum", alias = "k")]
     kappa: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Raw).into(),
+    #[serde(deserialize_with = "texture_or_reflectance_spectrum")]
+    specular_reflectance: TextureConfig = ConstantSpectrumConfig::new(Color3f::repeat(1.0),SpectrumType::Reflectance, SpectrumDisplayMode::Wheel).into(),
 });
 
 impl From<ConductorConfig> for Conductor {
@@ -43,6 +47,7 @@ impl From<ConductorConfig> for Conductor {
         Conductor {
             eta: config.eta.into(),
             kappa: config.kappa.into(),
+            specular_reflectance: config.specular_reflectance.into(),
             config_id,
         }
     }
@@ -63,11 +68,12 @@ impl BsdfInterface for Conductor {
             bsdf_rec.eta = Float::from(1.0);
             bsdf_rec.measure = Measure::Dirac;
             (
-                fresnel_complex_exact(
-                    Frame::cos_theta(&bsdf_rec.wi),
-                    &self.eta.eval(bsdf_rec.its),
-                    &self.kappa.eval(bsdf_rec.its),
-                ),
+                self.specular_reflectance.eval(bsdf_rec.its)
+                    * fresnel_complex_exact(
+                        Frame::cos_theta(&bsdf_rec.wi),
+                        &self.eta.eval(bsdf_rec.its),
+                        &self.kappa.eval(bsdf_rec.its),
+                    ),
                 SpectralPdf::from(1.0),
             )
         }
@@ -86,11 +92,12 @@ impl BsdfInterface for Conductor {
         {
             Spectrum::zero()
         } else {
-            fresnel_complex_exact(
-                Frame::cos_theta(&bsdf_rec.wi),
-                &self.eta.eval(bsdf_rec.its),
-                &self.kappa.eval(bsdf_rec.its),
-            )
+            self.specular_reflectance.eval(bsdf_rec.its)
+                * fresnel_complex_exact(
+                    Frame::cos_theta(&bsdf_rec.wi),
+                    &self.eta.eval(bsdf_rec.its),
+                    &self.kappa.eval(bsdf_rec.its),
+                )
         }
     }
 
@@ -152,6 +159,8 @@ mod gui {
 
             self.eta.update_with(config.eta);
             self.kappa.update_with(config.kappa);
+            self.specular_reflectance
+                .update_with(config.specular_reflectance);
         }
     }
 

@@ -17,9 +17,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [0.64648837, 0.52126354, 0.52126354]
 
 [[shape.to_world]]
@@ -51,9 +49,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [0.5, 0.5, 0.5]
 
 [[shape.to_world]]
@@ -129,16 +125,12 @@ type = 'homogeneous'
 
 [shape.medium.mu_a]
 type = 'constant'
-
-[shape.medium.mu_a.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [0.43, 1.28, 3.04]
 
 [shape.medium.mu_s]
 type = 'constant'
-
-[shape.medium.mu_s.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [10.09, 5.43, 9.02]
 
 [shape.medium.phase_function]

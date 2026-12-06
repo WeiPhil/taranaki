@@ -1,0 +1,108 @@
+# Dispersive Sellmeier Prism Scene (BVH + Sellmeier + Collimated Beam)
+name = "Dispersive Prism (Sellmeier + BVH)"
+
+[sampler]
+type = "independent"
+seed = 0
+samples_per_pixel = 1024
+samples_per_progression = 32
+
+[integrator]
+type = "path"
+max_depth = 12
+rr_start_depth = 6
+envmap_visible = false
+
+[sensor]
+type = "perspective"
+fov = 40.0
+to_world = [
+  { type = "lookat", origin = [
+    3.55,
+    1.95,
+    1.65,
+  ], target = [
+    0.48,
+    0.16,
+    -0.05,
+  ], up = [
+    0.0,
+    1.0,
+    0.0,
+  ] },
+]
+
+[sensor.film]
+width = 960
+height = 540
+output_format = "auto"
+
+[sensor.film.filter]
+type = "gaussian"
+radius = 1.5
+std_dev = 0.5
+
+[accel]
+type = "bvh"
+
+# 1. Optical Prism (Sellmeier High-Dispersion Flint Glass)
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/prism.obj"
+geometric_normals = true
+
+[accel.shapes.bsdf]
+type = "sellmeier"
+b = [1.62, 0.0, 0.0]
+c = [0.068, 0.0, 0.0]
+ext_ior = 1.000277
+
+# 2. Glossy Dark Metallic Table on the XZ plane (y = 0)
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [8.0, 1.0, 8.0] },
+]
+
+[accel.shapes.bsdf]
+type = "roughconductor"
+distribution = "ggx"
+alpha = [0.045, 0.030]
+eta = [0.15, 0.15, 0.15]
+kappa = [3.8, 3.8, 3.8]
+
+# 3. Collimated White Slit Light Source aimed at the Left Prism Face (projects rainbow onto table)
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [0.015, 1.0, 0.45] },
+  { type = "rotation", axis = [0.0, 0.0, 1.0], angle = -54.0 },
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = -20.0 },
+  { type = "translation", translate = [-0.78, 0.05, -0.30] },
+]
+
+[accel.shapes.bsdf]
+type = "diffuse"
+albedo = [0.0, 0.0, 0.0]
+
+[accel.shapes.emitter]
+type = "collimated"
+exponent = 16.0
+radiance = [13.5, 13.5, 13.5]
+
+# 4. Subtle overhead studio fill light facing down (-Y) for prism bevel/edge highlights
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [3.5, 1.0, 3.5] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 180.0 },
+  { type = "translation", translate = [0.2, 3.4, 0.4] },
+]
+
+[accel.shapes.bsdf]
+type = "diffuse"
+albedo = [0.0, 0.0, 0.0]
+
+[accel.shapes.emitter]
+type = "area"
+radiance = [0.38, 0.44, 0.54]

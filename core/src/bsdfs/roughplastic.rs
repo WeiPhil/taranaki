@@ -12,7 +12,7 @@ use crate::{
         records::{BsdfLobe, BsdfRecord, ItsRecord, Measure},
         spectrum::{SpectralPdf, Spectrum, Zero},
         vector::*,
-        warp, Float, ScalarFloat, INV_PI,
+        warp, Float, INV_PI,
     },
     gen_struct_config,
     samplers::{Sampler, SamplerInterface},
@@ -20,6 +20,8 @@ use crate::{
     textures::{ConstantSpectrumConfig, Texture, TextureConfig, TextureInterface},
 };
 use std::fmt::Debug;
+#[cfg(feature = "gui")]
+use crate::base::ScalarFloat;
 
 #[derive(Clone)]
 pub struct RoughPlastic {

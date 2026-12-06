@@ -1,0 +1,212 @@
+# Khronos PBR Sponza Palace Atrium (Marko Dabrovic / Frank Meinl / Crytek / Khronos Group)
+name = "The Sponza Palace Atrium (Khronos PBR)"
+
+[sampler]
+type = "independent"
+samples_per_pixel = 512
+samples_per_progression = 16
+
+[integrator]
+type = "path"
+max_depth = 12
+rr_start_depth = 4
+
+[sensor]
+type = "perspective"
+fov = 58.0
+to_world = [
+  { type = "lookat", origin = [-9.20, 2.05, -0.35], target = [4.50, 3.10, 0.15], up = [0.0, 1.0, 0.0] }
+]
+
+[sensor.film]
+width = 1024
+height = 576
+
+[sensor.film.filter]
+type = "gaussian"
+
+[accel]
+type = "bvh"
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_01"
+filename = "meshes/sponza_mat_01.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/4477655471536070370.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/7268504077753552595.jpg" }, roughness = { type = "bitmap", filename = "textures/8503262930880235456.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/8503262930880235456.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_02"
+filename = "meshes/sponza_mat_02.obj"
+bsdf = { type = "doublesided", bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/white.png" }, roughness = 0.7000, metallic = 0.0000, specular = 0.5 } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_04"
+filename = "meshes/sponza_mat_04.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/13982482287905699490.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/8750083169368950601.jpg" }, roughness = { type = "bitmap", filename = "textures/16885566240357350108.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/16885566240357350108.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_05"
+filename = "meshes/sponza_mat_05.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/16299174074766089871.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/5792855332885324923.jpg" }, roughness = { type = "bitmap", filename = "textures/11968150294050148237.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/11968150294050148237.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_06"
+filename = "meshes/sponza_mat_06.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/2051777328469649772.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/14650633544276105767.jpg" }, roughness = { type = "bitmap", filename = "textures/4871783166746854860.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/4871783166746854860.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_07"
+filename = "meshes/sponza_mat_07.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/10388182081421875623.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/15295713303328085182.jpg" }, roughness = { type = "bitmap", filename = "textures/9916269861720640319.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/9916269861720640319.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_08"
+filename = "meshes/sponza_mat_08.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/15722799267630235092.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/6047387724914829168.jpg" }, roughness = { type = "bitmap", filename = "textures/8051790464816141987.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/8051790464816141987.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_09"
+filename = "meshes/sponza_mat_09.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/14267839433702832875.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/5823059166183034438.jpg" }, roughness = { type = "bitmap", filename = "textures/13824894030729245199.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/13824894030729245199.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_10"
+filename = "meshes/sponza_mat_10.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/6667038893015345571.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/7441062115984513793.jpg" }, roughness = { type = "bitmap", filename = "textures/8114461559286000061.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/8114461559286000061.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_11"
+filename = "meshes/sponza_mat_11.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/3628158980083700836.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/11490520546946913238.jpg" }, roughness = { type = "bitmap", filename = "textures/3455394979645218238.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/3455394979645218238.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_12"
+filename = "meshes/sponza_mat_12.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/7645212358685992005.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/6151467286084645207.jpg" }, roughness = { type = "bitmap", filename = "textures/8783994986360286082.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/8783994986360286082.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_13"
+filename = "meshes/sponza_mat_13.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/2299742237651021498.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/4975155472559461469.jpg" }, roughness = { type = "bitmap", filename = "textures/3371964815757888145.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/3371964815757888145.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_14"
+filename = "meshes/sponza_mat_14.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/7056944414013900257.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/4675343432951571524.jpg" }, roughness = { type = "bitmap", filename = "textures/7815564343179553343.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/7815564343179553343.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_15"
+filename = "meshes/sponza_mat_15.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/2374361008830720677.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/2775690330959970771.jpg" }, roughness = { type = "bitmap", filename = "textures/7815564343179553343.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/7815564343179553343.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_16"
+filename = "meshes/sponza_mat_16.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/332936164838540657.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/2185409758123873465.jpg" }, roughness = { type = "bitmap", filename = "textures/7815564343179553343.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/7815564343179553343.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_17"
+filename = "meshes/sponza_mat_17.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/6593109234861095314.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/17876391417123941155.jpg" }, roughness = { type = "bitmap", filename = "textures/466164707995436622.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/466164707995436622.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_18"
+filename = "meshes/sponza_mat_18.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/4601176305987539675.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/11474523244911310074.jpg" }, roughness = { type = "bitmap", filename = "textures/466164707995436622.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/466164707995436622.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_19"
+filename = "meshes/sponza_mat_19.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/4910669866631290573.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/9288698199695299068.jpg" }, roughness = { type = "bitmap", filename = "textures/466164707995436622.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/466164707995436622.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_21"
+filename = "meshes/sponza_mat_21.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/3827035219084910048.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/755318871556304029.jpg" }, roughness = { type = "bitmap", filename = "textures/2411100444841994089.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/2411100444841994089.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_22"
+filename = "meshes/sponza_mat_22.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/10381718147657362067.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/8481240838833932244.jpg" }, roughness = { type = "bitmap", filename = "textures/17556969131407844942.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/17556969131407844942.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_23"
+filename = "meshes/sponza_mat_23.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/759203620573749278.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/6772804448157695701.jpg" }, roughness = { type = "bitmap", filename = "textures/13196865903111448057.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/13196865903111448057.jpg", channel = "B" }, specular = 0.5 } } }
+
+[[accel.shapes]]
+type = "obj"
+name = "sponza_mat_24"
+filename = "meshes/sponza_mat_24.obj"
+bsdf = { type = "doublesided", bsdf = { type = "normalmap", normalmap = { filename = "textures/14118779221266351425.jpg" }, bsdf = { type = "principled", base_color = { type = "bitmap", filename = "textures/2969916736137545357.jpg" }, roughness = { type = "bitmap", filename = "textures/8747919177698443163.jpg", channel = "G" }, metallic = { type = "bitmap", filename = "textures/8747919177698443163.jpg", channel = "B" }, specular = 0.5 } } }
+
+# Golden-hour directional Mediterranean sunlight pouring diagonally through the upper skylight into the colonnade
+[[accel.shapes]]
+type = "rectangle"
+name = "sponza_sun_portal"
+to_world = [
+  { type = "scaling", scale = [6.2, 1.0, 1.7] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 154.0 },
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = -15.0 },
+  { type = "translation", translate = [0.2, 9.75, -0.45] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "collimated"
+  exponent = 16.0
+  radiance = [38.0, 26.5, 14.5]
+
+# Soft azure sky portal spanning the open atrium skylight (strictly below y=10.2m roof tiles)
+[[accel.shapes]]
+type = "rectangle"
+name = "sponza_sky_portal"
+to_world = [
+  { type = "scaling", scale = [6.8, 1.0, 1.85] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 180.0 },
+  { type = "translation", translate = [-0.2, 9.95, -0.25] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [3.6, 4.8, 6.8]
+
+# Warm bounce fill from behind the camera along the west colonnade
+[[accel.shapes]]
+type = "rectangle"
+name = "west_arcade_fill"
+to_world = [
+  { type = "scaling", scale = [2.4, 1.0, 2.0] },
+  { type = "rotation", axis = [0.0, 0.0, 1.0], angle = -90.0 },
+  { type = "translation", translate = [-10.6, 3.0, -0.25] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "collimated"
+  exponent = 3.0
+  radiance = [3.4, 2.7, 1.9]

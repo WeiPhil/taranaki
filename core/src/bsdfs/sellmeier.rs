@@ -89,11 +89,17 @@ impl Sellmeier {
         let lambda_sqr = lambda * lambda;
 
         let mut sellmeier = 1.0;
-        for (b, c) in self.coeffs.b.iter().zip(self.coeffs.c.iter()) {
-            sellmeier += (b * lambda_sqr) / (lambda_sqr - c);
+        for (&b, &c) in self.coeffs.b.iter().zip(self.coeffs.c.iter()) {
+            // Guard against resonance poles (e.g. nitrobenzene / chloroform UV poles inside [360nm, 430nm])
+            let denom = if c >= 0.0 {
+                (lambda_sqr - c).max(1e-3)
+            } else {
+                lambda_sqr - c
+            };
+            sellmeier += (b * lambda_sqr) / denom;
         }
 
-        sellmeier.sqrt()
+        sellmeier.max(1.0).sqrt()
     }
 }
 
@@ -306,6 +312,10 @@ mod gui {
         ) -> bool {
             let mut update_parent = false;
 
+            if self.b.is_some() && self.c.is_some() {
+                self.material = None;
+            }
+
             ui.vertical_centered_justified(|ui| {
                 ui.horizontal(|ui| {
                     ui.label("external IOR");
@@ -346,22 +356,21 @@ mod gui {
 
                     ui.horizontal(|ui| {
                         ui.label("Measured Material");
-                        egui::ComboBox::from_id_source("measured_material_combobox")
-                            .selected_text(format!("{:?}", initial_material))
-                            .width(130.0)
-                            .show_ui(ui, |ui| {
-                                for (&material, material_str) in MATERIALS
-                                    .iter()
-                                    .zip(MATERIALS_STR)
-                                    .filter(|(mat, _)| mat.has_sellmeier_coeffs())
-                                {
-                                    ui.selectable_value(
-                                        &mut changed_material,
-                                        material,
-                                        material_str,
-                                    );
-                                }
-                            });
+                        egui::ComboBox::from_id_source(format!(
+                            "measured_material_combobox_{:?}",
+                            self.id
+                        ))
+                        .selected_text(format!("{:?}", initial_material))
+                        .width(130.0)
+                        .show_ui(ui, |ui| {
+                            for (&material, material_str) in MATERIALS
+                                .iter()
+                                .zip(MATERIALS_STR)
+                                .filter(|(mat, _)| mat.has_sellmeier_coeffs())
+                            {
+                                ui.selectable_value(&mut changed_material, material, material_str);
+                            }
+                        });
                     });
 
                     if changed_material != *initial_material {

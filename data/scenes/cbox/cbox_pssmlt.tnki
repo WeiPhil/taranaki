@@ -11,9 +11,7 @@ geometric_normals = false
 
         [shape.bsdf.albedo]
         type = 'constant'
-
-            [shape.bsdf.albedo.value]
-            type = 'reflectance'
+            spectrum_type = 'reflectance'
             rgb = [0.725, 0.71, 0.68]
 
 [[shape.to_world]]
@@ -47,9 +45,7 @@ geometric_normals = false
 
         [shape.bsdf.albedo]
         type = 'constant'
-
-            [shape.bsdf.albedo.value]
-            type = 'reflectance'
+            spectrum_type = 'reflectance'
             rgb = [0.0, 0.0, 0.0]
 
 [shape.emitter]
@@ -57,9 +53,7 @@ type = 'area'
 
     [shape.emitter.radiance]
     type = 'constant'
-
-        [shape.emitter.radiance.value]
-        type = 'illuminant'
+        spectrum_type = 'illuminant'
         rgb = [40.0, 40.0, 40.0]
 
 [[shape.to_world]]
@@ -93,9 +87,7 @@ geometric_normals = false
 
         [shape.bsdf.albedo]
         type = 'constant'
-
-            [shape.bsdf.albedo.value]
-            type = 'reflectance'
+            spectrum_type = 'reflectance'
             rgb = [0.09609715, 0.18576969, 0.36946875]
 
 [[shape.to_world]]
@@ -129,9 +121,7 @@ geometric_normals = false
 
         [shape.bsdf.albedo]
         type = 'constant'
-
-            [shape.bsdf.albedo.value]
-            type = 'reflectance'
+            spectrum_type = 'reflectance'
             rgb = [0.5, 0.5, 0.5]
 
 [[shape.to_world]]
@@ -165,9 +155,7 @@ geometric_normals = false
 
         [shape.bsdf.albedo]
         type = 'constant'
-
-            [shape.bsdf.albedo.value]
-            type = 'reflectance'
+            spectrum_type = 'reflectance'
             rgb = [0.63, 0.065, 0.05]
 
 [[shape.to_world]]
@@ -201,9 +189,7 @@ geometric_normals = false
 
         [shape.bsdf.albedo]
         type = 'constant'
-
-            [shape.bsdf.albedo.value]
-            type = 'reflectance'
+            spectrum_type = 'reflectance'
             rgb = [0.161, 0.133, 0.427]
 
 [[shape.to_world]]

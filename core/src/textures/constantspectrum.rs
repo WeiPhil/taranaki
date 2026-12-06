@@ -29,6 +29,7 @@ pub enum SpectrumDisplayMode {
 
 gen_struct_config!(ConstantSpectrumConfig for ConstantSpectrum, {
     rgb : Color3f = Color3f::repeat(0.5),
+    #[serde(alias = "type")]
     spectrum_type : SpectrumType = SpectrumType::Reflectance,
     #[serde(skip)]
     display_mode : SpectrumDisplayMode = SpectrumDisplayMode::Wheel,

@@ -55,6 +55,7 @@ impl Configurable for NormalMapStrategy {
 gen_struct_config!(NormalMapConfig for NormalMap, {
     #[serde(deserialize_with="from_normal_map_strategy")]
     strategy: NormalMapStrategy = NormalMapStrategy::default(),
+    #[serde(alias = "texture")]
     bitmap: BitmapTextureConfig = BitmapTextureConfig::default(),
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
 });
@@ -97,16 +98,17 @@ impl NormalMap {
         let mut n = 2.0 * self.bitmap.eval_float3(&its.uv) - Vector3f::repeat(1.0);
 
         if let NormalMapStrategy::Flip = self.strategy {
-            if its.wi.dot(&n) <= 0.0 {
+            let wi = if Frame::cos_theta(&its.wi) < 0.0 { -its.wi } else { its.wi };
+            if wi.dot(&n) <= 0.0 {
                 n.x = -n.x;
                 n.y = -n.y;
             }
 
-            let mut reflected = reflect_around(&its.wi, &n);
+            let mut reflected = reflect_around(&wi, &n);
             if Frame::cos_theta(&reflected) <= 0.0 {
                 // Pulling up normals (as described at p. 46 of https://arxiv.org/abs/1705.01263)
-                reflected = (reflected - reflected.dot(&its.wi) * 1.01 * its.wi).normalize();
-                n = (its.wi + reflected).normalize();
+                reflected = (reflected - reflected.dot(&wi) * 1.01 * wi).normalize();
+                n = (wi + reflected).normalize();
             }
         }
 

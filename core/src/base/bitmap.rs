@@ -559,29 +559,6 @@ impl BitmapStorage {
         }
     }
 
-    /// This conversion function works similarly to `convert_into` but will discard the
-    /// specified channels. The channels index (starting from 0) must be present in the current format.
-    /// E.g. suppose the source format is SRgba and the desired target format is Raw2
-    /// with only the red and blue channel left, channels_idx would be &[1,3].
-    pub fn convert_into_lossy(&mut self, _data_format: DataFormat, _channels_idx: &[usize]) {
-        todo!()
-    }
-
-    /// This conversion function works similarly to `convert_into` but takes an additional
-    /// argument to specify the missing channel data. The extra data must match the current resolution
-    /// and assumes all the data of the first extra channel in the first index of the 2d slice in row-major
-    /// order : extra_data[0] = [first_new_channel_data],..., extra_data[i] = [ith_new_channel_data]
-    /// The `convert_after` boolean specifies wether the conversion to the new type should be applied before
-    /// or after adding the extra channels.
-    pub fn convert_into_with(
-        &mut self,
-        _data_format: DataFormat,
-        _extra_channel_data: &[&[Float]],
-        _convert_after: bool,
-    ) {
-        todo!()
-    }
-
     /// Write the data to disk if the format is compliant with the extension of the filename.
     /// E.g. linear RGB values to exr or hdr format.
     /// If auto_convert is true it will try to convert to an appropriate type given the extension.
@@ -600,12 +577,14 @@ impl BitmapStorage {
                     | DataFormat::ReflectanceRgb
                     | DataFormat::IlluminantRgb => self.convert_into(DataFormat::SRgb),
                     DataFormat::Luminance => {
-                        let luminance_clone = self.data.clone();
-                        self.convert_into_with(
-                            DataFormat::Raw3,
-                            &[&luminance_clone, &luminance_clone],
-                            false,
-                        )
+                        let mut rgb_data = Vec::with_capacity(self.data.len() * 3);
+                        for &l in &self.data {
+                            rgb_data.push(l);
+                            rgb_data.push(l);
+                            rgb_data.push(l);
+                        }
+                        self.data = rgb_data;
+                        self.data_format = DataFormat::Raw3;
                     }
                     DataFormat::SRgb | DataFormat::SRgba | DataFormat::Raw3 | DataFormat::Raw4 => {}
                     format => panic!(
@@ -625,12 +604,14 @@ impl BitmapStorage {
                     DataFormat::SRgba => self.convert_into(DataFormat::Rgba),
                     DataFormat::SpectrumSamples => self.convert_into(DataFormat::Rgb),
                     DataFormat::Luminance => {
-                        let luminance_clone = self.data.clone();
-                        self.convert_into_with(
-                            DataFormat::Raw3,
-                            &[&luminance_clone, &luminance_clone],
-                            false,
-                        )
+                        let mut rgb_data = Vec::with_capacity(self.data.len() * 3);
+                        for &l in &self.data {
+                            rgb_data.push(l);
+                            rgb_data.push(l);
+                            rgb_data.push(l);
+                        }
+                        self.data = rgb_data;
+                        self.data_format = DataFormat::Raw3;
                     }
                     DataFormat::Rgb
                     | DataFormat::Rgba

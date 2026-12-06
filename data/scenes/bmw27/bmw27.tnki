@@ -1,0 +1,356 @@
+# BMW27 — Official Blender Cycles Demo Scene by Mike Pan (CC0)
+name = "BMW27 - Automotive Studio (Blender Cycles Demo)"
+
+[sampler]
+type = "independent"
+samples_per_pixel = 1024
+samples_per_progression = 16
+
+[integrator]
+type = "path"
+max_depth = 10
+rr_start_depth = 5
+envmap_visible = false
+
+[sensor]
+type = "thinlens"
+fov = 27.2852
+aperture = 0.036
+focus_dist = 12.0300
+to_world = [
+  { type = "lookat", origin = [-12.54830, 2.03073, 6.50113], target = [-2.14073, 1.14595, 0.61973], up = [-0.06245, 0.95778, -0.28064] }
+]
+
+[sensor.film]
+width = 1280
+height = 720
+
+[sensor.film.filter]
+type = "gaussian"
+
+[accel]
+type = "bvh"
+
+# Sleek narrow overhead studio light ribbon (sweeps crisp automotive highlights along hood/roof without washing out windshield)
+[[accel.shapes]]
+type = "rectangle"
+name = "StudioOverheadSoftbox"
+to_world = [
+  { type = "scaling", scale = [7.6, 1.0, 0.95] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 180.0 },
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = 28.0 },
+  { type = "translation", translate = [-0.4, 4.65, -2.8] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [5.4, 5.2, 5.0]
+
+# Warm front-right key softbox (behind/right of camera so 100% out of frame, illuminating fenders, grilles & alloy rims)
+[[accel.shapes]]
+type = "rectangle"
+name = "StudioKeySoftbox"
+to_world = [
+  { type = "scaling", scale = [4.2, 1.0, 1.5] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 115.0 },
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = 18.0 },
+  { type = "translation", translate = [-6.2, 3.4, 10.8] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [4.6, 4.3, 3.9]
+
+# Cool overhead-rear rim accent strip (strictly above camera top frustum)
+[[accel.shapes]]
+type = "rectangle"
+name = "StudioCoolAccent"
+to_world = [
+  { type = "scaling", scale = [5.8, 1.0, 1.4] },
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = 148.0 },
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = 152.0 },
+  { type = "translation", translate = [5.8, 5.6, -10.5] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [3.8, 4.6, 6.2]
+
+[[accel.shapes]]
+type = "obj"
+name = "BMWBlack"
+filename = "meshes/BMWBlack.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughplastic"
+    distribution = "ggx"
+    alpha = 0.06
+    albedo = [0.015, 0.015, 0.018]
+[[accel.shapes]]
+type = "obj"
+name = "BMWBlue"
+filename = "meshes/BMWBlue.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughplastic"
+    distribution = "ggx"
+    alpha = 0.08
+    albedo = [0.02, 0.22, 0.68]
+[[accel.shapes]]
+type = "obj"
+name = "BMWSilver"
+filename = "meshes/BMWSilver.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughconductor"
+    distribution = "ggx"
+    alpha = [0.12, 0.12]
+[[accel.shapes]]
+type = "obj"
+name = "BMWWhite"
+filename = "meshes/BMWWhite.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughplastic"
+    distribution = "ggx"
+    alpha = 0.08
+    albedo = [0.82, 0.84, 0.86]
+[[accel.shapes]]
+type = "obj"
+name = "BlackPlastic"
+filename = "meshes/BlackPlastic.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughplastic"
+    distribution = "ggx"
+    alpha = 0.24
+    albedo = [0.035, 0.036, 0.040]
+[[accel.shapes]]
+type = "obj"
+name = "Brake"
+filename = "meshes/Brake.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "principled"
+    metallic = 0.65
+    roughness = 0.34
+      [accel.shapes.bsdf.bsdf.albedo]
+      type = "bitmap"
+      filename = "textures/brake.jpg"
+[[accel.shapes]]
+type = "obj"
+name = "CarShellNew"
+filename = "meshes/CarShellNew.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "principled"
+    albedo = [0.74, 0.092, 0.018]
+    metallic = 0.80
+    roughness = 0.22
+    specular = 0.65
+    clearcoat = 1.0
+    clearcoat_gloss = 0.98
+[[accel.shapes]]
+type = "obj"
+name = "Chrome"
+filename = "meshes/Chrome.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughconductor"
+    distribution = "ggx"
+    alpha = [0.04, 0.04]
+    eta = [0.20, 0.22, 0.25]
+    kappa = [3.9, 3.6, 3.3]
+[[accel.shapes]]
+type = "obj"
+name = "ChromeMatte"
+filename = "meshes/ChromeMatte.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughconductor"
+    distribution = "ggx"
+    alpha = [0.16, 0.16]
+    eta = [1.35, 0.95, 0.65]
+    kappa = [6.5, 5.2, 4.3]
+[[accel.shapes]]
+type = "obj"
+name = "Floor"
+filename = "meshes/Floor.obj"
+  [accel.shapes.bsdf]
+  type = "roughplastic"
+  distribution = "ggx"
+  alpha = 0.20
+  int_ior = 1.5
+  ext_ior = 1.0
+  albedo = [0.055, 0.064, 0.078]
+[[accel.shapes]]
+type = "obj"
+name = "Glass"
+filename = "meshes/Glass.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "principled"
+    albedo = [0.015, 0.018, 0.022]
+    metallic = 0.05
+    roughness = 0.02
+    specular = 1.0
+    clearcoat = 1.0
+    clearcoat_gloss = 1.0
+[[accel.shapes]]
+type = "obj"
+name = "HeadLightAngelEye"
+filename = "meshes/HeadLightAngelEye.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "diffuse"
+    albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [11.0, 15.0, 18.5]
+[[accel.shapes]]
+type = "obj"
+name = "HeadLightBulb"
+filename = "meshes/HeadLightBulb.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "diffuse"
+    albedo = [0.0, 0.0, 0.0]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [24.0, 28.0, 34.0]
+[[accel.shapes]]
+type = "obj"
+name = "HeadlightChrome"
+filename = "meshes/HeadlightChrome.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughconductor"
+    distribution = "ggx"
+    alpha = [0.04, 0.04]
+    eta = [0.20, 0.22, 0.25]
+    kappa = [3.9, 3.6, 3.3]
+[[accel.shapes]]
+type = "obj"
+name = "HeadlightLens"
+filename = "meshes/HeadlightLens.obj"
+  [accel.shapes.bsdf]
+  type = "dielectric"
+  int_ior = 1.06
+  ext_ior = 1.0
+[[accel.shapes]]
+type = "obj"
+name = "HeadlightMatte"
+filename = "meshes/HeadlightMatte.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughplastic"
+    distribution = "ggx"
+    alpha = 0.22
+    int_ior = 1.5
+    ext_ior = 1.0
+    albedo = [0.45, 0.48, 0.52]
+[[accel.shapes]]
+type = "obj"
+name = "Interior"
+filename = "meshes/Interior.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "diffuse"
+    albedo = [0.02, 0.02, 0.022]
+[[accel.shapes]]
+type = "obj"
+name = "Material"
+filename = "meshes/Material.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "principled"
+    albedo = [0.55, 0.02, 0.02]
+    metallic = 0.4
+    roughness = 0.25
+    clearcoat = 0.8
+[[accel.shapes]]
+type = "obj"
+name = "MatteBlack"
+filename = "meshes/MatteBlack.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "roughplastic"
+    distribution = "ggx"
+    alpha = 0.55
+    albedo = [0.025, 0.026, 0.028]
+[[accel.shapes]]
+type = "obj"
+name = "Plate"
+filename = "meshes/Plate.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "principled"
+    roughness = 0.22
+    clearcoat = 0.5
+      [accel.shapes.bsdf.bsdf.albedo]
+      type = "bitmap"
+      filename = "textures/plate.png"
+[[accel.shapes]]
+type = "obj"
+name = "Tailight"
+filename = "meshes/Tailight.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "principled"
+    roughness = 0.12
+    clearcoat = 1.0
+    clearcoat_gloss = 0.95
+      [accel.shapes.bsdf.bsdf.albedo]
+      type = "bitmap"
+      filename = "textures/tailight.jpg"
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [3.6, 0.14, 0.06]
+[[accel.shapes]]
+type = "obj"
+name = "TireRubber"
+filename = "meshes/TireRubber.obj"
+  [accel.shapes.bsdf]
+  type = "doublesided"
+    [accel.shapes.bsdf.bsdf]
+    type = "bumpmap"
+    scale = 0.18
+      [accel.shapes.bsdf.bsdf.bitmap]
+      type = "bitmap"
+      filename = "textures/sidewall.jpg"
+      raw = true
+      [accel.shapes.bsdf.bsdf.bsdf]
+      type = "principled"
+      albedo = [0.016, 0.017, 0.019]
+      roughness = 0.56
+      specular = 0.28
+
+[[emitter]]
+type = "environment"
+filename = "../../textures/brown_photostudio_02_2k.hdr"
+rescale = 0.22

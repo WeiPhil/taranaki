@@ -95,9 +95,9 @@ where
     D: Deserializer<'de>,
 {
     // We can both parse a texture config or an array using this specialized deserializer
-    struct TextureConfigOrReflectanceSpectrum;
+    struct TextureConfigOrIlluminantSpectrum;
 
-    impl<'de> Visitor<'de> for TextureConfigOrReflectanceSpectrum {
+    impl<'de> Visitor<'de> for TextureConfigOrIlluminantSpectrum {
         type Value = TextureConfig;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -110,7 +110,7 @@ where
         {
             Ok(ConstantSpectrumConfig::new(
                 Color3f::repeat(v as ScalarFloat),
-                SpectrumType::Reflectance,
+                SpectrumType::Illuminant,
                 SpectrumDisplayMode::Wheel,
             )
             .into())
@@ -122,7 +122,7 @@ where
         {
             Ok(ConstantSpectrumConfig::new(
                 Color3f::repeat(v as ScalarFloat),
-                SpectrumType::Reflectance,
+                SpectrumType::Illuminant,
                 SpectrumDisplayMode::Wheel,
             )
             .into())
@@ -141,7 +141,7 @@ where
                 Err(err) => Err(err),
                 Ok(rgb) => Ok(ConstantSpectrumConfig::new(
                     rgb,
-                    SpectrumType::Reflectance,
+                    SpectrumType::Illuminant,
                     SpectrumDisplayMode::Wheel,
                 )
                 .into()),
@@ -157,7 +157,7 @@ where
         }
     }
 
-    deserializer.deserialize_any(TextureConfigOrReflectanceSpectrum)
+    deserializer.deserialize_any(TextureConfigOrIlluminantSpectrum)
 }
 
 /// This specialized deserializer can both handle Constant Spectrum Configs or
@@ -184,7 +184,7 @@ where
         Ok(SpectrumConfigOrReflectanceRgb::ConstantConfig(array)) => array,
         Err(_) => {
             return Err(de::Error::custom(
-                "Expected a 4x4 matrix as a vector of arrays or a single array in row major",
+                "Expected a constant spectrum configuration or an RGB triplet",
             ))
         }
     };
@@ -192,7 +192,7 @@ where
 }
 
 /// This specialized deserializer can both handle Constant Spectrum Configs or
-/// a reflectance spectra
+/// a illuminant spectra
 pub fn spectrum_config_or_illuminant_rgb<'de, D>(
     deserializer: D,
 ) -> Result<ConstantSpectrumConfig, D::Error>
@@ -215,7 +215,7 @@ where
         Ok(SpectrumConfigOrIlluminantRgb::ConstantConfig(array)) => array,
         Err(_) => {
             return Err(de::Error::custom(
-                "Expected a 4x4 matrix as a vector of arrays or a single array in row major",
+                "Expected a constant spectrum configuration or an RGB triplet",
             ))
         }
     };
@@ -306,31 +306,21 @@ pub fn default_accel_or_shape_vec<'de, D>(deserializer: D) -> Result<ShapeAccelC
 where
     D: Deserializer<'de>,
 {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum SceneShapes {
-        AsAccelConfig(ShapeAccelConfig),
-        AsVecShapeConfig(Vec<ShapeConfig>),
-    }
-
-    let res: Result<SceneShapes, _> = Deserialize::deserialize(deserializer);
-
-    let matrix =
-        match res {
-            Ok(SceneShapes::AsAccelConfig(accel_config)) => accel_config,
-            Ok(SceneShapes::AsVecShapeConfig(shape_configs)) => {
-                let mut default_accel_config = ShapeAccelConfig::default();
-
-                match &mut default_accel_config {
-                    ShapeAccelConfig::KdTree(accel_config) => accel_config.shapes = shape_configs,
-                    ShapeAccelConfig::Bvh(accel_config) => accel_config.shapes = shape_configs,
-                    ShapeAccelConfig::Plain(accel_config) => accel_config.shapes = shape_configs,
-                }
-                default_accel_config
+    let val = toml::Value::deserialize(deserializer)?;
+    match val {
+        toml::Value::Array(_) => {
+            let shape_configs: Vec<ShapeConfig> = val.try_into().map_err(de::Error::custom)?;
+            let mut default_accel_config = ShapeAccelConfig::default();
+            match &mut default_accel_config {
+                ShapeAccelConfig::KdTree(accel_config) => accel_config.shapes = shape_configs,
+                ShapeAccelConfig::Bvh(accel_config) => accel_config.shapes = shape_configs,
+                ShapeAccelConfig::Plain(accel_config) => accel_config.shapes = shape_configs,
             }
-            Err(_) => return Err(de::Error::custom(
-                "Expected a vector of shape configuration or a shape acceleration data-structure",
-            )),
-        };
-    Ok(matrix)
+            Ok(default_accel_config)
+        }
+        toml::Value::Table(_) => val.try_into().map_err(de::Error::custom),
+        _ => Err(de::Error::custom(
+            "Expected a vector of shape configuration or a shape acceleration data-structure",
+        )),
+    }
 }

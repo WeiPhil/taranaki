@@ -7,6 +7,7 @@ pub mod iridescent;
 pub mod multilayered;
 pub mod normalmap;
 pub mod null;
+pub mod principled;
 pub mod roughconductor;
 pub mod roughdielectric;
 pub mod roughplastic;
@@ -16,8 +17,8 @@ use slotmap::{new_key_type, SlotMap};
 
 pub use self::{
     bumpmap::*, conductor::*, dielectric::*, diffuse::*, doublesided::*, iridescent::*,
-    multilayered::*, normalmap::*, null::*, roughconductor::*, roughdielectric::*, roughplastic::*,
-    sellmeier::*,
+    multilayered::*, normalmap::*, null::*, principled::*, roughconductor::*, roughdielectric::*,
+    roughplastic::*, sellmeier::*,
 };
 
 use crate::{
@@ -45,6 +46,7 @@ pub enum Bsdf {
     RoughDielectric,
     Diffuse,
     RoughPlastic,
+    Principled,
     Conductor,
     RoughConductor,
     Null,
@@ -68,6 +70,7 @@ gen_enum_config!(BsdfConfig for Bsdf, {
     Conductor as "conductor" : ConductorConfig,
     Diffuse as "diffuse" : DiffuseConfig,
     RoughPlastic as "roughplastic" : RoughPlasticConfig,
+    Principled as "principled" : PrincipledConfig,
     RoughConductor as "roughconductor" : RoughConductorConfig,
     Null as "null" : NullConfig,
     BumpMap as "bumpmap" : BumpMapConfig,
@@ -173,6 +176,7 @@ mod gui {
                         RoughDielectric,
                         Diffuse,
                         RoughPlastic,
+                        Principled,
                         Conductor,
                         RoughConductor,
                         Null,
@@ -206,6 +210,7 @@ mod gui {
                                 RoughDielectric,
                                 Diffuse,
                                 RoughPlastic,
+                                Principled,
                                 Conductor,
                                 RoughConductor,
                                 Null,
@@ -328,10 +333,6 @@ macro_rules! test_sample_equal_eval_over_pdf {
                 let eval = bsdf.eval(&bsdf_rec);
                 let pdf = bsdf.pdf(&bsdf_rec);
 
-                // println!("sampled : {:?}", sampled);
-                // println!("eval ({:?}) / pdf ({:?}) = {:?}", eval, pdf, eval / pdf);
-
-
                 #[cfg(feature="rgb")]
                 {
                     if pdf != 0.0 {
@@ -433,11 +434,6 @@ macro_rules! test_sample_and_pdf_consistent {
                 let mut bsdf_rec = BsdfRecord::from_its(&its);
                 let sample_b = bsdf.sample(&mut bsdf_rec, &mut sampler_b);
                 let pdf_b = bsdf.pdf(&bsdf_rec);
-
-                // println!("sample_a : {:?}", sample_a);
-                // println!("sample_b : {:?}", sample_b);
-                // println!("pdf_a : {:?}", pdf_a);
-                // println!("pdf_b : {:?}", pdf_b);
 
                 assert!(abs_diff_eq!(sample_a, sample_b $(,epsilon = Float::from($epsilon))*));
                 assert!(abs_diff_eq!(pdf_a, pdf_b $(,epsilon = Float::from($epsilon))*));

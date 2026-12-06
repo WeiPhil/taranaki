@@ -1,0 +1,571 @@
+# Poly Haven CC0 Full Architectural Scene: Inventor's & Chemist's Industrial Workshop
+name = "Inventor's & Chemist's Industrial Workshop"
+
+[sampler]
+type = "independent"
+samples_per_pixel = 512
+samples_per_progression = 32
+
+[integrator]
+type = "path"
+max_depth = 8
+
+[sensor]
+type = "thinlens"
+fov = 58.0
+aperture = 0.002
+focus_dist = 3.05
+to_world = [
+  { type = "lookat", origin = [-0.820, 1.600, 3.450], target = [0.060, 0.800, -0.520], up = [0.0, 1.0, 0.0] },
+]
+
+[sensor.film]
+width = 1024
+height = 576
+
+[accel]
+type = "bvh"
+
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/workshop_concrete_floor.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_floor_worn_001_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_floor_worn_001_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_floor_worn_001_arm_2k.jpg" }
+metallic = 0.0
+clearcoat = 0.2500
+clearcoat_gloss = 0.7500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/back_wall_brick.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/factory_brick_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/factory_brick_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/factory_brick_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/back_wall_iron_dado.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/corrugated_iron_02_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/corrugated_iron_02_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/corrugated_iron_02_arm_2k.jpg" }
+metallic = 0.0
+clearcoat = 0.3500
+clearcoat_gloss = 0.8000
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/right_wall_brick.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/factory_brick_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/factory_brick_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/factory_brick_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/brick_pilaster_back_left.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/factory_brick_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/factory_brick_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/factory_brick_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/brick_pilaster_back_right.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/factory_brick_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/factory_brick_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/factory_brick_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/brick_pilaster_right_mid.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/factory_brick_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/factory_brick_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/factory_brick_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/machinery_concrete_plinth.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_wall_004_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_wall_004_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_wall_004_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/ceiling_girder_1.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_wall_004_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_wall_004_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_wall_004_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/ceiling_girder_2.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_wall_004_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_wall_004_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_wall_004_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/left_factory_sill.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_wall_004_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_wall_004_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_wall_004_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/left_factory_mullion.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_wall_004_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_wall_004_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_wall_004_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/workshop_ceiling_slab.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/concrete_wall_004_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/concrete_wall_004_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/concrete_wall_004_arm_2k.jpg" }
+metallic = 0.0
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/back_machine_bench_WoodenTable_03.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/WoodenTable_03_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/WoodenTable_03_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/WoodenTable_03_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/WoodenTable_03_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/drill_press_01_drill_press_01.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/drill_press_01_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/drill_press_01_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/drill_press_01_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/drill_press_01_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/industrial_microscope_industrial_microscope.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/industrial_microscope_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/industrial_microscope_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/industrial_microscope_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/industrial_microscope_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/vintage_spacecraft_instrument_vintage_spacecraft_instrument.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/vintage_spacecraft_instrument_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/vintage_spacecraft_instrument_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/vintage_spacecraft_instrument_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/vintage_spacecraft_instrument_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/vintage_spacecraft_instrument_vintage_spacecraft_instrument_glass.obj"
+[accel.shapes.bsdf]
+type = "dielectric"
+int_ior = 1.52
+ext_ior = 1.000277
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/bench_vice_01_bench_vice_01.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/bench_vice_01_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/bench_vice_01_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/bench_vice_01_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/bench_vice_01_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/hero_workbench_WoodenTable_03.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/WoodenTable_03_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/WoodenTable_03_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/WoodenTable_03_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/WoodenTable_03_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/chemistry_set_chemistry_set_glass.obj"
+[accel.shapes.bsdf]
+type = "dielectric"
+int_ior = 1.52
+ext_ior = 1.000277
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/chemistry_set_chemistry_set.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/chemistry_set_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/chemistry_set_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/chemistry_set_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/chemistry_set_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/bunsen_burner_bunsen_burner.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/bunsen_burner_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/bunsen_burner_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/bunsen_burner_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/bunsen_burner_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/vintage_microscope_vintage_microscope.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/vintage_microscope_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/vintage_microscope_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/vintage_microscope_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/vintage_microscope_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/vintage_microscope_vintage_microscope_glass.obj"
+[accel.shapes.bsdf]
+type = "dielectric"
+int_ior = 1.52
+ext_ior = 1.000277
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/small_oil_can_01_small_oil_can_01.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/small_oil_can_01_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/small_oil_can_01_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/small_oil_can_01_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/small_oil_can_01_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/retro_multimeter_retro_multimeter.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/retro_multimeter_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/retro_multimeter_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/retro_multimeter_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/retro_multimeter_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/retro_multimeter_retro_multimeter_glass.obj"
+[accel.shapes.bsdf]
+type = "dielectric"
+int_ior = 1.52
+ext_ior = 1.000277
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/metal_toolbox_metal_toolbox.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/metal_toolbox_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/metal_toolbox_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/metal_toolbox_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/metal_toolbox_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/tool_cart_tool_cart.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/tool_cart_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/tool_cart_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/tool_cart_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/tool_cart_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/hand_plane_no4_hand_plane_no4.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/hand_plane_no4_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/hand_plane_no4_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/hand_plane_no4_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/hand_plane_no4_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/handsaw_wood_handsaw_wood.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/handsaw_wood_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/handsaw_wood_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/handsaw_wood_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/handsaw_wood_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/adjustable_wrench_adjustable_wrench.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/adjustable_wrench_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/adjustable_wrench_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/adjustable_wrench_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/adjustable_wrench_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/brass_blowtorch_brass_blowtorch.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/brass_blowtorch_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/brass_blowtorch_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/brass_blowtorch_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/brass_blowtorch_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/barrel_right_Barrel_02.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/Barrel_02_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/Barrel_02_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/Barrel_02_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/Barrel_02_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/dartboard_dartboard.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/dartboard_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/dartboard_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/dartboard_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/dartboard_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/metal_tool_chest_metal_tool_chest.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/metal_tool_chest_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/metal_tool_chest_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/metal_tool_chest_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/metal_tool_chest_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/stool_fg_metal_stool_01.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/metal_stool_01_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/metal_stool_01_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/metal_stool_01_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/metal_stool_01_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/stool_mid_metal_stool_01.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/metal_stool_01_nor_gl_1k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/metal_stool_01_diff_1k.jpg" }
+roughness = { type = "bitmap", filename = "textures/metal_stool_01_arm_1k.jpg" }
+metallic = { type = "bitmap", filename = "textures/metal_stool_01_arm_1k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+[[accel.shapes]]
+type = "obj"
+filename = "meshes/caged_hanging_light_caged_hanging_light.obj"
+[accel.shapes.bsdf]
+type = "normalmap"
+bitmap = { filename = "textures/caged_hanging_light_nor_gl_2k.jpg" }
+[accel.shapes.bsdf.bsdf]
+type = "principled"
+base_color = { type = "bitmap", filename = "textures/caged_hanging_light_diff_2k.jpg" }
+roughness = { type = "bitmap", filename = "textures/caged_hanging_light_arm_2k.jpg" }
+metallic = { type = "bitmap", filename = "textures/caged_hanging_light_arm_2k.jpg" }
+clearcoat = 0.2500
+clearcoat_gloss = 0.8500
+# Focused warm industrial tungsten pool from overhead onto the hero chemistry workbench & rear machine bench
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [0.480, 1.000, 0.380] },
+  { type = "rotation", axis = [0.54499, 0.00000, 0.83844], angle = 171.52 },
+  { type = "translation", translate = [0.020, 2.480, -0.450] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.00, 0.00, 0.00]
+  [accel.shapes.emitter]
+  type = "collimated"
+  exponent = 4.5
+  radiance = [24.00, 15.80, 6.80]
+# Warm workshop task wash onto the right brick bay & mechanic's tool cart
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [0.420, 1.000, 0.350] },
+  { type = "rotation", axis = [0.80779, 0.00000, -0.58947], angle = 164.30 },
+  { type = "translation", translate = [0.850, 2.480, -0.150] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.00, 0.00, 0.00]
+  [accel.shapes.emitter]
+  type = "collimated"
+  exponent = 4.0
+  radiance = [16.50, 11.20, 5.20]
+
+# Directional architectural window sunbeam / key light
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [0.750, 1.000, 0.850] },
+  { type = "rotation", axis = [-0.19612, 0.00000, -0.98058], angle = 118.77 },
+  { type = "translation", translate = [-2.250, 2.050, 0.150] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.00, 0.00, 0.00]
+  [accel.shapes.emitter]
+  type = "collimated"
+  exponent = 3.0
+  radiance = [14.00, 18.50, 26.00]
+
+# Soft overhead sky / vault ambient fill light
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "scaling", scale = [1.400, 1.000, 1.100] },
+  { type = "rotation", axis = [1.00000, 0.00000, 0.00000], angle = 180.00 },
+  { type = "translation", translate = [0.000, 3.320, 0.150] },
+]
+  [accel.shapes.bsdf]
+  type = "diffuse"
+  albedo = [0.00, 0.00, 0.00]
+  [accel.shapes.emitter]
+  type = "area"
+  radiance = [0.80, 1.00, 1.32]
+
+[[emitter]]
+type = "environment"
+filename = "data/textures/brown_photostudio_02_2k.hdr"
+rescale = 0.24
+to_world = [
+  { type = "rotation", axis = [0.0, 1.0, 0.0], angle = 45.0 },
+]

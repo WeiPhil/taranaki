@@ -1,0 +1,19 @@
+[book]
+title = "Taranaki Renderer Documentation"
+authors = ["Philippe Weier"]
+description = "User Guide, Architecture, and Plugin Reference for the Taranaki Spectral & RGB Physically-Based Renderer in Rust."
+language = "en"
+src = "src"
+
+[output.html]
+default-theme = "ayu"
+preferred-dark-theme = "ayu"
+git-repository-url = "https://github.com/WeiPhil/taranaki"
+edit-url-template = "https://github.com/WeiPhil/taranaki/edit/master/docs/{path}"
+mathjax-support = true
+additional-css = ["theme/custom.css"]
+site-url = "/taranaki/"
+
+[output.html.fold]
+enable = true
+level = 1

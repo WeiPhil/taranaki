@@ -3,7 +3,7 @@ use std::{fmt::Debug, path::PathBuf};
 use crate::{
     base::{
         bbox::Bbox3f,
-        bitmap::{BitmapStorage, DataFormat},
+        bitmap::DataFormat,
         configparsing::{Configurable, TnkiConfigId},
         mipmap::Mipmap,
         ray::Ray,
@@ -60,28 +60,9 @@ impl From<EnvironmentEmitterConfig> for EnvironmentEmitter {
             config.changed_filename,
         ));
 
-        let not_power_of_two = env_map.storage().width().next_power_of_two()
-            != env_map.storage().width()
-            || env_map.storage().height().next_power_of_two() != env_map.storage().height();
-
         // Create mipmap for hierarchicalwarp
         info!("Creating mipmap for hierarchical sampling..");
-
-        let hierarchical = if not_power_of_two {
-            error!(
-                "Only power of two bitmaps are supported for now, falling back to constant bitmap"
-            );
-            let mut bitmap = BitmapStorage::from_float3(
-                vec![Vector3f::new(1.0, 1.0, 1.0)],
-                Vector2s::new(1usize, 1),
-                DataFormat::Raw3,
-            );
-            bitmap.convert_into(config.format);
-            HierarchicalWarp::new(Mipmap::new(&bitmap, true))
-        } else {
-            // The hierarchical warp will Convert Bitmap to luminance values and adjust luminance for spherical mapping distortion
-            HierarchicalWarp::new(Mipmap::new(env_map.storage(), true))
-        };
+        let hierarchical = HierarchicalWarp::new(Mipmap::new(env_map.storage(), true));
         info!("Done!");
 
         let env_to_world: Transform3 = config.to_world.into();

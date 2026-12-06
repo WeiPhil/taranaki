@@ -1,0 +1,142 @@
+# Configuration file for Taranaki
+name = "Multilayered Material Preview"
+
+[sampler]
+type = "independent"
+samples_per_pixel = 512
+samples_per_progression = 64
+
+[integrator]
+type = "path"
+max_depth = 10
+
+[sensor]
+type = "perspective"
+fov = 35
+to_world = [
+  { type = "lookat", origin = [
+    3.04068,
+    3.17153,
+    3.20454,
+  ], target = [
+    2.45723,
+    2.63277,
+    2.59682,
+  ], up = [
+    -0.373123,
+    0.842456,
+    -0.388647,
+  ] },
+]
+
+[sensor.film]
+width = 960
+height = 540
+
+[accel]
+type = "bvh"
+
+[[accel.shapes]]
+type = "rectangle"
+to_world = [
+  { type = "rotation", axis = [1.0, 0.0, 0.0], angle = -90.0 },
+  { type = "raw", matrix = [
+    [-1.88298, 0, -1.9602, 0],
+    [1.9602, 0, -1.88298, 0],
+    [0, -2.71809, 0, 0],
+    [-0.708772, 0, -0.732108, 1],
+  ] },
+]
+[accel.shapes.bsdf]
+type = "diffuse"
+albedo = { type = "checkerboard", color1 = [
+  0.325,
+  0.31,
+  0.25,
+], color0 = [
+  0.725,
+  0.71,
+  0.68,
+], transform = [
+  { type = "scaling", scale = [
+    10,
+    10,
+  ] },
+] }
+
+[[accel.shapes]]
+type = "obj"
+filename = "../material/meshes/stand.obj"
+to_world = [
+  { type = "raw", matrix = [
+    [0.482906, 0, 0, 0],
+    [0, 0.482906, 0, 0],
+    [0, 0, 0.482906, 0],
+    [0.110507, 0.494301, 0.126194, 1],
+  ] },
+]
+[accel.shapes.bsdf]
+type = "diffuse"
+albedo = [0.2, 0.2, 0.2]
+
+[[accel.shapes]]
+type = "obj"
+filename = "../material/meshes/material_bot.obj"
+to_world = [
+  { type = "raw", matrix = [
+    [0.482906, 0, 0, 0],
+    [0, 0.482906, 0, 0],
+    [0, 0, 0.482906, 0],
+    [0.0571719, 0.213656, 0.0682078, 1],
+  ] },
+]
+[accel.shapes.bsdf]
+type = "multilayeredfast"
+eta_ext = 1.00028
+
+[[accel.shapes.bsdf.layers]]
+alpha = [0.008, 0.008]
+eta = [1.5, 1.5, 1.5]
+kappa = [0.0, 0.0, 0.0]
+
+[[accel.shapes.bsdf.layers]]
+alpha = [0.12, 0.02]
+eta = [0.20, 0.92, 1.10]
+kappa = [3.90, 2.45, 2.14]
+
+[[accel.shapes]]
+type = "obj"
+filename = "../material/meshes/material_sphere.obj"
+to_world = [
+  { type = "raw", matrix = [
+    [0.482906, 0, 0, 0],
+    [0, 0.482906, 0, 0],
+    [0, 0, 0.482906, 0],
+    [0.156382, 0.777229, 0.161698, 1],
+  ] },
+]
+[accel.shapes.bsdf]
+type = "multilayeredfast"
+eta_ext = 1.00028
+
+[[accel.shapes.bsdf.layers]]
+alpha = [0.008, 0.008]
+eta = [1.5, 1.5, 1.5]
+kappa = [0.0, 0.0, 0.0]
+
+[[accel.shapes.bsdf.layers]]
+alpha = [0.15, 0.015]
+eta = [0.18, 0.42, 1.37]
+kappa = [3.42, 2.35, 1.77]
+
+[[emitter]]
+type = "environment"
+filename = "data/textures/lilienstein_1k.hdr"
+to_world = [
+  { type = "raw", matrix = [
+    [-0.922278, 0, -0.386527, 0],
+    [0, 1, 0, 0],
+    [0.386527, 0, -0.922278, 0],
+    [0, 0, 1.17369, 1],
+  ] },
+]

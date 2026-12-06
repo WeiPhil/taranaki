@@ -36,6 +36,7 @@ pub struct BumpMap {
 
 gen_struct_config!(BumpMapConfig for BumpMap, {
     epsilon : ScalarFloat = 0.001,
+    #[serde(alias = "texture")]
     bitmap: BitmapTextureConfig = BitmapTextureConfig::default(),
     bsdf: Box<BsdfConfig> = Box::new(BsdfConfig::from(DiffuseConfig::default())),
 });

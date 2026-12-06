@@ -88,9 +88,7 @@ distribution = 'ggx'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.7408147,
     0.7408147,
@@ -128,9 +126,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.636,
     0.787,
@@ -147,9 +143,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.736,
     0.736,
@@ -173,9 +167,7 @@ distribution = 'ggx'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [
     0.015547473,
     0.109500356,
@@ -198,7 +190,7 @@ alpha = [
 [[emitter]]
 type = 'environment'
 rescale = 1.0
-filename = '/home/phil/Documents/taranaki_debug/data/scenes/poly_deer/textures/quattro_canti_4k.hdr'
+filename = 'textures/quattro_canti_4k.hdr'
 format = 'illuminant_rgb'
 
 [[emitter.to_world]]

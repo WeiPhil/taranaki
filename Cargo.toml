@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = ["cli", "gui", "core"]
+members = ["cli", "gui", "core", "hypothesis"]
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Philippe Weier <ph.weier@gmail.com>"]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/weiphil/taranaki"
+homepage = "https://weiphil.github.io/taranaki/"
 
 [profile.release]
 lto = "thin"

@@ -61,8 +61,12 @@ impl ShapeInterface for Aggregate {
         1
     }
 
-    fn effective_prim_num(&self, _scene: &Scene) -> usize {
-        todo!()
+    fn effective_prim_num(&self, scene: &Scene) -> usize {
+        self.accel
+            .shapes()
+            .iter()
+            .map(|&s| scene.shape(s).effective_prim_num(scene))
+            .sum()
     }
 
     fn ray_intersect<'a, 'b>(

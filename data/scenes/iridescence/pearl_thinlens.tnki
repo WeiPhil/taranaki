@@ -86,16 +86,12 @@ alpha = [0.1, 0.05]
 
 # [accel.shapes.medium.mu_a]
 # type = 'constant'
-
-# [accel.shapes.medium.mu_a.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [2.0, 3.0, 5.0]
 
 # [accel.shapes.medium.mu_s]
 # type = 'constant'
-
-# [accel.shapes.medium.mu_s.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [50.0, 40.0, 50.0]
 
 # [accel.shapes.medium.phase_function]
@@ -153,16 +149,12 @@ alpha = [0.1, 0.05]
 
 # [accel.shapes.medium.mu_a]
 # type = 'constant'
-
-# [accel.shapes.medium.mu_a.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [2.0, 3.0, 5.0]
 
 # [accel.shapes.medium.mu_s]
 # type = 'constant'
-
-# [accel.shapes.medium.mu_s.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [50.0, 40.0, 50.0]
 
 # [accel.shapes.medium.phase_function]
@@ -220,16 +212,12 @@ alpha = [0.1, 0.05]
 
 # [accel.shapes.medium.mu_a]
 # type = 'constant'
-
-# [accel.shapes.medium.mu_a.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [2.0, 3.0, 5.0]
 
 # [accel.shapes.medium.mu_s]
 # type = 'constant'
-
-# [accel.shapes.medium.mu_s.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [50.0, 40.0, 50.0]
 
 # [accel.shapes.medium.phase_function]
@@ -243,9 +231,7 @@ alpha = [0.1, 0.05]
 
 # [accel.shapes.bsdf.albedo]
 # type = 'constant'
-
-# [accel.shapes.bsdf.albedo.value]
-# type = 'reflectance'
+# spectrum_type = 'reflectance'
 # rgb = [0.41721216, 0.314091, 0.104036756]
 
 # [[accel.shapes.to_world]]

@@ -1,0 +1,22 @@
+# Equilateral dispersive optical prism (base on y=0.002, apex ridge along Z)
+# Base width = 1.0 (x in [-0.50, 0.50]), height = 0.8660254 (y in [0.002, 0.8680254]), length z in [-0.60, 0.45]
+v -0.50 0.0020000  0.45
+v  0.50 0.0020000  0.45
+v  0.00 0.8680254  0.45
+v -0.50 0.0020000 -0.60
+v  0.50 0.0020000 -0.60
+v  0.00 0.8680254 -0.60
+
+# Front triangular cap (+Z, at z = 0.45)
+f 1 2 3
+# Back triangular cap (-Z, at z = -0.60)
+f 6 5 4
+# Bottom rectangular face (-Y)
+f 1 4 5
+f 1 5 2
+# Right sloped face (+X, +Y)
+f 2 5 6
+f 2 6 3
+# Left sloped face (-X, +Y)
+f 3 6 4
+f 3 4 1

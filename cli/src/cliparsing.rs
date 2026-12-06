@@ -29,13 +29,20 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
                 .short('v')
                 .long("verbosity")
                 .value_name("LOG_LEVEL")
+                .value_parser(["trace", "debug", "info", "warn", "error"])
                 .help("Override Log level (trace,debug,info,warn,error)")
                 .default_value("info"),
-        ).get_matches();
+        )
+        .get_matches();
 
     // We don't return an error as the required scene argument has to be set by the caller
     let scene_filename = if let Some(scene_string) = matches.get_one::<String>("scene_filename") {
-        PathBuf::from(scene_string)
+        let path = PathBuf::from(scene_string);
+        if !path.exists() {
+            eprintln!("Error: scene file {:?} does not exist.", path);
+            std::process::exit(1);
+        }
+        path
     } else {
         return None;
     };
@@ -60,18 +67,11 @@ pub fn parse_command_line(scene_required: bool) -> Option<RenderJob> {
         }
     };
 
-    let log_levels = ["trace", "debug", "info", "warn", "error"];
-
     let log_level_str = matches.get_one::<String>("verbosity").unwrap();
-    if log_levels.contains(&log_level_str.as_str()) {
-        if log_level_str != "info" {
-            // setting the logger verbosity if not the default one
-            std::env::set_var("TNKI_LOG", log_level_str);
-        }
-        log_level_str
-    } else {
-        panic!("Invalid log level")
-    };
+    if log_level_str != "info" {
+        // setting the logger verbosity if not the default one
+        std::env::set_var("TNKI_LOG", log_level_str);
+    }
 
     Some(RenderJob::new(
         scene_filename,

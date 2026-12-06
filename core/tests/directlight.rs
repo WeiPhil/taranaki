@@ -25,7 +25,7 @@ mod directlight {
 
         let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
-        for scene in test_scenes {
+        for scene in &test_scenes {
             let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
@@ -36,7 +36,7 @@ mod directlight {
                 }
             };
 
-            let mut ttest = TTest::new(0.05);
+            let mut ttest = TTest::new(0.05 / test_scenes.len() as f64);
             for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
@@ -45,9 +45,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -68,7 +68,7 @@ mod directlight {
 
         let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
-        for scene in test_scenes {
+        for scene in &test_scenes {
             let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
@@ -79,7 +79,7 @@ mod directlight {
                 }
             };
 
-            let mut ttest = TTest::new(0.05);
+            let mut ttest = TTest::new(0.05 / test_scenes.len() as f64);
             for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
@@ -88,9 +88,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -111,7 +111,7 @@ mod directlight {
 
         let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
-        for scene in test_scenes {
+        for scene in &test_scenes {
             let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
@@ -122,7 +122,7 @@ mod directlight {
                 }
             };
 
-            let mut ttest = TTest::new(0.05);
+            let mut ttest = TTest::new(0.05 / test_scenes.len() as f64);
             for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
@@ -131,9 +131,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -154,7 +154,7 @@ mod directlight {
 
         let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
-        for scene in test_scenes {
+        for scene in &test_scenes {
             let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
@@ -165,7 +165,7 @@ mod directlight {
                 }
             };
 
-            let mut ttest = TTest::new(0.05);
+            let mut ttest = TTest::new(0.05 / test_scenes.len() as f64);
             for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
@@ -174,9 +174,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
             }
             let result = ttest.one_sample_ttest(ref_value);
 
@@ -197,7 +197,7 @@ mod directlight {
 
         let test_scenes = sceneparser::parse_multi_scene_from_file(filename);
 
-        for scene in test_scenes {
+        for scene in &test_scenes {
             let samples_per_pixel = 10000;
             let mut sampler = scene.sampler.clone();
 
@@ -208,7 +208,7 @@ mod directlight {
                 }
             };
 
-            let mut ttest = TTest::new(0.05);
+            let mut ttest = TTest::new(0.05 / test_scenes.len() as f64);
             for _ in 0..samples_per_pixel {
                 let pixel_pos = Point2f::new(0.0, 0.0) + sampler.next_2d();
 
@@ -217,9 +217,9 @@ mod directlight {
                     .sample_ray(Point2f::from(pixel_pos), &mut sampler);
 
                 let (radiance_estimate, _) = integrator.sample(&mut ray, &scene, &mut sampler);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[0]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[1]) as f64);
-                ttest.add_value(ScalarFloat::from(radiance_estimate[2]) as f64);
+                ttest.add_value(ScalarFloat::from(radiance_estimate.mean()) as f64);
+
+
             }
             let result = ttest.one_sample_ttest(ref_value);
 

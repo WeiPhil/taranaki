@@ -80,7 +80,7 @@ matrix = [
 
 [[shape]]
 type = 'obj'
-filename = 'meshes/material_bot.obj'
+filename = '../material/meshes/material_bot.obj'
 geometric_normals = false
 
 [shape.bsdf]
@@ -129,7 +129,7 @@ matrix = [
 
 [[shape]]
 type = 'obj'
-filename = 'meshes/material_sphere.obj'
+filename = '../material/meshes/material_sphere.obj'
 geometric_normals = false
 
 [shape.bsdf]

@@ -26,9 +26,7 @@ type = 'diffuse'
 
 [shape.bsdf.albedo]
 type = 'constant'
-
-[shape.bsdf.albedo.value]
-type = 'reflectance'
+spectrum_type = 'reflectance'
 rgb = [0.5, 0.5, 0.5]
 
 [[shape.to_world]]

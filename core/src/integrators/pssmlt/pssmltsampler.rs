@@ -126,7 +126,7 @@ impl PssmltSampler {
             primary_sample.value += normal_sample * sigma_eff;
 
             // Wrap value in [0,1) to ensure symmetric transition probabilities
-            primary_sample.value = primary_sample.value.fract().abs();
+            primary_sample.value = primary_sample.value.rem_euclid(1.0);
             if !primary_sample.value.is_finite() {
                 dbg!(rng);
                 error!(
@@ -190,8 +190,14 @@ impl SamplerInterface for PssmltSampler {
         sample
     }
 
-    fn clone_with(&self, _seed: u64) -> Sampler {
-        todo!()
+    fn clone_with(&self, seed: u64) -> Sampler {
+        PssmltSampler::from(PssmltSamplerConfig::new(
+            seed + self.seed,
+            self.sigma,
+            self.large_step_prob,
+        ))
+        .into()
+
     }
 }
 

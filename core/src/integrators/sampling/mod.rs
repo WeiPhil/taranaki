@@ -2,7 +2,6 @@ pub mod ao;
 pub mod normals;
 pub mod path;
 pub mod pathbsdf;
-pub mod pathgrad;
 pub mod pathnee;
 pub mod pathvol;
 
@@ -25,7 +24,6 @@ pub use self::{
     normals::{NormalsIntegrator, NormalsIntegratorConfig},
     path::{PathIntegrator, PathIntegratorConfig},
     pathbsdf::{PathBsdfIntegrator, PathBsdfIntegratorConfig},
-    pathgrad::{PathGradIntegrator, PathGradIntegratorConfig},
     pathnee::{PathNeeIntegrator, PathNeeIntegratorConfig},
     pathvol::{PathVolIntegrator, PathVolIntegratorConfig},
 };
@@ -39,7 +37,6 @@ pub enum SamplingIntegrator {
     NormalsIntegrator,
     AoIntegrator,
     PathIntegrator,
-    PathGradIntegrator,
     PathBsdfIntegrator,
     PathNeeIntegrator,
     PathVolIntegrator,
@@ -49,7 +46,6 @@ gen_enum_config!(SamplingIntegratorConfig for SamplingIntegrator, {
     NormalsIntegrator as "normals" : NormalsIntegratorConfig,
     AoIntegrator as "ao" : AoIntegratorConfig,
     PathIntegrator as "path" : PathIntegratorConfig,
-    PathGradIntegrator as "pathgrad" : PathGradIntegratorConfig,
     PathBsdfIntegrator as "pathbsdf" : PathBsdfIntegratorConfig,
     PathNeeIntegrator as "pathnee" : PathNeeIntegratorConfig,
     PathVolIntegrator as "pathvol" : PathVolIntegratorConfig,
@@ -209,7 +205,6 @@ impl IntegratorInterface for SamplingIntegrator {
             SamplingIntegrator::NormalsIntegrator(integrator) => integrator.aov_descriptions(),
             SamplingIntegrator::AoIntegrator(integrator) => integrator.aov_descriptions(),
             SamplingIntegrator::PathIntegrator(integrator) => integrator.aov_descriptions(),
-            SamplingIntegrator::PathGradIntegrator(integrator) => integrator.aov_descriptions(),
             SamplingIntegrator::PathBsdfIntegrator(integrator) => integrator.aov_descriptions(),
             SamplingIntegrator::PathNeeIntegrator(integrator) => integrator.aov_descriptions(),
             SamplingIntegrator::PathVolIntegrator(integrator) => integrator.aov_descriptions(),
@@ -244,9 +239,6 @@ mod gui {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
                 SamplingIntegratorConfig::PathIntegrator(config) => {
-                    config.configurable_ui(ui, ctx, scene_edits)
-                }
-                SamplingIntegratorConfig::PathGradIntegrator(config) => {
                     config.configurable_ui(ui, ctx, scene_edits)
                 }
                 SamplingIntegratorConfig::PathBsdfIntegrator(config) => {

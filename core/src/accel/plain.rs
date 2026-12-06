@@ -54,6 +54,7 @@ impl ShapeAccelInterface for Plain {
     }
 
     fn remove_shapes(&mut self) -> Vec<ShapeKey> {
+        self.valid = false;
         self.shapes.drain(..).collect()
     }
 
@@ -71,6 +72,7 @@ impl ShapeAccelInterface for Plain {
     }
 
     fn build(&mut self, shape_map: &ShapeMap) {
+        self.bbox = Bbox3f::empty();
         for &shape_key in &self.shapes {
             let shape = &shape_map[shape_key];
             if let Shape::Instance(instance) = shape {

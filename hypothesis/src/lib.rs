@@ -41,7 +41,7 @@ impl TTest {
         }
         sample_std_dev = (sample_std_dev / dof).sqrt();
 
-        let t = (sample_mean - mu_0).abs() * (sample_size as f64 / sample_std_dev).sqrt();
+        let t = (sample_mean - mu_0).abs() * (sample_size as f64).sqrt() / sample_std_dev;
 
         let students_t = StudentsT::new(0.0, 1.0, dof).unwrap();
 

@@ -1,0 +1,62 @@
+/* Mitsuba 3-inspired styling for Taranaki Documentation */
+:root {
+    --content-max-width: 960px;
+}
+
+.content main {
+    line-height: 1.65;
+}
+
+/* Plugin Header Badges */
+.plugin-badge {
+    display: inline-block;
+    padding: 0.18rem 0.6rem;
+    font-family: var(--mono-font);
+    font-size: 0.85em;
+    font-weight: 600;
+    border-radius: 4px;
+    background: rgba(255, 165, 0, 0.15);
+    border: 1px solid rgba(255, 165, 0, 0.45);
+    color: #ffb454;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+}
+
+.mode-badge-spectral {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.78em;
+    font-weight: 600;
+    border-radius: 4px;
+    background: rgba(115, 208, 255, 0.15);
+    border: 1px solid rgba(115, 208, 255, 0.45);
+    color: #73d0ff;
+    margin-left: 0.35rem;
+    vertical-align: middle;
+}
+
+/* Mitsuba-style Parameter Tables */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.2rem 0;
+    font-size: 0.93em;
+}
+
+table th {
+    text-align: left;
+    font-weight: 600;
+    padding: 0.6rem 0.8rem;
+}
+
+table td {
+    padding: 0.55rem 0.8rem;
+    vertical-align: top;
+}
+
+/* Gallery Grid */
+.gallery-grid img {
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    max-width: 100%;
+}

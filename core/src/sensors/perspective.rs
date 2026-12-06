@@ -5,13 +5,15 @@ use crate::{
         spectrum::Spectrum,
         transform::{LookatConfig, Transform3, Transform3Config, Transform3VariantConfig},
         vector::*,
-        Float, ScalarFloat,
+        Float,
     },
     film::{Film, FilmConfig},
     gen_struct_config,
     samplers::Sampler,
 };
 use std::fmt::Debug;
+#[cfg(feature = "gui")]
+use crate::base::ScalarFloat;
 
 #[cfg(feature = "spectral")]
 use crate::{base::spectrum::SampledWavelengths, samplers::SamplerInterface};

@@ -80,7 +80,6 @@ mod gui {
                         SamplingIntegratorType,
                         [
                             PathIntegrator,
-                            PathGradIntegrator,
                             PathBsdfIntegrator,
                             PathNeeIntegrator,
                             PathVolIntegrator,
@@ -114,7 +113,6 @@ mod gui {
                             SamplingIntegratorType,
                             [
                                 PathIntegrator,
-                                PathGradIntegrator,
                                 PathBsdfIntegrator,
                                 PathNeeIntegrator,
                                 PathVolIntegrator,
