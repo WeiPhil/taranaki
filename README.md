@@ -83,6 +83,16 @@
 
 ---
 
+## Interactive Desktop GUI
+
+<div align="center">
+  <img src="docs/src/assets/gallery/gui_preview.png" alt="Taranaki Interactive egui + OpenGL Desktop GUI rendering BMW27" />
+  <br />
+  <sub><code>taranaki-rgb</code> progressively rendering <code>bmw27.tnki</code> with live multi-threaded block indicators, AOV selection, 6-DoF FlyCam, and the hierarchical Scene Editor</sub>
+</div>
+
+---
+
 ## Highlights
 
 - **RGB & Hero-Wavelength Spectral Rendering**: Compile-time selection between tristimulus `rgb` and 4-wavelength `spectral` path tracing with Smits RGB-to-spectral uplifting and optional `double_precision` (`f64`).

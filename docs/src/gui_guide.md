@@ -2,6 +2,10 @@
 
 The `taranaki-gui` crate provides a hardware-accelerated **egui + OpenGL (`glow` / `glutin`)** interface that renders progressively in background worker threads while allowing real-time camera navigation, tone mapping, AOV inspection, and live scene editing.
 
+<div align="center">
+  <img src="assets/gallery/gui_preview.png" alt="Taranaki Interactive egui + OpenGL Desktop GUI rendering BMW27" />
+</div>
+
 ---
 
 ## 1. Progressive Rendering & Job Control
